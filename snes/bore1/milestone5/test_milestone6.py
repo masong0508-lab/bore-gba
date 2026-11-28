@@ -49,8 +49,15 @@ def main():
         for track in (2,3,4,1):
             a.taps(0x10);a.ready(track);assert a.apu_upload==payloads[track-1]
         a.taps(0x20);a.ready(4);assert a.completed==[1,2,3,4,1,4]
+        # Neither normal direction reaches the two hidden experiments.
+        a.taps(0x10);a.ready(1)
+        a.taps(0x30);a.ready(5);assert a.apu_upload==payloads[4]
+        a.taps(0x30);a.ready(6);assert a.apu_upload==payloads[5]
+        a.taps(0x10);a.ready(1)
+        assert a.completed==[1,2,3,4,1,4,1,5,6,1]
+        assert len(payloads)==6 and len(b.TITLES)==4 and len(b.HIDDEN_TITLES)==2
         assert max(a.upload_frame_sizes)<=old.CHUNK
     finally:t.PAYLOADS=original
-    print("M6 PASS: day/needs boundaries, native graphics, M5 saves, 4-track upload, checksum")
+    print("M6 PASS: day/needs boundaries, native graphics, M5 saves, four public/two hidden track uploads, checksum")
 
 if __name__=="__main__":main()
