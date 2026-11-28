@@ -67,6 +67,58 @@ def prop(k):
         poly([(5,2),(10,1),(13,4),(9,7),(4,6)],12)
     return p
 
+# Directional 16x16 voxel-style avatar frames. Each pose is a single
+# large hardware OBJ, so walking still costs just four low-table OAM bytes.
+AVATAR_BASE=128
+AVATAR_FACING,AVATAR_POSE,AVATAR_IDLE=85,86,87
+AVATAR_TILES=tuple(AVATAR_BASE+(i//8)*32+(i%8)*2 for i in range(12))
+
+def avatar_frame(direction,pose):
+    p=[[0]*16 for _ in range(16)]
+    def box(x0,y0,x1,y1,c):
+        for y in range(y0,y1):
+            for x in range(x0,x1):p[y][x]=c
+    def poly(points,c):
+        for y in range(16):
+            for x in range(16):
+                inside=False
+                for i,(a,b) in enumerate(points):
+                    d,e=points[i-1]
+                    if (b>y)!=(e>y) and x<(d-a)*(y-b)/(e-b)+a:inside=not inside
+                if inside:p[y][x]=c
+    # Dark feet and an actual two-phase gait, independent of position parity.
+    left,right=((0,0),(1,-1),(-1,1))[pose]
+    box(4,12+left,7,15+left,6);box(9,12+right,12,15+right,6)
+    box(3,14+left,7,15+left,5);box(9,14+right,13,15+right,5)
+    poly([(3,8),(8,6),(13,8),(8,11)],12)
+    poly([(3,8),(8,11),(8,13),(3,11)],7)
+    poly([(8,11),(13,8),(13,11),(8,13)],4)
+    box(2,9,4,12,10);box(12,9,14,12,10)
+    # Top, front and side of the head, with a face only on the facing side.
+    poly([(2,3),(7,0),(14,3),(8,6)],13)
+    poly([(2,3),(8,6),(8,9),(2,6)],11)
+    poly([(8,6),(14,3),(14,6),(8,9)],10)
+    if direction in (0,3):
+        box(3,5,4,6,6);box(6,6,7,7,6);box(5,7,6,8,8)
+    if direction in (1,3):
+        box(10,5,11,6,6);box(12,4,13,5,6);box(10,7,11,8,8)
+    if direction==2: # rear hair/collar, no eyes drawn through the head
+        box(4,4,8,6,9);box(8,4,12,6,9)
+    if direction==0:p=[row[::-1] for row in p]
+    return p
+
+def extend_avatar_tiles(data):
+    data=bytearray(data)
+    data.extend(bytes((max(AVATAR_TILES)+18)*32-len(data)))
+    for i,base in enumerate(AVATAR_TILES):
+        p=avatar_frame(i//3,i%3)
+        for dy in (0,8):
+            for dx in (0,8):
+                tile_id=base+(dy//8)*16+dx//8
+                data[tile_id*32:(tile_id+1)*32]=planar([row[dx:dx+8] for row in p[dy:dy+8]])
+    assert len(data)<8192
+    return bytes(data)
+
 def extend_tiles(data):
     assert len(data)==81*32
     floor=[[3 if ((x+2*y)%8==0 or (x-2*y)%8==0) else 2 for x in range(8)] for y in range(8)]
@@ -75,7 +127,7 @@ def extend_tiles(data):
         p=prop(k)
         for dy in (0,8):
             for dx in (0,8):data.extend(planar([r[dx:dx+8] for r in p[dy:dy+8]]))
-    return bytes(data)
+    return extend_avatar_tiles(data)
 
 def decorate_scene(a,scene):
     if scene>=2:return
@@ -159,6 +211,22 @@ def upgrade(s,tracks):
         "from build_prototype import ASM, tile, tileset as old_tileset, planar, picture, PACKS, MISSIONS\nfrom build_milestone6 import extend_tiles, decorate_scene")
     rep("return bytes(data)\n\ndef screen(scene):","return extend_tiles(data)\n\ndef screen(scene):")
     rep("    return struct.pack('<1024H',*a)","    decorate_scene(a,scene)\n    return struct.pack('<1024H',*a)")
+    # Keep the logical grid/collision unchanged. Large OBJ0 is anchored
+    # around the original foot position; the arena rival is still small.
+    rep("W(0xa2,32);L('oam_high');reg(0x2104,0);E(0xca);R(0xd0,'oam_high')",
+        "W(0xa2,32);L('oam_high');reg(0x2104,0);E(0xca);R(0xd0,'oam_high');reg(0x2102,0);reg(0x2103,1);reg(0x2104,2);reg(0x2104,0)")
+    rep("call('draw_scene');call('sprite');call('hud');reg(0x4200,1)",
+        "setdp(85,3);call('draw_scene');call('sprite');call('hud');reg(0x4200,1)")
+    rep("ld(MOVED);R(0xf0,'no_sprite');call('sprite')",
+        "call('avatar_tick');ld(MOVED);R(0xf0,'no_sprite');call('sprite')")
+    rep("ld(PX);E(0x0a,0x0a,0x0a);sta(0x2104);ld(PY);E(0x0a,0x0a,0x0a);sta(0x2104);ld(PX);E(0x29,1,0x18,0x69,74);sta(0x2104)",
+        "ld(PX);E(0x0a,0x0a,0x0a,0x38,0xe9,4);sta(0x2104);ld(PY);E(0x0a,0x0a,0x0a,0x38,0xe9,8);sta(0x2104);ld(85);E(0x0a,0x18,0x65,85,0x18,0x65,86,0xc2,0x20);W(0x29,255);E(0xaa,0xe2,0x20);W(0xbd,'avatar_tiles');sta(0x2104)")
+    rep("E(op,pos);nz(MOVED);E(0x60);L('dir'+str(i))",
+        "E(op,pos);setdp(85,i);ld(86);cmp(1);R(0xd0,'pose_a'+str(i));setdp(86,2);R(0x80,'pose_done'+str(i));L('pose_a'+str(i));setdp(86,1);L('pose_done'+str(i));setdp(87,7);nz(MOVED);E(0x60);L('dir'+str(i))")
+    rep("    L('move_done');E(0x60)",
+        "    L('move_done');E(0x60)\n    L('avatar_tick');ld(87);R(0xf0,'avatar_idle_done');E(0xc6,87);R(0xd0,'avatar_idle_done');E(0x64,86);nz(MOVED);L('avatar_idle_done');E(0x60)")
+    rep("    L('tiles');a.b.extend(tileset());",
+        f"    L('avatar_tiles');a.b.extend(bytes({AVATAR_TILES!r}))\n    L('tiles');a.b.extend(tileset());")
     # 60 frames -> one second. Independent needs timers, nominal 12-minute
     # day. Time remains 8-bit counters, no division in the game loop.
     a=s.index("    L('clock');E(0xe6,CLOCK);")
