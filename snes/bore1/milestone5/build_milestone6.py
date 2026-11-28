@@ -222,9 +222,9 @@ def upgrade(s,tracks):
     rep("ld(PX);E(0x0a,0x0a,0x0a);sta(0x2104);ld(PY);E(0x0a,0x0a,0x0a);sta(0x2104);ld(PX);E(0x29,1,0x18,0x69,74);sta(0x2104)",
         "ld(PX);E(0x0a,0x0a,0x0a,0x38,0xe9,4);sta(0x2104);ld(PY);E(0x0a,0x0a,0x0a,0x38,0xe9,8);sta(0x2104);ld(85);E(0x0a,0x18,0x65,85,0x18,0x65,86,0xc2,0x20);W(0x29,255);E(0xaa,0xe2,0x20);W(0xbd,'avatar_tiles');sta(0x2104)")
     rep("E(op,pos);nz(MOVED);E(0x60);L('dir'+str(i))",
-        "E(op,pos);setdp(85,i);ld(86);cmp(1);R(0xd0,'pose_a'+str(i));setdp(86,2);R(0x80,'pose_done'+str(i));L('pose_a'+str(i));setdp(86,1);L('pose_done'+str(i));setdp(87,7);nz(MOVED);E(0x60);L('dir'+str(i))")
+        "E(op,pos);setdp(85,i);jmp('avatar_step');L('dir'+str(i))")
     rep("    L('move_done');E(0x60)",
-        "    L('move_done');E(0x60)\n    L('avatar_tick');ld(87);R(0xf0,'avatar_idle_done');E(0xc6,87);R(0xd0,'avatar_idle_done');E(0x64,86);nz(MOVED);L('avatar_idle_done');E(0x60)")
+        "    L('move_done');E(0x60)\n    L('avatar_step');ld(86);cmp(1);R(0xd0,'pose_a');setdp(86,2);R(0x80,'pose_done');L('pose_a');setdp(86,1);L('pose_done');setdp(87,7);nz(MOVED);E(0x60)\n    L('avatar_tick');ld(87);R(0xf0,'avatar_idle_done');E(0xc6,87);R(0xd0,'avatar_idle_done');E(0x64,86);nz(MOVED);L('avatar_idle_done');E(0x60)")
     rep("    L('tiles');a.b.extend(tileset());",
         f"    L('avatar_tiles');a.b.extend(bytes({AVATAR_TILES!r}))\n    L('tiles');a.b.extend(tileset());")
     # 60 frames -> one second. Independent needs timers, nominal 12-minute
