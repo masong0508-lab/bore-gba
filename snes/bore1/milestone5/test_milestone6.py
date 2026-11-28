@@ -14,6 +14,22 @@ def main():
     assert len(rom)==0x80000
     assert sum(rom)&65535==struct.unpack_from("<H",rom,0x7fde)[0]
     c=Machine(rom,labels,apu=False);c.run_to_frame()
+    # Hardware OBJ0 uses a 16x16 tile group. Every pose is resident in
+    # VRAM and movement keeps the old logical coordinates.
+    assert c.oam[512]&3==2
+    assert c.oam[:4]==bytes([116,112,b.AVATAR_TILES[9],0x30])
+    dma=c.dma_count
+    for direction,pad,pos in ((0,0x200,(14,15)),(1,0x100,(15,15)),(2,0x800,(15,14)),(3,0x400,(15,15))):
+        c.walk(*pos)
+        assert c.mem[b.AVATAR_FACING]==direction
+        assert c.oam[0]==pos[0]*8-4 and c.oam[1]==pos[1]*8-8
+        assert c.oam[2] in b.AVATAR_TILES[direction*3:direction*3+3]
+        for _ in range(8):c.frame()
+        assert c.mem[b.AVATAR_POSE]==0
+        assert c.oam[2]==b.AVATAR_TILES[direction*3]
+        base=b.AVATAR_TILES[direction*3]
+        assert any(c.vram[0x2000+16*base:0x2000+16*(base+1)])
+    assert c.dma_count==dma
     needs=(FOOD,REST,WASH,FUN)
     for _ in range(240):c.frame()
     assert c.mem[DAY]==1 and [c.mem[p] for p in needs]==[8]*4
