@@ -271,9 +271,12 @@ def upgrade(s,tracks):
     rep("bytes([0x20,2,8,1,1,0x33,1])","bytes([0x20,2,9,1,1,0x33,1])")
     return s
 
-def build():
+def build(*, transform=None):
     tracks=payloads()
-    rom,labels=m5.build(tracks[0],tracks[1],transform=lambda s:upgrade(s,tracks))
+    def compose(s):
+        s=upgrade(s,tracks)
+        return transform(s) if transform is not None else s
+    rom,labels=m5.build(tracks[0],tracks[1],transform=compose)
     for i,track in enumerate(tracks,1):
         off=(2*i-1)*0x8000
         assert rom[off:off+len(track)]==track
