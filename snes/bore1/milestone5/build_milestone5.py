@@ -11,7 +11,7 @@ STATE,POS,WAIT,COUNT,MUTE=72,74,76,77,78
 CHUNK=128
 NATIVEOK=33
 
-def build(first=None, second=None):
+def build(first=None, second=None, *, transform=None):
     first=(ROOT/'track_0.bin').read_bytes() if first is None else first
     second=(ROOT/'track_31.bin').read_bytes() if second is None else second
     assert 0<len(first)<0xfe00 and 0<len(second)<0xfe00
@@ -47,6 +47,8 @@ def build(first=None, second=None):
     rep("b'BORE 1 CAMPAIGNS M4'","b'BORE 1 NATIVE M5'")
     rep("rom=bytearray(0x20000);rom[:len(program)]=program;rom[0x8000:0x8000+len(AUDIO)]=AUDIO","rom=bytearray(0x40000);rom[:len(program)]=program;rom[0x8000:0x8000+len(AUDIO)]=AUDIO;rom[0x18000:0x18000+len(AUDIO2)]=AUDIO2")
     rep("bytes([0x20,2,7,1,1,0x33,1])","bytes([0x20,2,8,1,1,0x33,1])")
+    if transform is not None:
+        s=transform(s)
     ns={'__name__':'bore_m5_generated','__file__':str(ROOT/'build_milestone2.py'),'AUDIO':first,'AUDIO2':second}
     exec(compile(s,'build_milestone5.py','exec'),ns);rom,labels=ns['build']()
     assert rom[0x8000:0x8000+len(first)]==first and rom[0x18000:0x18000+len(second)]==second
