@@ -15,7 +15,11 @@ NEED_TIMERS=(81,82,83,84)
 NEED_PERIODS=(75,60,90,60)
 FLOOR=81
 PROP_BASE=82
-TITLES=("THE DIPPER MAN","THE TICKING BOMB","PORCH LIGHTS","PARK AFTER DARK")
+from toukebox_to_spc import IDS, TITLES as PORTED_TITLES
+TITLES=("THE DIPPER MAN","THE TICKING BOMB")+PORTED_TITLES
+HIDDEN_TITLES=("PORCH LIGHTS","PARK AFTER DARK")
+PUBLIC_COUNT=len(TITLES)
+TRACK_COUNT=PUBLIC_COUNT+len(HIDDEN_TITLES)
 # Fixed native 16-colour tiles; the logical grid and interaction anchors
 # are unchanged. Art is baked once at build time, not drawn by the CPU.
 def prop(k):
@@ -140,7 +144,11 @@ def original_cue(which):
     return bytes(ram[ENTRY:end])
 
 def payloads():
-    return [(ROOT/"track_0.bin").read_bytes(),(ROOT/"track_31.bin").read_bytes(),original_cue(0),original_cue(1)]
+    from toukebox_to_spc import convert_all
+    native=ROOT/"toukebox_native"
+    files=[native/(sid+".bin") for sid in IDS]
+    converted=[p.read_bytes() for p in files] if all(p.is_file() for p in files) else convert_all()[0]
+    return [(ROOT/"track_0.bin").read_bytes(),(ROOT/"track_31.bin").read_bytes(),*converted,original_cue(0),original_cue(1)]
 
 def upgrade(s,tracks):
     def rep(old,new):
@@ -162,27 +170,29 @@ def upgrade(s,tracks):
     E(0xe6,DAY);ld(DAY);cmp(100);R(0x90,'day_ok');setdp(DAY,1);L('day_ok');dirty();L('advance_done');E(0x60)
 '''+s[z:]
     rep("ld(TRACK);E(0x49,3);st(TRACK);call('native_request')",
-        "ld(EL);E(0x29,0x20);R(0xf0,'track_next');ld(TRACK);cmp(1);R(0xd0,'track_prev');imm(5);L('track_prev');E(0x38,0xe9,1);R(0x80,'track_set');L('track_next');ld(TRACK);E(0x18,0x69,1);cmp(5);R(0x90,'track_set');imm(1);L('track_set');st(TRACK);call('native_request')")
-    # Four fixed 64 KiB slots, two LoROM banks each. Dispatch stays bounded
+        f"ld(JL);E(0x29,0x30);cmp(0x30);R(0xd0,'public_track');ld(TRACK);cmp({PUBLIC_COUNT+1});R(0xd0,'hidden_first');imm({PUBLIC_COUNT+2});R(0x80,'track_set');L('hidden_first');imm({PUBLIC_COUNT+1});R(0x80,'track_set');L('public_track');ld(TRACK);cmp({PUBLIC_COUNT+1});R(0x90,'public_direction');imm(1);R(0x80,'track_set');L('public_direction');ld(EL);E(0x29,0x20);R(0xf0,'track_next');ld(TRACK);cmp(1);R(0xd0,'track_prev');imm({PUBLIC_COUNT+1});L('track_prev');E(0x38,0xe9,1);R(0x80,'track_set');L('track_next');ld(TRACK);E(0x18,0x69,1);cmp({PUBLIC_COUNT+1});R(0x90,'track_set');imm(1);L('track_set');st(TRACK);call('native_request')")
+    # Resident 64 KiB slots, two LoROM banks each. Dispatch stays bounded
     # and the old 128-byte/frame transfer cap is retained.
+    rep("call('native_request');ld(MSU);R(0xf0,'no_track');call('music')",
+        "call('native_request');ld(TRACK);cmp(3);R(0xb0,'native_only_track');ld(MSU);R(0xf0,'no_track');call('music');R(0x80,'no_track');L('native_only_track');reg(0x2007,0);E(0x64,PENDING,0x64,78)")
     a=s.index("    L('native_transfer');")
     z=s.index("    L('native_done_bytes');",a)
     lines=["    L('native_transfer');E(0xa6,74);setdp(77,128);L('native_byte');ld(TRACK)"]
-    for i in range(1,5):
+    for i in range(1,len(tracks)+1):
         bank=2*i-1
-        code=(f"cmp({i});R(0xd0,'track_read{i+1}');" if i<4 else "")
+        code=(f"cmp({i});R(0xd0,'track_read{i+1}');" if i<len(tracks) else "")
         code+=f"W(0xe0,0x8000);R(0xb0,'track_high{i}');a.long(0xbf,0x{bank:02x}8000);jmp('native_send');L('track_high{i}');a.long(0xbf,0x{bank+1:02x}0000);jmp('native_send')"
-        if i<4:code+=f";L('track_read{i+1}')"
+        if i<len(tracks):code+=f";L('track_read{i+1}')"
         lines.append("    "+code)
     lines.append("    L('native_send');sta(0x2141);E(0x8a);st(34);sta(0x2140);call('apu_ack');R(0xb0,'native_next');jmp('native_fail');L('native_next');E(0xe8);ld(TRACK)")
     for i,track in enumerate(tracks,1):
-        code=(f"cmp({i});R(0xd0,'track_len{i+1}');" if i<4 else "")
-        code+=f"W(0xe0,{len(track)});R(0x80,'native_check_end')" if i<4 else f"W(0xe0,{len(track)})"
-        if i<4:code+=f";L('track_len{i+1}')"
+        code=(f"cmp({i});R(0xd0,'track_len{i+1}');" if i<len(tracks) else "")
+        code+=f"W(0xe0,{len(track)});R(0x80,'native_check_end')" if i<len(tracks) else f"W(0xe0,{len(track)})"
+        if i<len(tracks):code+=f";L('track_len{i+1}')"
         lines.append("    "+code)
     lines.append("    L('native_check_end');R(0xf0,'native_done_bytes');E(0xc6,77);R(0xf0,'native_chunk_done');jmp('native_byte');L('native_chunk_done');E(0x86,74,0x60)")
     s=s[:a]+"\n".join(lines)+"\n"+s[z:]
-    # Four native track slots; original M5 SRAM records are untouched.
+    # Public and hidden native track slots; original SRAM records untouched.
     rep("b'BORE 1 NATIVE M5'","b'BORE 1 NATIVE M6'")
     rep("rom=bytearray(0x40000);","rom=bytearray(0x80000);")
     for i,track in enumerate(tracks[2:],3):
@@ -205,4 +215,4 @@ if __name__=="__main__":
     rom,labels=build()
     out=Path(sys.argv[1] if len(sys.argv)>1 else ROOT/"bore1-m6.sfc")
     out.write_bytes(rom)
-    print(json.dumps(dict(bytes=len(rom),sha256=hashlib.sha256(rom).hexdigest(),tracks=TITLES,scope="native SNES prototype; isometric-style scenery, not full GBA renderer"),indent=2))
+    print(json.dumps(dict(bytes=len(rom),sha256=hashlib.sha256(rom).hexdigest(),tracks=TITLES,hidden_tracks=HIDDEN_TITLES,scope="native SNES prototype; isometric-style scenery, not full GBA renderer"),indent=2))
