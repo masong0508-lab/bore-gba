@@ -1,0 +1,40 @@
+name: BORE 1 SNES native regression
+on:
+  push:
+    paths:
+      - 'snes/bore1/**'
+      - '.github/workflows/bore1-snes.yml'
+  pull_request:
+    paths:
+      - 'snes/bore1/**'
+      - '.github/workflows/bore1-snes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  snes:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: snes/bore1/milestone5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy scipy
+      - name: M5 compatibility and M6 ROM instruction tests
+        run: |
+          python test_milestone5.py
+          python test_milestone6.py
+      - name: Build native SNES candidate
+        run: |
+          python build_milestone6.py bore1-m6.sfc
+          sha256sum bore1-m6.sfc > SHA256SUMS-M6.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore1-snes-m6-candidate
+          path: |
+            snes/bore1/milestone5/bore1-m6.sfc
+            snes/bore1/milestone5/SHA256SUMS-M6.txt
+            snes/bore1/milestone5/M6_README.md
