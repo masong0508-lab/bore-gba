@@ -126,6 +126,7 @@ def encode_samples(rom,brr_dir,track=0, compact=True, echo=ECHO, spectral_reduce
         x=samples[i][:n].copy();f=min(32,len(x)//3)
         if f:x[-f:]*=np.linspace(1,0,f)
         q=np.rint(np.clip(x,-.93,.93)*16384).astype(np.int16);q=np.ascontiguousarray(np.pad(q,(0,-len(q)%16)));out=np.zeros(len(q)//16*9,np.uint8);enc(q.ctypes.data,len(q),out.ctypes.data);raw=out.tobytes();assert raw[-9]&1 and not raw[-9]&2
+        if pos+len(raw)>echo:raise AssertionError((hex(pos+len(raw)),len(raw)))
         mapping[i]=len(mapping);struct.pack_into('<HH',ram,DIR+4*mapping[i],pos,pos);ram[pos:pos+len(raw)]=raw;pos+=len(raw);usedbytes+=len(raw)
     # Quantized 10 ms timeline; omit explicit keyoffs at natural sample ends.
     groups=collections.defaultdict(lambda:[0,[]]);by_voice=[[] for _ in range(8)]
