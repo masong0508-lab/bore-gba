@@ -732,9 +732,32 @@ static money_t simMoney;
 static const u16 *keys;
 static size_t keyIndex, keyCount;
 static int footprintCalls, cellChecks;
-static int menuCalls, ghostDraws, ghostOk, ghostX, ghostY;
+static int menuCalls, townMenuCalls, shrinkTown, ghostDraws, ghostOk, ghostX, ghostY;
 static int panelFit;
+static int movedPreview, movedGhostOk, movedPanelFit;
 static const char *lastToast;
+static int searchActive, searchX, searchY, outside, duplicate, excluded;
+static int lastCandidateX, lastCandidateY, outOfOrder;
+static u8 searchSeen[NB_HMAX][NB_WMAX];
+
+static int distance(int x,int y,int originX,int originY){
+    int dx=abs(x-originX), dy=abs(y-originY);
+    return dx>dy?dx:dy;
+}
+static void recordCandidate(int x,int y,int w,int h){
+    if(!searchActive) return;
+    if(x==searchX && y==searchY) ++excluded;
+    if(x<0 || y<0 || x+w>NB_W || y+h>NB_H){ ++outside; return; }
+    if(searchSeen[y][x]++) ++duplicate;
+    if(lastCandidateX>=0){
+        int d=distance(x,y,searchX,searchY);
+        int lastD=distance(lastCandidateX,lastCandidateY,searchX,searchY);
+        if(d<lastD || (d==lastD && (y<lastCandidateY ||
+           (y==lastCandidateY && x<lastCandidateX)))) ++outOfOrder;
+    }
+    lastCandidateX=x;
+    lastCandidateY=y;
+}
 
 static int nbLives(int i){ return 0; }
 static int nbWho(int i,char *s){ return 0; }
@@ -743,7 +766,6 @@ static int hgStyleFor(int seed,int area){ abort(); }
 static int nbMoveInAt(int i){ abort(); }
 static void lifeMode(int ed){ abort(); }
 static int nbLotMenu(int i){ abort(); }
-static void nbTownMenu(int *quit){ abort(); }
 static void nbBounds(void){}
 static void menuMusSync(void){}
 static void nbCarsInit(void){}
@@ -760,10 +782,26 @@ static void text(int x,int y,const char *s,int color,int scale){
         if(strstr(s,"NO ROOM HERE")) panelFit=-1;
     }
 }
-static void present(void){}
+static void present(void){
+    if(movedPreview==1){
+        movedGhostOk=ghostOk;
+        movedPanelFit=panelFit;
+        movedPreview=2;
+    }
+}
 static int tw(const char *s,int scale){ return strlen(s)*scale; }
 static char *simCatMoney(char *d,money_t n,int commas){ return d+sprintf(d,"%lld",n); }
 static void toast(const char *s){ lastToast=s; ++toastN; }
+static void nbTownMenu(int *quit){
+    assert(shrinkTown && NB_W==24 && NB_H==24);
+    assert(lastToast && !strcmp(lastToast,"THE NEAREST SPACE"));
+    ++townMenuCalls;
+    /* Selecting SHRINK THE TOWN calls nbShrink and saves a town eight cells
+       smaller on each axis. The test's only lot is wholly inside that area. */
+    nbT.w=nbT.h=16;
+    nbSave();
+    toast("NOW 16 X 16");
+}
 static void clipSet(int a,int b,int c,int d){}
 static void clipAll(void){}
 static void edCopyRows(int a,int b,int c,int d){}
@@ -779,6 +817,10 @@ static int menu(const char *title,const char *const *it,int n){
 static void nbDrawTown(int x,int y,int cx,int cy,int tool,int w,int h,int ok){
     if(tool!=4) return;
     assert(w==nbNlW && h==nbNlH);
+    if(!movedPreview && ghostDraws && (x!=ghostX || y!=ghostY)){
+        movedPreview=1;
+        panelFit=0;
+    }
     ++ghostDraws;
     ghostOk=ok;
     ghostX=x;
@@ -850,6 +892,122 @@ static void nearest(void){
     assert(nbT.lot[0].w==4 && nbT.lot[0].h==4);
     puts("First confirmation found the nearest legal rectangle, second placed it");
 }
+static void nearestPreview(void){
+    static const u16 script[]={0,K_L,0,K_A,K_A,0,K_B,0,K_B};
+    setup(script,sizeof script/sizeof script[0],4,NT_GRASS);
+    nbT.cell[5][5]=77;
+    Town before;
+    memcpy(&before,&nbT,sizeof before);
+    neighborhoodScreen();
+    printf("First destination frame (%d,%d): ghost=%d, panel=%d, menus=%d, saves=%d\n",
+           ghostX,ghostY,movedGhostOk,movedPanelFit,menuCalls,saveCalls);
+    assert(movedPreview==2 && ghostX==6 && ghostY==4);
+    assert(movedGhostOk==1 && movedPanelFit==1);
+    assert(!menuCalls && !saveCalls && memcmp(&before,&nbT,sizeof before)==0);
+}
+static void nearestShrink(void){
+    static const u16 script[]={0,K_DOWN,0,K_DOWN,0,K_DOWN,0,K_DOWN,0,K_DOWN,0,K_DOWN,0,
+        K_L,0,K_A|K_START,K_A|K_START,K_A|K_START,K_A|K_START,0,K_B,0,K_B};
+    setup(script,sizeof script/sizeof script[0],4,NT_GRASS);
+    nbT.w=nbT.h=24;
+    nbT.cur=nbT.home;
+    nbT.lot[nbT.home]=(NbLot){.on=1,.x=12,.y=12,.w=4,.h=4,.slot=-1,.name="HOME"};
+    nbT.cell[23][23]=NT_ROAD;
+    shrinkTown=1;
+    neighborhoodScreen();
+    printf("First post-shrink frame (%d,%d): ghost=%d, panel=%d, town menus=%d, lot menus=%d\n",
+           ghostX,ghostY,movedGhostOk,movedPanelFit,townMenuCalls,menuCalls);
+    assert(movedPreview==2 && ghostX==15 && ghostY==15);
+    assert(movedGhostOk==0 && movedPanelFit==-1);
+    assert(townMenuCalls==1 && !menuCalls && !nbT.lot[0].on);
+    assert(saveCalls==2 && savedTown.w==16 && savedTown.h==16);
+}
+
+/* Scan every fitting origin in row order, retaining the first minimum.
+   Check terrain and rectangle overlap independently of nbFree and nbAt. */
+static int oracleFits(int x,int y,int w,int h){
+    for(int row=y;row<y+h;row++) for(int col=x;col<x+w;col++){
+        int ground=nbT.cell[row][col]&7;
+        if(ground==NT_WATER || ground==NT_ROAD || ground==NT_AVENUE) return 0;
+    }
+    for(int i=0;i<NB_LOTS;i++){
+        const NbLot *lot=&nbT.lot[i];
+        if(lot->on && x<lot->x+lot->w && x+w>lot->x &&
+           y<lot->y+lot->h && y+h>lot->y) return 0;
+    }
+    return 1;
+}
+static void checkSearch(int ox,int oy,int w,int h,int expectedX,int expectedY,int report){
+    int bestX=ox, bestY=oy, bestDistance=NB_WMAX+NB_HMAX;
+    for(int y=0;y+h<=NB_H;y++) for(int x=0;x+w<=NB_W;x++){
+        int d=distance(x,y,ox,oy);
+        if(d && d<bestDistance && oracleFits(x,y,w,h)){
+            bestX=x;
+            bestY=y;
+            bestDistance=d;
+        }
+    }
+    int found=bestX!=ox || bestY!=oy;
+    if(expectedX>=0) assert(bestX==expectedX && bestY==expectedY);
+    int expectedCalls=0;
+    for(int y=0;y+h<=NB_H;y++) for(int x=0;x+w<=NB_W;x++){
+        int d=distance(x,y,ox,oy);
+        if(d && (d<bestDistance || (d==bestDistance &&
+           (y<bestY || (y==bestY && x<=bestX))))) ++expectedCalls;
+    }
+
+    footprintCalls=cellChecks=outside=duplicate=excluded=outOfOrder=0;
+    lastCandidateX=-1;
+    memset(searchSeen,0,sizeof searchSeen);
+    searchX=ox;
+    searchY=oy;
+    searchActive=1;
+    int x=ox, y=oy;
+    int result=nbNearFree(&x,&y,w,h);
+    searchActive=0;
+    if(report || result!=found || x!=bestX || y!=bestY ||
+       outside || duplicate || excluded || outOfOrder || footprintCalls!=expectedCalls){
+        printf("%dx%d town, %dx%d plot from (%d,%d): %d at (%d,%d), oracle %d at (%d,%d)\n",
+               NB_W,NB_H,w,h,ox,oy,result,x,y,found,bestX,bestY);
+        printf("%d vacancy calls (%d out of bounds, %d duplicate, %d excluded, %d out of order), "
+               "%d expected, %d cell checks\n",
+               footprintCalls,outside,duplicate,excluded,outOfOrder,expectedCalls,cellChecks);
+    }
+    assert(result==found && x==bestX && y==bestY);
+    assert(!outside && !duplicate && !excluded && !outOfOrder && footprintCalls==expectedCalls);
+}
+static void fillPlot(int x,int y,int w,int h,u8 terrain){
+    for(int row=y;row<y+h;row++) memset(&nbT.cell[row][x],terrain,w);
+}
+static void nearestEdges(void){
+    nbT.w=24;
+    nbT.h=32;
+    checkSearch(10,12,4,7,9,11,0); /* Row then column ties, excluding the origin. */
+    checkSearch(0,0,10,3,1,0,0);
+    checkSearch(23,31,4,7,17,25,0);
+    checkSearch(0,31,3,10,0,22,0);
+    checkSearch(23,0,10,3,14,0,0);
+    puts("Nearest matches the oracle at all four edges and on row/column ties");
+}
+static void nearestTerrain(void){
+    nbT.w=nbT.h=16;
+    memset(nbT.cell,NT_WATER,sizeof nbT.cell);
+    fillPlot(3,3,3,4,NT_DIRT);
+    fillPlot(9,3,3,4,NT_SAND);
+    fillPlot(3,8,3,4,NT_PLAZA);
+    fillPlot(9,8,3,4,NT_GRASS|(DC_TREE<<3));
+    nbT.cell[6][5]=NT_ROAD|(DC_OWE<<3);
+    nbT.cell[11][5]=NT_AVENUE|(DC_LAMP<<3);
+    nbT.lot[47]=(NbLot){.on=1,.x=11,.y=4,.w=3,.h=3};
+    checkSearch(6,6,3,4,9,8,0);
+    puts("Nearest preserves roads, water and lot 47 and accepts decorated land");
+}
+static void nearestWork(int late){
+    nbT.w=nbT.h=64;
+    memset(nbT.cell,NT_WATER,sizeof nbT.cell);
+    if(late) fillPlot(54,54,10,10,NT_GRASS);
+    checkSearch(0,0,10,10,late?54:0,late?54:0,1);
+}
 int main(int argc,char **argv){
     assert(argc==3);
     setvbuf(stdout,NULL,_IONBF,0);
@@ -858,6 +1016,11 @@ int main(int argc,char **argv){
     else if(!strcmp(argv[1],"preview")) preview(arg&1,arg&2);
     else if(!strcmp(argv[1],"confirm")) confirm(arg);
     else if(!strcmp(argv[1],"nearest")) nearest();
+    else if(!strcmp(argv[1],"nearest-preview")) nearestPreview();
+    else if(!strcmp(argv[1],"nearest-shrink")) nearestShrink();
+    else if(!strcmp(argv[1],"nearest-edges")) nearestEdges();
+    else if(!strcmp(argv[1],"nearest-terrain")) nearestTerrain();
+    else if(!strcmp(argv[1],"nearest-work")) nearestWork(arg);
     else abort();
 }
 '''
@@ -1013,7 +1176,7 @@ def main():
     town_recovery = functions("neighborhood", "nbRollbackTown", "nbFailedTownMove") if recovery_headers else ""
     # Entry probes count the production area check and the cells it visits.
     # No replacement of the placement rule or input-loop control flow.
-    measured_free = re.sub(r"\{", "{ ++footprintCalls;", free, count=1)
+    measured_free = free.replace("{", "{ ++footprintCalls; recordCandidate(x,y,w,h);", 1)
     measured_free = measured_free.replace("int l=nbAt", "++cellChecks; int l=nbAt", 1)
     assert "++cellChecks" in measured_free
 
@@ -1083,7 +1246,10 @@ def main():
         [("idle non-New-Lot", "idle", 0)]
         + [(f"preview {i}", "preview", i) for i in range(4)]
         + [("confirm clear", "confirm", 0), ("confirm blocked", "confirm", 1),
-           ("nearest clear", "nearest", 0)]
+           ("nearest clear", "nearest", 0), ("nearest first preview", "nearest-preview", 0),
+           ("nearest then shrink", "nearest-shrink", 0),
+           ("nearest edges and ties", "nearest-edges", 0), ("nearest terrain and lot", "nearest-terrain", 0),
+           ("nearest all blocked work", "nearest-work", 0), ("nearest late match work", "nearest-work", 1)]
     )
     failed = []
     with tempfile.TemporaryDirectory(prefix="bore-neighborhood-") as temp:

@@ -1,10 +1,11 @@
 # BORE 1 milestone inventory
 
-The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix, and M37 adds construction previews, placement explanations, bounded construction redraws and atlas context retention. M38 ports independently adjustable 3–10-cell plot width/depth and updates adjacent preview strips. The 127-record recovery catalog contains no prior release above M35; M36/M37/M38 are documented continuations in this repository. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
+The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix, and M37 adds construction previews, placement explanations, bounded construction redraws and atlas context retention. M38 ports independently adjustable 3–10-cell plot width/depth and updates adjacent preview strips. M39 adds SELECT+A nearest-space selection and compacts status/footer glyph storage. The 127-record recovery catalog contains no prior release above M35; M36/M37/M38/M39 are documented continuations in this repository. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
 
 | Build or archive | Entry point |
 | --- | --- |
-| Current stock and experimental SA-1 SNES | [M38 builder and tests](../snes/bore1/milestone38/) |
+| Current stock and experimental SA-1 SNES | [M39 builder and tests](../snes/bore1/milestone39/) |
+| Preserved rectangular construction continuation | [M38 builder and tests](../snes/bore1/milestone38/) |
 | Preserved construction continuation | [M37 builder and tests](../snes/bore1/milestone37/) |
 | Preserved first recovery continuation | [M36 builder and tests](../snes/bore1/milestone36/) |
 | Historical isometric SNES | [M35 recovery source](../snes/bore1/milestone35/) |
@@ -59,6 +60,7 @@ The original [builder directory](../snes/bore1/milestone35/source/snes/) contain
 | M36 | [build_milestone36.py](../snes/bore1/milestone36/build_milestone36.py) | Continues the M35 stock and SA-1 images. Corrects control flow after the neighborhood menu palette upload changes graphics banks. |
 | M37 | [build_milestone37.py](../snes/bore1/milestone37/build_milestone37.py) | Shows valid/blocked 3×3 construction footprints and reasons, redraws nine terrain cells after construction, and preserves atlas selection, zoom and free pan when leaving the editor. Keeps M36's menu fix and all non-code banks. |
 | M38 | [build_milestone38.py](../snes/bore1/milestone38/build_milestone38.py) | Ports SELECT+D-pad plot sizing from 3×3 through 10×10, validates/saves full rectangles, and updates entering/departing preview strips. Keeps the M36/M37 fixes and all non-code banks. |
+| M39 | [build_milestone39.py](../snes/bore1/milestone39/build_milestone39.py) | SELECT+A finds the nearest valid plot without construction, with deterministic tie order and full preview cleanup. Packed status/footer glyphs recover enough space that code is 23 bytes smaller than M38. All non-code banks and earlier builders remain unchanged. |
 
 ## Native Git line and later commits
 

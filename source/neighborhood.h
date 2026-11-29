@@ -792,10 +792,37 @@ static int nbFree(int x,int y,int w,int h,int skip){   // can a lot go there?
     return 1;
 }
 static int nbNearFree(int*cx,int*cy,int w,int h){   // the nearest spot (ring by ring round the cursor) where a w x h lot fits
+    int maxX=NB_W-w, maxY=NB_H-h;
+    if(maxX<0||maxY<0) return 0;
     int m=NB_W>NB_H?NB_W:NB_H;
-    for(int d=1;d<m;d++) for(int j=-d;j<=d;j++) for(int i=-d;i<=d;i++){ if(i!=-d&&i!=d&&j!=-d&&j!=d) continue;
-        if(nbFree(*cx+i,*cy+j,w,h,-1)){ *cx+=i; *cy+=j; return 1; } }
+    int x,y;
+    for(int d=1;d<m;d++){
+        int left=*cx-d, right=*cx+d, top=*cy-d, bottom=*cy+d;
+        int x0=left<0?0:left, x1=right>maxX?maxX:right;
+        if(x0>x1) continue;
+
+        // Visit rows from top to bottom. Only the horizontal edges own the corners.
+        if(top>=0&&top<=maxY){
+            y=top;
+            for(x=x0;x<=x1;x++) if(nbFree(x,y,w,h,-1)) goto found;
+        }
+        int leftFits=left==x0, rightFits=right==x1;
+        if(leftFits||rightFits){
+            int y0=top<0?0:top+1, y1=bottom>maxY?maxY:bottom-1;
+            for(y=y0;y<=y1;y++){
+                if(leftFits&&nbFree(left,y,w,h,-1)){ x=left; goto found; }
+                if(rightFits&&nbFree(right,y,w,h,-1)){ x=right; goto found; }
+            }
+        }
+        if(bottom>=0&&bottom<=maxY){
+            y=bottom;
+            for(x=x0;x<=x1;x++) if(nbFree(x,y,w,h,-1)) goto found;
+        }
+    }
     return 0;
+found:
+    *cx=x; *cy=y;
+    return 1;
 }
 static int nbCash(money_t*have){ simsDefaults(); if(!simsLoad()){ *have=-1; return 0; } *have=simMoney; return 1; }   // the life's cash (0 = no life yet)
 // ---- ROOF EDITOR (lot menu > ROOF): pick a style and colour, set the height and overhang, or mix your own colour. A saves, B cancels ----
@@ -1126,9 +1153,22 @@ static void neighborhoodScreen(void){
                 prev=keyNow(); dirty=1; }
             else if(tool==0){ int li=nbAt(ccx,ccy); if(li>=0){ if(nbLotMenu(li)){ nbSave(); return; } }
                          else { tool=4; gok=nbFree(ccx,ccy,gw,gh,-1); } prev=keyNow(); dirty=1; }
-            else if(tool==4){ if(!gok){ if(nbNearFree(&ccx,&ccy,gw,gh)){ camx=ccx; camy=ccy; toast("THE NEAREST SPACE"); } else toast("NO ROOM LEFT  GROW THE TOWN IN THE MENU"); } else if(nbNewLot(ccx,ccy,gw,gh)) tool=0; prev=keyNow(); dirty=1; }
+            else if(tool==4){
+                if(!gok){
+                    gok=nbNearFree(&ccx,&ccy,gw,gh);
+                    if(gok){ camx=ccx; camy=ccy; toast("THE NEAREST SPACE"); }
+                    else toast("NO ROOM LEFT  GROW THE TOWN IN THE MENU");
+                }else if(nbNewLot(ccx,ccy,gw,gh)) tool=0;
+                prev=keyNow(); dirty=1;
+            }
         }
-        if(!nbMoveMode&&(pr&K_START)){ nbTownMenu(&quit); prev=keyNow(); dirty=1; played=1; if(ccx>=NB_W) ccx=NB_W-1; if(ccy>=NB_H) ccy=NB_H-1; camx=ccx; camy=ccy; }   // (a new zoom: the map centres on the cursor)
+        if(!nbMoveMode&&(pr&K_START)){
+            nbTownMenu(&quit); prev=keyNow(); dirty=1; played=1;
+            if(ccx>=NB_W) ccx=NB_W-1;
+            if(ccy>=NB_H) ccy=NB_H-1;
+            if(tool==4) gok=nbFree(ccx,ccy,gw,gh,-1);
+            camx=ccx; camy=ccy;   // (a new zoom: the map centres on the cursor)
+        }
         { static u16 tn; if(tn!=toastN){ tn=toastN; dirty=1; } }   // (a toast covered part of the town: draw it all again)
         if(step&&tool==4) dirty=1;   // (the NEW LOT ghost is a block of cells: all of it. The lots tool and the paint tools only repaint round the cursor, zoomed in too)
         if(dirty){ nbDrawTown(ccx,ccy,camx,camy,tool,gw,gh,gok); nbPanel(ccx,ccy,tool,sub[tool]); present(); dirty=0; step=0; pcx=ccx; pcy=ccy; }
