@@ -52,3 +52,41 @@ Wait for the exact native build and standalone cinematic run, inspect their outc
 - Ration/relief resource creation, visitor feeding, disabled laws, empty cities, or duplicate touch activation.
 - Signed reciprocal correction, INT_MIN handling, table initialization, inverse fallback, and framebuffer/depth equivalence.
 - Citizen branch clipping, shadow/decorations, animals, and preservation of small-zoom legacy output.
+
+## Completion — 29 November 2026
+
+All four tasks are complete. Source and review fixes were pushed directly to
+main in `96238cf156b4bbcc3cdbc4904283145f7e65bb0f`, preserving intervening
+BORE M39 commit `6db089eb824dcb881a930a024fbd7375a531a505`.
+
+- Civic navigation and aid passed real-input and UB/bounds checks in all
+  three target host layouts. The final reviewer found a bitmap-camera
+  overwrite in Go There; the fix and Close/Micro/globe regressions passed.
+- Citizen rendering matched 768 complete framebuffer fixtures per layout
+  across four layouts and eliminated 18,432 unused samples in detailed
+  fixtures without changing fallback sampling.
+- Raster math passed 1,604,914 signed comparisons, exact RGB/depth checks,
+  91 identical images, and 56 identical deterministic CSV rows. The table
+  occupies 10,924 3DS-only bytes. ARMv6K compiler inspection confirms the
+  eligible software divisions are replaced; physical-console speedup is
+  unmeasured and the x86 high-detail host median increased 4.7%.
+- Independent task and combined reviews are approved with no important
+  unresolved findings. All 81 powers, 576 bestiary entries, media, save
+  layouts, and prior game corrections were preserved.
+- Native workflow `46285355230` and standalone cinematic workflow
+  `46285355224` succeeded. Both independent New 3DS SDK builds matched.
+  All three playable and seven experimental released binaries passed
+  checksum/format checks.
+- The exact released DS ROM passed fresh-save cold Continue and a
+  previous-release cartridge-save upgrade. Each ran 6,000 further frames
+  with moving video/audio and a valid new autosave. Save bytes were identical
+  at cold load; identity and chapter progress remained intact. No emulator
+  savestates were used. Required game screenshots were visually inspected.
+- `GodGuy-2026-11-29-All-Ports-96238cf156.zip` was saved for delivery with all
+  ten binaries, upstream metadata, checksums, runtime evidence, and captures.
+  Its SHA-256 is `0558db18faabcfcd6101f0f9d11261562ea30d5b09bb0d091df5905ca617e47e`.
+
+Full build links, release identities, measured limits, and continuation
+instructions are in [the continuation record](../../GODGUY_CONTINUATION_2026-11-29.md).
+The final follow-up commit changes documentation only; the delivered game
+remains the exact source built and tested at `96238cf156`.
