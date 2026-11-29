@@ -12,12 +12,14 @@ The view is isometric and pseudo-3D. The CPU draws every pixel and no libraries 
 ## Get the game
 **From GitHub.** Push to the repository and the *Build GBA ROM* workflow makes the ROMs. Download them from the run's artifacts, or from the *Latest build* release, which every push to `main` updates.
 
+**SNES.** Download the `bore1-snes-m8` artifact from a successful build on `main`. It includes the native SNES ROM, controls and checksum. [SNES builds on main](https://github.com/masong0508-lab/bore-gba/actions/workflows/bore1-snes.yml?query=branch%3Amain)
+
 **Locally.** Install devkitARM and Python 3, then run `make`. Play `bore.gba` in mGBA or on a flash cart.
 
 What you get:
 - `bore.gba` is the whole game, every expansion pack included. This is the one to play.
 - `bore-base.gba` is the base game alone.
-- `packs/BORE-EP*.bps` are the six expansion packs as BPS patches. Apply them to `bore-base.gba` in any order, alone or together; all six give `bore.gba` byte for byte. A pack that is not in shows NOT INSTALLED on the shelf.
+- `packs/BORE-EP*.bps` are the seven expansion packs as BPS patches. Apply any combination to `bore-base.gba` in any order. Installing all seven reproduces `bore.gba` byte for byte. The expansion shelf shows which packs are installed.
 - `make creator` builds `bore-creator.gba`, the **Creator Demo**: only the creature creator, in the spirit of Spore's Creature Creator. Every part and slider is free, you can keep Bores in MY CREATIONS, and each one has a share code.
 
 Saves use the cart's 128 KB of flash (58 slots). A cart without flash falls back to 32 KB of SRAM (12 slots). Older saves carry over.
@@ -123,7 +125,7 @@ Skating is the heart of the game, and it is also the default job.
 - **The TV**, radio and sound system are things to use with R. The TV plays short clips. The radio and sound system tune the jukebox by genre.
 
 ## Expansion packs
-The **Expansions** shelf on the main menu (and STORY in the pause menu) holds the six packs (the base game's ten missions are now ten Story Mode stories). A **mission** is a short scene played inside your own life: a title, two lines of what is going on, up to three tasks that tick off in any order, and a payout. A pack's missions open one after another. Missions never touch your own lot's contents while you are away on an arena.
+The **Expansions** shelf on the main menu (and STORY in the pause menu) holds the seven packs (the base game's ten missions are now ten Story Mode stories). A **mission** is a short scene played inside your own life: a title, two lines of what is going on, up to three tasks that tick off in any order, and a payout. A pack's missions open one after another. Missions never touch your own lot's contents while you are away on an arena.
 
 | Pack | What it is |
 |---|---|
@@ -132,6 +134,7 @@ The **Expansions** shelf on the main menu (and STORY in the pause menu) holds th
 | **BOREZIES!** | Five missions told as a five-chapter story on six arenas (the cul-de-sac, the Winchester, the lab, the arcade, the scrapyard, the car park). The town has turned into the bored undead; fun and fists calm them. Finish all five and **HORDE MODE** opens: 100 waves or endless, fourteen mutators, a perk every five waves, saved records |
 | **WORLD WAR BORE** | Ten missions. The Eastern Army has cut down your hedge: enlistment, boot camp, requisitions, a front line on your lawn |
 | **BORTUA FIGHTER** | Five missions and two modes: **ARCADE MODE** (pre-rendered 2D sprites) and **BALLZ MODE** (real-time 3D fighters made of shaded balls, with a choice of cameras), both one-on-one best-of-three fights up a ladder of eight to the chrome boss BORAL. Also at the arcade cabinet and the dojo |
+| **THE LAND BOREFORE TIME** | Sixteen missions in **Kingdom Mode**. As a giant among tiny settlers, gather supplies, build a castle and grow the realm to 300 people. |
 | **BOREagotchi!** | Fifteen missions and **THE HANDHELD**: a pixel blob on a keychain, plus the real pets. Feed it, clean it, scold it, put the light out at night |
 | **BOREpilogue** | Twenty missions, grown-ups only: retire, remember, settle scores, leave a legacy |
 

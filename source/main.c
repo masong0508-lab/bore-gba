@@ -6439,7 +6439,7 @@ static void s3Tip(const char*t){ rect(0,150,SW,10,RGB(2,5,12)); rect(0,150,SW,1,
 #include "kingsim.h"        // EP6 Phase 3: the economy (pure C, tested on a PC)
 #include "kinglog.h"        // EP6 Phase 3: carriers and hauling
 #include "kingmem.h"        // EP6 Phase 3e: the realm laid out inside hhPool
-#include "expand.h"        // EXPANSION PACKS: missions with scenarios (BORE-OUT MAN!, BOREZIES!, WORLD WAR BORE, BORTUA FIGHTER, BOREAGOTCHI!, BOREPILOGUE)
+#include "expand.h"        // the seven expansion packs and their missions
 #include "space.h"         // BORE-OUT MAN!: the launch and the spacewalk
 #include "lunrado.h"       // LUNRADO: the moonbase, the damaged approach, the landing
 #include "gotchi.h"        // BOREAGOTCHI!: THE HANDHELD (a blob on a keychain that needs you constantly)
@@ -6454,7 +6454,7 @@ static void s3Tip(const char*t){ rect(0,150,SW,10,RGB(2,5,12)); rect(0,150,SW,1,
 // ---------- main menu (The Sims 3 look): a glossy panel over your town, lit for the time of day of your life's clock ----------
 #define MM_N 6
 static const char* const mmName[MM_N]={"Play","Create a Bore","Toukebox","Options","Expansions","?"};
-static const char* const mmDesc[MM_N]={"YOUR LIFE  YOUR TOWNS  OR A NEW GAME","DESIGN YOUR OWN VOXEL CHARACTER","LISTEN  PICK  OR SHUFFLE THE SONGS","SPEED  GAMEPLAY  SOUND  BUTTONS AND MORE","SIX PACKS OF MISSIONS  AND TWO MODES","HOW TO PLAY  LEARN THE CONTROLS"};
+static const char* const mmDesc[MM_N]={"YOUR LIFE  YOUR TOWNS  OR A NEW GAME","DESIGN YOUR OWN VOXEL CHARACTER","LISTEN  PICK  OR SHUFFLE THE SONGS","SPEED  GAMEPLAY  SOUND  BUTTONS AND MORE","SEVEN PACKS OF MISSIONS AND EXTRA MODES","HOW TO PLAY  LEARN THE CONTROLS"};
 static u8 mmTod, mmAcid; static s8 mmLot=-1;   // the time of day, and the acid rainbow in place of the town (picked on each visit)
 static int mmPickTod(void){   // 5-8 dawn, 8-17 day, 17-20 dusk, else night (no life yet: any)
     int m=simsCheck(SIM_SRAM)?simGet16(SIM_SRAM,16):-1; if(m<0) return rnd8()&3;

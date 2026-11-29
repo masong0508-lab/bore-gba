@@ -42,6 +42,8 @@ jobs:
           bash tools/render_cutscene.sh --check-patient
       - name: Verify life pacing and household option wiring
         run: python3 tools/test_life_pacing.py
+      - name: Verify expansion journal and pack menu
+        run: python3 tools/test_expansion_menu.py
       - name: Verify jukebox stereo meter and drawing bounds
         run: |
           cc -std=c11 -O2 -Wall -Wextra -Werror tools/test_jukebox_meter.c -lm -o /tmp/bore-meter

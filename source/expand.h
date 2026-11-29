@@ -1,4 +1,4 @@
-// expand.h - EXPANSION PACKS: six packs of MISSIONS you play inside your own life (the roadmap's 1st to 4th, 7th and 8th packs), and
+// expand.h - EXPANSION PACKS: seven packs of MISSIONS you play inside your own life (the roadmap's 1st to 4th and 6th to 8th packs), and
 // first on the shelf THE BASE GAME's own ten: one mission for each thing the game does (build, skate, the town, the pie menu, romance,
 // the career, pets, fights, the neighbours, the green), each staged by a scenario (a housewarming grant, ramps dropped in your yard with a
 // board, three neighbours at the door, a bill in the mail, a challenger, seeds with no note).
@@ -7,7 +7,7 @@
 //                                      chapters, each on its own arena (arena.h). After the five: waves (horde.h), on your lot or any arena
 //   3 WORLD WAR BORE                  10 missions    the Eastern Army cut down your hedge: enlistment, boot camp, requisitions, a front line on your lawn
 //   4 BORTUA FIGHTER                   5 missions + ARCADE MODE and BALLZ MODE (3D, bortua3d.h): challengers want a fight, the DOJO, the cabinet at the arcade
-//   6 THE LAND BOREFORE TIME          3 placeholder missions so far (EP6, docs/EP6_STEP1.md): a giant in a land of tiny folk; the kingdom builder comes in later phases
+//   6 THE LAND BOREFORE TIME          16 missions + KINGDOM MODE: a giant builds a kingdom among tiny folk
 //   7 BOREagotchi!                    15 missions + THE HANDHELD: a pixel blob on a keychain, and the real pets
 //   8 BOREpilogue                     20 missions    grown-ups only: retire, remember, settle scores, leave a legacy
 // A MISSION is a scene like a story chapter: a title, two lines of what is going on, up to three TASKS that tick off in any order, a SCENARIO
@@ -39,7 +39,7 @@ _Static_assert(GO_OFF+50<=BD_OFF,"the handheld's block runs into the board block
 _Static_assert(WD_OFF+WD_LEN<=STM_OFF&&STM_OFF<EX_OFF,"story.h STM_OFF: the story memory byte sits in the gap after the stash");
 _Static_assert(WD_OFF+WD_LEN<=EX_OFF&&EX_OFF+EX_LEN<=EXD_OFF&&EXD_OFF+EXD_LEN<=BF_OFF&&BF_OFF+8<=GO_OFF&&GO_OFF<LG_OFF,"the expansion blocks sit between the stash and the life stats");
 enum { XP_SPACE, XP_ZOMB, XP_WAR, XP_FIGHT, XP_GOTCHI, XP_EPI, XP_BASE, XP_KING, XP_N };   // (XP_BASE stays 6 so the saved pack numbers stay valid; XP_KING, EP6, comes after it: its ROM slot is number 6 (XP_AT6), its pack number 7)
-// EXPANSION PACKS AS PATCHES. The base game (bore.gba) ships without the six packs: each is a BPS patch (packs/, tools/make_packs.py) that fills
+// EXPANSION PACKS AS PATCHES. The base game (bore-base.gba) ships without the seven packs: each is a BPS patch (packs/, tools/make_packs.py) that fills
 // its own fixed slot at the top of the ROM (packslots.h, GENERATED: its header first, then its code, its mission table and its data,
 // tools/bore.ld + tools/packs.ld). A pack is there when its header is (xpHave). Every slot ends with four bytes that keep the whole ROM's CRC32
 // unchanged, so each patch finds the checksum it expects whichever other packs are already in: they apply in any order, alone or together.
@@ -1283,7 +1283,7 @@ static void exScTick(const XMs*x){   // once a second while a mission runs
     if(exHMode()&&!hzOn) for(int k=0;k<TW_N;k++) if(twHas[k]&&!twOn[k]&&twWait[k]>420) twWait[k]=(short)(240+rnd8());   // they keep coming
 }
 // ---- starting, finishing, leaving ----
-static void exAnnounce(void){ const XMs*x=exMs(); if(!x) return; char*e=slCat(exB,xPk[exP-1].nm); e=slCat(e,"  "); slCat(e,x->nm); lnote=exB; lnoteT=240; }
+static void exAnnounce(const XMs*x){ char*e=slCat(exB,xPk[exP-1].nm); e=slCat(e,"  "); slCat(e,x->nm); lnote=exB; lnoteT=240; }
 static void exStart(int p,int m){
     exHClearAll(); exP=(u8)(p+1); exM=(u8)m; exTk=0; exCnt=0; exDay=exDay8(); exSave(); sgDirty=1;
     exScSetup(exMs()); exShown=(u8)(exP*32+exM+1); exModal=1;
@@ -1312,7 +1312,12 @@ static void exTick(void){   // once per logic step in the life game (main.c, nex
     if(n&&(exTk&((1<<n)-1))==(1<<n)-1) exComplete();
 }
 static void hzReset(void);
-static void exEnter(void){ exLoad(); hzReset(); for(int k=0;k<TW_N;k++) exHT[k]=0; exSpar=0; exStoryOn=0; if(exP){ exAnnounce(); { const XMs*x=exMs(); if(x&&x->ar) arPend=(u8)(x->ar+1); } if(exShown!=(u8)(exP*32+exM+1)){ exShown=(u8)(exP*32+exM+1); exModal=1; } } }   // entering the life game
+static void exEnter(void){   // entering the life game
+    exLoad(); hzReset(); for(int k=0;k<TW_N;k++) exHT[k]=0; exSpar=0; exStoryOn=0;
+    const XMs*x=exMs(); if(!x) return;
+    exAnnounce(x); if(x->ar) arPend=(u8)(x->ar+1);
+    if(exShown!=(u8)(exP*32+exM+1)){ exShown=(u8)(exP*32+exM+1); exModal=1; }
+}
 // ---- the look ----
 static void exIcon(int p,int x,int y,int sc,u16 c){   // a picture per pack (9 x 8): a rocket, a zombie hand, a helmet, a fist, an egg, an hourglass
     static const char* const pic[XP_N][8]={
@@ -1357,14 +1362,14 @@ static u32 exMqT;   // the frame counter of the screen that draws it
 static const char* exBrT(const XMs*x){ static char b[244] EWRAM_BSS; char*e=slCat(b,x->br[0]); e=slCat(e," "); slCat(e,x->br[1]); return b; }   // the two lines as one text
 static int exOver(const XMs*x,int w){ return vsOver(exBrT(x),w,2); }   // does the brief need the scroll (more than two lines)?
 static void exBrief(int x,int y,int w,const XMs*m,u16 c){ vsDraw(x,y,w,2,c,exBrT(m),exMqT); }   // two lines show, the rest scrolls up
-static void exPackHead(int p,u32 cnt,int live){   // the pack screen's banner: its scene, its name, how many missions are done
-    char b[24]; char*e=slNum(b,exPackDone(p)); e=slCat(e," OF "); e=slNum(e,exPackPlay(p)); slCat(e," DONE");
-    (live?exBannerLive:exBanner)(p,3,3,234,31,(int)cnt,p==XP_BASE?"STORY MISSIONS":xPk[p].nm,b);
-}
 #define EXR 8   // mission rows on a pack screen
 static void exPackScreen(int p,int ingame){
     if(!xpHave(p)){ exNotIn(p); return; }
     const XPk*P=&xPk[p]; int hasMode=P->mode!=XMODE_NONE, rows=P->n+hasMode, sel=0, top=0;
+    // Mission completion runs in the life loop, which is paused throughout this visit.
+    const char*title=p==XP_BASE?"STORY MISSIONS":P->nm;
+    char progress[24]; char*e=slNum(progress,exPackDone(p)); e=slCat(e," OF "); e=slNum(e,exPackPlay(p)); slCat(e," DONE");
+    int hordeOpen=(p==XP_ZOMB||p==XP_WAR)&&hzUnlockedP(p), scrolls=0;
     for(int i=0;i<P->n;i++) if(exOpen(p,i)&&!exDone(p,i)){ sel=i+hasMode; break; }   // (the first open mission not done yet)
     u16 prev=keyNow(); int dirty=1; u32 cnt=0;
     for(;;){
@@ -1389,14 +1394,16 @@ static void exPackScreen(int p,int ingame){
             else { static const char* const yn[2]={"START THIS MISSION","NOT NOW"}; const char*q=exP?"YOUR MISSION NOW ENDS":xPk[p].ms[m].nm;
                 if(menu(q,yn,2)==0){ exStart(p,m); return; } }
             prev=keyNow(); dirty=1; continue; }
-        exMqT=cnt; { int so=sel>=hasMode&&exOver(&P->ms[sel-hasMode],216); if(!dirty&&(cnt&(so?1:15))){ exPackHead(p,cnt,1); continue; } }   // (between redraws only the banner moves)
+        exMqT=cnt;
+        if(dirty) scrolls=sel>=hasMode&&exOver(&P->ms[sel-hasMode],216);
+        if(!dirty&&(cnt&(scrolls?1:15))){ exBannerLive(p,3,3,234,31,(int)cnt,title,progress); continue; }
         dirty=0;
         if(sel<top) top=sel; if(sel>=top+EXR) top=sel-(EXR-1);
-        stBack(p==XP_BASE?"STORY MISSIONS":P->nm,(int)cnt); exPackHead(p,cnt,0);
+        stBack(title,(int)cnt); exBanner(p,3,3,234,31,(int)cnt,title,progress);
         int tr=P->b&31, tg=(P->b>>5)&31, tb=(P->b>>10)&31;   // (the chosen row is lit in the pack's own colour)
         for(int r=0;r<EXR&&top+r<rows;r++){ int i=top+r, y=37+r*10, on=i==sel;
             if(on){ s2grad(8,y-1,224,10,tr*6/10,tg*6/10,tb*6/10,tr*2/10,tg*2/10,tb*2/10); rect(8,y-1,2,10,GOLD); }
-            if(hasMode&&i==0){ const char*pl=((p==XP_ZOMB||p==XP_WAR)&&!hzUnlockedP(p))?"LOCKED":"PLAY"; rect(11,y+1,8,7,RGB(31,22,4)); text(23,y,P->modeNm,on?WHITE:GOLD,1); text(229-tw(pl,1),y,pl,pl[0]=='L'?RGB(12,16,22):GOLD,1); continue; }
+            if(hasMode&&i==0){ const char*pl=((p==XP_ZOMB||p==XP_WAR)&&!hordeOpen)?"LOCKED":"PLAY"; rect(11,y+1,8,7,RGB(31,22,4)); text(23,y,P->modeNm,on?WHITE:GOLD,1); text(229-tw(pl,1),y,pl,pl[0]=='L'?RGB(12,16,22):GOLD,1); continue; }
             int m=i-hasMode, done=exDone(p,m), soon=exSoon(p,m), open=exOpen(p,m), cur=exP==p+1&&exM==m;
             u16 bx=done?RGB(8,26,10):cur?GOLD:open?RGB(14,22,30):RGB(7,10,16); rect(11,y+1,8,7,bx); rect(12,y+2,6,5,RGB(2,6,13));
             if(done) text(12,y,"+",WHITE,1); else if(soon) text(13,y,"?",DIMC,1);
@@ -1405,8 +1412,8 @@ static void exPackScreen(int p,int ingame){
             if(!rt){ char*e=slCat(pb,"+"); e=slNum(e,xPk[p].ms[m].pay*100); rt=pb; }
             text(229-tw(rt,1),y,rt,cur?GOLD:soon||!open?RGB(12,16,22):RGB(14,24,16),1); }
         rect(8,121,224,1,RGB(14,26,31));
-        if(hasMode&&sel==0){ if(p==XP_ZOMB){ text(12,125,"After the five missions, a horde of your own.",RGB(20,26,31),1); text(12,134,hzUnlocked()?"100 waves or endless, with 14 mutators.":"Finish all five missions to open it.",RGB(17,29,31),1); }
-          else if(p==XP_WAR){ text(12,125,"After the ten missions, the Eastern Army again.",RGB(20,26,31),1); text(12,134,hzUnlockedP(p)?"Waves of soldiers, ranks and a general.":"Finish all ten missions to open it.",RGB(17,29,31),1); }
+        if(hasMode&&sel==0){ if(p==XP_ZOMB){ text(12,125,"After the five missions, a horde of your own.",RGB(20,26,31),1); text(12,134,hordeOpen?"100 waves or endless, with 14 mutators.":"Finish all five missions to open it.",RGB(17,29,31),1); }
+          else if(p==XP_WAR){ text(12,125,"After the ten missions, the Eastern Army again.",RGB(20,26,31),1); text(12,134,hordeOpen?"Waves of soldiers, ranks and a general.":"Finish all ten missions to open it.",RGB(17,29,31),1); }
           else { text(12,125,"A mode of its own. No life needed.",RGB(20,26,31),1); text(12,134,P->bl[2],RGB(17,29,31),1); } }
         else { const XMs*x=&P->ms[sel-hasMode]; exBrief(12,125,216,x,RGB(20,26,31)); }
         s2pill(5,147,tw("A START",1)+10,"A START"); s2pill(9+tw("A START",1)+10,147,tw("B BACK",1)+10,"B BACK");
@@ -1516,15 +1523,18 @@ static void exRunModal(void){   // the mission card (1 a mission starts, 2 one i
     if(kind>=2){ exTell(p,exLastM,1); if(kind==2&&exStoryOn){ exStoryOn=0; exTell(p,exM,0); } }   // (the end of the one just done, then the start of the next)
 }
 static void exJournal(void){   // pause menu > STORY > the mission: what it asks, live. A goes there, SELECT gives it up
+    if(!exP||exP>XP_N) return;
+    int p=exP-1; const XMs*x=exMs();
+    if(!x){ if(!xpHave(p)) exNotIn(p); return; }
+    int sh=exOver(x,208)?1:4;
     u16 prev=keyNow(); u32 cnt=0, lt=~0u;
     for(;;){
         u16 k=keyNow(), pr=k&~prev; prev=k; cnt++;
-        if(!exP) return;
         { int ct; if((pr&K_A)&&exPlace(&ct)){ int lot=ct==-2?nbT.home:trvPlace(ct); if(lot>=0&&trvGo(lot)){ sfxPlay(SFX_CASH); toast("THE CAB IS HERE"); } else if(lot<0) toast("NO SUCH PLACE IN TOWN"); return; } }
         if(pr&K_SEL){ static const char* const yn[2]={"KEEP GOING","GIVE IT UP"}; if(menu("GIVE UP THIS MISSION?",yn,2)==1){ exQuit(); toast("MISSION OVER  START IT AGAIN ANY TIME"); return; } prev=keyNow(); lt=~0u; continue; }
         if(pr&(K_A|K_B|K_START)) return;
-        exMqT=cnt; { int sh=exOver(&xPk[exP-1].ms[exM],208)?1:4; if(!pr&&(cnt>>sh)==lt){ exBannerLive(exP-1,3,3,234,19,(int)cnt,"MISSION",xPk[exP-1].nm); continue; } lt=cnt>>sh; }
-        int p=exP-1; stBack("MISSION",(int)cnt); exBanner(p,3,3,234,19,(int)cnt,"MISSION",xPk[p].nm);
+        exMqT=cnt; if(!pr&&(cnt>>sh)==lt){ exBannerLive(p,3,3,234,19,(int)cnt,"MISSION",xPk[p].nm); continue; } lt=cnt>>sh;
+        stBack("MISSION",(int)cnt); exBanner(p,3,3,234,19,(int)cnt,"MISSION",xPk[p].nm);
         exIcon(p,9,21,2,xPk[p].b); text(32,21,xPk[p].nm,GOLD,1); text(32,30,xPk[p].sub,RGB(17,29,31),1);
         { char b[24]; char*e=slNum(b,exM+1); e=slCat(e," OF "); slNum(e,xPk[p].n); text(233-tw(b,1),21,b,WHITE,1); }
         rect(14,42,212,1,RGB(14,26,31));
@@ -1538,7 +1548,7 @@ static void exJournal(void){   // pause menu > STORY > the mission: what it asks
 static void exStoryTile(void){   // pause menu > STORY: the mission, the story journal, the packs
     for(;;){
         const char* it[5]; int id[5], n=0; static char mt[40] EWRAM_BSS;
-        if(exP){ const XMs*x=exMs(); char*e=simCat(mt,"MISSION  "); simCat(e,x?x->nm:""); it[n]=mt; id[n++]=0; }
+        if(exP){ const XMs*x=exMs(); char*e=simCat(mt,"MISSION  "); simCat(e,x?x->nm:"PACK NOT INSTALLED"); it[n]=mt; id[n++]=0; }
         if(hzOn){ it[n]=hzWar?"GIVE UP THE BATTLE":"GIVE UP THE HORDE"; id[n++]=3; }
         it[n]="STORY JOURNAL"; id[n++]=1; it[n]="EXPANSION PACKS"; id[n++]=2;
         int c=menu("STORIES AND PACKS",it,n); if(c<0) return;
