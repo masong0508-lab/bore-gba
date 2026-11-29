@@ -3657,7 +3657,8 @@ static void lifeStep(u16 k,u16 pr,int fr){
                     if(nh<fh-F_LIP_DROP){ int sl=rampLipSlope(rc,tx,ty); if(sl>12) sl=12+(sl-12)/2; int v=F.spd*sl*F_LIP_K/1024; /* (a launch ramp's 18 px counts as 15: big air, not orbit) */ if(v>0x600) v=0x600; if(lvz<v) lvz=v; lz=fh; lnote="AIR"; lnoteT=20; moodEvent(M_LAUNCH); } } } }
     }
     int zp=(int)(lz>>8); char oc0=skInside((int)(lfx>>8),(int)(lfy>>8))?lifeMap[lfy>>8][lfx>>8]:'.';   // (the tile this step starts on: rolling down a ramp keeps you on it)
-    s32 nx=lfx+lvx, ny=lfy+lvy;   // move per axis so walls slide
+    s32 startX=lfx, startY=lfy;
+    s32 nx=startX+lvx, ny=startY+lvy;   // move per axis so walls slide
     int bump=0, sp0b=lsp, bxS=0, byS=0;   // bxS / byS: which way the wall is that stopped the x / y move
     int tol=skRampAt((int)(lfx>>8),(int)(lfy>>8))?F_RAMP_TOL:3;   // a ramp climbs a few px per step without being a wall
     int fall=lskate&&lvz<0&&lz>fh;   // (falling onto a ramp catches you up to 10 px short of its top: no crash for a landing that was nearly right)
@@ -3719,7 +3720,10 @@ static void lifeStep(u16 k,u16 pr,int fr){
         else { int lim=lskate?(g==1?48:72):24; if(drop>lim) hurt(drop-lim+(rnd8()>>5),0); }   // a drop hurts even landed (skating 2: on the board only a real height does: a clean ramp landing never)
         if(!bail&&(hs&1)) lsw^=1;
         if(lqp&&!bail&&lskate){ int a=lqpD==0?64:lqpD==1?0:lqpD==2?192:128; F.angF=a<<4; F.spd=lqpSpd; F.fvx=(fcos(a)*F.spd)>>8; F.fvy=(fsin(a)*F.spd)>>8; F.rx=F.ry=0; F.turn=0; lsp=F.spd>>4; }   // back down from VERT: facing down the pipe, as fast as you went up
-        if(!bail&&g>=2&&lskate){ int gx=(int)((lfx-lgx0)>>8), gy=(int)((lfy-lgy0)>>8); if(gx<0) gx=-gx; if(gy<0) gy=-gy; tgGap(gx>gy?gx:gy); }   // GAP goal: a clean landing, how far did the jump carry you
+        if(!bail&&g>=2&&lskate){   // GAP goal: whole tiles travelled along the longer axis
+            int gx=fabsi(lfx-lgx0), gy=fabsi(lfy-lgy0);
+            tgGap((gx>gy?gx:gy)>>8);
+        }
         lspin=0; lflip=0; feelLandReset();
     }
     if(!air){ lmaxz=(int)(lz>>8); lplay=0; lqp=0; }
@@ -3728,7 +3732,7 @@ static void lifeStep(u16 k,u16 pr,int fr){
       lswim=(u8)w;
       if(w){ lvx=lvx*5/8; lvy=lvy*5/8; F.buf=0; if((fr&15)==0&&sHyg<100) sHyg++; if((fr&127)==0){ if(sNrg>0) sNrg--; moodEvent(M_CHILL); } } }
     if(wHasWater&&(fr&31)==0){ wavePh^=1; liveInvalidate(); }   // the water shimmers: its other frame, and the picture again
-    if(air&&!lairF){ lgx0=lfx; lgy0=lfy; }   // GAP goal: where the jump began
+    if(air&&!lairF){ lgx0=startX; lgy0=startY; }   // include the first airborne step in the jump
     lairF=air;
     if(lflip&&lskate&&air){ if(!bFPrev) bFD=(k&K_UP)?-1:1; if(bFT<BFLIP_LEN) bFT++; bFPrev=1; } else { bFT=0; bFPrev=0; }   // the flip: one full roll in BFLIP_LEN steps, then it is flat again
     if(lskate&&!air&&lstun<=0&&!ldead&&(k&K_R)&&lsp>=8&&lifeMap[lfy>>8][lfx>>8]=='M'){

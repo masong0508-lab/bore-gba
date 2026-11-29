@@ -1,6 +1,6 @@
 // goals.h - the GOALS of a lot (roadmap #2 and #3): four goals per lot, saved per town, each paid once.
-//   TAPE   take the hidden tape (+50)         SKATE  spell S K A T E (+100)       CLEAR  LOT CLEARED, every letter and the tape of a run (+100)
-//   SCORE  reach TG_SCORE points in one run (+150)       all four on a lot = LOT MASTERED (+300 more)
+//   TAPE: take the hidden tape. SKATE: spell S K A T E. CLEAR: take every letter and the tape in one run.
+//   SCORE: reach 2000 points in one run. Each pays tgPay. Finishing all four also pays TG_MASTER.
 // The tape also stays found: it does not come back on a lot where it was taken. Only lots with something to skate have goals (clLive).
 // VIEW GOALS (PAUSE > WANTS) lists them for the lot you stand on, the TIMED RUN best, and the totals of the town.
 // SRAM: TG_OFF, 39 bytes in the free gap after the timed run block: 'G' 'V', then TG_N entries (the newest town first, the oldest falls off):
@@ -61,7 +61,7 @@ static void tgDone(int bit){   // a goal was reached on the lot in play (nothing
     simMoneyAdd(pay);
     tgPend=tgMsg;
 }
-// ---- the GAP goal (phase 1): a bonus goal outside the four that make LOT MASTERED (so old saves and the +300 stay as they were) ----
+// ---- the GAP goal: a bonus goal outside the four that make LOT MASTERED ----
 // One jump on the board that carries you GP_NEED tiles from where you took off (main.c keeps the takeoff spot: lgx0 / lgy0) and lands without a bail.
 // SRAM: GP_OFF, 15 bytes in the free gap between the story block and the slot directory: 'G' '2', then GP_N entries of (town key, 16 bit lot mask), the newest town first, then a checksum.
 #define GP_OFF  4976
@@ -97,12 +97,20 @@ static void tgGap(int tiles){   // a clean landing `tiles` from the takeoff spot
 }
 static void tgMark(void){ tgDone(TGF_TAPE); }   // the tape of the lot in play was just taken
 static void tgPump(void){ if(tgPend&&lnoteT<=0){ lnote=tgPend; lnoteT=100; tgPend=0; sfxPlay(SFX_STICK); } }   // (from clTick, every step)
+static void tgGoalRow(int y,const char*label,int pay,int done,u16 doneColor){
+    const u16 lab=RGB(22,25,28);
+    const char*status=done?"DONE":"NOT YET";
+    int x=text(10,y,label,lab,1);
+    numText(x,y,pay,lab);
+    text(230-tw(status,1),y,status,done?doneColor:RGB(12,14,16),1);
+}
 static void goalsScreen(void){
     static char b[12] EWRAM_BSS;
-    static const char* const gn[4]={"FIND THE HIDDEN TAPE  +50","SPELL S K A T E  +100","CLEAR THE LOT  +100","SCORE 2000 IN A RUN  +150"};
+    static const char* const gn[4]={"FIND THE HIDDEN TAPE  +","SPELL S K A T E  +","CLEAR THE LOT  +","SCORE 2000 IN A RUN  +"};
     tgLoad(); int ti=tgAt(tgKeyNow()), lots=0, tapes=0, mast=0, lot=tgLotNow();
     if(nbOk&&ti>=0){ for(int i=0;i<NB_LOTS;i++) if(nbT.lot[i].on&&(tgM[ti][1]>>i&1)){ lots++; int h=tgBitsOf(ti,i); if(h&TGF_TAPE) tapes++; if(h==15) mast++; } }
     int live=clLive!=0, have=ti>=0?tgBitsOf(ti,lot):0, best=trnBestGet(); u16 prev=keyNow(); u32 cnt=0;
+    int gapDone=live&&gpDone(lot);
     for(;;){
         u16 k=keyNow(), pr=k&~prev; prev=k; cnt++;
         if(pr&(K_B|K_START|K_A)) return;
@@ -112,9 +120,9 @@ static void goalsScreen(void){
         text(10,21,nbOk&&nbT.cur<NB_LOTS&&nbT.lot[nbT.cur].on?nbT.lot[nbT.cur].name:"THIS LOT",GOLD,1);
         if(!live){ text(10,36,"NOTHING TO SKATE HERE",lab,1); text(10,48,"BUILD A RAMP OR RAIL FOR GOALS",no,1); }
         else {
-            for(int g=0;g<4;g++){ int d=have>>g&1; text(10,34+g*12,gn[g],lab,1); text(230-tw(d?"DONE":"NOT YET",1),34+g*12,d?"DONE":"NOT YET",d?ok:no,1); }
-            int gd=gpDone(lot); text(10,82,"JUMP A 5 TILE GAP  +120",lab,1); text(230-tw(gd?"DONE":"NOT YET",1),82,gd?"DONE":"NOT YET",gd?ok:no,1);   // the bonus goal (not one of the four)
-            int all=have==15; text(10,94,"ALL FOUR  LOT MASTERED  +300",lab,1); text(230-tw(all?"DONE":"NOT YET",1),94,all?"DONE":"NOT YET",all?GOLD:no,1);
+            for(int g=0;g<4;g++) tgGoalRow(34+g*12,gn[g],tgPay[g],(have>>g)&1,ok);
+            tgGoalRow(82,"JUMP A 5 TILE GAP  +",GP_PAY,gapDone,ok);
+            tgGoalRow(94,"ALL FOUR  LOT MASTERED  +",TG_MASTER,have==15,GOLD);
         }
         text(10,104,"TIMED RUN  HIGH SCORE",lab,1); if(best) numText(190,104,best,GOLD); else text(230-tw("NONE",1),104,"NONE",no,1);
         { char*e=simCatN(b,tapes); e=simCat(e," OF "); simCatN(e,lots); text(10,114,"TAPES FOUND IN TOWN",lab,1); text(230-tw(b,1),114,b,tapes&&tapes==lots?ok:WHITE,1); }

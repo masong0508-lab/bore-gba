@@ -105,6 +105,7 @@ class Machine:
   elif op==0x8a:self.a=self.nz(self.x)
   elif op==0xaa:self.x=self.nz(self.a,16)
   elif op==0x0a:self.c=self.a>>(self.m-1);self.a=self.nz(self.a*2)
+  elif op==0x4a:self.c=self.a&1;self.a=self.nz(self.a>>1)
   elif op==0x1a:self.a=self.nz(self.a+1)
   elif op in (0x29,0x25,0x49,0x45,0x09):
    v=self.val() if op in (0x29,0x49,0x09) else self.rd(self.byte());self.a=self.nz(self.a&v if op in (0x29,0x25) else self.a|v if op==0x09 else self.a^v)

@@ -12,7 +12,7 @@ The view is isometric and pseudo-3D. The CPU draws every pixel and no libraries 
 ## Get the game
 **From GitHub.** Push to the repository and the *Build GBA ROM* workflow makes the ROMs. Download them from the run's artifacts, or from the *Latest build* release, which every push to `main` updates.
 
-**SNES.** Download the `bore1-snes-m9` artifact from a successful build on `main`. It includes the native SNES ROM, controls and checksum. [SNES builds on main](https://github.com/masong0508-lab/bore-gba/actions/workflows/bore1-snes.yml?query=branch%3Amain)
+**SNES.** Download the `bore1-snes-m10` artifact from a successful build on `main`. It includes the native SNES ROM, controls and checksum. [SNES builds on main](https://github.com/masong0508-lab/bore-gba/actions/workflows/bore1-snes.yml?query=branch%3Amain)
 
 **Locally.** Install devkitARM and Python 3, then run `make`. Play `bore.gba` in mGBA or on a flash cart.
 
@@ -101,7 +101,7 @@ Saves use the cart's 128 KB of flash (58 slots). A cart without flash falls back
 **Death and trouble.** You can be hurt, and in the default setting you can die. OPTIONS > PLAY has a gentler HURT setting and a no-death one. The cops notice crime, and a busted Sim goes to **prison**, where there is a yard, work, rep, gangs, visits from the household, and a fence to climb if you dare.
 
 ## Skating
-Skating is the heart of the game, and it is also the default job.
+Skating starts as a hobby. A qualifying park jam can unlock the optional Pro Skater career.
 
 1. **Get a board.** Nobody starts with one now. Buy one at the **Skate Shop** (a complete board or a pro deck), or find one: every park, skate park, plaza and old town hides a board in its most out-of-the-way spot, and it glints when you are within two tiles.
 2. **Step on it** with L. Boards are for houses, parks and plazas; shops and other indoor places say NO SKATING IN HERE.
