@@ -42,6 +42,10 @@ jobs:
           bash tools/render_cutscene.sh --check-patient
       - name: Verify life pacing and household option wiring
         run: python3 tools/test_life_pacing.py
+      - name: Verify jukebox stereo meter and drawing bounds
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror tools/test_jukebox_meter.c -lm -o /tmp/bore-meter
+          /tmp/bore-meter
       - name: Skate feel host regression
         run: |
           if ! command -v cc >/dev/null 2>&1; then apt-get update && apt-get install -y gcc; fi

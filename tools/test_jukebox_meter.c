@@ -19,7 +19,8 @@ int main(void){
             memcpy(before,l,sizeof(l));meter_analyze(l,r,lp,bands);assert(!memcmp(before,l,sizeof(l))&&!memcmp(before,r,sizeof(r)));
         }
         int bass=bands[6]+bands[7],treble=bands[0]+bands[1];
-        if(f==0)assert(bass>treble);if(f==2)assert(treble>bass);
+        if(f==0)assert(bass>treble);
+        if(f==2)assert(treble>bass);
         for(int k=0;k<8;k++){assert(meter_level(bands[k],k)<=48);assert(meter_level(0,k)==0);}
         for(int i=0;i<240*160;i++)pixels[i]=0x1234;
         for(int n=0;n<30;n++)meter_paint(pixels,bands,&live,eq,pk,hold,&beat,&prev,1);

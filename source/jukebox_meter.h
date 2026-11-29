@@ -58,7 +58,9 @@ static void meter_paint(unsigned short *fb,volatile unsigned short *out,volatile
         if(!live)e=0;
         else if((int)t>e){int d=(int)t-e;e+=(d+1)>>1;}
         else if((int)t<e)e-=(e-(int)t+7)>>3;
-        if(e<0)e=0;if(e>48)e=48;eq[i]=(unsigned char)e;
+        if(e<0)e=0;
+        if(e>48)e=48;
+        eq[i]=(unsigned char)e;
         if(!live){pk[i]=hold[i]=0;}
         else if(e>=pk[i]){pk[i]=(unsigned char)e;hold[i]=15;}
         else if(hold[i])hold[i]--;
