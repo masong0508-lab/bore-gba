@@ -6,6 +6,7 @@ on:
       - 'godguy/source/terrain_palette.h'
       - 'godguy/pc_explore3d.c'
       - 'godguy/pc_title_globe.c'
+      - 'godguy/pc_civic_events.c'
       - 'godguy/source/main.c'
       - 'godguy/pc_3ds_*.c'
       - '.github/workflows/godguy-3ds-smoke.yml'
@@ -15,6 +16,7 @@ on:
       - 'godguy/source/terrain_palette.h'
       - 'godguy/pc_explore3d.c'
       - 'godguy/pc_title_globe.c'
+      - 'godguy/pc_civic_events.c'
       - 'godguy/source/main.c'
       - 'godguy/pc_3ds_*.c'
       - '.github/workflows/godguy-3ds-smoke.yml'
@@ -46,6 +48,7 @@ jobs:
             sudo apt-get install -y python3-pil
           }
           python3 tools/make_story_hq.py
+          mkdir -p artifacts/godguy-cinema
           for target in ds dsi16 new3ds; do
             flags="-DNDSSHIM -DGG_PORTABLE_GLOBE_TEST -DGG_HQVOX"
             case "$target" in
@@ -55,7 +58,11 @@ jobs:
             gcc -O1 -g -std=c11 -w -fsanitize=undefined,bounds -fno-sanitize-recover=all \
               $flags -Icompat -Isource -include unistd.h \
               pc_title_globe.c -lm -o "/tmp/gg-title-$target"
-            "/tmp/gg-title-$target"
+            "/tmp/gg-title-$target" artifacts/godguy-cinema
+            gcc -O1 -g -std=c11 -w -fsanitize=undefined,bounds -fno-sanitize-recover=all \
+              $flags -Icompat -Isource -include unistd.h \
+              pc_civic_events.c -lm -o "/tmp/gg-civic-$target"
+            "/tmp/gg-civic-$target"
           done
       - name: Build and run bounded camera, actor and material regressions
         working-directory: godguy

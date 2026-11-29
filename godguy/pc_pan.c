@@ -9,7 +9,7 @@ static int fails;
 #define CHECK(c,...) do{ if(c) printf("  ok    "); else { printf("  FAIL  "); fails++; } printf(__VA_ARGS__); printf("\n"); }while(0)
 static int cx0,cy0,cx1,cy1,zx0,zx1,use0,use1,use2,zcx0,zcx1;
 void shimInput(int frame,int*held,int*tx,int*ty){ *held=0;
-    if(frame==3){ stUse=5; startWorld(1); paused=1; power=1; }   // WATER (paints) in a story world
+    if(frame==3){ startWorld(0); paused=1; power=1; }   // Sandbox keeps chapter dialogue from intercepting the drag after painting.
     if(frame==10){ camX=300; camY=300; cx0=camX; cy0=camY; use0=stUse; }
     if(frame>=12&&frame<=40){ *held=KEY_TOUCH|KEY_B; *tx=200-(frame-12)*2; *ty=100-(frame-12); }      // B held, drag left and up by ~56 px / 28 px: the view moves right and down
     if(frame==45){ cx1=camX; cy1=camY; use1=stUse; }

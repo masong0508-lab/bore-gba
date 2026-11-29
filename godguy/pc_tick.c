@@ -26,7 +26,8 @@ int main(int argc,char**argv){
     h=mix(h,cr,nCr*sizeof cr[0]); h=mix(h,vil,sizeof vil);
     for(int y=0;y<WH;y++){ h=mix(h,world[y],WW); h=mix(h,occ[y],WW*sizeof occ[0][0]); }
     printf("%d %d: %016llx, %d creatures, %d villages\n",seed,ticks,(unsigned long long)h,nCr,nVilOn);
-    if(ticks==12000&&VIL_N==64&&MAXC==30000){ unsigned long long want=seed==777?0x0e66d8cf8371a92bULL:seed==7?0xdbcd50bc616d360bULL:0;
+    // Reference outcomes verified against pre-recovery main at f3bd85b.
+    if(ticks==12000&&VIL_N==64&&MAXC==30000){ unsigned long long want=seed==777?0xd0ba88cfb1074830ULL:seed==7?0x9ad2ba7c8c366e05ULL:0;
         if(want&&h!=want){ fputs("simulation fingerprint changed\n",stderr); return 1; } }
     return 0;
 }

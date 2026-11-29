@@ -12,6 +12,33 @@ void shimInput(int frame,int *held,int *tx,int *ty){
 }
 void shimPresent(void){}
 
+// Optional native UI evidence for review; no capture code is linked into
+// any console ROM. The caller creates the destination directory.
+static const char *captureDir;
+static void captureUI(const char *screen){
+    if(!captureDir)return;
+#ifdef __3DS__
+    const char *port="new3ds";
+#elif defined(GG_DSI16)
+    const char *port="dsi16";
+#else
+    const char *port="ds";
+#endif
+    char path[512];
+    int n=snprintf(path,sizeof path,"%s/%s_globe_%s.ppm",captureDir,screen,port);
+    if(n<0||(size_t)n>=sizeof path){CHECK(0,"capture path is too long");return;}
+    FILE *f=fopen(path,"wb");
+    if(!f){CHECK(0,"cannot open UI capture");return;}
+    fprintf(f,"P6\n256 192\n255\n");
+    for(int i=0;i<256*192;i++){
+        u16 c=BG_PALETTE_SUB[uiBuf[i]];
+        u8 rgb[3]={(u8)((c&31)*255/31),(u8)(((c>>5)&31)*255/31),
+                   (u8)(((c>>10)&31)*255/31)};
+        if(fwrite(rgb,1,3,f)!=3){CHECK(0,"cannot write UI capture");break;}
+    }
+    CHECK(fclose(f)==0,"cannot finish UI capture");
+}
+
 static void sphereVerify(int cx,int cy,int R,const char*name){
     int center=uiBuf[cy*256+cx],inside=0,halo=0;
     for(int y=-R;y<=R;y++)for(int x=-R;x<=R;x++){
@@ -159,7 +186,8 @@ static void livingWorldVerify(void){
     simulate();
     CHECK(weatherT==14,"lifeless planet still advances weather");
 }
-int main(void){
+int main(int argc,char **argv){
+    captureDir=argc>1?argv[1]:NULL;
     mapPtr=(u16*)bgGetMapPtr(0);
     rs=773;planetSize=128;
     gxDefaults();makeSpecies();makeItems();newWorld();
@@ -183,6 +211,7 @@ int main(void){
     // The live title and all settings submenus draw the same sphere.
     mScr=0;mSel=0;uiTitle();
     sphereVerify(206,128,34,"main title");
+    captureUI("title");
     mScr=1;uiTitle();
     sphereVerify(215,108,30,"options");
     mScr=2;uiTitle();
@@ -193,12 +222,37 @@ int main(void){
     sphereVerify(128,76,GG_TITLE_GLOBE_RADIUS,"loading");
     slSel=0;uiSlots();
     if(NSLOT<=4)sphereVerify(208,144,25,"save slots");
+    // The WORLD settings screen has a free right gutter beyond every
+    // row's touch target. Its live planet must survive branch recovery.
+    fieldLedgerOpen=0;wTab=wTabPrev=wSel=0;uiNBtn=0;uiWorld();
+    int worldPixels=0;
+    for(int y=40;y<=52;y++)for(int x=241;x<=253;x++){
+        if((x-247)*(x-247)+(y-46)*(y-46)>36)continue;
+        int color=uiBuf[y*256+x];
+        if(color>=100&&color<100+T_N*3)worldPixels++;
+    }
+    CHECK(worldPixels>=50,"WORLD menu lost its live globe");
+    for(int scale=0;scale<3;scale++){
+        hwUiScale=scale;uiNBtn=0;uiWorld();
+        int overlap=0;
+        for(int y=36;y<=56;y++)for(int x=233;x<256;x++){
+            int color=uiBuf[y*256+x];
+            if((color>=100&&color<100+T_N*3)||color==U_CYAN)
+                overlap+=uiHitSlop(x,y)>=0;
+        }
+        CHECK(overlap==0,"WORLD globe activates a setting at an enlarged touch size");
+    }
+    hwUiScale=0;uiNBtn=0;uiWorld();
+    captureUI("world");
     CHECK(GG_TITLE_GLOBE_DIAMETER<=109,
           "DS/DSi sphere cache exceeds native 3DS resource budget");
 #ifdef GG_HAS_GLOBE
     zoom3=30;
 #ifndef __3DS__
     CHECK(globeR()<=88,"DS/DSi planet exceeded ARM9 pixel budget");
+    CHECK(sizeof gnz+sizeof gxn<=15844,"DS/DSi globe tables exceed portable RAM budget");
+#else
+    CHECK(globeR()<=120,"New3DS planet exceeds its native table bounds");
 #endif
     CHECK(globePick(128,96,&camX,&camY),
           "full planetary view no longer picks the centre");

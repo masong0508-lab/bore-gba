@@ -27,6 +27,10 @@ def convert(path):
         expected = ((GG_PERSON_ATLAS_W, GG_PERSON_ATLAS_H)
                     if path.name in ("procedural_people_turntable.ppm",
                                      "people_8_direction_turntable.ppm")
+                    else (256, 192) if path.name in (
+                        "title_globe_ds.ppm", "title_globe_dsi16.ppm",
+                        "title_globe_new3ds.ppm", "world_globe_ds.ppm",
+                        "world_globe_dsi16.ppm", "world_globe_new3ds.ppm")
                     else (400, 240))
         assert (width, height) == expected, (path, wh, expected)
         assert f.readline() == b"255\n"

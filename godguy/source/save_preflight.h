@@ -37,6 +37,32 @@ static int saveBytesBounded(SV*f,u32 bytes,u32 maximum){
     }
     return 1;
 }
+static int saveBuildingRowValid(SV*f,u32 width,u32 villageLimit){
+    u8 scratch[256],statues[(MAXD+7)/8]={0};
+    // Building types precede their owners in each saved row. Keep only
+    // statue positions so the special monolith owner is checked in place.
+    for(u32 x=0;x<width;x+=sizeof scratch){
+        u32 n=width-x<sizeof scratch?width-x:(u32)sizeof scratch;
+        if(svRead(scratch,1,n,f)!=n)return 0;
+        for(u32 i=0;i<n;i++){
+            if(scratch[i]>=B_N)return 0;
+            if(scratch[i]==B_STATUE){
+                u32 column=x+i;
+                statues[column>>3]|=(u8)(1u<<(column&7));
+            }
+        }
+    }
+    for(u32 x=0;x<width;x+=sizeof scratch){
+        u32 n=width-x<sizeof scratch?width-x:(u32)sizeof scratch;
+        if(svRead(scratch,1,n,f)!=n)return 0;
+        for(u32 i=0;i<n;i++){
+            if(scratch[i]<=villageLimit)continue;
+            u32 column=x+i;
+            if(scratch[i]!=255||!(statues[column>>3]&(1u<<(column&7))))return 0;
+        }
+    }
+    return 1;
+}
 static int saveCreatureRecordsValid(SV*f,const SaveHdr*h,u32 count){
     for(u32 i=0;i<count;i++){
         u32 alive,x,y,species,weapon,armor,trait,trait2;
@@ -94,8 +120,7 @@ static int savePreflight(SV*f,const SaveHdr*h){
     // complete file can still contain damaged coordinates or ownership.
     for(u32 y=0;y<h->gw;y++){
         if(!saveBytesBounded(f,h->gw,T_N-1)||
-           !saveBytesBounded(f,h->gw,B_N-1)||
-           !saveBytesBounded(f,h->gw,villageLimit))return 0;
+           !saveBuildingRowValid(f,h->gw,villageLimit))return 0;
     }
     if(!saveCreatureRecordsValid(f,h,count)||
        !saveVillageRecordsValid(f,h,villages,villageLimit)||

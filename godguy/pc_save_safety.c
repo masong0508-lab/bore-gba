@@ -50,6 +50,35 @@ static void rejectRecordChange(u8*data,size_t size,size_t at,const void*value,
 static void confirmTitle(void){
     titleOn=0;menuOn=1;menuAsk=8;dlgPaused=0;paused=1;menuInput(KEY_A);
 }
+static void checkMonolithSave(void){
+    planetSize=MAXD>256?384:256;
+    cLife=0;
+    newWorld();
+    const int x=WW-17,y=WH/2;
+    setCell(x,y,T_GRASS);
+    camX=x*8-128;camY=y*8-96;
+    refillWindow();
+    for(int i=0;i<PW_N;i++)if(pw[i].kind==PK_MONOLITH){power=i;break;}
+    usePower(x,y,1);
+    CHECK(bld[y][x]==B_STATUE&&bldv[y][x]==255,"the monolith power creates a visible statue with its special owner");
+    CHECK(saveGameRaw("monolith.sav"),"save a world with a monolith");
+    bld[y][x]=B_NONE;bldv[y][x]=0;
+    CHECK(loadGameRaw("monolith.sav")&&bld[y][x]==B_STATUE&&bldv[y][x]==255,
+          "load restores the monolith and its special owner");
+    refillWindow();
+
+    size_t size=0;
+    u8*data=readFile("monolith.sav",&size);
+    CHECK(data!=NULL,"read the monolith save for ownership validation");
+    if(data){
+        const size_t buildingAt=sizeof(SaveHdr)+(size_t)(3*y+1)*WW+x;
+        const u8 house=B_HOUSE;
+        rejectRecordChange(data,size,buildingAt,&house,1,stateHash(),
+                           "a house with the monolith owner is rejected");
+        free(data);
+    }
+    remove("monolith.sav");
+}
 int main(void){
     char temp[]="/tmp/gg-save-safety-XXXXXX";
     if(!mkdtemp(temp)||chdir(temp))return 1;
@@ -151,6 +180,7 @@ int main(void){
     year=27;u32 sourceSeed=worldSeed;confirmTitle();
     CHECK(titleOn&&paused&&hasSave&&savedYear==27,"successful save safely returns to title");
     CHECK(loadGame(savePath)&&year==27&&worldSeed==sourceSeed,"save-and-title preserves the outgoing world on disk");
+    checkMonolithSave();
     remove("fixture.sav");remove("broken.sav");remove(SAVE_PATH);remove(SAVE_PATH ".bak");
     chdir("/tmp");rmdir(temp);
     printf(fails?"SAVE SAFETY FAILED (%d)\n":"SAVE SAFETY OK (%d failures)\n",fails);

@@ -1,8 +1,9 @@
 #!/bin/bash
-# GodGuy's PC tests (the DS build cannot be run in any emulator available here, so the shared game and sound code is tested on the PC)
+# GodGuy's shared game and sound tests. Run actual DS ROM persistence separately
+# with tools/ds_emu/run_persistence.py and a built DeSmuME libretro core.
 cd "$(dirname "$0")/.." || exit 1
 F="-O2 -DPCTEST -Wno-misleading-indentation -Wno-unused-variable -Wno-unused-function -Wno-parentheses"
-set -e
+set -eo pipefail
 gcc $F -o /tmp/gg_pc pc.c -lm && /tmp/gg_pc 7 3 | tail -3
 gcc -O2 -DNDSSHIM -Icompat -Isource -Wno-all -include unistd.h -o /tmp/gg_globe pc_globe.c -lm && /tmp/gg_globe | head -2
 gcc -O2 -DNDSSHIM -D__3DS__ -DGG_GLOBE_TEST -Icompat -Isource -Wno-all -include unistd.h -o /tmp/gg_globe3ds pc_globe3ds.c -lm && /tmp/gg_globe3ds | tail -4   # 3DS globe colour/geometry/picking and partial tile updates
@@ -130,3 +131,12 @@ gcc $F -w -DGG_BIG -o /tmp/gg_remaining_big pc_remaining.c -lm && /tmp/gg_remain
 gcc $F -w -o /tmp/gg_disasters pc_disasters.c -lm && /tmp/gg_disasters | tail -1
 gcc $F -w -DGG_DSI16 -o /tmp/gg_disasters_dsi pc_disasters.c -lm && /tmp/gg_disasters_dsi | tail -1
 gcc $F -w -DGG_BIG -o /tmp/gg_disasters_big pc_disasters.c -lm && /tmp/gg_disasters_big | tail -1
+# Scheduled civic events must rotate reconstruction fairly and report
+# only real beneficiaries, including on an otherwise active empty planet.
+for layout in ds dsi16 new3ds; do
+    flags=""
+    case "$layout" in dsi16) flags="-DGG_DSI16";; new3ds) flags="-D__3DS__";; esac
+    gcc -O1 -g -std=c11 -w -fsanitize=undefined,bounds -fno-sanitize-recover=all \
+        $flags -Icompat -Isource -include unistd.h pc_civic_events.c -lm -o "/tmp/gg_civic_$layout"
+    "/tmp/gg_civic_$layout"
+done

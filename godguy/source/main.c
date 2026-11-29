@@ -604,7 +604,7 @@ static u8 vilK[VIL_N]; static s8 vilL[VIL_N];      // a village's kingdom (+1) a
 static u8 vilSick[VIL_N];      // the plagued folk around the village at its last look (the priests of a temple cure half of them)
 static u8 vilBf[VIL_N];        // bit 0: the village has a temple, bit 1: a statue, bit 2: a library (worked out from the map, so a loaded game goes on as it was)
 static u8 warM[8][8];   // [a][b]: the people of a are fighting the people of b
-static u8 vilRace(int v){ return vil[v].race; }
+static u8 vilRace(int v){ return (unsigned)v<VIL_N?vil[v].race:0; }
 static const char* const vn1[12]={"BRAN","DUN","MOR","TAL","KAR","EL","OR","ISH","VAL","GRO","HAR","NIM"}, * const vn2[8]={"TON","HOLM","BURG","DELL","FORD","MERE","STEAD","HOLD"};
 // ---------------------------------------------------------------------------------------------- languages and the name system
 // Five tongues, each with its own words, kingdom endings, city endings and person-name syllables. Every name in the game is built from them: a kingdom speaks the language it was founded in
@@ -1261,6 +1261,7 @@ static void volcanoTick(void){   // lava creeps over nearby ground now and then,
 #include "calamity.h"           // the Calamity pack: tornado, black hole, acid rain, atomic bomb, plague, curse
 #include "wild.h"           // Pack C and D: fire elemental, goo, ghosts, crab powers, bandits, sapient animals and dens
 #include "disasters.h"       // alien invasion, far-land dragon, moon horrors, biomass, dream ice and garden surprise
+enum { EV_INTERVAL=1500 };
 enum { EV_COMET, EV_HARVEST, EV_MUNCH, EV_FEST, EV_PROPHET, EV_FAMINE, EV_MIGRATE, EV_GOLDEN, EV_CARAVAN, EV_BLOOM, EV_CRISIS, EV_COLD, EV_RELIEF, EV_REBUILD, EV_N };
 static const u8 evW[EV_N][10]={   // weights by the ten world ages: dark, hope, sun, tears, moon, chaos, wonders, ice, ash, despair
     {2,3,3,2,3,5,2,4,5,4},{4,6,6,3,4,2,5,3,1,1},{2,3,4,2,2,3,5,3,2,1},{4,5,4,3,4,1,5,2,2,4},
@@ -1306,21 +1307,36 @@ static int reliefCaravan(void){
 // A civic rebuilding party clears up to four ruined plots in one
 // peaceful town. Work costs supplies, and never overwrites occupants,
 // intact structures, foreign property, water, lava or protected gates.
+static int rebuildPlotReady(int v,int x,int y){
+    if((unsigned)x>=WW||(unsigned)y>=WH||occ[y][x]||bld[y][x]!=B_RUIN)return 0;
+    if(bldv[y][x]&&bldv[y][x]!=v+1)return 0;
+    int t=world[y][x];
+    return (t==T_DIRT||t==T_GRASS||t==T_FOREST)&&!ggFortProtectedPlot(x,y);
+}
+static int rebuildTownReady(int v){
+    const Vil *V=&vil[v];
+    if(!V->on||!V->pop||V->foe||V->stock<48)return 0;
+    for(int dy=-4;dy<=4;dy++)for(int dx=-4;dx<=4;dx++)
+        if(rebuildPlotReady(v,V->x+dx,V->y+dy))return 1;
+    return 0;
+}
 static int rebuildCaravan(void){
-    int first=(int)((unsigned)tick%VIL_N);
-    for(int i=0;i<VIL_N;i++){
-        int v=first+i;if(v>=VIL_N)v-=VIL_N;
+    // Rotate among towns with actual work, not unused storage slots.
+    // At most 200 transient bytes; no saved cursor or extra random draw.
+    u8 candidates[VIL_N];int count=0;
+    for(int v=0;v<VIL_N;v++)if(rebuildTownReady(v))candidates[count++]=(u8)v;
+    if(!count)return 0;
+    int first=(int)(((unsigned)tick/EV_INTERVAL)%(unsigned)count);
+    for(int i=0;i<count;i++){
+        int rank=first+i;if(rank>=count)rank-=count;
+        int v=candidates[rank];
         Vil*V=&vil[v];
-        if(!V->on||!V->pop||V->foe||V->stock<48)continue;
         int made=0;
         for(int dy=-4;dy<=4&&made<4&&V->stock>=48;dy++){
             int y=V->y+dy;if((unsigned)y>=WH)continue;
             for(int dx=-4;dx<=4&&made<4&&V->stock>=48;dx++){
-                int x=V->x+dx;if((unsigned)x>=WW||occ[y][x]||bld[y][x]!=B_RUIN)continue;
-                if(bldv[y][x]&&bldv[y][x]!=v+1)continue;
+                int x=V->x+dx;if(!rebuildPlotReady(v,x,y))continue;
                 int t=world[y][x];
-                if(t!=T_DIRT&&t!=T_GRASS&&t!=T_FOREST)continue;
-                if(ggFortProtectedPlot(x,y))continue;
                 bld[y][x]=B_NONE;bldv[y][x]=0;
                 if(t==T_DIRT)setCell(x,y,T_GRASS);
                 else if(x>=winX-1&&x<winX+34&&y>=winY-1&&y<winY+26)putCell(x,y);
@@ -1336,17 +1352,50 @@ static int rebuildCaravan(void){
     }
     return 0;
 }
+// Town and kingdom records outlive their last resident, and a town's
+// cached census can lag a death. Only living folk can benefit from a
+// civic announcement. This rare event scan does not mutate the census.
+static int civicHasFolk(void){
+    for(int i=0;i<nCr;i++)if(cr[i].alive&&sp[cr[i].sp].a<8)return 1;
+    return 0;
+}
 static void eventDo(int e){      // one world event; each one is written to the journal
     char s[72]; int ag=worldAge();
     switch(e){
     case EV_COMET: for(int k=0;k<6;k++){ int x=rnd()%WW, y=rnd()%WH; burnAt(x,y,255); if(!LAWON(LW_GAIA)&&world[y][x]!=T_WATER&&world[y][x]!=T_DEEP&&world[y][x]!=T_MOUNT) setCell(x,y,(rnd()&1)?T_DIRT:T_LAVA); if(occ[y][x]) killCr(occ[y][x]-1); } siprintf(info,"A COMET SHOWER"); flashT=8; fxReq(FX_METEOR); break;
-    case EV_HARVEST: for(int v=0;v<VIL_N;v++) if(vil[v].on) vil[v].stock=(u16)(vil[v].stock+100>400?400:vil[v].stock+100); siprintf(info,"A BOUNTIFUL HARVEST"); fxReq(FX_BLESS); break;
-    case EV_MUNCH: { int n=0; for(int i=0;i<nCr&&n<12;i++) if(cr[i].alive&&arch[sp[cr[i].sp].a].diet!=5&&cr[i].tr2==0&&(rnd()&7)==0){ giveTrait(&cr[i],TR_MUNCH,0); cr[i].food=200; n++; } siprintf(info,"THE GREAT MUNCHIES"); fxReq(FX_BIRTH); } break;
-    case EV_FEST: for(int v=0;v<VIL_N;v++) vil[v].foe=0; for(int k=0;k<KN_N;k++){ kd[k].war=0; kd[k].weary=0; } warMatrix(); siprintf(info,"A FESTIVAL: ALL FEUDS FORGOTTEN"); fxReq(FX_PEACE); break;
+    case EV_HARVEST: {
+        if(!civicHasFolk())return;
+        int towns=0;
+        for(int v=0;v<VIL_N;v++)if(vil[v].on){
+            vil[v].stock=(u16)(vil[v].stock+100>400?400:vil[v].stock+100);
+            towns++;
+        }
+        if(!towns)return;
+        siprintf(info,"A BOUNTIFUL HARVEST");fxReq(FX_BLESS);
+    } break;
+    case EV_MUNCH: { int n=0; for(int i=0;i<nCr&&n<12;i++) if(cr[i].alive&&arch[sp[cr[i].sp].a].diet!=5&&cr[i].tr2==0&&(rnd()&7)==0){ giveTrait(&cr[i],TR_MUNCH,0); cr[i].food=200; n++; } if(!n)return; siprintf(info,"THE GREAT MUNCHIES"); fxReq(FX_BIRTH); } break;
+    case EV_FEST: {
+        if(!civicHasFolk())return;
+        int communities=0;
+        for(int v=0;v<VIL_N;v++)communities+=vil[v].on!=0;
+        for(int k=0;k<KN_N;k++)communities+=kd[k].on!=0;
+        if(!communities)return;
+        for(int v=0;v<VIL_N;v++)vil[v].foe=0;
+        for(int k=0;k<KN_N;k++){kd[k].war=0;kd[k].weary=0;}
+        warMatrix();siprintf(info,"A FESTIVAL: ALL FEUDS FORGOTTEN");fxReq(FX_PEACE);
+    } break;
     case EV_PROPHET: { int n=0, ids[KN_N]; for(int k=0;k<KN_N;k++) if(kd[k].on) ids[n++]=k; if(!n) return; int k=ids[rnd()%n], old=kd[k].rlg; kd[k].rlg=(u8)((old+1+rnd()%3)%4); kdName(k,s+0); char t[72]; siprintf(t,"A PROPHET CONVERTS %.18s TO %s",s,rlgN[kd[k].rlg]); logEv(t); siprintf(info,"A WANDERING PROPHET"); KD_DIRTY(); } return;
     case EV_FAMINE: { int n=0; for(int v=0;v<VIL_N;v++) if(vil[v].on&&(rnd()%3)==0){ vil[v].stock=(u16)(vil[v].stock>150?vil[v].stock-150:0); n++; } if(!n) return; siprintf(info,"FAMINE"); logEv("A FAMINE EMPTIES THE STORES"); } return;
     case EV_MIGRATE: { int n=0, ids[VIL_N]; for(int v=0;v<VIL_N;v++) if(vil[v].on) ids[n++]=v; if(n<2) return; int v=ids[rnd()%n]; for(int k=0;k<6;k++) addCr(vil[v].race,vil[v].x+(int)(rnd()%7)-3,vil[v].y+(int)(rnd()%7)-3); char t[72]; vilName(v,s); siprintf(t,"MIGRANTS ARRIVE AT %.30s",s); logEv(t); siprintf(info,"MIGRATION"); } return;
-    case EV_GOLDEN: for(int v=0;v<VIL_N;v++) if(vil[v].on&&vilK[v]){ int l=vilL[v]+15; vilL[v]=(s8)(l>100?100:l); } siprintf(info,"A GOLDEN AGE"); logEv("A GOLDEN AGE LIFTS EVERY CITY"); fxReq(FX_BLESS); break;
+    case EV_GOLDEN: {
+        if(!civicHasFolk())return;
+        int cities=0;
+        for(int v=0;v<VIL_N;v++)if(vil[v].on&&vilK[v]){
+            int l=vilL[v]+15;vilL[v]=(s8)(l>100?100:l);cities++;
+        }
+        if(!cities)return;
+        siprintf(info,"A GOLDEN AGE");logEv("A GOLDEN AGE LIFTS EVERY CITY");fxReq(FX_BLESS);
+    } break;
     case EV_CARAVAN: { int n=0, ids[KN_N]; for(int k=0;k<KN_N;k++) if(kd[k].on&&kd[k].tech>=2) ids[n++]=k; if(!n) return; int k=ids[rnd()%n]; int g=kd[k].gold+120; kd[k].gold=(u16)(g>60000?60000:g); kdName(k,s); char t[72]; siprintf(t,"A MERCHANT CARAVAN ENRICHES %.28s",s); logEv(t); siprintf(info,"A MERCHANT CARAVAN"); } return;
     case EV_BLOOM: { static const u8 tt[6]={TR_GIGGLY,TR_ZEN,TR_FLOATY,TR_LEAN,TR_REGEN,TR_FERTILE}; int n=0; for(int i=0;i<nCr&&n<8;i++) if(cr[i].alive&&arch[sp[cr[i].sp].a].diet!=5&&cr[i].tr2==0&&(rnd()&7)==0){ giveTrait(&cr[i],tt[rnd()%6],0); n++; } if(!n) return; siprintf(info,"A MUTANT BLOOM"); logEv("A MUTANT BLOOM CHANGES THE WILD"); fxReq(FX_BIRTH); } return;
     case EV_CRISIS: { int n=0, ids[KN_N]; for(int k=0;k<KN_N;k++) if(kd[k].on) ids[n++]=k; if(!n) return; int k=ids[rnd()%n]; kd[k].reign=250; kdName(k,s); char t[72]; siprintf(t,"A SUCCESSION CRISIS SHAKES %.26s",s); logEv(t); siprintf(info,"SUCCESSION CRISIS"); } return;
@@ -1355,7 +1404,7 @@ static void eventDo(int e){      // one world event; each one is written to the 
     case EV_REBUILD: if(LAWON(LW_GROWTH))rebuildCaravan(); break; }
     (void)ag; }
 static void eventTick(void){   // now and then the world has an event of its own: a weighted table by the age of the world (disasters off take the comet out instead of doubling the harvests)
-    if(tick<1500||(tick%1500)!=0||rnd()%3) return; int ag=worldAge(), w[EV_N], tot=0;
+    if(tick<EV_INTERVAL||(tick%EV_INTERVAL)!=0||rnd()%3) return; int ag=worldAge(), w[EV_N], tot=0;
     for(int e=0;e<EV_N;e++){ w[e]=evW[e][ag]; if(e==EV_COMET&&(gx.dis==0||(gx.dis==1&&rnd()%3)||!LAWON(LW_NATDIS))) w[e]=0; if(e==EV_CRISIS&&!LAWON(LW_SUCCESSION)) w[e]=0; if(e==EV_COLD&&!LAWON(LW_WEATHER)) w[e]=0; if(e==EV_REBUILD&&!LAWON(LW_GROWTH))w[e]=0; tot+=w[e]; }
     if(tot<=0) return; int r=(int)(rnd()%(u32)tot), e=0; while(e<EV_N-1&&r>=w[e]){ r-=w[e]; e++; } eventDo(e); }
 static void weatherTick(void){
@@ -2137,6 +2186,8 @@ static u8 gbuf[256*192] __attribute__((aligned(4)));
 #ifdef __3DS__
 #define GR_MAX 120
 #else
+// Portable gameplay caps the disc at 88px. Do not reserve the unused
+// 89..120 radius normal table in the 4 MiB DS memory layout.
 #define GR_MAX 88
 #endif
 static u16 gnz[GR_MAX*GR_MAX+1]; static s16 gxn[2*GR_MAX+1]; static int gR=0;
@@ -3008,7 +3059,8 @@ static void uiWorldPreview(int cx,int cy,int R){
             plJ[k]=255;
             if(x*x+y*y>B*B)continue;
             float nx=(float)x/B,ny=(float)y/B;
-            float z=sqrtf(1.f-nx*nx-ny*ny);
+            // Integer radicand stays nonnegative even on the exact rim.
+            float z=sqrtf((float)(B*B-x*x-y*y))/B;
             float lon=atan2f(nx,z),lat=asinf(ny);
             plLon[k]=(short)((0.5f+lon/6.2831853f)*4096);
             plWy[k]=(short)((0.5f+lat/3.1415927f)*4096);

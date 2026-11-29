@@ -113,6 +113,10 @@ jobs:
               $flags -Icompat -Isource -include unistd.h \
               pc_title_globe.c -lm -o "/tmp/gg-title-$target"
             "/tmp/gg-title-$target"
+            gcc -O1 -g -std=c11 -w -fsanitize=undefined,bounds -fno-sanitize-recover=all \
+              $flags -Icompat -Isource -include unistd.h \
+              pc_civic_events.c -lm -o "/tmp/gg-civic-$target"
+            "/tmp/gg-civic-$target"
           done
 
       - name: Verify save recovery and cartridge capacity before building ROMs
