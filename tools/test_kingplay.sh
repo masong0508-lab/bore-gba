@@ -5,7 +5,7 @@
 set -e
 TD=${TMPDIR:-/tmp}; export ASAN_OPTIONS=detect_leaks=0
 S=source/slots.h; V=source/save.h; T=$TD/kp_slots.inc; W=$TD/kp_save.inc
-awk '/^static void svInit\(void\)\{/{exit} {print}' $V | sed -e '/^IWRAM_THUMB static/d' -e '/^static void svWaitFrames/d' \
+awk '/^static void svInit\(void\)\{/{exit} {print}' $V | sed -e '/^IWRAM_THUMB static void flCmd(/,/^static void svWaitFrames(/d' \
   -e 's|#define SVB ((volatile u8\*)0x0E000000)|#define SVB (fkWin())|' -e 's|static volatile u8\* svBase=(volatile u8\*)0x0E000000;|static volatile u8* svBase=0;|' > $W
 {
   grep '^#define SLO(s)' $S
