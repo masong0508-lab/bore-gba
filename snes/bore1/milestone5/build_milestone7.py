@@ -14,6 +14,7 @@ ROOT=Path(__file__).resolve().parent
 HZ,HH_TICK,HH_NEXT,HH_DIRTY,HH_AGE,HH_NEED_INDEX=88,89,90,91,92,93
 HX,HY,HF,HR,HW,HU,HA=96,104,112,120,128,136,144
 TARGET_X,TARGET_Y=152,153
+HH_TILE,HH_IDLE_TILE=160,168       # Seven current poses and their standing poses
 NEEDS=(HF,HR,HW,HU)
 OBJECTS=((7,10),(24,10),(7,19),(23,19))
 HOME_X=(11,13,17,19,12,16,20)
@@ -55,11 +56,14 @@ def upgrade(s):
     rep("b'BORE 1 NATIVE M6'","b'BORE 1 NATIVE M7'")
     # All data fits in direct page, no allocation or per-frame tile upload.
     code=r"""
+    from build_milestone7 import HH_DIRTY, HH_NEXT, HH_TILE, HH_IDLE_TILE, HX, HY, TARGET_X, TARGET_Y
+    from build_milestone6 import AVATAR_TILES
     L('house_init');W(0xa2,0);L('hh_init_loop');call('hh_reset');E(0xe8);W(0xe0,7);R(0xd0,'hh_init_loop');nz(91);E(0x60)
     L('house_add');ld(FAMILY);E(0x38,0xe9,2,0xc2,0x20);W(0x29,255);E(0xaa,0xe2,0x20);call('hh_reset');nz(91);E(0x60)
     L('hh_reset');W(0xbd,'hh_home_x');E(0x95,96);W(0xbd,'hh_home_y');E(0x95,104);imm(8)
     for h in (112,120,128,136):E(0x95,h)
-    imm(4);E(0x95,144);E(0x60)
+    imm(4);E(0x95,144)
+    W(0xbd,'hh_initial_pose');E(0x95,HH_TILE,0x95,HH_IDLE_TILE,0x60)
     # Stagger need decay: a different need every 15 seconds. Each bar
     # decays every 60 s (unless a housemate already restores it). Zero
     # saturates. The active family count is checked, never all unused slots.
@@ -81,25 +85,55 @@ def upgrade(s):
     W(0xbd,'hh_home_x');st(152);W(0xbd,'hh_home_y');st(153);R(0x80,'hh_move')
     L('hh_target');E(0xb5,144,0xc2,0x20);W(0x29,255);E(0xaa,0xe2,0x20);W(0xbd,'hh_object_x');st(152);W(0xbd,'hh_object_y');st(153)
     ld(90);E(0x38,0xe9,1,0xc2,0x20);W(0x29,255);E(0xaa,0xe2,0x20)
-    L('hh_move');E(0xb5,96,0xc5,152);R(0xf0,'hh_move_y');R(0x90,'hh_right');E(0x38,0xe9,1);R(0x80,'hh_store_x');L('hh_right');E(0x18,0x69,1);L('hh_store_x');E(0x95,96);nz(91);E(0x60)
-    L('hh_move_y');E(0xb5,104,0xc5,153);R(0xf0,'hh_arrived');R(0x90,'hh_down');E(0x38,0xe9,1);R(0x80,'hh_store_y');L('hh_down');E(0x18,0x69,1);L('hh_store_y');E(0x95,104);nz(91);E(0x60)
-    L('hh_arrived')
+    L('hh_move')
+    for pos,target,negative,positive,aligned in (
+        (HX,TARGET_X,0,1,'hh_move_y'), (HY,TARGET_Y,2,3,'hh_arrived')
+    ):
+        E(0xb5,pos,0xc5,target)
+        R(0xf0,aligned)
+        R(0x90,'hh_positive'+str(pos))
+        E(0x38,0xe9,1,0x95,pos)              # Decrement coordinate.
+        jmp('hh_face'+str(negative))
+        L('hh_positive'+str(pos))
+        E(0x18,0x69,1,0x95,pos)              # Increment coordinate.
+        jmp('hh_face'+str(positive))
+        L(aligned)
     for n,h in enumerate((112,120,128,136)):
-        E(0xb5,144);cmp(n);R(0xd0,'hh_care_next'+str(n));imm(8);E(0x95,h);imm(4);E(0x95,144);nz(91);E(0x60);L('hh_care_next'+str(n))
+        E(0xb5,144);cmp(n);R(0xd0,'hh_care_next'+str(n));imm(8);E(0x95,h);imm(4);E(0x95,144);R(0x80,'hh_stand');L('hh_care_next'+str(n))
+    L('hh_stand')
+    E(0xb5,HH_IDLE_TILE);W(0xdd,HH_TILE)     # Already standing in this direction?
+    R(0xd0,'hh_set_pose')
     E(0x60)
-    # Draw exactly seven fixed slots only after state changes. A hidden slot
-    # uses offscreen Y=240, including all companions in town/arena.
-    L('house_draw');ld(91);R(0xd0,'hh_draw_dirty');E(0x60);L('hh_draw_dirty');E(0x64,91);reg(0x2102,4);reg(0x2103,0);W(0xa2,0)
-    L('hh_draw_loop');ld(SCENE);R(0xd0,'hh_hide');E(0x8a,0x18,0x69,1,0xc5,FAMILY);R(0xb0,'hh_hide')
+    for direction in range(4):
+        idle,first,second = AVATAR_TILES[direction*3:direction*3+3]
+        L('hh_face'+str(direction))
+        imm(idle);E(0x95,HH_IDLE_TILE)
+        E(0xb5,HH_TILE);cmp(first)
+        R(0xd0,'hh_first'+str(direction))
+        imm(second);R(0x80,'hh_set_pose')
+        L('hh_first'+str(direction));imm(first);R(0x80,'hh_set_pose')
+    L('hh_set_pose');E(0x95,HH_TILE)
+    ld(HH_DIRTY);R(0xd0,'hh_pose_done')      # A full refresh takes precedence.
+    setdp(HH_DIRTY,2)
+    L('hh_pose_done');E(0x60)
+
+    # 1 refreshes visibility for all slots; 2 redraws just the scheduled resident.
+    L('house_draw');ld(HH_DIRTY);R(0xd0,'hh_draw_dirty');E(0x60)
+    L('hh_draw_dirty');E(0x64,HH_DIRTY);cmp(1);R(0xd0,'hh_draw_one')
+    reg(0x2102,4);reg(0x2103,0);W(0xa2,0)
+    L('hh_draw_loop');call('hh_draw_member');E(0xe8);W(0xe0,7);R(0xd0,'hh_draw_loop');E(0x60)
+    L('hh_draw_one')
+    ld(HH_NEXT);E(0x38,0xe9,1,0xc2,0x20);W(0x29,255);E(0xaa,0xe2,0x20)
+    E(0x0a,0x18,0x69,4);sta(0x2102);reg(0x2103,0)  # OBJ2 + X, in words
+    L('hh_draw_member');ld(SCENE);R(0xd0,'hh_hide');E(0x8a,0x18,0x69,1,0xc5,FAMILY);R(0xb0,'hh_hide')
     E(0xb5,96,0x0a,0x0a,0x0a,0x38,0xe9,4);sta(0x2104);E(0xb5,104,0x0a,0x0a,0x0a,0x38,0xe9,8);sta(0x2104)
-    W(0xbd,'hh_sprite_tiles');sta(0x2104);reg(0x2104,0x30);R(0x80,'hh_draw_next')
-    L('hh_hide');reg(0x2104,0);reg(0x2104,240);reg(0x2104,0);reg(0x2104,0)
-    L('hh_draw_next');E(0xe8);W(0xe0,7);R(0xd0,'hh_draw_loop');E(0x60)
+    E(0xb5,HH_TILE);sta(0x2104);reg(0x2104,0x30);E(0x60)
+    L('hh_hide');reg(0x2104,0);reg(0x2104,240);reg(0x2104,0);reg(0x2104,0);E(0x60)
     L('hh_home_x');a.b.extend(bytes((11,13,17,19,12,16,20)))
     L('hh_home_y');a.b.extend(bytes((12,12,12,12,16,16,16)))
     L('hh_object_x');a.b.extend(bytes((7,24,7,23)))
     L('hh_object_y');a.b.extend(bytes((10,10,19,19)))
-    L('hh_sprite_tiles');a.b.extend(bytes((162,160,134,128,162,160,134)))
+    L('hh_initial_pose');a.b.extend(AVATAR_TILES[d*3] for d in (3,2,1,0,3,2,1))
 """
     rep("    L('irq');E(0x40)",code+"    L('irq');E(0x40)")
     return s
