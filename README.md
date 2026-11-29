@@ -12,7 +12,9 @@ The view is isometric and pseudo-3D. The CPU draws every pixel and no libraries 
 ## Get the game
 **From GitHub.** Push to the repository and the *Build GBA ROM* workflow makes the ROMs. Download them from the run's artifacts, or from the *Latest build* release, which every push to `main` updates.
 
-**SNES.** Download the `bore1-snes-m10` artifact from a successful build on `main`. It includes the native SNES ROM, controls and checksum. [SNES builds on main](https://github.com/masong0508-lab/bore-gba/actions/workflows/bore1-snes.yml?query=branch%3Amain)
+**SNES.** Download the `bore1-snes-m36` artifact from a successful build on `main`. Start with `bore1-m36-stock.sfc` (4 MiB); the 8 MiB SA-1 cartridge remains experimental. M36 restores the complete M35 development line and fixes the black neighborhood and venue menus found in full-system testing. Both include the zoomable live neighborhood, editable land, independent residences, six native songs and 30 native voice clips. [SNES builds on main](https://github.com/masong0508-lab/bore-gba/actions/workflows/bore1-snes.yml?query=branch%3Amain) · [Current build and continuation](CURRENT_BUILD.md) · [All milestone history](docs/BORE1_MILESTONE_INVENTORY.md)
+
+The `bore1-snes-m35-original` artifact reproduces the original M35 cartridges. `bore1-gba-recovered-variants` preserves both older GBA packages with all 14 matching expansion patches. The current GBA game remains the separate `bore-gba` artifact with the newer fixes from `main`.
 
 **Locally.** Install devkitARM and Python 3, then run `make`. Play `bore.gba` in mGBA or on a flash cart.
 

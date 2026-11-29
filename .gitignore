@@ -8,3 +8,10 @@ bore-base.gba
 packs/
 source/duckcover_remix.h
 source/music/duckcover_vocals.bin
+/build/
+/snes/bore1/milestone5/*.sfc
+/snes/bore1/milestone5/SHA256SUMS-*.txt
+/snes/bore1/milestone5/toukebox_native/
+/snes/bore1/milestone36/*.sfc
+/snes/bore1/milestone36/m36_*.json
+/snes/bore1/milestone36/previews/
