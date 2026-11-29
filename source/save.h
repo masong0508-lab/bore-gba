@@ -19,7 +19,11 @@ enum { SV_SRAM=1, SV_FLASH=2 };
 #define SV_SEC   4096u
 #define SV_LOW0  4096u      // the RAM copy covers SV_LOW0 .. SV_LOW0+SV_LOWN-1 (flash only)
 #define SV_LOWN  4096u
-#define SV_BK    4840u      // SRAM only: 'S' 'K', then copies of the bytes at 0x2AAA and 0x5555 (svInit writes over them)
+#define SV_BK    4880u      // SRAM only: 'S' 'K', then copies of the bytes at 0x2AAA and 0x5555 (svInit writes over them)
+#define SV_BK_OLD 4840u     // before this backup was moved out of the legacy skate goal ledger
+#define GV_OFF 4825         // legacy 'GV' skate goal ledger, read by save.h and goals.h
+#define GV_LEN 39
+#define GV_SEED 0x50
 static u8 svType=SV_SRAM, svErr;   // svErr: a write or an erase failed since it was last cleared
 static u32 svSize=32768, svScr;    // bytes on the chip; the scratch sector (flash)
 static int svBank;                 // the 64 KB bank the chip shows (128 KB flash)
@@ -141,6 +145,23 @@ static void svEraseAll(void){   // ERASE EVERYTHING: the whole chip (flash) or 3
 }
 static u32 svSlotEnd(void){ return svType==SV_FLASH?svScr:32768; }   // the slots run up to here
 
+static void svInitSram(void){
+    svType=SV_SRAM; svSize=32768; svBase=SVB;
+    if(SVB[SV_BK]!='S'||SVB[SV_BK+1]!='K'){
+        // Legacy goals could contain an accidental SK tag. A valid GV record owns those bytes.
+        int hasOld=SVB[SV_BK_OLD]=='S'&&SVB[SV_BK_OLD+1]=='K';
+        const volatile u8*goals=SVB+GV_OFF;
+        if(hasOld&&goals[0]=='G'&&goals[1]=='V'){
+            unsigned sum=GV_SEED;
+            for(int i=2;i<GV_LEN-1;i++) sum+=goals[i];
+            if(goals[GV_LEN-1]==(u8)sum) hasOld=0;
+        }
+        SVB[SV_BK+2]=hasOld?SVB[SV_BK_OLD+2]:SVB[0x2AAA];
+        SVB[SV_BK+3]=hasOld?SVB[SV_BK_OLD+3]:SVB[0x5555];
+        SVB[SV_BK]='S'; SVB[SV_BK+1]='K';
+    }
+    SVB[0x2AAA]=SVB[SV_BK+2]; SVB[0x5555]=SVB[SV_BK+3];
+}
 static void svInit(void){
 #ifdef SV_FORCE_SRAM
     if(SVB[0x7FFF]|1){ svType=SV_SRAM; svSize=32768; svBase=SVB; return; }   // (test build: read first, so an emulator picks plain SRAM)
@@ -155,9 +176,7 @@ static void svInit(void){
         flBankRaw(1); flBankRaw(0); flCmd(0xF0); svWaitFrames(1);   // a 64 KB answer: try a switch to bank 1 and back (mGBA then gives the full 128 KB)
     }
     if(!kind){   // SRAM: put back the two bytes the question wrote over
-        svType=SV_SRAM; svSize=32768; svBase=SVB;
-        if(SVB[SV_BK]=='S'&&SVB[SV_BK+1]=='K'){ SVB[0x2AAA]=SVB[SV_BK+2]; SVB[0x5555]=SVB[SV_BK+3]; }
-        else { SVB[SV_BK]='S'; SVB[SV_BK+1]='K'; SVB[SV_BK+2]=SVB[0x2AAA]; SVB[SV_BK+3]=SVB[0x5555]; }
+        svInitSram();
         return;
     }
     svType=SV_FLASH; svSize=kind==2?131072u:65536u; svScr=svSize-SV_SEC;

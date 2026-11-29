@@ -123,7 +123,8 @@ static int sgSaveI(void){   // the player in play into a fresh copy of their fil
     if(old>=0&&!inplace){ svWr(SLO(old),0); svWr(SLO(old)+1,0); }   // the old copy goes only now
     svCommit(); return SLE_OK;
 }
-static int sgParse(volatile u8*body,int len,int apply){   // apply 0: check every chunk. apply 1: put it all in place
+static int sgParse(volatile u8*body,int len,SlR*family){   // null family: check every chunk without applying it
+    int apply=family!=0;
     SlR r={body,0,len,0}; int gotC=0, gotP=0;
     while(r.pos<len){
         int tag=slrGet(&r); if(tag==0) break;
@@ -133,7 +134,7 @@ static int sgParse(volatile u8*body,int len,int apply){   // apply 0: check ever
         else if(tag==SLC_PERSON){ if(!slDecPerson(&c,apply)) return SLE_FMT; gotC=1; }
         else if(tag==SLC_LIFE){ if(!slDecLife(&c,apply)) return SLE_FMT; }
         else if(tag==SLC_DNA){ if(cl!=4) return SLE_FMT; if(apply){ pDna=(u16)(c.p[0]|(c.p[1]<<8)); if(pDna>9999) pDna=9999; pUnl=(u16)(c.p[2]|(c.p[3]<<8)); persSave(); } }
-        else if(tag==SLC_FAMILY){ int n=hhBlockLen(c.p,cl); if(!n||n!=cl) return SLE_FMT; if(apply){ volatile u8*d=SL_HHBLK; for(int i=0;i<n;i++) d[i]=c.p[i]; } }
+        else if(tag==SLC_FAMILY){ int n=hhBlockLen(c.p,cl); if(!n||n!=cl) return SLE_FMT; if(apply) *family=c; }
         else if(tag==SLC_STORY){ // backward-compatible: 8 legacy bytes or 12 including mission continuity
             if((cl!=8&&cl!=12)||c.p[0]!='S'||c.p[1]!='Y') return SLE_FMT;
             if(apply){ volatile u8*d=SRAM_BASE+STORY_OFF; for(int i=0;i<8;i++) d[i]=c.p[i];
@@ -175,8 +176,11 @@ static int sgLoadPlayer(int slot){   // 0 = the player is in play now, else a SL
     volatile u8*b=SLB(slot)+SLOT_HDR;
     if(slSumOf(b,I.len)!=I.sum) return SLE_BAD;
     int e=sgParse(b,I.len,0); if(e) return e;
-    skReset(); lsReset(); memReset(); wdClear(); wdSave(); exHClearAll(); exClear(); exSave(); bdOwn=1; bdSave(); goClear(); goSave(); bfWins=0; bfChamp=0; bfSave(); vTix=0; tkSave(); sgParse(b,I.len,1);   // (a file from before the skills has no 'K' chunk: they start at zero)
-    svCommit(); hhLoad(); stLoad(); ageLoad(); if(stId==STY_TVSHOW&&stCh==0&&stKidDay==255) stShown=0;   /* cutfix: the opening was not saved: it plays again */
+    skReset(); lsReset(); memReset(); wdClear(); wdSave(); exHClearAll(); exClear(); exSave(); bdOwn=1; bdSave(); goClear(); goSave(); bfWins=0; bfChamp=0; bfSave(); vTix=0; tkSave();   // old files may have no 'K' chunk
+    SlR family={0}; sgParse(b,I.len,&family);
+    if(family.p){ if(!hhRestore(family.p,family.len)) return SLE_FMT; }
+    else hhLoad();
+    svCommit(); stLoad(); ageLoad(); if(stId==STY_TVSHOW&&stCh==0&&stKidDay==255) stShown=0;   /* cutfix: the opening was not saved: it plays again */
     twKeep=0; sprKey=0; for(int m=0;m<HH_MAX;m++) hhKey[m]=0; hhSlotsFree(); moodReset(); lscore=0; simLastScore=0;
     sgPid=I.pid; sgDirty=0;
     sgEnterTown();

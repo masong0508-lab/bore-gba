@@ -9,6 +9,10 @@ root = Path(__file__).resolve().parents[1]
 game = (root / "source/main.c").read_text()
 goals = (root / "source/goals.h").read_text()
 feel = (root / "source/feel.h").read_text()
+neighborhood = (root / "source/neighborhood.h").read_text()
+slots = (root / "source/slots.h").read_text()
+save = (root / "source/save.h").read_text()
+timedrun = (root / "source/timedrun.h").read_text()
 
 
 def section(source, start, end):
@@ -16,7 +20,20 @@ def section(source, start, end):
     return source[first:source.index(end, first)]
 
 
-fixture = r'''
+def macros(source, *names):
+    return "\n".join(line for line in source.splitlines()
+                     if any(line.startswith(f"#define {name} ") for name in names))
+
+
+layout = "\n".join((
+    macros(neighborhood, "NB_LOTS"),
+    macros(game, "SET_OFF", "STORY_OFF"),
+    macros(slots, "SLOT_DIR", "SL_TG_OFF", "SL_TG_LEN", "SL_TG_MARK",
+           "SL_GP_OFF", "SL_GP_LEN", "SL_GP_MARK"),
+    macros(save, "GV_OFF", "GV_LEN", "GV_SEED"),
+    macros(timedrun, "TRN_OFF", "TRN_LEN"),
+))
+fixture = layout + r'''
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -27,13 +44,7 @@ typedef uint8_t u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
 #define EWRAM_BSS
-#define STORY_OFF 4900
-#define SLOT_DIR 5000
 #define F_RAMP_TOL 3
-#define TRN_OFF 4816
-#define TRN_LEN 9
-#define SET_OFF 4900
-#define NB_LOTS 16
 static u8 SRAM_BASE[8192];
 static struct { int cur; struct { int on; char name[24]; } lot[NB_LOTS]; } nbT;
 static int nbOk=1, clLive=1, money, lskate, lairF;
@@ -55,12 +66,19 @@ enum { GOLD, WHITE, K_A=1, K_B=2, K_START=4 };
 static const char *lnote;
 static int lnoteT, keys, rightEdge[160], bestScore=16777215;
 static char rows[160][100];
+enum { TM_NONE };
+static int tutOn,tutModal,stModal,flyOn,camSnap,draws;
+static s32 flyX,flyY;
+static u8 clGot,clx[6],cly[6];
+#define REG_KEYINPUT 0x3ff
 #define sfxPlay(x) ((void)0)
 #define trnBestGet() bestScore
 #define keyNow() (++keys==10 ? K_B : 0)
 #define stBack(title,cnt) ((void)0)
 #define vsync() ((void)0)
+#define gmTick() ((void)0)
 #define present() ((void)0)
+static void lifeDraw(void){ draws++; }
 static int text(int x,int y,const char *s,u16 color,int scale){
     int end=x+tw(s,scale);
     assert(x>=rightEdge[y] && end<=240);
@@ -70,7 +88,7 @@ static int text(int x,int y,const char *s,u16 color,int scale){
 }
 '''
 number = section(game, "static int numText(int x,int y,int n,u16 c){", "// ---------- map data")
-goal_code = section(goals, "#define TG_OFF", "// ---- the INTRO FLYOVER")
+goal_code = goals[goals.index("#define TG_OFF"):]
 absolute = section(feel, "static inline int fabsi", "typedef struct")
 move = section(game, "    int zp=(int)(lz>>8); char oc0=", "    if(lwr&&bump)")
 land = section(game, "        if(!bail&&g>=2&&lskate)", "        lspin=0;")
@@ -131,6 +149,40 @@ static void rewardLabels(void){
     clLive=0; bestScore=0; drawGoals();
     assert(strstr(rows[36],"NOTHING TO SKATE HERE") && strstr(rows[104],"NONE"));
 }
+static void everyLotKeepsRewards(void){
+    memset(SRAM_BASE,0,sizeof SRAM_BASE);
+    money=0;
+    for(int i=0;i<NB_LOTS;i++){
+        nbT.cur=i; nbT.lot[i].on=1;
+        tgSeen();
+        assert(!tgFound() && !gpDone(nbT.cur));
+        tgDone(TGF_TAPE); jump(1280,0,3);
+        assert(money==3400*(i+1));
+        tgSeen();
+        if(!tgFound() || !gpDone(nbT.cur)){
+            fprintf(stderr,"lot %d lost its tape or gap when reopened\n",nbT.cur);
+            assert(0);
+        }
+        tgDone(TGF_TAPE); jump(1280,0,3);
+        assert(money==3400*(i+1));
+    }
+    for(int i=NB_LOTS-1;i>=0;i--){
+        nbT.cur=i; tgSeen();
+        assert(tgFound() && gpDone(i));
+    }
+    drawGoals();
+    assert(strstr(rows[114],"48 OF 48"));
+}
+static void flyoverPlaysOncePerLot(void){
+    for(int i=0;i<NB_LOTS;i++){
+        nbT.cur=i; tgHave=0; keys=0; draws=0;
+        introFly();
+        assert(draws>0);
+        draws=0;
+        introFly();
+        assert(!draws);
+    }
+}
 int main(void){
     lskate=1;
     expectJump(-1152,0,0); /* Four and a half tiles west. */
@@ -146,13 +198,16 @@ int main(void){
     lskate=0; jump(1280,0,3); assert(!gpDone(nbT.cur));
     lskate=1; jump(1280,0,3); assert(gpDone(nbT.cur) && money==4800);
     rewardLabels();
+    clLive=1;
+    everyLotKeepsRewards();
+    flyoverPlaysOncePerLot();
 }
 '''
 with tempfile.TemporaryDirectory() as td:
     source = Path(td) / "skategap.c"
     source.write_text("\n".join((fixture, measure, screen, number, absolute, goal_code, step, cases)))
     binary = source.with_suffix("")
-    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-I", str(root/"source"),
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-fsanitize=undefined", "-fno-sanitize-recover=undefined", "-I", str(root/"source"),
                     "-Werror=implicit-function-declaration", str(source), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
     print("GBA gap distance, one-time payouts, goal labels and screen bounds passed")

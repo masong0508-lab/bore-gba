@@ -1704,7 +1704,7 @@ static void hhSwitchFrom(int f){   // the first f members go to the back of the 
 #define HH_REC (LKPK+3+TR_N+2*HH_NM+HN_N+1)   // ('H6' and older held a 10-byte first name and no last name)
 static int hhPlaceOf(int u){ if(u==hhPUid) return 0; for(int i=0;i<hhN;i++) if(hhM[i].uid==u) return i+1; return -1; }   // a uid as the family and town tails keep it (0 you, 1.. members by place)
 #define HH_RELB (4*HU_N*HU_N)   // daily, lifetime, flags and (from 'H?') kin, for every pair of uids
-static void hhSave(void){
+static void hhSaveWithFloors(const u8*floors){
     volatile u8*m=SRAM_BASE+HH_OFF; int k=3; u8 sum=0x48;
     m[0]='H'; m[1]='D'; m[2]=(u8)hhN; m[k++]=(u8)hhPUid;   // 'H:' = 'H9' for 8 Sims (8 uids); 'H;' adds the format 11 sliders; 'H?' adds the kin (who is whose mother, sister, roommate); 'H@' adds GENDER and the family tail; 'HA' the town relationships; 'HB' the format 16 sliders; 'HC' the pets; 'HD' VOICE
     for(int j=0;j<HH_NM;j++) m[k++]=(u8)hhPName[j];
@@ -1712,7 +1712,7 @@ static void hhSave(void){
     for(int i=0;i<hhN;i++){ const HhSim*s=&hhM[i];
         for(int j=0;j<LK_N;j++) if(!lkSlide(j)) m[k++]=s->look[j];   // 'H9': the picks as bytes, then the sliders (9 values) two to a byte
         { int h=-1; for(int j=0;j<LK_N;j++) if(lkSlide(j)){ int v=s->look[j]&15; if(h<0) h=v; else { m[k++]=(u8)(h|(v<<4)); h=-1; } } if(h>=0) m[k++]=(u8)h; }
-        m[k++]=(u8)(s->stage|((xo[XO_MULTIFL]&&hhFl[i]<FLR_N?hhFl[i]:0)<<6)); m[k++]=s->asp; m[k++]=s->ltw;
+        m[k++]=(u8)(s->stage|((floors&&floors[i]<FLR_N?floors[i]:0)<<6)); m[k++]=s->asp; m[k++]=s->ltw;
         for(int j=0;j<TR_N;j++) m[k++]=s->tr[j];
         for(int j=0;j<HH_NM;j++) m[k++]=(u8)s->name[j];
         for(int j=0;j<HH_NM;j++) m[k++]=(u8)s->last[j];
@@ -1733,33 +1733,68 @@ static void hhSave(void){
     m[k]=sum;
     prSave();   // prison.h: who is doing time is kept as a place in this household (a load gives the uids out again)
 }
+static void hhSave(void){ hhSaveWithFloors(xo[XO_MULTIFL]?hhFl:0); }
 static int hhUidsOf(int ver){ return ver<'6'?HH_MAXOLD+1:ver<=':'-1?HH_MAX9+1:HU_N; }   // uids a saved household kept relationships for
+static int hhLookLen(int ver){
+    return ver>='D'?LKPK:ver>='B'?LKPK16:ver>='@'?LKPK15:ver>='>'?LKPK14:ver>='='?LKPK13:ver>='<'?LKPK12:
+           ver>=';'?LKPK11:ver>='9'?LKPK10:ver>='8'?LK_N9:ver>='7'?LK_N8:ver>='5'?LK_N7:ver=='4'?LK_N6:ver=='3'?LK_N5:LK_N4;
+}
+static int hhRecordLen(int ver,int looks){
+    return HH_REC-LKPK+looks-(ver>='7'?0:2*HH_NM-10);
+}
 // Where the checksum of the household block at m sits (= its length less one), from its version and counts; -1 when the counts make no sense
 // or it would not fit in avail bytes. ('HA': the town tail's own count says how long it is.)
-static int hhSumAt(volatile u8*m,int avail){
+static int hhSumAt(volatile u8*m,int avail,int looks){
     int hu=hhUidsOf(m[1]);   // before 'H6': 10 uids; 'H6'..'H9': 14; 'H:': 8
-    int v7=m[1]>='7', nb=v7?2*HH_NM:10, nl=m[1]>='D'?LKPK:m[1]>='B'?LKPK16:m[1]>='@'?LKPK15:m[1]>='>'?LKPK14:m[1]>='='?LKPK13:m[1]>='<'?LKPK12:m[1]>=';'?LKPK11:m[1]>='9'?LKPK10:m[1]>='8'?LK_N9:v7?LK_N8:m[1]>='5'?LK_N7:m[1]=='4'?LK_N6:m[1]=='3'?LK_N5:LK_N4, rec=HH_REC-LKPK+nl-2*HH_NM+nb;   // 'H2' households were saved before the hats and clothes, 'H3' before the face details and sliders
-    int n=m[2], hb=v7?2*HH_NM:0, k=4+hb+n*rec+3*hu*hu+(m[1]>='?'?hu*hu:0)+(m[1]>='@'?n+3:0);
+    int n=m[2], hb=m[1]>='7'?2*HH_NM:0;
+    int k=4+hb+n*hhRecordLen(m[1],looks)+3*hu*hu+(m[1]>='?'?hu*hu:0)+(m[1]>='@'?n+3:0);
     if(m[1]>='A'){ if(k+3>avail||m[k+2]>NR_N) return -1; k+=3+NR_B*m[k+2]; }
     if(m[1]>='C'){ if(k+1>avail||m[k]>PET_MAX) return -1; k+=1+PET_B*m[k]; }   // the pets
     return k+1>avail?-1:k;
 }
-// THE FAMILY-LIFE TEST BUILD (pull request 26 before it took in main) wrote its own 'H=': GENDER as the last pick after the format 12 looks, and its
-// family in a block of its own at 4976 ('F' 'Y', where the gap goal lives now: goals.h). That 'H=' is exactly as long as main's, so it is told apart by
-// that block: still there, sound, and made for this very household (its checksum and Sim count). Its weddings were a relationship flag (128).
+// The family-life test build used the H= tag for format 12 with a gender byte
+// (before its packed sliders) plus a separate, checksummed family-time block.
 #define HH_FY_OFF 4976
-static int hhFyOk(u8 sum,int n){ volatile u8*f=SRAM_BASE+HH_FY_OFF; u8 s=0x46; for(int i=2;i<15;i++) s=(u8)(s*3+f[i]); return f[0]=='F'&&f[1]=='Y'&&f[15]==s&&f[12]==sum&&f[13]==n; }
-static void hhLoad(void){
-    volatile u8*m=SRAM_BASE+HH_OFF; u8 sum=0x48; hhN=0; for(int j=0;j<HH_MAX;j++) hhFlLd[j]=0; petLoadFrom(0,0,0);   // (no pets until the block says so)
+static int hhFyOk(const volatile u8*f,u8 sum,int n){
+    u8 s=0x46; for(int i=2;i<15;i++) s=(u8)(s*3+f[i]);
+    return f[0]=='F'&&f[1]=='Y'&&f[15]==s&&f[12]==sum&&f[13]==n;
+}
+static int hhValidMembers(volatile u8*m,int k,int looks){
+    int ver=m[1], hu=hhUidsOf(ver); if(k<0||m[3]>=hu) return 0;
+    u8 sum=0x48; for(int i=2;i<k;i++) sum+=m[i]; if(m[k]!=sum) return 0;
+    int at=4+(ver>='7'?2*HH_NM:0), rec=hhRecordLen(ver,looks);
+    for(int i=0;i<m[2];i++,at+=rec){
+        int stage=m[at+looks]&63, asp=m[at+looks+1], uid=m[at+rec-1];
+        if(stage>=AG_N||asp>=AS_N||uid>=hu||uid==m[3]) return 0;
+    }
+    return k+1;
+}
+// Length of a validated record, or zero. Validate the body and its member
+// fields before an external archive can replace any active household data.
+static int hhBlockInfo(volatile u8*m,int avail,const volatile u8*annex,int*familyLife){
+    *familyLife=0;
+    if(avail<4||m[0]!='H'||m[1]<'2'||m[1]>'D'||m[2]>(m[1]>=':'?HH_MAX:HH_MAX9)) return 0;
+    int ver=m[1];
+    if(ver=='='){
+        int k=hhSumAt(m,avail,LKPK12+1);
+        // Old household slots wrote exactly the body length, without its FY annex.
+        if(k>=0&&((m[2]&&k+1==avail)||hhFyOk(annex,m[k],m[2]))&&hhValidMembers(m,k,LKPK12+1)){
+            *familyLife=1;
+            return k+1;
+        }
+    }
+    int looks=hhLookLen(ver);
+    return hhValidMembers(m,hhSumAt(m,avail,looks),looks);
+}
+static int hhBlockLen(volatile u8*m,int avail){ int familyLife; return hhBlockInfo(m,avail,SRAM_BASE+HH_FY_OFF,&familyLife); }
+static int hhLoadFrom(volatile u8*m,int avail,const volatile u8*annex){
+    hhN=0; for(int j=0;j<HH_MAX;j++) hhFlLd[j]=0; petLoadFrom(0,0,0);   // (no pets until the block says so)
     famReset(); nrN=0; nrKey=0;
-    if(m[0]!='H'||m[1]<'2'||m[1]>'D'||m[2]>(m[1]>=':'?HH_MAX:HH_MAX9)) return;
-    int hu=hhUidsOf(m[1]), n=m[2], k=hhSumAt(m,SL_HH_LEN); if(k<0) return;
-    for(int i=2;i<k;i++) sum+=m[i]; if(m[k]!=sum) return;
-    if(m[3]>=hu) return;
-    int fy=m[1]=='='&&hhFyOk(sum,n);   // a household of the family-life test build (above)
+    int fy, len=hhBlockInfo(m,avail,annex,&fy); if(!len) return 0;
+    int hu=hhUidsOf(m[1]), n=m[2], end=HH_OFF+len, compact=end>SL_TG_OFF;
     int v7=m[1]>='7', nl=m[1]>='8'?LK_N9:v7?LK_N8:m[1]>='5'?LK_N7:m[1]=='4'?LK_N6:m[1]=='3'?LK_N5:LK_N4;   // (looks of a household from before 'H9': bytes, not packed)
     u8 nu[HH_MAX9+1]; for(int u=0;u<=HH_MAX9;u++) nu[u]=255;   // an older, bigger household: the uids are given out again (you 0, the members 1..), the first HH_MAX members stay
-    k=4; int pu=m[3]; nu[pu]=0; hhPUid=0;
+    int k=4, pu=m[3]; nu[pu]=0; hhPUid=0;
     if(v7){ for(int j=0;j<HH_NM;j++) hhPName[j]=(char)m[k++]; for(int j=0;j<HH_NM;j++) hhPLast[j]=(char)m[k++]; hhPName[HH_NM-1]=hhPLast[HH_NM-1]=0; if(!hhPName[0]){ hhPName[0]='Y'; hhPName[1]='O'; hhPName[2]='U'; hhPName[3]=0; } }
     int kept=0;
     for(int i=0;i<n;i++){ HhSim tmp, *s=i<HH_MAX?&hhM[i]:&tmp;
@@ -1771,7 +1806,6 @@ static void hhLoad(void){
         for(int j=0;j<TR_N;j++) s->tr[j]=m[k++];
         if(v7){ for(int j=0;j<HH_NM;j++) s->name[j]=(char)m[k++]; for(int j=0;j<HH_NM;j++) s->last[j]=(char)m[k++]; } else { for(int j=0;j<10;j++) s->name[j]=(char)m[k++]; s->last[0]=0; s->name[9]=0; } s->name[HH_NM-1]=s->last[HH_NM-1]=0;
         for(int j=0;j<HN_N;j++){ s->need[j]=m[k++]; if(s->need[j]>100) s->need[j]=70; } s->uid=m[k++];
-        if(s->stage>=AG_N||s->asp>=AS_N||s->uid>=hu||s->uid==pu) return;   // (AS_GROW, past AS_PICK, is the aspiration of the young)
         if(i>=HH_MAX) continue;   // (a member past the 8 Sims a household holds now: moved out)
         nu[s->uid]=(u8)(++kept); s->uid=(u8)kept;
         s->act=HA_IDLE; s->think=(short)(rnd8()&63); s->hd=0; s->bubT=0; s->hp=HP_MAX; s->jt=s->jl=s->ji=0; }
@@ -1786,32 +1820,46 @@ static void hhLoad(void){
         if(m[1]>='A'){ nrKey=(u16)(m[k]|m[k+1]<<8); int c=m[k+2]; k+=3;   // 'HA': the town relationships (whose: a place, so the new uid)
             for(int e=0;e<c;e++,k+=NR_B){ int p=m[k+3]; if((p>hhN&&p!=NR_MARK)||nrN>=NR_N) continue; NrE*q=&nrT[nrN++];
                 q->lot=m[k]; q->mem=m[k+1]; q->nh=m[k+2]; q->own=(u8)p; q->d1=(signed char)m[k+4]; q->l1=(signed char)m[k+5]; q->d2=(signed char)m[k+6]; q->l2=(signed char)m[k+7]; q->f1=m[k+8]; q->f2=m[k+9]; }
-            if(m[1]>='C') k+=petLoadFrom(m+k,m[k],SL_HH_LEN); } }   // 'HC': the pets (pets.h)
+            if(m[1]>='C') k+=petLoadFrom(m+k,m[k],avail-k); } }   // 'HC': the pets (pets.h)
     else if(fy){   // the family-life test build: genders came with the looks; its weddings become kin, its family block the family tail
         static const u8 wr[SX_N]={KN_WIFE,KN_HUSBAND,KN_SPOUSE};
         for(int i=0;i<hhN;i++) if(hhM[i].look[LK_SEX]>=SX_N) hhM[i].look[LK_SEX]=SX_NB;
         for(int a=0;a<HU_N;a++)for(int b=0;b<HU_N;b++) if(relF[a][b]&128){ relF[a][b]=(u8)((relF[a][b]&127)|RF_STEADY); int x=uSex(a); kin[a][b]=wr[x<SX_N?x:SX_NB]; }
-        volatile u8*f=SRAM_BASE+HH_FY_OFF;
-        for(int i=0;i<hhN&&i<7;i++) famAge[hhM[i].uid]=f[2+i];   // (by place, members only: your own days are the age block's)
-        int due=f[9], pa=f[10], pb=f[11]; if(due&&due<=9&&(pa<=hhN||pb<=hhN)){ famDue=(u8)due; famPa=(u8)(pa<=hhN?pa:255); famPb=(u8)(pb<=hhN?pb:255); } }
+        if(hhFyOk(annex,m[len-1],n)){
+            for(int i=0;i<hhN&&i<7;i++) famAge[hhM[i].uid]=annex[2+i];
+            int due=annex[9], pa=annex[10], pb=annex[11]; if(due&&due<=9&&(pa<=hhN||pb<=hhN)){ famDue=(u8)due; famPa=(u8)(pa<=hhN?pa:255); famPb=(u8)(pb<=hhN?pb:255); }
+        } }
     else {   // a household from before GENDER: kin roles say it first (a MOTHER is a woman), then the look
         for(int i=0;i<hhN;i++){ int x=kinSexOf(hhM[i].uid); hhM[i].look[LK_SEX]=(u8)(x>=0?x:sexGuess(hhM[i].look)); }
         { int x=kinSexOf(hhPUid); if(x>=0) look[LK_SEX]=(u8)x; } }
-    { int same=1; for(int u=0;u<hu&&u<=HH_MAX9;u++) if(nu[u]!=255&&nu[u]!=u) same=0;   // the uids were given out again: the story's partner and kid follow them (once: the household is saved with the new uids)
-      if(!same){ stUidMap(nu,hu<=HH_MAX9?hu:HH_MAX9+1); hhSave(); } }
+    int same=1;
+    for(int u=0;u<hu&&u<=HH_MAX9;u++) if(nu[u]!=255&&nu[u]!=u) same=0;
+    if(!same) stUidMap(nu,hu<=HH_MAX9?hu:HH_MAX9+1);   // the story's partner and kid follow any reassigned uids
+    if(compact){
+        // At startup these bytes belonged to the oversized household. Its tail may resemble a ledger tag.
+        if(m==SRAM_BASE+HH_OFF){
+            m[SL_TG_OFF-HH_OFF]=0;
+            if(end>SL_GP_OFF) m[SL_GP_OFF-HH_OFF]=0;
+            if(end>SL_LN_OFF) m[SL_LN_OFF-HH_OFF]=0;
+            if(end>SL_LN_OFF_OLD) m[SL_LN_OFF_OLD-HH_OFF]=0;
+        }
+    }
+    if(compact||!same||fy) hhSaveWithFloors(hhFlLd);
     for(int k=0;k<TW_N;k++){ int v=TW_V(k); if(twHas[k]&&v>=hhN&&hhM[v].uid==GU0+k) nrGuestIn(k); }   // the neighbours already over: their rows as THIS household knows them
+    return 1;
 }
-// How many bytes the household block at m takes (its header, count, uids and checksum all check out), or 0 if it is not a good household
-// or does not fit in avail bytes. The household slots (slots.h) use it to copy a household in and out of SRAM without touching hhM.
-static int hhBlockLen(volatile u8*m,int avail){
-    if(avail<4||m[0]!='H'||m[1]<'2'||m[1]>'D'||m[2]>(m[1]>=':'?HH_MAX:HH_MAX9)) return 0;
-    int hu=hhUidsOf(m[1]), k=hhSumAt(m,avail); if(k<0) return 0;
-    u8 sum=0x48; for(int i=2;i<k;i++) sum+=m[i]; if(m[k]!=sum||m[3]>=hu) return 0;
-    return k+1;
+static void hhLoad(void){ hhLoadFrom(SRAM_BASE+HH_OFF,SL_HH_LEN,SRAM_BASE+HH_FY_OFF); }
+static int hhRestore(volatile u8*src,int len){
+    if(len<=0||hhBlockLen(src,len)!=len) return 0;
+    if(len>SL_HH_ACTIVE_MAX) return hhLoadFrom(src,len,SRAM_BASE+HH_FY_OFF);
+    volatile u8*dst=SRAM_BASE+HH_OFF;
+    for(int i=0;i<len;i++) dst[i]=src[i];
+    return hhLoadFrom(dst,len,SRAM_BASE+HH_FY_OFF);
 }
 #define HH_MAXB (4+2*HH_NM+HH_MAX*HH_REC+HH_RELB+HH_MAX+3+3+NR_N*NR_B+1+PET_MAX*PET_B+1)   // the biggest household block: 8 Sims, the family tail, a full town table, the pets
 _Static_assert(HH_OFF+HH_MAXB<=SLOT_BASE,"the household must fit before the room slots");
 _Static_assert(HH_MAXB<=SL_HH_LEN,"the household is bigger than the SRAM block reserved for it");
+_Static_assert(HH_MAXB<=SL_HH_ACTIVE_MAX,"the current household runs into the skating ledgers");
 _Static_assert(HH_OFF+HH_MAXB<=7560,"the household runs into the life stats (lifestats.h LG_OFF)");
 
 static int hhMoveIn(const HhFam*F){   // a pre-made family moves in (HOUSEHOLD, or a NEW GAME). Returns how many fit

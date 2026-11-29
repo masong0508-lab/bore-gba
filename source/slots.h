@@ -34,12 +34,15 @@
 //     0      .. 4802    the room being played ("BM3", main.c)
 //     4808   .. 4810    layout marker 'L' 'Y' 2 (slMigrate)
 //     4816   .. 4824    TIMED RUN high score (TRN_OFF, timedrun.h)
-//     4864   .. 4879    settings (SET_OFF)            4896 .. 4991   extended options (OPT_OFF)
+//     4864   .. 4879    settings (SET_OFF)            4880 .. 4883   SRAM probe backup (SV_BK)
+//     4884   .. 4887    skating ledger format markers (goals.h)
+//     4896   .. 4991    extended options (OPT_OFF)
 //     4992   .. 5007    active slot (SLOT_DIR)        5008 .. 5023   life stage (AGE_OFF)
 //     5014   .. 5023    skills (SK_OFF, skills.h)
 //     5024   .. 5055    persona (PERS_OFF)            5056 .. 5135   jukebox (JB_OFF)
 //     5136   .. 5199    the life (SIM_OFF)            5200 .. 5215   SAVE MEMORY TEST (SRAM_TEST)
-//     5216   .. 8191    the household (SL_HH_OFF; SL_HH_LEN = 2976 bytes are reserved; it was 1024, then 2048)
+//     5216   .. 6799    current household (older records may be larger and are decoded in place or from their source)
+//     6800   .. 6925    skate goals and gap awards (goals.h)   7000 .. 7390    lineage (famtree.h)
 //     8192   .. 32767   SLOT_N room slots of SLOT_SZ bytes (twelve; layout 1 had six, from 20480, and its small blocks in between)
 // Layout 1 saves are carried over the first time the game starts (slMigrate): the old six slots keep their bytes and become slots 7 to 12.
 #define SLOT_BASE  8192
@@ -54,7 +57,16 @@ static int slN=SLOT_N0;       // how many this save chip holds (slInitN, at powe
 #define SRAM_TEST  5200       // 16 spare bytes the SAVE TEST in the options writes to
 #define SL_HH_OFF  5216       // the household block (house.h); SL_MIG_HH bytes are reserved for it
 #define SL_MIG_HH  1024       // what the layout 1 -> 2 upgrade copies (old households fit in it)
-#define SL_HH_LEN  2976       // what the household block may use now (5216..8191; nothing else lives up to SLOT_BASE)
+#define SL_HH_LEN  2976       // upper decoding bound for older household formats; current writes stop before SL_TG_OFF
+#define SL_TG_OFF  6800       // 48-lot skate goal ledger (goals.h)
+#define SL_TG_LEN  99
+#define SL_TG_MARK 4884       // the current ledger was written, even if its header later becomes unreadable
+#define SL_GP_OFF  6899       // 48-lot gap goal ledger (goals.h)
+#define SL_GP_LEN  27
+#define SL_GP_MARK 4886
+#define SL_LN_OFF  7000       // lineage and its migration marker (famtree.h)
+#define SL_LN_OFF_OLD 7100    // read-only legacy lineage; its tail overlapped the stash and story data
+#define SL_HH_ACTIVE_MAX (SL_TG_OFF-SL_HH_OFF)
 #define SL_MIG_TAG 4808
 #define SL_OLD_BASE 20480     // layout 1: the six slots started here
 #define SL_OLD_N    6
@@ -65,6 +77,8 @@ _Static_assert(SL_OLD_BASE==SLOT_BASE+SL_OLD_N*SLOT_SZ,"the layout 1 slots must 
 _Static_assert(3+MSZ*3<=SL_MIG_TAG,"the room being played must end before the layout marker");
 _Static_assert(SL_MIG_TAG+3<=SET_OFF&&SET_OFF+16<=OPT_OFF&&OPT_OFF+3+XO_N+1<=SLOT_DIR&&SLOT_DIR+4<=AGE_OFF&&AGE_OFF+5<=PERS_OFF,"the small SRAM blocks overlap (1)");
 _Static_assert(PERS_OFF+PERS_LEN<=JB_OFF&&JB_OFF+5+JB_MAX<=SIM_OFF&&SIM_OFF+SIM_BLOCK<=SRAM_TEST&&SRAM_TEST+16<=SL_HH_OFF&&SL_HH_OFF+SL_HH_LEN<=SLOT_BASE&&SL_MIG_HH<=SL_HH_LEN,"the small SRAM blocks overlap (2)");
+_Static_assert(SL_HH_OFF+SL_MIG_HH<=SL_TG_OFF&&SL_TG_OFF+SL_TG_LEN<=SL_GP_OFF&&SL_GP_OFF+SL_GP_LEN<=SL_LN_OFF,"the skating ledgers overlap household or lineage data");
+_Static_assert(SET_OFF+16<=SV_BK&&SV_BK+4<=SL_TG_MARK&&SL_TG_MARK+2<=SL_GP_MARK&&SL_GP_MARK+2<=OPT_OFF,"the SRAM probe backup or goal markers overlap settings");
 _Static_assert(NWALL<=255&&NFL<=255,"a run stores the floor and the wallpaper in a byte each");
 
 enum { SLK_ROOM=0, SLK_HOUSE=1, SLK_HHOLD=2, SLK_TOWN=3, SLK_PLAYER=4, SLK_KING=5 };   // SLK_PLAYER: a PLAYER SAVE FILE (savegame.h). SLK_KING: a REALM of EP6 THE LAND BOREFORE TIME (kingslot.h; header byte 28 = the realm's number)
@@ -73,6 +87,7 @@ static int sgSave(void); static int sgDeletePid(int pid); static void sgPickHome
 enum { SLH_ROOM=1, SLH_PERSON=2, SLH_LIFE=4 };                 // what a slot holds / what to load
 enum { SLE_OK=0, SLE_EMPTY=-1, SLE_BAD=-2, SLE_BIG=-3, SLE_HOUSE=-4, SLE_FMT=-5, SLE_SIZE=-6, SLE_NOPART=-7, SLE_NOSRAM=-8, SLE_NOROOM=-9, SLE_VISIT=-10 };
 static int hhBlockLen(volatile u8*m,int avail); static void hhSave(void); static void hhLoad(void);   // house.h (included further down)
+static int hhRestore(volatile u8*src,int len);
 #define SLC_ROOM   'R'
 #define SLC_PERSON 'C'
 #define SLC_LIFE   'L'
@@ -437,8 +452,8 @@ static int slLoadHH(int slot){   // checks the stored household first and only t
     volatile u8*s=SLB(slot)+SLOT_HDR;
     if(slSumOf(s,I.len)!=I.sum) return SLE_BAD;
     int len=hhBlockLen(s,I.len); if(!len) return SLE_FMT;
-    volatile u8*d=SL_HHBLK; for(int i=0;i<len;i++) d[i]=s[i];
-    svCommit(); hhLoad();   // hhM and the relationships now match SRAM again (so the next SAVE HOUSEHOLD cannot write an old one)
+    if(!hhRestore(s,len)) return SLE_FMT;   // decode oversized legacy saves directly from their slot
+    svCommit();
     return SLE_OK;
 }
 static void slDelete(int slot){

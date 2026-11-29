@@ -3,92 +3,157 @@
 //   SCORE: reach 2000 points in one run. Each pays tgPay. Finishing all four also pays TG_MASTER.
 // The tape also stays found: it does not come back on a lot where it was taken. Only lots with something to skate have goals (clLive).
 // VIEW GOALS (PAUSE > WANTS) lists them for the lot you stand on, the TIMED RUN best, and the totals of the town.
-// SRAM: TG_OFF, 39 bytes in the free gap after the timed run block: 'G' 'V', then TG_N entries (the newest town first, the oldest falls off):
-//       town key (nbKey) and five 16 bit lot masks: tape found, lots played that have goals, SKATE done, CLEAR done, SCORE done; then a checksum.
-// Not built yet: goals that unlock parts or maps (the pay is cash for now), a wallride goal (needs wallride); the GAP bonus goal is in (gpLoad). The intro flyover (introFly) is at the end.
+// Each SRAM ledger holds three town keys and six-byte lot masks, newest town first, followed by a checksum.
+// 'GW' holds tape found, lots played, SKATE, CLEAR and SCORE. 'G3' holds gap awards on a separate history.
+// The old 'GV' and 'G2' ledgers had two-byte masks. Boot imports checksummed records from those offsets.
+// Separate format markers distinguish obsolete household tails from published ledgers with damaged headers.
+// Not built yet: goals that unlock parts or maps (the pay is cash for now), a wallride goal; the GAP bonus goal is in (gpLoad). The intro flyover (introFly) is at the end.
 // Needs before it: nbOk, nbT, nbKey, NB_LOTS (neighborhood.h, households.h), stBack (story.h), clLive / clTook / clReal / clGot / CL_ON (main.c),
 // trnBestGet (timedrun.h), simMoney, simCat / simCatN, the UI kit.
-#define TG_OFF 4825
-#define TG_N   3
-#define TG_LEN 39
+#define TG_OFF SL_TG_OFF
+#define TG_LEN SL_TG_LEN
+#define GP_OFF SL_GP_OFF
+#define GP_LEN SL_GP_LEN
+#define GP_OFF_OLD 4976
+#define GP_LEN_OLD 15
+#define GOAL_TOWNS 3
+#define GOAL_MASK_BYTES 6
+#define TG_MASKS 5
 #define TGF_TAPE  1
 #define TGF_SKATE 2
 #define TGF_CLEAR 4
 #define TGF_SCORE 8
 #define TG_MASTER 6000  // the bonus for all four
-_Static_assert(TRN_OFF+TRN_LEN<=TG_OFF&&TG_OFF+TG_LEN<=SET_OFF&&TG_LEN==3+TG_N*12,"the goals block must sit between the timed run block and the settings");
+#define GP_NEED 5     // tiles (the two kickers that face each other in the rail park are 5 apart)
+#define GP_PAY  2400
+_Static_assert(NB_LOTS<=GOAL_MASK_BYTES*8,"the skating ledgers must cover the whole town");
+_Static_assert(TG_LEN==3+GOAL_TOWNS*(2+TG_MASKS*GOAL_MASK_BYTES)&&GP_LEN==3+GOAL_TOWNS*(2+GOAL_MASK_BYTES),"wrong skating ledger size");
+_Static_assert(TRN_OFF+TRN_LEN<=GV_OFF&&GV_OFF+GV_LEN<=SET_OFF&&STORY_OFF+8<=GP_OFF_OLD&&GP_OFF_OLD+GP_LEN_OLD<=SLOT_DIR,"legacy skating ledgers cannot be read from these offsets");
 static const u16 tgPay[4]={1000,2000,2000,3000};
 static const u8 tgIx[4]={0,2,3,4};   // goal -> its mask (1 is 'lots played')
-static u16 tgKey[TG_N] EWRAM_BSS, tgM[TG_N][5] EWRAM_BSS;   // a copy of the block (tgLoad fills it)
+static u16 tgKey[GOAL_TOWNS] EWRAM_BSS, gpKey[GOAL_TOWNS] EWRAM_BSS;
+static uint64_t tgM[GOAL_TOWNS][TG_MASKS] EWRAM_BSS, gpM[GOAL_TOWNS] EWRAM_BSS;
 static u8 tgHave EWRAM_BSS;   // the goals done on the lot in play (bits TGF_*), read when the lot opens
 static const char* tgPend EWRAM_BSS; static char tgMsg[28] EWRAM_BSS;   // a goal note waits until the note line is free
+
+static uint64_t goalLotBit(int lot){ return (unsigned)lot<NB_LOTS?UINT64_C(1)<<lot:0; }
+static uint64_t goalMaskRead(const volatile u8*p,int bytes){
+    uint64_t value=0;
+    for(int i=bytes-1;i>=0;i--) value=(value<<8)|p[i];
+    return value;
+}
+static void goalMaskWrite(volatile u8*p,uint64_t value){
+    for(int i=0;i<GOAL_MASK_BYTES;i++){ p[i]=(u8)value; value>>=8; }
+}
+static int goalTagged(const volatile u8*p,int version){ return p[0]=='G'&&p[1]==version; }
+static u8 goalSum(const volatile u8*p,int len,unsigned seed){
+    for(int i=2;i<len-1;i++) seed+=p[i];
+    return (u8)seed;
+}
+static int goalValid(const volatile u8*p,int len,int version,unsigned seed){
+    return goalTagged(p,version)&&p[len-1]==goalSum(p,len,seed);
+}
+static void goalFinish(volatile u8*p,int len,int version,unsigned seed,volatile u8*mark){
+    p[len-1]=goalSum(p,len,seed); p[1]=(u8)version; p[0]='G';
+    if(!goalTagged(mark,version)){ mark[1]=(u8)version; mark[0]='G'; }
+}
+static void tgRead(const volatile u8*p,int bytes){
+    for(int i=0;i<GOAL_TOWNS;i++){
+        tgKey[i]=p?(u16)(p[0]|p[1]<<8):0;
+        for(int k=0;k<TG_MASKS;k++) tgM[i][k]=p?goalMaskRead(p+2+k*bytes,bytes):0;
+        if(p) p+=2+TG_MASKS*bytes;
+    }
+}
 static void tgLoad(void){
-    volatile u8*m=SRAM_BASE+TG_OFF; unsigned sum=0x50; int ok=(m[0]=='G'&&m[1]=='V');
-    for(int i=2;i<TG_LEN-1;i++) sum+=m[i];
-    if(ok&&m[TG_LEN-1]!=(u8)sum) ok=0;
-    for(int i=0;i<TG_N;i++){ int o=2+i*12; tgKey[i]=ok?(u16)(m[o]|(m[o+1]<<8)):0; for(int k=0;k<5;k++) tgM[i][k]=ok?(u16)(m[o+2+k*2]|(m[o+3+k*2]<<8)):0; }
+    const volatile u8*p=SRAM_BASE+TG_OFF;
+    tgRead(goalTagged(SRAM_BASE+SL_TG_MARK,'W')&&goalValid(p,TG_LEN,'W',GV_SEED)?p+2:0,GOAL_MASK_BYTES);
 }
 static void tgSave(void){
-    volatile u8*m=SRAM_BASE+TG_OFF; unsigned sum=0x50;
-    for(int i=0;i<TG_N;i++){ int o=2+i*12; m[o]=(u8)tgKey[i]; m[o+1]=(u8)(tgKey[i]>>8); for(int k=0;k<5;k++){ m[o+2+k*2]=(u8)tgM[i][k]; m[o+3+k*2]=(u8)(tgM[i][k]>>8); } }
-    for(int i=2;i<TG_LEN-1;i++) sum+=m[i];
-    m[TG_LEN-1]=(u8)sum; m[0]='G'; m[1]='V';
+    volatile u8*m=SRAM_BASE+TG_OFF, *p=m+2; m[0]=0;
+    for(int i=0;i<GOAL_TOWNS;i++){
+        p[0]=(u8)tgKey[i]; p[1]=(u8)(tgKey[i]>>8);
+        for(int k=0;k<TG_MASKS;k++) goalMaskWrite(p+2+k*GOAL_MASK_BYTES,tgM[i][k]);
+        p+=2+TG_MASKS*GOAL_MASK_BYTES;
+    }
+    goalFinish(m,TG_LEN,'W',GV_SEED,SRAM_BASE+SL_TG_MARK);
+}
+static void gpRead(const volatile u8*p,int bytes){
+    for(int i=0;i<GOAL_TOWNS;i++){
+        gpKey[i]=p?(u16)(p[0]|p[1]<<8):0;
+        gpM[i]=p?goalMaskRead(p+2,bytes):0;
+        if(p) p+=2+bytes;
+    }
+}
+static void gpLoad(void){
+    const volatile u8*p=SRAM_BASE+GP_OFF;
+    gpRead(goalTagged(SRAM_BASE+SL_GP_MARK,'3')&&goalValid(p,GP_LEN,'3',0x47)?p+2:0,GOAL_MASK_BYTES);
+}
+static void gpSave(void){
+    volatile u8*m=SRAM_BASE+GP_OFF, *p=m+2; m[0]=0;
+    for(int i=0;i<GOAL_TOWNS;i++){
+        p[0]=(u8)gpKey[i]; p[1]=(u8)(gpKey[i]>>8); goalMaskWrite(p+2,gpM[i]);
+        p+=2+GOAL_MASK_BYTES;
+    }
+    goalFinish(m,GP_LEN,'3',0x47,SRAM_BASE+SL_GP_MARK);
+}
+static void goalBoot(void){   // after hhLoad compacted any active large legacy household
+    const volatile u8*t=SRAM_BASE+GV_OFF, *g=SRAM_BASE+GP_OFF_OLD;
+    if(!goalTagged(SRAM_BASE+SL_TG_MARK,'W')){
+        tgRead(goalValid(t,GV_LEN,'V',GV_SEED)?t+2:0,2);
+        tgSave();
+    }
+    if(!goalTagged(SRAM_BASE+SL_GP_MARK,'3')){
+        gpRead(goalValid(g,GP_LEN_OLD,'2',0x47)?g+2:0,2);
+        gpSave();
+    }
 }
 static u16 tgKeyNow(void){ return nbOk?nbKey(&nbT):0; }
 static int tgLotNow(void){ return (nbOk&&nbT.cur<NB_LOTS)?nbT.cur:0; }
-static int tgAt(u16 key){ for(int i=0;i<TG_N;i++){ if(tgKey[i]!=key) continue; for(int k=0;k<5;k++) if(tgM[i][k]) return i; } return -1; }
-static int tgBitsOf(int i,int lot){ int h=0; for(int g=0;g<4;g++) if(tgM[i][tgIx[g]]>>lot&1) h|=1<<g; return h; }   // the goals done on a lot of entry i
+static int tgAt(u16 key){
+    for(int i=0;i<GOAL_TOWNS;i++){
+        if(tgKey[i]!=key) continue;
+        for(int k=0;k<TG_MASKS;k++) if(tgM[i][k]) return i;
+    }
+    return -1;
+}
+static int tgBitsOf(int i,int lot){
+    uint64_t b=goalLotBit(lot); int have=0;
+    for(int g=0;g<4;g++) if(tgM[i][tgIx[g]]&b) have|=1<<g;
+    return have;
+}
 static int tgFound(void){ return tgHave&TGF_TAPE; }   // (tgSeen read it when the lot opened)
-static void tgTouch(int j,u16 b){   // set a bit of mask j (and 'played') for the town in play; its entry moves to the front
-    tgLoad(); u16 key=tgKeyNow(); int at=tgAt(key); u16 m[5]={0,0,0,0,0};
-    if(at>=0){ for(int k=0;k<5;k++) m[k]=tgM[at][k]; } else at=TG_N-1;
+static void tgTouch(int j,uint64_t b){   // set this mask and 'played'; the town's entry moves to the front
+    tgLoad(); u16 key=tgKeyNow(); int at=tgAt(key); uint64_t m[TG_MASKS]={0};
+    if(at>=0){ for(int k=0;k<TG_MASKS;k++) m[k]=tgM[at][k]; } else at=GOAL_TOWNS-1;
     m[j]|=b; m[1]|=b;
-    for(int i=at;i>0;i--){ tgKey[i]=tgKey[i-1]; for(int k=0;k<5;k++) tgM[i][k]=tgM[i-1][k]; }
-    tgKey[0]=key; for(int k=0;k<5;k++) tgM[0][k]=m[k]; tgSave();
+    for(int i=at;i>0;i--){
+        tgKey[i]=tgKey[i-1];
+        for(int k=0;k<TG_MASKS;k++) tgM[i][k]=tgM[i-1][k];
+    }
+    tgKey[0]=key; for(int k=0;k<TG_MASKS;k++) tgM[0][k]=m[k];
+    tgSave();
 }
-static void tgSeen(void){   // the lot in play has things to skate, so it has goals: count it, and read which are done
-    u16 b=(u16)(1u<<tgLotNow()); tgLoad(); int i=tgAt(tgKeyNow());
-    tgHave=(u8)(i>=0?tgBitsOf(i,tgLotNow()):0);
-    if(i>=0&&(tgM[i][1]&b)) return;
-    tgTouch(1,b);
+static void tgSeen(void){   // the lot in play has things to skate, so it has goals
+    int lot=tgLotNow(); uint64_t b=goalLotBit(lot); tgLoad(); int i=tgAt(tgKeyNow());
+    tgHave=(u8)(i>=0?tgBitsOf(i,lot):0);
+    if(i<0||!(tgM[i][1]&b)) tgTouch(1,b);
 }
-static void tgDone(int bit){   // a goal was reached on the lot in play (nothing happens when it was done before)
+static void tgDone(int bit){   // a goal was reached; each goal pays once per lot
     if(!CL_ON||(tgHave&bit)) return;
     int g=bit==TGF_TAPE?0:bit==TGF_SKATE?1:bit==TGF_CLEAR?2:3, pay=tgPay[g];
-    tgHave|=(u8)bit; tgTouch(tgIx[g],(u16)(1u<<tgLotNow()));
+    tgHave|=(u8)bit; tgTouch(tgIx[g],goalLotBit(tgLotNow()));
     char*e=simCat(tgMsg,"GOAL DONE  +");
     if(tgHave==15){ pay+=TG_MASTER; simCatN(simCat(tgMsg,"LOT MASTERED  +"),pay); } else simCatN(e,pay);
     simMoneyAdd(pay);
     tgPend=tgMsg;
 }
-// ---- the GAP goal: a bonus goal outside the four that make LOT MASTERED ----
-// One jump on the board that carries you GP_NEED tiles from where you took off (main.c keeps the takeoff spot: lgx0 / lgy0) and lands without a bail.
-// SRAM: GP_OFF, 15 bytes in the free gap between the story block and the slot directory: 'G' '2', then GP_N entries of (town key, 16 bit lot mask), the newest town first, then a checksum.
-#define GP_OFF  4976
-#define GP_N    3
-#define GP_LEN  15
-#define GP_NEED 5     // tiles (the two kickers that face each other in the rail park are 5 apart)
-#define GP_PAY  2400
-_Static_assert(STORY_OFF+8<=GP_OFF&&GP_OFF+GP_LEN<=SLOT_DIR&&GP_LEN==3+GP_N*4,"the gap goal block must sit between the story block and the slot directory");
-static u16 gpKey[GP_N] EWRAM_BSS, gpM[GP_N] EWRAM_BSS;
-static void gpLoad(void){
-    volatile u8*m=SRAM_BASE+GP_OFF; unsigned sum=0x47; int ok=(m[0]=='G'&&m[1]=='2');
-    for(int i=2;i<GP_LEN-1;i++) sum+=m[i];
-    if(ok&&m[GP_LEN-1]!=(u8)sum) ok=0;
-    for(int i=0;i<GP_N;i++){ int o=2+i*4; gpKey[i]=ok?(u16)(m[o]|(m[o+1]<<8)):0; gpM[i]=ok?(u16)(m[o+2]|(m[o+3]<<8)):0; }
-}
-static void gpSave(void){
-    volatile u8*m=SRAM_BASE+GP_OFF; unsigned sum=0x47;
-    for(int i=0;i<GP_N;i++){ int o=2+i*4; m[o]=(u8)gpKey[i]; m[o+1]=(u8)(gpKey[i]>>8); m[o+2]=(u8)gpM[i]; m[o+3]=(u8)(gpM[i]>>8); }
-    for(int i=2;i<GP_LEN-1;i++) sum+=m[i];
-    m[GP_LEN-1]=(u8)sum; m[0]='G'; m[1]='2';
-}
-static int gpAt(u16 key){ for(int i=0;i<GP_N;i++) if(gpM[i]&&gpKey[i]==key) return i; return -1; }
-static int gpDone(int lot){ gpLoad(); int i=gpAt(tgKeyNow()); return i>=0&&(gpM[i]>>lot&1); }   // the gap goal of a lot of the town in play
-static void tgGap(int tiles){   // a clean landing `tiles` from the takeoff spot (main.c, lifeStep)
-    if(tiles<GP_NEED||!CL_ON||gpDone(tgLotNow())) return;
-    u16 key=tgKeyNow(), b=(u16)(1u<<tgLotNow()); int at=gpAt(key); u16 m=b;
-    if(at>=0) m|=gpM[at]; else at=GP_N-1;
+// One clean board landing at least GP_NEED tiles from takeoff earns the independent gap bonus.
+static int gpAt(u16 key){ for(int i=0;i<GOAL_TOWNS;i++) if(gpM[i]&&gpKey[i]==key) return i; return -1; }
+static int gpDone(int lot){ gpLoad(); int i=gpAt(tgKeyNow()); return i>=0&&(gpM[i]&goalLotBit(lot)); }
+static void tgGap(int tiles){
+    int lot=tgLotNow(); if(tiles<GP_NEED||!CL_ON||gpDone(lot)) return;
+    u16 key=tgKeyNow(); uint64_t m=goalLotBit(lot); int at=gpAt(key);
+    if(at>=0) m|=gpM[at]; else at=GOAL_TOWNS-1;
     for(int i=at;i>0;i--){ gpKey[i]=gpKey[i-1]; gpM[i]=gpM[i-1]; }
     gpKey[0]=key; gpM[0]=m; gpSave();
     simCatN(simCat(tgMsg,"GAP GOAL  +"),GP_PAY);
@@ -108,7 +173,7 @@ static void goalsScreen(void){
     static char b[12] EWRAM_BSS;
     static const char* const gn[4]={"FIND THE HIDDEN TAPE  +","SPELL S K A T E  +","CLEAR THE LOT  +","SCORE 2000 IN A RUN  +"};
     tgLoad(); int ti=tgAt(tgKeyNow()), lots=0, tapes=0, mast=0, lot=tgLotNow();
-    if(nbOk&&ti>=0){ for(int i=0;i<NB_LOTS;i++) if(nbT.lot[i].on&&(tgM[ti][1]>>i&1)){ lots++; int h=tgBitsOf(ti,i); if(h&TGF_TAPE) tapes++; if(h==15) mast++; } }
+    if(nbOk&&ti>=0){ for(int i=0;i<NB_LOTS;i++) if(nbT.lot[i].on&&(tgM[ti][1]&goalLotBit(i))){ lots++; int h=tgBitsOf(ti,i); if(h&TGF_TAPE) tapes++; if(h==15) mast++; } }
     int live=clLive!=0, have=ti>=0?tgBitsOf(ti,lot):0, best=trnBestGet(); u16 prev=keyNow(); u32 cnt=0;
     int gapDone=live&&gpDone(lot);
     for(;;){
@@ -137,10 +202,10 @@ static void goalsScreen(void){
 // letter if SKATE is not done, then back to you (with the score goal when that is open). Any of A, B, START skips it. The world holds still meanwhile.
 // It plays once per lot per session (flySeen: gone at power off); a lot visited again, or the same lot after a retry, goes straight to play.
 // camFollow looks at flyX / flyY instead of the skater while flyOn is set (main.c).
-static u16 flySeen EWRAM_BSS, flyKey EWRAM_BSS;   // the lots whose flyover already played since power on (a bit per lot) and the town they belong to
+static uint64_t flySeen EWRAM_BSS; static u16 flyKey EWRAM_BSS;   // the lots whose flyover already played since power on (a bit per lot) and the town they belong to
 static void introFly(void){
     if(!CL_ON||tutOn||tutModal!=TM_NONE||stModal||tgHave==15) return;
-    { u16 key=tgKeyNow(), b=(u16)(1u<<tgLotNow()); if(key!=flyKey){ flyKey=key; flySeen=0; } if(flySeen&b) return; flySeen|=b; }   // once per lot per session
+    { u16 key=tgKeyNow(); uint64_t b=goalLotBit(tgLotNow()); if(key!=flyKey){ flyKey=key; flySeen=0; } if(flySeen&b) return; flySeen|=b; }   // once per lot per session
     s32 sx[4], sy[4]; const char* tx[4]; int n=0;
     if(!(tgHave&TGF_TAPE)&&!(clGot&32)){ sx[n]=clx[5]*256+128; sy[n]=cly[5]*256+128; tx[n++]="FIND THE HIDDEN TAPE"; }
     if(!(tgHave&TGF_SKATE)){

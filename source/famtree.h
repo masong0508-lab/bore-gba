@@ -35,33 +35,62 @@ static void famWarmth(void){
         if(r>=KN_MOTHER||kinWed(r)){ if(relL[ua][ub]<60) relL[ua][ub]++; } }
 }
 
-// ---- THE LINEAGE: who has left the household, kept in SRAM (SL_LN_OFF, between the household block and the lifetime stats) ----
+// ---- THE LINEAGE: who has left the household, kept in SRAM between the skating ledgers and the stash ----
 // An entry: the name, gender, stage, how they left (1 moved out, 2 passed away) and up to eight roles they had towards the people who were still living here (the other Sim's name as an 8-bit hash,
 // and what the one who left was TO them). The ledger belongs to a family name: it is shown when somebody living here has it.
 #define LN_N 12
 #define LN_B 32
-#define SL_LN_OFF 7100
+#define LN_LEN (5+LN_N*LN_B)
 typedef struct { char name[HH_NM]; u8 sex, stage, cause, nk; u8 kh[8], kr[8]; } LnE;
 _Static_assert(sizeof(LnE)==LN_B,"a lineage entry is 32 bytes");
 _Static_assert(HH_OFF+HH_MAXB<=SL_LN_OFF,"the household block runs into the lineage");
-_Static_assert(SL_LN_OFF+5+LN_N*LN_B<=7560,"the lineage runs into the life stats");
+_Static_assert(SL_LN_OFF+LN_LEN+2<=WD_OFF,"the lineage and migration marker run into the stash");
 static LnE lnT[LN_N] EWRAM_BSS; static u8 lnCnt, lnKeyV, lnLoaded;
 static u8 lnNh(const char*s){ unsigned h=2166136261u; for(;*s;s++){ h^=(u8)*s; h*=16777619u; } u8 r=(u8)(h^(h>>8)^(h>>16)^(h>>24)); return r?r:1; }
 static int lnLivingHas(u8 key){ if(lnNh(hhPLast)==key) return 1; for(int m=0;m<hhN;m++) if(lnNh(hhM[m].last)==key) return 1; return 0; }
+static u8 lnSum(const volatile u8*m,int end,int version){
+    u8 sum=version=='N'?0x4E:0x32; int mul=version=='N'?1:3;
+    for(int i=2;i<end;i++) sum=(u8)(sum*mul+m[i]);
+    return sum;
+}
 static void lnSave(void){
-    volatile u8*m=SRAM_BASE+SL_LN_OFF; u8 sum=0x4E; m[0]=0; m[2]=lnCnt; m[3]=lnKeyV; for(int i=0;i<lnCnt*LN_B;i++) m[4+i]=((const u8*)lnT)[i];
-    for(int i=2;i<4+lnCnt*LN_B;i++) sum+=m[i]; m[4+lnCnt*LN_B]=sum; m[1]='N'; m[0]='L';   // (the magic last: a half written ledger is not read)
+    volatile u8*m=SRAM_BASE+SL_LN_OFF; int end=4+lnCnt*LN_B;
+    // This separate marker survives a damaged header and keeps stale legacy bytes out of a new life.
+    m[LN_LEN]='L'; m[LN_LEN+1]='2';
+    m[0]=0; m[2]=lnCnt; m[3]=lnKeyV;
+    for(int i=4;i<end;i++) m[i]=((const u8*)lnT)[i-4];
+    m[end]=lnSum(m,end,'2'); m[1]='2'; m[0]='L';   // publish after the payload and checksum
+}
+static int lnRead(const volatile u8*m,int version){
+    int n=m[2], end=4+n*LN_B;
+    if(m[0]!='L'||m[1]!=version||n>LN_N||m[end]!=lnSum(m,end,version)) return 0;
+    for(int i=4;i<end;i++) ((u8*)lnT)[i-4]=m[i];
+    for(int i=0;i<n;i++){
+        const LnE*e=&lnT[i];
+        if(e->name[HH_NM-1]||e->nk>sizeof(e->kr)) return 0;
+        for(int j=0;j<e->nk;j++) if(e->kr[j]>=KN_N) return 0;
+    }
+    lnCnt=(u8)n; lnKeyV=m[3]; return 1;
 }
 static void lnLoad(void){   // once: the ledger from SRAM (nothing if it is not there or does not add up)
-    if(lnLoaded) return; lnLoaded=1; lnCnt=0; lnKeyV=0; volatile u8*m=SRAM_BASE+SL_LN_OFF;
-    if(m[0]!='L'||m[1]!='N'||m[2]>LN_N) return; int n=m[2]; u8 sum=0x4E; for(int i=2;i<4+n*LN_B;i++) sum+=m[i]; if(m[4+n*LN_B]!=sum) return;
-    lnCnt=(u8)n; lnKeyV=m[3]; for(int i=0;i<n*LN_B;i++) ((u8*)lnT)[i]=m[4+i];
+    if(lnLoaded) return;
+    const volatile u8*m=SRAM_BASE+SL_LN_OFF;
+    volatile u8*h=SRAM_BASE+HH_OFF;
+    // Large active historical households own this range until hhLoad converts them.
+    if(h[0]=='H'&&h[1]<'D'&&hhBlockLen(h,SL_HH_LEN)>SL_LN_OFF-HH_OFF) return;
+    lnLoaded=1; lnCnt=0; lnKeyV=0;
+    // A shorter household can leave stale bytes at the header. Only the marker certifies this format.
+    if(m[LN_LEN]=='L'&&m[LN_LEN+1]=='2'){
+        lnRead(m,'2'); return;
+    }
+    // The two locations overlap. lnRead takes the whole legacy payload into RAM first.
+    if(lnRead(SRAM_BASE+SL_LN_OFF_OLD,'N')) lnSave();
 }
-static void lnClear(void){ lnLoaded=1; lnCnt=0; lnKeyV=0; SRAM_BASE[SL_LN_OFF]=0; }   // a new player: no line before them
+static void lnClear(void){ lnLoaded=1; lnCnt=0; lnKeyV=0; lnSave(); }   // a new player: save an empty lineage
 static int lnShown(void){ lnLoad(); return lnCnt&&lnLivingHas(lnKeyV); }   // does this household's family have a lineage to show?
 // somebody leaves (cause 1 moved out, 2 passed away): their place is member m, still in the household
 static void linRecord(int m,int cause){
-    if(m<0||m>=hhN) return; lnLoad();
+    if(m<0||m>=hhN) return; lnLoad(); if(!lnLoaded) return;
     if(lnCnt&&!lnLivingHas(lnKeyV)) lnCnt=0;   // (another family's ledger: a new one starts)
     lnKeyV=lnNh(hhPLast[0]?hhPLast:hhM[m].last);
     LnE e; for(int i=0;i<LN_B;i++) ((u8*)&e)[i]=0;

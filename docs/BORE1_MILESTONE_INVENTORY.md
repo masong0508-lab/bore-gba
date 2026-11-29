@@ -1,10 +1,11 @@
 # BORE 1 milestone inventory
 
-The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix. The 127-record artifact catalog contains no prior release above M35. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
+The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix, and M37 adds construction previews, placement explanations, bounded construction redraws and atlas context retention. The 127-record recovery catalog contains no prior release above M35; M36/M37 are documented continuations in this repository. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
 
 | Build or archive | Entry point |
 | --- | --- |
-| Current stock and experimental SA-1 SNES | [M36 builder and tests](../snes/bore1/milestone36/) |
+| Current stock and experimental SA-1 SNES | [M37 builder and tests](../snes/bore1/milestone37/) |
+| Preserved first recovery continuation | [M36 builder and tests](../snes/bore1/milestone36/) |
 | Historical isometric SNES | [M35 recovery source](../snes/bore1/milestone35/) |
 | Native Git SNES line | [M5–M10 source](../snes/bore1/milestone5/) |
 | Latest GBA and seven expansion patches | [Build GBA ROM workflow](../.github/workflows/build.yml), artifact `bore-gba` |
@@ -55,6 +56,7 @@ The original [builder directory](../snes/bore1/milestone35/source/snes/) contain
 | M34 | `build_milestone34.py` | Live isometric travel map with tiles baked into the ROM and redraws of edited areas. |
 | M35 | `build_milestone35.py` | Neighborhood overview, scrollable 2× close-up, and saved lot and terrain edits in both views. |
 | M36 | [build_milestone36.py](../snes/bore1/milestone36/build_milestone36.py) | Continues the M35 stock and SA-1 images. Corrects control flow after the neighborhood menu palette upload changes graphics banks. |
+| M37 | [build_milestone37.py](../snes/bore1/milestone37/build_milestone37.py) | Shows valid/blocked 3×3 construction footprints and reasons, redraws nine terrain cells after construction, and preserves atlas selection, zoom and free pan when leaving the editor. Keeps M36's menu fix and all non-code banks. |
 
 ## Native Git line and later commits
 

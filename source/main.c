@@ -6741,6 +6741,8 @@ int boreMain(void){
     tkLoad();                // ...and its arcade tickets (venues.h)
     hzLoad();                // ...and the HORDE record and options (horde.h)
     hhLoad();                // ...and the household, which holds your first and last name
+    lnLoad();                // migrate legacy lineage before Continue writes the stash and expansion mission
+    goalBoot();              // import the old skating ledgers after decoding a large legacy household
     mainMenu();
     return 0;
 }

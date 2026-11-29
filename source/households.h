@@ -44,7 +44,14 @@ static void bkHead(int i,int kind,int lot,u16 key,const char*last,const char*fir
     svWr(o+34,stage); svWr(o+35,LK_N); svWr(o,'H'); svWr(o+1,'B');   // byte 35: how many looks the record holds (older records have another value there: LK_N10)
 }
 static void bkSex(u8*lk,int nl){ if(nl<LK_N15) lk[LK_SEX]=sexGuess(lk); else if(lk[LK_SEX]>=SX_N) lk[LK_SEX]=SX_NB; }   // (a record written before GENDER)
-static int bkNl(int v){ return v==LK_N?LK_N:v==LK_N16?LK_N16:v==LK_N15?LK_N15:v==LK_N14?LK_N14:v==LK_N13?LK_N13:v==LK_N12?LK_N12:v==LK_N11?LK_N11:LK_N10; }   // looks a bank record holds, from its byte 35
+static int bkNl(int v){ return v==LK_N?LK_N:v==LK_N16?LK_N16:v==LK_N15?LK_N15:v==LK_N14?LK_N14:v==LK_N13?LK_N13:v==LK_N12+1?LK_N12+1:v==LK_N12?LK_N12:v==LK_N11?LK_N11:LK_N10; }   // looks a bank record holds, from its byte 35
+static void bkReadLook(u8*lk,const volatile u8*p,int nl){
+    for(int i=0;i<LK_N;i++) lk[i]=i<nl?p[i]:0;
+    if(nl==LK_N12+1){   // the family-life build put its gender byte immediately after format 12
+        lk[LK_SEX]=lk[LK_N12]<SX_N?lk[LK_N12]:SX_NB;
+        lk[LK_N12]=0;
+    } else bkSex(lk,nl);
+}
 static int bkCheck(int i){ u32 o=bkOff(i); if(!bkOk(i)) return 0; int n=svRd(o+6)|svRd(o+7)<<8; if(n>BK_SZ-BK_HDR) return 0;
     u16 s=0; for(int k=0;k<n;k++) s=(u16)(s+svRd(o+BK_HDR+k)); return s==(u16)(svRd(o+8)|svRd(o+9)<<8); }
 static int bkPutMine(int i,u16 key,int lot){   // the household you play (kind 1) into record i. 1 = done
@@ -70,36 +77,58 @@ static int bkPutSim(int i,u16 key,int lot,const HhSim*s){   // one Sim who moved
 }
 static void hhRelClear(void){ for(int a=0;a<HU_N;a++)for(int b=0;b<HU_N;b++){ relD[a][b]=relL[a][b]=0; relF[a][b]=0; } kinClear(); }
 static void exQuit(void);   // expand.h
-static void hhAfterSwitch(void){   // a different household is the one you play: everything baked or picked for the old one goes
+static void hhAfterSwitch(int restored){   // a different household is the one you play: everything baked or picked for the old one goes
     exQuit();   // (a pack's mission belongs to the life it was started in)
     twKeep=0; sprKey=0; for(int m=0;m<HH_MAX;m++) hhKey[m]=0; hhSlotsFree();
-    custom=0; fixLook(); buildLook(); setColors(); ageSave(); persSave(); hhSave(); simsSaveNow();
+    custom=0; fixLook(); buildLook(); setColors(); ageSave(); persSave();
+    if(restored) hhSaveWithFloors(hhFlLd); else hhSave();
+    simsSaveNow();
 }
 static int bkTake(int i){   // record i becomes the household you play (it leaves the bank). 1 = done
     if(!bkCheck(i)) return 0;
-    u32 p=bkOff(i)+BK_HDR; int kind=svRd(bkOff(i)+2);
-    { int nl=bkNl(svRd(bkOff(i)+35)); for(int k=0;k<LK_N;k++) look[k]=k<nl?svRd(p++):0; bkSex(look,nl); }
+    u32 off=bkOff(i), p=off+BK_HDR, end=p+(svRd(off+6)|svRd(off+7)<<8); int kind=svRd(off+2);
+    int nl=bkNl(svRd(off+35)), hl=0;
+    u32 fields=p+(u32)nl;
+    volatile u8*family=0;
+    const volatile u8*annex=0;
+    if(fields>end) return 0;
+    if(kind==1){
+        // The saved look width is outside the bank checksum. Check the resulting
+        // fixed fields and exact household extent before touching live data.
+        u32 sizeAt=fields+5+PERS_LEN+SIM_BLOCK+8;
+        if(sizeAt+2>end) return 0;
+        hl=svRd(sizeAt)|svRd(sizeAt+1)<<8;
+        if(hl<4||hl>SL_HH_LEN) return 0;
+        u32 familyEnd=sizeAt+2+(u32)hl;
+        if(familyEnd>end) return 0;
+        family=svPtr(sizeAt+2);
+        if(familyEnd!=end){
+            if(nl!=LK_N12+1||familyEnd+16!=end||family[1]!='=') return 0;
+            annex=family+hl; int familyLife;
+            if(!hhFyOk(annex,family[hl-1],family[2])||hhBlockInfo(family,hl,annex,&familyLife)!=hl||!familyLife) return 0;
+        } else if(hhBlockLen(family,hl)!=hl) return 0;
+    } else if(fields+2+TR_N!=end) return 0;
+    bkReadLook(look,svPtr(p),nl); p=fields;
     if(kind==1){
         for(int k=0;k<5;k++) SRAM_BASE[AGE_OFF+k]=svRd(p++);
         for(int k=0;k<PERS_LEN;k++) SRAM_BASE[PERS_OFF+k]=svRd(p++);
         for(int k=0;k<SIM_BLOCK;k++) SIM_SRAM[k]=svRd(p++);
         for(int k=0;k<8;k++) SRAM_BASE[STORY_OFF+k]=svRd(p++);
-        int hl=svRd(p)|svRd(p+1)<<8; p+=2; if(hl>SL_HH_LEN) return 0;
-        for(int k=0;k<hl;k++) SRAM_BASE[HH_OFF+k]=svRd(p++);
-        ageLoad(); persLoad(); hhLoad();
+        ageLoad(); persLoad();
+        if(!(annex?hhLoadFrom(family,hl,annex):hhRestore(family,hl))) return 0;
     } else {   // one Sim: a new life, a household of one
         pAsp=svRd(p++); pLtw=svRd(p++); for(int k=0;k<TR_N;k++) pTr[k]=svRd(p++);
         stage=svRd(bkOff(i)+34); bkName(i,1,hhPName); bkName(i,0,hhPLast);
         simsNewLife(); hhN=0; hhRelClear(); stOff();
     }
-    bkDel(i); hhAfterSwitch(); return 1;
+    bkDel(i); hhAfterSwitch(kind==1); return 1;
 }
 static void stOff(void);   // story.h
 static int famWho(const HhFam*F);   // family.h: WHO DO YOU PLAY, the pick of a pre-made family's member
 static void hhFresh(int f,int who){   // pre-made family f moves in for the first time: a new life, you are its member who (famWho), the rest live with you
     simsNewLife(); moodReset(); hhN=0; hhRelClear(); stOff();
     if(hhMoveIn(&hhFams[f])>0){ if(who<0||who>=hhN) who=0; hhSwap(&hhM[who]); hhRemove(who); }
-    hhAfterSwitch();
+    hhAfterSwitch(0);
 }
 
 // ---------- who lives where ----------
@@ -138,7 +167,7 @@ static int nbVisitor(HhSim*s,char*from,int skip){   // a Sim of another househol
 static void nbSimAt(int li,int mi,HhSim*s,char*from){   // member mi (pre-made families; a bank household shows its first Sim) of the household on lot li into s
     { int k=0; for(;nbT.lot[li].name[k]&&k<11;k++) from[k]=nbT.lot[li].name[k]; from[k]=0; }
     int b=bkFind(nbKey(&nbT),li); nbMem=0;
-    if(b>=0){ u32 o=bkOff(b), p=o+BK_HDR; { int nl=bkNl(svRd(o+35)); for(int k=0;k<LK_N;k++) s->look[k]=k<nl?svRd(p+k):0; bkSex(s->look,nl); }
+    if(b>=0){ u32 o=bkOff(b), p=o+BK_HDR; { int nl=bkNl(svRd(o+35)); bkReadLook(s->look,svPtr(p),nl); }
         s->stage=svRd(o+34); if(s->stage>=AG_N) s->stage=AG_ADULT; s->asp=AS_FORTUNE; for(int k=0;k<TR_N;k++) s->tr[k]=5;
         bkName(b,1,s->name); bkName(b,0,s->last); return; }
     const HhFam*F=&hhFams[nbFamOf(&nbT,li)]; if(mi<0||mi>=F->n) mi=0;
@@ -178,7 +207,7 @@ static int hhNewAt(int li){   // NEIGHBORHOOD lot menu > NEW HOUSEHOLD HERE (a f
     if(!hhLeaveHome()) return 0;
     int old=nbT.home; nbT.home=(u8)li;
     if(!nbGo(li)){ nbT.home=(u8)old; nbSave(); toast(nbErr); return 0; }
-    simsNewLife(); moodReset(); hhN=0; hhRelClear(); hhPLast[0]=0; stOff(); hhAfterSwitch(); nbSave();
+    simsNewLife(); moodReset(); hhN=0; hhRelClear(); hhPLast[0]=0; stOff(); hhAfterSwitch(0); nbSave();
     return 1;
 }
 static int hhMoveOut(int m){   // member m moves out: to a free lot of the town if there is one (they live there and come to visit), else away
