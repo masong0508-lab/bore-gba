@@ -69,7 +69,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for test in walkin camera acting type staging framing projection architecture direction actor_visual floor partner occlusion anatomy scenery facade life mesh mesh_material procedural_people person_motion new3ds sky; do
+          for test in walkin camera acting type staging framing projection architecture direction actor_visual floor partner occlusion anatomy scenery facade life mesh mesh_material mesh_division procedural_people person_motion new3ds sky; do
             printf '\n-- 3DS %s --\n' "$test"
             gcc -O2 -std=c11 -Wall -Wextra -Werror "pc_3ds_${test}.c" -o "/tmp/gg-3ds-${test}"
             "/tmp/gg-3ds-${test}"
@@ -81,6 +81,8 @@ jobs:
           set -euo pipefail
           gcc -O2 -std=c11 -Wall -Wextra -Werror pc_3ds_gpu_batch.c -o /tmp/gg-pica-batch
           /tmp/gg-pica-batch
+          gcc -O1 -g -std=c11 -DGG_NEW3DS_ONLY -fsanitize=undefined,bounds -fno-sanitize-recover=all -Wall -Wextra -Werror pc_3ds_mesh_division.c -o /tmp/gg-3ds-division-safe
+          /tmp/gg-3ds-division-safe
           gcc -O2 -std=c11 -DGG_NEW3DS_ONLY -w -Icompat -Isource pc_3ds_mesh_world.c -lm -o /tmp/gg-3ds-worldmesh
           /tmp/gg-3ds-worldmesh
           gcc -O1 -g -std=c11 -DGG_NEW3DS_ONLY -fsanitize=undefined,bounds -fno-sanitize-recover=all -w -Icompat -Isource pc_3ds_mesh_world.c -lm -o /tmp/gg-3ds-worldmesh-safe

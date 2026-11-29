@@ -241,7 +241,7 @@ jobs:
           for cfg in ds dsi16 big 3ds; do
             flags=""
             case "$cfg" in dsi16) flags="-DGG_DSI16";; big) flags="-DGG_BIG";; 3ds) flags="-D__3DS__ -DGG_BIG";; esac
-            gcc -O2 -DNDSSHIM -DGG_ZOOM_TEST $flags -Icompat -Isource -Wno-all -include unistd.h pc_zoom_perf.c -lm -o "/tmp/godguy-zoom-$cfg"
+            gcc -O2 -DNDSSHIM -DGG_ZOOM_TEST -DGG_ZOOM_COUNT_SAMPLES -finstrument-functions $flags -Icompat -Isource -Wno-all -include unistd.h pc_zoom_perf.c -lm -o "/tmp/godguy-zoom-$cfg"
             "/tmp/godguy-zoom-$cfg"
             gcc -O1 -DNDSSHIM $flags -fsanitize=bounds -fno-sanitize-recover=bounds -Icompat -Isource -Wno-all -include unistd.h pc_map_art.c -lm -o "/tmp/godguy-map-art-$cfg"
             mkdir -p "artifacts/map-art-$cfg"
@@ -289,13 +289,13 @@ jobs:
           gcc -O2 -DNDSSHIM -D__3DS__ -DSHIM_HQ -DGG_HQVOX -Icompat -Isource -Wno-all -include unistd.h pc_globe_audio_load.c -lm -o /tmp/godguy-globe-audio-load
           /tmp/godguy-globe-audio-load
 
-      - name: Verify the GodGuy starter kit, field tools and world laws
+      - name: Verify the GodGuy civic ledger, field tools and world laws
         working-directory: godguy
         run: |
           for cfg in ds dsi16 3ds; do
-            flags=""
-            case "$cfg" in dsi16) flags="-DGG_DSI16";; 3ds) flags="-D__3DS__";; esac
-            gcc -O2 -DNDSSHIM $flags -Icompat -Isource -w -include unistd.h pc_field.c -lm -o "/tmp/godguy-field-$cfg"
+            flags="-DGG_MAXC_TEST=12000 -DGG_PORTABLE_GLOBE_TEST"
+            case "$cfg" in dsi16) flags="-DGG_DSI16 -DGG_PORTABLE_GLOBE_TEST";; 3ds) flags="-D__3DS__";; esac
+            gcc -O1 -g -std=c11 -DNDSSHIM $flags -fsanitize=undefined,bounds -fno-sanitize-recover=all -Icompat -Isource -w -include unistd.h pc_field.c -lm -o "/tmp/godguy-field-$cfg"
             scratch=$(mktemp -d)
             (cd "$scratch" && "/tmp/godguy-field-$cfg")
           done
@@ -444,6 +444,13 @@ jobs:
           /tmp/gg-3ds-floor
           gcc -O2 -std=c11 -Wall -Wextra -Werror pc_3ds_partner.c -o /tmp/gg-3ds-partner
           /tmp/gg-3ds-partner
+      - name: Verify exact texture division, clipping and depth
+        working-directory: godguy
+        run: |
+          gcc -O2 -std=c11 -Wall -Wextra -Werror pc_3ds_mesh_division.c -o /tmp/gg-3ds-mesh-division
+          /tmp/gg-3ds-mesh-division
+          gcc -O1 -g -std=c11 -DGG_NEW3DS_ONLY -fsanitize=undefined,bounds -fno-sanitize-recover=all -Wall -Wextra -Werror pc_3ds_mesh_division.c -o /tmp/gg-3ds-mesh-division-safe
+          /tmp/gg-3ds-mesh-division-safe
       - name: Verify 3DS frame copies, stereo and audio lifecycle
         working-directory: godguy
         run: |

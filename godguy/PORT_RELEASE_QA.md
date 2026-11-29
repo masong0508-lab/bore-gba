@@ -1,6 +1,10 @@
 # GodGuy — Console port verification and release gates
 
-Updated 21 November 2026. The New 3DS world and DS/DSi improvements from
+The latest continuation, build identity, and runtime evidence are recorded
+in the dated `docs/GODGUY_CONTINUATION_*.md` notes. The port roles and
+release gates below apply to the current main branch.
+
+Historical integration baseline (21 November 2026): the New 3DS world and DS/DSi improvements from
 #58, #67, #68 and #69 are integrated into `main` through #71, merge
 `e0dbfe8a91b7213be1df3058ab3476c5618ee407`. PR #72 adds the finishing
 pass documented below. Source/SDK checks and the specified DS emulator
@@ -46,7 +50,8 @@ CRC or ARM segment bounds, a mislabeled 16 MiB DSi ROM, malformed 3DSX
 headers and conflicting duplicate Nintendo DS builds. Fresh CI also
 requires the two independent SDK jobs to produce byte-identical
 `godguy.3dsx` executables before creating or publishing candidate bundles.
-Both jobs update the SDK package database and print compiler/library
+Both jobs verify the complete installed SDK before attempting package
+updates for missing components, and print compiler/library
 versions, the linked `libctru.a` hash and generated 3DS asset hashes.
 
 The original merged candidate's alternate 3DS hash came from a specific

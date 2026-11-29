@@ -1,5 +1,18 @@
 # BORE: GODGUY (Nintendo DS)
 
+**Connected civic ledger and rendering pass (29 November 2026).** Survey a
+city or open **World → Cities** to inspect its kingdom, issue food from its
+store, or request a nearby relief shipment. **World → Kings** links to the
+kingdom's current capital and Culture Tree; the Culture screen links back
+to the selected kingdom. Relief respects the Relief Routes law, living
+residents, donor reserves, mutual alliances, distance, and wars. The ledger
+shows the outcome of each action. Survey links preserve the original
+paused/running state when returning to play. Existing city/kingdom controls,
+all six tabs, powers, catalogue, movies, music, and save formats remain.
+Close-up citizens avoid preparing unused legacy sprites, and the New 3DS
+texture renderer uses exact integer reciprocals to reduce per-pixel
+division work while retaining the original color and depth output.
+
 **Recovery and reliability pass (28 November 2026).** The outstanding WORLD-menu globe from PR #97 is integrated without replacing the newer living-world, bestiary, or globe-memory changes. The globe stays outside enlarged touch targets, and its sphere-edge calculation uses a nonnegative integer radicand. Reconstruction rotates among towns with eligible repairs, including on sparsely populated maps. Civic announcements respect empty and recently abandoned worlds while weather still progresses. Raised monoliths now render safely and survive save/load; ordinary buildings retain strict ownership validation. Shared regressions cover these behaviors, occupied/foreign ruins, supply reserves, and the Growth law on DS, DSi and New3DS. Save formats and existing content are unchanged. The cinematic workflow retains title and WORLD-menu screenshots alongside its film captures.
 
 **Living-world and catalogue pass (27 November 2026).** The bestiary now scrolls through all 576 monster variants; LEFT/RIGHT jumps ten rows and the header distinguishes encountered variants from unique slain variants. World laws, weather and seasonal progression continue even on empty worlds. Relief caravans skip isolated destinations when another needy town has an eligible donor. Reconstruction is a world-age event, enabled by Growth, that restores up to four unoccupied ruined plots for eight supplies each while retaining a 40-supply reserve. The shared village census uses exact clipped circle rows, achievement milestones share one census, and globe zoom uses an integer recurrence with the same depth samples as before. DS/DSi globe tables are sized for their actual maximum radius, saving 13,440 bytes of static storage. No save-format change is required.

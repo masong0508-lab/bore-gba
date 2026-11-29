@@ -19,7 +19,7 @@ tools/gm_check.sh /tmp/gm_check 100
 gcc -O2 -DNDSSHIM -Icompat -Isource -Wno-all -include unistd.h -o /tmp/gg_tour pc_tour.c -lm && rm -rf /tmp/gg_tour_out && mkdir /tmp/gg_tour_out && /tmp/gg_tour /tmp/gg_tour_out | head -1   # every menu and page, screenshots in /tmp/gg_tour_out
 gcc -O2 -DNDSSHIM -Icompat -Isource -Wno-all -include unistd.h -o /tmp/gg_ds_run pc_ds.c -lm && rm -rf /tmp/gg_ds && /tmp/gg_ds_run /tmp/gg_ds | head -2
 gcc -O2 -DNDSSHIM -Icompat -Isource -Wno-all -include unistd.h -o /tmp/gg_zoom_run pc_zoom.c -lm && rm -rf /tmp/gg_zoom && /tmp/gg_zoom_run /tmp/gg_zoom | tail -1   # zoom: six levels, L+R / X+Y, stylus mapped back to tiles
-gcc -O2 -DNDSSHIM -DGG_ZOOM_TEST -Icompat -Isource -Wno-all -include unistd.h -o /tmp/gg_zoom_perf pc_zoom_perf.c -lm && /tmp/gg_zoom_perf | tail -3   # close/micro tiles match old drawing, changed-tile uploads, redraw cadence
+gcc -O2 -DNDSSHIM -DGG_ZOOM_TEST -DGG_ZOOM_COUNT_SAMPLES -finstrument-functions -Icompat -Isource -Wno-all -include unistd.h -o /tmp/gg_zoom_perf pc_zoom_perf.c -lm && /tmp/gg_zoom_perf | tail -5   # exact terrain/citizen pixels, unused sprite work, changed-tile uploads and redraw cadence
 gcc -O2 -DNDSSHIM -Icompat -Isource -Wno-all -include unistd.h -o /tmp/gg_bio_run pc_bio.c -lm && /tmp/gg_bio_run | tail -1   # biomes and atmosphere: painting, spreading, air powers, save and load
 gcc -O2 -DNDSSHIM -Icompat -Isource -Wno-all -include unistd.h -o /tmp/gg_fix pc_fix.c -lm && for t in "menu" "chap 1" "chap 2" "chap 4" "music 0" "music 1"; do /tmp/gg_fix $t | tail -1; done   # the pause menu does not flicker, chapters move on (paused, 2x, 4x), songs end
 gcc -O2 -DNDSSHIM -Icompat -Isource -Wno-all -include unistd.h -o /tmp/gg_fmv pc_fmv.c -lm && /tmp/gg_fmv
@@ -87,6 +87,7 @@ gcc -O2 -std=c11 -Wall -Wextra -Werror -o /tmp/gg_3ds_direction pc_3ds_direction
 gcc -O2 -std=c11 -Wall -Wextra -Werror -o /tmp/gg_3ds_actor_visual pc_3ds_actor_visual.c && /tmp/gg_3ds_actor_visual
 gcc -O2 -std=c11 -Wall -Wextra -Werror -o /tmp/gg_3ds_floor pc_3ds_floor.c && /tmp/gg_3ds_floor
 gcc -O2 -std=c11 -Wall -Wextra -Werror -o /tmp/gg_3ds_partner pc_3ds_partner.c && /tmp/gg_3ds_partner
+gcc -O1 -g -std=c11 -DGG_NEW3DS_ONLY -fsanitize=undefined,bounds -fno-sanitize-recover=all -Wall -Wextra -Werror -o /tmp/gg_3ds_mesh_division pc_3ds_mesh_division.c && /tmp/gg_3ds_mesh_division
 # DSi mode (step 9): a 768 x 768 planet saves, packs into the 2 MB block and loads back identical
 gcc -O2 -DNDSSHIM -DGG_DSI16 -Icompat -Isource -Wno-all -include unistd.h -o /tmp/gg_vilsave pc_vilsave.c -lm && /tmp/gg_vilsave | tail -1
 # the DSi-mode boot probe under Unicorn (only when pip's unicorn and an arm-none-eabi compiler are installed; build_dsi.sh's build_dsi16/arm9.elf is used when it exists)
@@ -141,4 +142,10 @@ for layout in ds dsi16 new3ds; do
     gcc -O1 -g -std=c11 -w -fsanitize=undefined,bounds -fno-sanitize-recover=all \
         $flags -Icompat -Isource -include unistd.h pc_civic_events.c -lm -o "/tmp/gg_civic_$layout"
     "/tmp/gg_civic_$layout"
+    field_flags="-DGG_PORTABLE_GLOBE_TEST"
+    if [ "$layout" = ds ]; then field_flags="$field_flags -DGG_MAXC_TEST=12000"; fi
+    gcc -O1 -g -std=c11 -DNDSSHIM $flags $field_flags -fsanitize=undefined,bounds -fno-sanitize-recover=all -Icompat -Isource -w -include unistd.h \
+        pc_field.c -lm -o "/tmp/gg_field_$layout"
+    field_scratch=$(mktemp -d)
+    (cd "$field_scratch" && "/tmp/gg_field_$layout")
 done

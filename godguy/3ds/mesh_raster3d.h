@@ -167,6 +167,34 @@ static inline GgMeshProjected ggMeshProjectNear(const GgMeshContext*m,
     };
     return p;
 }
+// The world renderer's closest near plane is 24. Standalone projected
+// triangles may exceed this inverse depth and use the ordinary divide.
+enum { GG_MESH_MAX_TEXTURE_INVERSE=65535/24 };
+static uint32_t ggMeshTextureReciprocal[GG_MESH_MAX_TEXTURE_INVERSE+1];
+static inline void ggMeshPrepareTextureReciprocals(void){
+    if(ggMeshTextureReciprocal[1])return;
+    for(unsigned d=1;d<=GG_MESH_MAX_TEXTURE_INVERSE;d++)
+        ggMeshTextureReciprocal[d]=UINT32_MAX/d;
+}
+static inline int ggMeshTextureQuotient(int numerator,unsigned inverse,uint32_t factor){
+    uint32_t magnitude=numerator<0?0u-(uint32_t)numerator:(uint32_t)numerator;
+    // 2^32/inverse - factor is in (0,1]. The multiply-high estimate
+    // is therefore exact or one low, including exact multiples.
+    uint32_t q=(uint32_t)(((uint64_t)magnitude*factor)>>32);
+    q+=(magnitude-q*inverse>=inverse);
+    return numerator<0?(int)(-(int64_t)q):(int)q;
+}
+static inline void ggMeshTextureQuotients(int uiz,int viz,int inverse,int *u,int *v){
+    // The fragment depth test guarantees inverse > 0.
+    if(inverse<=GG_MESH_MAX_TEXTURE_INVERSE){
+        uint32_t factor=ggMeshTextureReciprocal[inverse];
+        *u=ggMeshTextureQuotient(uiz,(unsigned)inverse,factor);
+        *v=ggMeshTextureQuotient(viz,(unsigned)inverse,factor);
+    }else{
+        *u=uiz/inverse;
+        *v=viz/inverse;
+    }
+}
 static void ggMeshRasterProjected(GgMeshContext*m,GgMeshProjected a,
                                   GgMeshProjected b,GgMeshProjected c,
                                   int r,int g,int bl,int detailGain){
@@ -216,6 +244,7 @@ static void ggMeshRasterProjected(GgMeshContext*m,GgMeshProjected a,
     uint32_t dux=0,duy=0,dvx=0,dvy=0;
     uint32_t rowU=0,rowV=0;
     if(doTexture){
+        ggMeshPrepareTextureReciprocals();
         int weight=ggMeshClamp((inverseMid-DETAIL_FAR)*256/(DETAIL_NEAR-DETAIL_FAR),0,256);
         detailGain=detailGain*weight/256;
         // Perspective-correct u/z and v/z, interpolated incrementally.
@@ -257,9 +286,10 @@ static void ggMeshRasterProjected(GgMeshContext*m,GgMeshProjected a,
                         // All world texture coordinates come from the
                         // actual 3D vertices: moving the camera does
                         // not move mortar joints or wood grain.
-                        int u=(((int32_t)uvX>>8)/inverse)+m->texBaseU;
-                        int v=(((int32_t)uvY>>8)/inverse)+m->texBaseV;
-                        ggMatSampleLit(m->material,u,v,
+                        int u,v;
+                        ggMeshTextureQuotients((int32_t)uvX>>8,(int32_t)uvY>>8,
+                                               inverse,&u,&v);
+                        ggMatSampleLit(m->material,u+m->texBaseU,v+m->texBaseV,
                                        (uint32_t)m->materialSeed,detailGain,
                                        &tr,&tg,&tb);
                         m->textureSamples++;

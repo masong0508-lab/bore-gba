@@ -1752,8 +1752,9 @@ static int fieldCityAt(int x,int y){
     if(bld[y][x]&&v>=0&&v<VIL_N&&vil[v].on) return v;
     return vilAny(x,y,5);
 }
-static int fieldRations(int v){
+static int fieldRations(int v,char *message){
     Vil*V=&vil[v];
+    if(!V->stock){ strcpy(message,"CITY STORE IS EMPTY"); return 0; }
     int helped=0;
     for(int dy=-6;dy<=6&&helped<8&&V->stock;dy++) for(int dx=-6;dx<=6&&helped<8&&V->stock;dx++){
         int x=V->x+dx, y=V->y+dy;
@@ -1762,8 +1763,38 @@ static int fieldRations(int v){
         if(!c->alive||sp[c->sp].a!=V->race||c->food>=65||vilNear(V->race,x,y,6)!=v) continue;
         c->food+=35; V->stock--; helped++;
     }
+    if(!helped){ strcpy(message,"NO HUNGRY FOLK NEARBY"); return 0; }
+    siprintf(message,"RATIONS FOR %d FOLK",helped);
+    stUse++;
+    fxReq(FX_BLESS);
     return helped;
 }
+#ifndef PCTEST
+static int fieldHasResidents(int v){
+    const Vil*V=&vil[v];
+    // Survey pauses the simulation, so the last village population count may be stale.
+    for(int dy=-10;dy<=10;dy++){
+        int y=V->y+dy, half=ggCircleHalfWidth10(dy);
+        if((unsigned)y>=WH) continue;
+        for(int dx=-half;dx<=half;dx++){
+            int x=V->x+dx;
+            if((unsigned)x>=WW||!occ[y][x]) continue;
+            const Cr*c=&cr[occ[y][x]-1];
+            if(c->alive&&sp[c->sp].a==V->race&&vilNear(V->race,x,y,10)==v) return 1;
+        }
+    }
+    return 0;
+}
+static int fieldRelief(int v,char *message){
+    if(!LAWON(LW_RELIEF)){ strcpy(message,"RELIEF ROUTES ARE OFF"); return 0; }
+    if(vil[v].stock>=64){ strcpy(message,"CITY HAS ENOUGH FOOD"); return 0; }
+    if(!fieldHasResidents(v)){ strcpy(message,"CITY HAS NO LIVING RESIDENTS"); return 0; }
+    int amount=villageRelief(v);
+    if(!amount){ strcpy(message,"NO NEARBY DONOR WITH SURPLUS"); return 0; }
+    siprintf(message,"RELIEF DELIVERED %d FOOD",amount);
+    return amount;
+}
+#endif
 static int fieldRestore(int x,int y){
     int ground=world[y][x], bio=bioAt(x,y), ruin=bld[y][x]==B_RUIN;
     if(bld[y][x]&&!ruin) return 0;
@@ -1795,9 +1826,8 @@ static void fieldApply(int x,int y){
 #endif
             return;
         }
-        int n=fieldRations(v);
-        if(!n){ siprintf(info,vil[v].stock?"NO HUNGRY FOLK NEARBY":"CITY STORE IS EMPTY"); return; }
-        siprintf(info,"RATIONS FOR %d FOLK",n);
+        fieldRations(v,info);
+        return;
     } else {
         int r=fieldRadius, n=0;
         for(int dy=-r;dy<=r;dy++) for(int dx=-r;dx<=r;dx++){
@@ -2523,16 +2553,11 @@ static void zCrit(int i,int px,int py,int S){   // one creature, its tile's top 
     if(S<=2){ zRect(px,py,2,2,zCol(fam,0)); return; }
     int mv=(c->ox||c->oy); int fr=mv?(((tick>>3)+i)&1):0; int flip=0; if(!mv) fr=0;
     int gx=c->ox*S/8, gy=c->oy*S/8; px+=gx; py+=gy;
-    u8 g[64]; for(int y=0;y<8;y++)for(int x=0;x<8;x++){
-        int p=gfxSprIdx(A->shape,fr,flip?7-x:x,y);
-        g[y*8+x]=(u8)(p==4?UIP(U_WHITE):p==7?UIP(U_SHADOW):
-            p==2||p==6?zCol(fam,1):p==3?zCol(fam,2):p?zCol(fam,0):0);
-    }
+    int race=S>=16?gfxCitizenRace(A->shape):-1;
     if(S>=16){ int sh=S/8; for(int r=0;r<sh;r++){ int yy=py+S-sh+r; for(int xx=px+S/8+r;xx<px+S-S/8-r;xx++){ if((unsigned)xx<256&&(unsigned)yy<ZH){ u8 v=gbuf[yy*256+xx]; if(v<128) gbuf[yy*256+xx]=(u8)((v&~7)|((v&7)>2?(v&7)-3:0)); } } } }   // a shadow: the ground under its feet darkened
-    if(S>=16&&mv&&((tick>>1)&1)&&gfxCitizenRace(A->shape)<0) py-=S/16; // animals hop; citizen boots stay grounded
-    if(S==4){ for(int dy=0;dy<4;dy++) for(int dx=0;dx<4;dx++){ int c2=g[(dy*2)*8+dx*2]; if(!c2) c2=g[(dy*2)*8+dx*2+1]; if(!c2) c2=g[(dy*2+1)*8+dx*2]; if(!c2) c2=g[(dy*2+1)*8+dx*2+1]; if(c2) zPut(px+dx,py+dy,c2); } }
-    else if(S>=16&&gfxCitizenRace(A->shape)>=0){
-        int race=gfxCitizenRace(A->shape),k=S/16;
+    if(S>=16&&mv&&((tick>>1)&1)&&race<0) py-=S/16; // animals hop; citizen boots stay grounded
+    if(race>=0){
+        int k=S/16;
         for(int y=0;y<16;y++)for(int x=0;x<16;x++){
             int p=gfxCitizenPix(race,fr,(int)(crId[i]&3u),x,y);if(!p)continue;
             int c2=p==4?UIP(U_WHITE):p==7?UIP(U_SHADOW):p==2?zCol(fam,1):
@@ -2540,8 +2565,15 @@ static void zCrit(int i,int px,int py,int S){   // one creature, its tile's top 
                 p==6?zCol(fam,1):zCol(fam,0);
             zRect(px+x*k,py+y*k,k,k,c2);
         }
+    }else{
+        u8 g[64]; for(int y=0;y<8;y++)for(int x=0;x<8;x++){
+            int p=gfxSprIdx(A->shape,fr,flip?7-x:x,y);
+            g[y*8+x]=(u8)(p==4?UIP(U_WHITE):p==7?UIP(U_SHADOW):
+                p==2||p==6?zCol(fam,1):p==3?zCol(fam,2):p?zCol(fam,0):0);
+        }
+        if(S==4){ for(int dy=0;dy<4;dy++) for(int dx=0;dx<4;dx++){ int c2=g[(dy*2)*8+dx*2]; if(!c2) c2=g[(dy*2)*8+dx*2+1]; if(!c2) c2=g[(dy*2+1)*8+dx*2]; if(!c2) c2=g[(dy*2+1)*8+dx*2+1]; if(c2) zPut(px+dx,py+dy,c2); } }
+        else { int k=S/8; for(int y=0;y<8;y++) for(int x=0;x<8;x++){ int c2=g[y*8+x]; if(c2) zRect(px+x*k,py+y*k,k,k,c2); } }
     }
-    else { int k=S/8; for(int y=0;y<8;y++) for(int x=0;x<8;x++){ int c2=g[y*8+x]; if(c2) zRect(px+x*k,py+y*k,k,k,c2); } }
     if((c->rk||(crFl[i]&FL_EVOLVED))&&S>=16){ int cc=c->rk==2?UIP(U_RED):c->rk?UIP(U_GOLD):UIP(U_CYAN); zRect(px+S/2-S/8,py-S/8,S/4,S/8,cc); zRect(px+S/2-S/4,py-S/4+1,S/8,S/8,cc); zRect(px+S/2+S/8,py-S/4+1,S/8,S/8,cc); }      // a crown
     if((DISEASE(&cr[i])==1||DISEASE(&cr[i])==3)&&S>=16&&((tick>>2)&1)) zRect(px+S*5/8,py-S/8,S/4,S/4,UIP(DISEASE(&cr[i])==3?U_PURPLE:U_GREEN));     // the plague's flicker
     if(S>=16&&c->wep){ zRect(px+(flip?0:S-S/8),py+S/4,S/8,S/2,UIP(U_LGREY)); } }
@@ -2905,6 +2937,10 @@ static const char* const helpTxt[]={
     "AND CURSE. HEAL CURES A PLAGUE.","WORLD > LAWS SETS SIM RULES.","",
     "KIT SHOWS STARTERS AND STARRED POWERS.","STAR POWERS IN THE WORLD BROWSER.",
     "WORLD > PINS BOOKMARKS MAP VIEWS.","",
+    "FIELD TOOLS > SURVEY: TAP A CITY.",
+    "FOLLOW KINGDOM, CAPITAL AND CULTURE.",
+    "ISSUE RATIONS FROM THE CITY STORE.",
+    "REQUEST RELIEF WITH RELIEF ROUTES ON.","",
     "SETTLEMENTS: RELIEF CARAVANS","MOVE SURPLUS FOOD TO HUNGRY","PEACEFUL TOWNS OF THE SAME PEOPLE","OR KINGDOM. KEEP STORES STOCKED.","CHECK THE JOURNAL FOR ARRIVALS.","REBUILDING CREWS RECLAIM RUINS","USING SUPPLIES FROM THEIR TOWN.","THE BESTIARY TRACKS ALL VARIANTS.",0};
 static const char* const*sceneTxt, *const*sceneNext; static int menuOn, menuSel, menuAsk, toastT, dlgOn, dlgIdx, dlgChars, dlgPaused, sceneOff, sceneT, sceneScroll, endShown, scenePaused, helpSel, trPage;
 static const Dl*dlgSet; static char lastInfo[64];
@@ -3446,10 +3482,24 @@ static void uiKing(void){
       int y=y0+4; for(int i=0;i<nl;i++) if(show[i]){ if(i==barLine){ static const char*const sn="SWDI"; static const u8 sc[4]={U_GOLD,U_RED,U_CYAN,U_GREEN}; for(int q=0;q<4;q++){ int x=10+q*58; char one[2]={sn[q],0}; uiText(x,y,one,U_DIM,1); uiBar(x+8,y+1,42,6,kdRStat(k,q),10,sc[q]); } } else uiText(10,y,L[i],col[i],1); y+=10; } }
     uiFlush(); }
 static int langSel;
+static int liveKingdoms(int ids[KN_N]){
+    int n=0;
+    for(int k=0;k<KN_N;k++) if(kd[k].on) ids[n++]=k;
+    return n;
+}
+static int cultureSelectedKingdom(const int ids[KN_N],int n){
+    if(kingSel>=n) kingSel=n-1;
+    if(kingSel<0) kingSel=0;
+    return n?ids[kingSel]:-1;
+}
 static void uiCult(void){
-    int n=0; for(int k=0;k<KN_N;k++) n+=kd[k].on; uiWin("CULTURE TREE","","UP DOWN CHOOSE    START: BACK");
-    if(!n){ uiText(10,30,"NO KINGDOMS YET.",U_DIM,1); uiFlush(); return; }
-    int ids[KN_N], m=0; for(int k=0;k<KN_N;k++) if(kd[k].on) ids[m++]=k; if(kingSel>=m) kingSel=m-1; if(kingSel<0) kingSel=0; int k=ids[kingSel]; char nm[24], f[24], b[64]; kdName(k,nm); kdFaith(k,f);
+    int ids[KN_N], m=liveKingdoms(ids), k=cultureSelectedKingdom(ids,m);
+    uiWin("CULTURE TREE","","UP DOWN CHOOSE    START: BACK");
+    if(k<0){ uiText(10,30,"NO KINGDOMS YET.",U_DIM,1); uiFlush(); return; }
+    uiRound(171,1,81,11,U_SEL,U_BHI);
+    uiTextC(211,3,"A: KINGDOM",U_WHITE,1);
+    uiBtn(171,1,81,11,KEY_A,0,0,0);
+    char nm[24], f[24], b[64]; kdName(k,nm); kdFaith(k,f);
     uiRect(7,17,8,8,40+k); siprintf(b,"%s  (%d/%d)",nm,kingSel+1,m); uiText(20,17,b,U_WHITE,1); siprintf(b,"POINTS %d",kd[k].cpts); uiTextR(246,17,b,U_GOLD);
     for(int br=0;br<6;br++){ int y=28+br*17, lv=kdKnow(k,br); uiRect(4,y,248,17,br&1?U_PANEL:U_PANELHI); uiText(8,y+1,knBr[br],lv?U_WHITE:U_DIM,1);
         for(int i=0;i<3;i++){ int on=(kd[k].know>>(br*3+i))&1; uiRect(96+i*12,y+2,9,9,on?U_GOLD:U_SHADOW); uiRect(97+i*12,y+3,7,7,on?U_YELLOW:U_BG); }
@@ -3506,7 +3556,7 @@ static void brGo(const BrE*e){   // jump to it
         case 2: { int cp=kd[e->id].cap?kd[e->id].cap-1:-1; if(cp>=0){ x=vil[cp].x; y=vil[cp].y; inspKind=2; inspIdx=cp; inspT=480; } } break;
         case 3: itSel=e->id; for(int i=0;i<PW_N;i++) if(pw[i].kind==PK_GIFT) power=i; break; case 4: power=e->id; break;
         default: if(e->id<nCr&&cr[e->id].alive){ x=cr[e->id].x; y=cr[e->id].y; inspKind=1; inspIdx=e->id; inspT=480; } }
-    if(x>=0){ camX=x*8-128; camY=y*8-96; if(camX<0) camX=0; if(camY<0) camY=0; if(camX>WW*8-256) camX=WW*8-256; if(camY>WH*8-192) camY=WH*8-192; winX=-99; }
+    if(x>=0){ if(view3d||zBmp) zSet(Z_NORMAL); camX=x*8-128; camY=y*8-96; if(camX<0) camX=0; if(camY<0) camY=0; if(camX>WW*8-256) camX=WW*8-256; if(camY>WH*8-192) camY=WH*8-192; winX=-99; }
     fieldLedgerOpen=0; extrasView=0; page=0; if(!titleOn){ menuOn=0; paused=dlgPaused; } }
 static void uiBrowser(void){
     brBuild(); uiWin("WORLD BROWSER","",brHn?"SELECT: BACK TO WHERE YOU WERE":"");
@@ -3713,19 +3763,21 @@ static void hud(void){
 }
 
 static void menuToWorld(void){ setSize(planetSize); newWorld(); paused=1; camX=(WW*8-256)/2; camY=(WH*8-192)/2; winX=-99; refillWindow(); }
-static void menuOpenPage(int pg){ fieldLedgerOpen=0; menuRetScr=mScr; menuRetSel=mSel; extrasView=1; page=pg; if(pg==3) juke=gmCur>=0?gmCur:0; menuOn=0; siprintf(info,"START: BACK TO MENU"); }
+static void menuOpenPage(int pg){ worldClearNote(); fieldLedgerOpen=0; menuRetScr=mScr; menuRetSel=mSel; extrasView=1; page=pg; if(pg==3) juke=gmCur>=0?gmCur:0; menuOn=0; siprintf(info,"START: BACK TO MENU"); }
 static void openFieldLedger(int v){
-    int k=vilK[v]-1;
-    wTab=wTabPrev=2; wSel=0;
-    wCity=v; wPeo=vil[v].race;
-    if(k>=0&&k<KN_N&&kd[k].on) wKing=k;
+    int k=cityKingdom(v);
+    worldFocus(2,v); wPeo=vil[v].race;
+    if(k>=0) wKing=k;
     dlgPaused=paused; paused=1;
     menuOpenPage(14); fieldLedgerOpen=1;
+    // The opening stroke finishes here, even if Survey closes before lift-off.
+    if(pen.held&&pen.fromUi==PEN_MAP) pen.fromUi=PEN_CONSUMED;
     fxReq(FX_MENU_MOVE);
 }
 static int closeFieldLedger(int keys){
     if(!fieldLedgerOpen||!(keys&(KEY_START|KEY_B))) return 0;
     fieldLedgerOpen=extrasView=page=0; paused=dlgPaused;
+    worldClearNote();
     return 1;
 }
 
@@ -3878,13 +3930,12 @@ int main(void){
 #endif
         { int ui=titleOn||menuOn||extrasView||sceneOn||dlgOn; penPoll((kh&KEY_TOUCH)!=0,ui);   // hud() pairs any LCD move with the new picture
           if(ui||view3d)constructionCancelAim();
-          if(ui){ if(pen.press||pen.rep){ int h=uiHitSlop(pen.x,pen.y); if(pen.rep&&h>=0&&!(uiBtns[h].key&(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT))) h=-1; if(h>=0){ const UiBtn*bt=&uiBtns[h]; int was=bt->sp&&*bt->sp==bt->sv; if(bt->sp) *bt->sp=bt->sv; kd|=was&&bt->key2?bt->key2:bt->key; if(bt->key&(KEY_L|KEY_R)) uiTabDir=(bt->key&KEY_L)?-1:1; } } kd&=~KEY_TOUCH; kh&=~KEY_TOUCH; } }
+          if(ui){ if(pen.fromUi==PEN_UI&&(pen.press||pen.rep)){ int h=uiHitSlop(pen.x,pen.y); if(pen.rep&&h>=0&&!(uiBtns[h].key&(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT))) h=-1; if(h>=0){ const UiBtn*bt=&uiBtns[h]; int was=bt->sp&&*bt->sp==bt->sv; if(bt->sp) *bt->sp=bt->sv; kd|=was&&bt->key2?bt->key2:bt->key; if(bt->key&(KEY_L|KEY_R)) uiTabDir=(bt->key&KEY_L)?-1:1; } } kd&=~KEY_TOUCH; kh&=~KEY_TOUCH; } }
         { static int rpT; int ui2=(titleOn||menuOn||extrasView)&&!sceneOn&&!dlgOn&&!(titleOn&&konami>0), dir=kh&(KEY_UP|KEY_DOWN);   // GFX1: a held UP or DOWN repeats
           if(ui2&&dir&&!(kd&dir)){ rpT++; if(rpT>=18&&((rpT-18)&3)==0) kd|=dir; } else rpT=0; }
         GG_FRAME_BEGIN(sequencer);
         musUpdate();
         GG_FRAME_END(sequencer);
-        if(view3d&&fieldLedgerOpen) zSet(Z_NORMAL);
         if(view3d&&(sceneOn||dlgOn||menuOn||titleOn)) leaveGlobe();
         if(zBmp&&(sceneOn||titleOn)) zSet(Z_NORMAL);
         if(sceneClip){
@@ -4006,14 +4057,14 @@ int main(void){
             refillWindow(); swiWaitForVBlank(); bgSetScroll(0,zBmp?0:camX&511,zBmp?0:camY&511); bgUpdate(); drawSprites(); oamUpdate(&oamMain); if((tick&7)==0) applyLight(); if(ch||(tick&31)==0){ drawMinimap(); hud(); }
             continue; }
         if(titleOn) kh&=~KEY_TOUCH;
-        int sp_=(kh&KEY_B)?6:3, dirty=0;
+        int sp_=(kh&KEY_B)?6:3, dirty=0, ledgerFrame=fieldLedgerOpen;
         if(closeFieldLedger(kd)){ kd&=~(KEY_START|KEY_B); dirty=1; }
-        else if(extrasView&&(kd&KEY_START)){ extrasView=0; page=0; kd&=~KEY_START; if(titleOn) mScr=menuRetScr; else { menuOn=1; mScr=menuRetScr; } mSel=menuRetSel; }
+        else if(extrasView&&(kd&KEY_START)){ worldClearNote(); extrasView=0; page=0; kd&=~KEY_START; if(titleOn) mScr=menuRetScr; else { menuOn=1; mScr=menuRetScr; } mSel=menuRetSel; }
         if((kd&KEY_SELECT)&&!extrasView){ if(0){ } else if(kh&KEY_L&&kh&KEY_R){ doSave(); } else { do page=(page+1)%7; while((page==3&&!auralOK())||(page==4&&!debugOn)); if(page==3) juke=gmCur>=0?gmCur:0; } dirty=1; }
-        if((kd&(KEY_X|KEY_Y))&&(kh&KEY_X)&&(kh&KEY_Y)){ zSet(zl-1); dirty=1; kd&=~(KEY_X|KEY_Y); }      // X + Y: zoom out one level (planet, very far, far, NORMAL, close, micro)
-        if((kd&(KEY_L|KEY_R))&&(kh&KEY_L)&&(kh&KEY_R)&&!(kh&(KEY_START|KEY_SELECT))){ zSet(zl+1); dirty=1; kd&=~(KEY_L|KEY_R); }      // L + R: zoom in
+        if(!ledgerFrame&&(kd&(KEY_X|KEY_Y))&&(kh&KEY_X)&&(kh&KEY_Y)){ zSet(zl-1); dirty=1; kd&=~(KEY_X|KEY_Y); }      // X + Y: zoom out one level (planet, very far, far, NORMAL, close, micro)
+        if(!ledgerFrame&&(kd&(KEY_L|KEY_R))&&(kh&KEY_L)&&(kh&KEY_R)&&!(kh&(KEY_START|KEY_SELECT))){ zSet(zl+1); dirty=1; kd&=~(KEY_L|KEY_R); }      // L + R: zoom in
         if(kd&KEY_START){ if((kh&KEY_L)&&(kh&KEY_R)){ unlockAll=1; siprintf(info,"EVERYTHING UNLOCKED"); } else if(!(kh&KEY_SELECT)){ menuOn=1; menuSel=0; menuAsk=0; mScr=0; mSel=0; dlgPaused=paused; paused=1; } dirty=1; }
-        if(extrasView&&page!=3&&page!=4&&page!=16&&(kd&(KEY_L|KEY_R))){ uiTabDir=(kd&KEY_L)?-1:1; page=(kd&KEY_L)?extStep(-1):extStep(1); kd&=~(KEY_L|KEY_R); dirty=1; fxReq(FX_MENU_MOVE); }
+        if(extrasView&&page!=3&&page!=4&&page!=16&&(kd&(KEY_L|KEY_R))){ worldClearNote(); uiTabDir=(kd&KEY_L)?-1:1; page=(kd&KEY_L)?extStep(-1):extStep(1); kd&=~(KEY_L|KEY_R); dirty=1; fxReq(FX_MENU_MOVE); }
 #ifdef __3DS__
         if(extrasView&&page==16){
             if(kd&KEY_UP)filmBonusSel=(filmBonusSel+FILM_BONUS_N-1)%FILM_BONUS_N;
@@ -4048,7 +4099,9 @@ int main(void){
             if((kd&KEY_Y)&&brCat==5){ brKind=(brKind+1)%8; brSel=0; } if((kd&KEY_X)&&brN){ u8*f=brFav(&brL[brSel]); if(f){ *f^=1; if(brL[brSel].type==4) tbInvalidate(); fxReq(*f?FX_UNLOCK:FX_MENU_MOVE); siprintf(info,*f?"STARRED":"STAR REMOVED"); } else if(brL[brSel].type>=5&&brL[brSel].id<nCr){ int on=crStarToggle(brL[brSel].id); fxReq(on?FX_UNLOCK:FX_MENU_MOVE); siprintf(info,on?"STARRED":"STAR REMOVED"); } }
             if((kd&KEY_SELECT)&&brHn){ camX=brHist[0].cx; camY=brHist[0].cy; brCat=brHist[0].cat; brBuild(); brSel=brHist[0].sel<brN?brHist[0].sel:0; int zz=brHist[0].z; for(int k=0;k<7;k++) brHist[k]=brHist[k+1]; brHn--; winX=-99; if(zz!=zl) zSet(zz); fxReq(FX_MENU_BACK); siprintf(info,"BACK WHERE YOU WERE"); fieldLedgerOpen=0; extrasView=0; page=0; if(!titleOn){ menuOn=0; paused=dlgPaused; } }
             if((kd&KEY_A)&&brN){ brGo(&brL[brSel]); } if(kd) dirty=1; kd&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT|KEY_A|KEY_X|KEY_Y); kh&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT); }
-        else if(page>=7&&page<=11){ int*sel=(page==7||page==10)?&kingSel:page==8?&jrSel:page==11?&langSel:&achSel; int mx=(page==7||page==10)?KN_N-1:page==8?(jrN>14?jrN-14:0):page==11?4:ACH_N-1; if(page==7){ if(kd&KEY_X) cmpOn^=1; if(cmpOn){ if(kd&KEY_RIGHT) cmpB++; if(kd&KEY_LEFT) cmpB+=KN_N-1; cmpB%=KN_N; } } if(kd&KEY_UP) *sel=*sel>0?*sel-1:0; if(kd&KEY_DOWN) *sel=*sel<mx?*sel+1:mx; if(kd) dirty=1; kd&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT); kh&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT); }
+        else if(page>=7&&page<=11){ int*sel=(page==7||page==10)?&kingSel:page==8?&jrSel:page==11?&langSel:&achSel; int mx=(page==7||page==10)?KN_N-1:page==8?(jrN>14?jrN-14:0):page==11?4:ACH_N-1; if(page==7){ if(kd&KEY_X) cmpOn^=1; if(cmpOn){ if(kd&KEY_RIGHT) cmpB++; if(kd&KEY_LEFT) cmpB+=KN_N-1; cmpB%=KN_N; } } if(kd&KEY_UP) *sel=*sel>0?*sel-1:0; if(kd&KEY_DOWN) *sel=*sel<mx?*sel+1:mx; if(kd) dirty=1; kd&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT); kh&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT);
+            if(page==10&&extrasView&&(kd&KEY_A)){ cultureBackToKingdom(); kd&=~KEY_A; }
+        }
         else if(page==5){ if(kd&KEY_UP) trPage=trPage>1?trPage-1:1; if(kd&KEY_DOWN) trPage=trPage<TR_N-1?trPage+1:TR_N-1; if(kd) dirty=1; kd&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT); kh&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT); }
         else if(page==6){ int hn=sceneLines(helpTxt); if(kd&KEY_UP) helpSel=helpSel>0?helpSel-1:0; if(kd&KEY_DOWN) helpSel=helpSel<hn-10?helpSel+1:helpSel; if(kd) dirty=1; kd&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT); kh&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT); }
         else if(page==3){ if(kd&KEY_LEFT) juke=(juke+GM_SONGS-1)%GM_SONGS; if(kd&KEY_RIGHT) juke=(juke+1)%GM_SONGS; if(kd&KEY_UP) juke=(juke+GM_SONGS-10)%GM_SONGS; if(kd&KEY_DOWN) juke=(juke+10)%GM_SONGS;
@@ -4079,6 +4132,7 @@ int main(void){
                     case 19: if(go||d){ fullDone^=1; siprintf(info,fullDone?"100%% SET: REMIXES OPEN":"100%% CLEARED"); } break; }
                 dirty=1; }
             if(kd) dirty=1; kd&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT|KEY_L|KEY_R|KEY_A); kh&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT); }
+        if(ledgerFrame){ kd&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT|KEY_A|KEY_X|KEY_Y); kh&=~(KEY_UP|KEY_DOWN|KEY_LEFT|KEY_RIGHT); }
         /* Possession temporarily gives the D-pad to one creature; A releases it. */
         if(possessed>=0){ if(possessed>=nCr||!cr[possessed].alive) possessed=-1; else {
             if(kd&KEY_A){ possessed=-1; siprintf(info,"POSSESSION RELEASED"); dirty=1; }
@@ -4129,6 +4183,7 @@ int main(void){
             dirty=1;
         }
         if(view3d){
+            if(ledgerFrame){ swiWaitForVBlank(); if((tick&15)==0||dirty) hud(); continue; }
             int ts=(kh&KEY_B)?4:2; if(!walkOn){ if(kh&KEY_LEFT) rotY-=ts; if(kh&KEY_RIGHT) rotY+=ts; if(kh&KEY_UP) rotX+=ts; if(kh&KEY_DOWN) rotX-=ts; if(!(kh&(KEY_LEFT|KEY_RIGHT|KEY_UP|KEY_DOWN))&&(tick&3)==0) rotY+=1; }
             if(rotX>85) rotX=85; if(rotX<-85) rotX=-85; rotY%=360; if(rotY<0) rotY+=360;
             if((kh&KEY_X)&&(pw[power].kind!=PK_FIELD||(kh&KEY_B))){ zoom3-=1; if(zoom3<30) zoom3=30; } if((kh&KEY_Y)&&(pw[power].kind!=PK_FIELD||(kh&KEY_B))){ zoom3+=1; if(zoom3>110) zoom3=110; }
