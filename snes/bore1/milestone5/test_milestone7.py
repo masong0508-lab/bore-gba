@@ -108,6 +108,35 @@ class HouseholdTests(unittest.TestCase):
         self.assertEqual(c.oam[8:10], bytes((76, 88)))    # First resident moved left.
         self.assertEqual(c.oam[12:14], bytes((100, 88)))  # New resident also visible.
 
+    def test_scene_upload_keeps_sprites_and_hud_blank_until_ready(self):
+        class SceneMonitor(HouseholdMachine):
+            # After a tilemap DMA, all OAM/VRAM data for the new scene must
+            # finish before visible scanout resumes. Normal frames use vblank.
+            def wa(self, address, value):
+                if address in (0x2104, 0x2118, 0x2119) and self.dma_count > self.previous_dmas:
+                    if not self.io[0x2100] & 0x80:
+                        self.early_write = address
+                super().wa(address, value)
+
+            previous_dmas = 0
+            early_write = None
+
+            def frame(self, pad=0):
+                self.previous_dmas = self.dma_count
+                super().frame(pad)
+
+        previous = HouseholdMachine(*m6.build())
+        previous.taps(0x4000, 3)
+        previous.taps(0x1000)
+        c = SceneMonitor(*self.candidate, previous.sram)
+        self.assertIsNone(c.early_write, 'display enabled during saved household setup')
+        self.assertEqual(c.io[0x2100], 15)
+        c.walk(15, 19)
+        c.taps(0x80)
+        self.assertEqual(c.mem[SCENE], 1)
+        self.assertIsNone(c.early_write, 'display enabled during town setup')
+        self.assertEqual(c.io[0x2100], 15)
+
     def test_one_second_and_day_rollover_in_both_regions(self):
         for pal, frames in ((False, 60), (True, 50)):
             with self.subTest(pal=pal):

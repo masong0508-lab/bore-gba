@@ -47,8 +47,12 @@ def upgrade(s):
         "call('avatar_tick');call('house_tick');ld(MOVED);")
     rep("call('sprite');L('no_sprite');ld(DIRTY)",
         "call('sprite');L('no_sprite');call('house_draw');ld(DIRTY)")
+    # A map DMA can extend beyond vblank. Keep forced blank through the
+    # matching OBJ and HUD writes on both reset and controller-driven travel.
+    # Reset already enables the screen after hud. Every scene DMA dirties it.
     rep("reg(0x420b,1);nz(MOVED);dirty();reg(0x2100,15)",
-        "reg(0x420b,1);nz(MOVED);nz(91);dirty();reg(0x2100,15)")
+        "reg(0x420b,1);nz(MOVED);nz(91);dirty()")
+    rep("call('hud');L('no_hud')", "call('hud');reg(0x2100,15);L('no_hud')")
     # Additional members are initialized individually; removing one never
     # changes other household state. Keep the player count and save layout.
     rep("E(0xe6,FAMILY);dirty();L('no_add')","E(0xe6,FAMILY);call('house_add');dirty();L('no_add')")
