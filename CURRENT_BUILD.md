@@ -2,14 +2,15 @@
 
 ## Start here
 
-The current SNES development line is **M39**, continuing M38, M37, M36 and the recovered M35 source. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
+The current SNES development line is **M40**, continuing M39, M38, M37, M36 and the recovered M35 source. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
 
 The previous Git-only view stopped at a separately numbered native M10. Saved M35 packages contained substantial later work. This recovery restores the full source history and preserves both lines, with explicit entry points below. The extra-song M11 detour is excluded by the user's Earth and Sunman Sunrise instructions.
 
 | Target | Source | Workflow artifact |
 | --- | --- | --- |
 | Current GBA, including later fixes | Root `source/` and `Makefile` | `bore-gba` from Build GBA ROM |
-| Current SNES M39, stock and experimental SA-1 | `snes/bore1/milestone39/` | `bore1-snes-m39` |
+| Current SNES M40, stock and experimental SA-1 | `snes/bore1/milestone40/` | `bore1-snes-m40` |
+| Preserved SNES M39 nearest-space search | `snes/bore1/milestone39/` | `bore1-snes-m39` |
 | Preserved SNES M38 rectangular plots | `snes/bore1/milestone38/` | `bore1-snes-m38` |
 | Preserved SNES M37 continuation | `snes/bore1/milestone37/` | `bore1-snes-m37` |
 | Preserved SNES M36 continuation | `snes/bore1/milestone36/` | `bore1-snes-m36` |
@@ -26,7 +27,46 @@ The original GBA V15 and PR102 packages are preserved as 21 verified files: two 
 
 The main-branch reconciliation started at `f3bd85b4f8057882f7cb33582f328048d4e0c06c`. The audit examined all 85 Git branches, 104 pull-request heads and 21 tags. Relevant work in PRs #83, #98 and #101–#104 was already integrated. Earlier closed-unmerged BORE PRs #61, #62, #64 and #65 were consolidated into merged #66. The final integration starts from refreshed main `039b9ee2751cea188940df77d088f5f93016c261`, which also includes GodGuy PR #97 and its subsequent fixes and handover. There are no open pull requests at this checkpoint. The recovered BORE source tip is available on GitHub as `9f188c479896e0883e9463009c40a3a2f7173266`, with the exact tree of original local checkpoint `00402cd334f8cc9e5a0dfea58cd501be5e8d3850`. The [import map](recovery/IMPORTED_COMMITS.json) preserves all five local-to-GitHub commit identities and their verified tree hashes. The integration preserves the newer GodGuy tree, current GBA gameplay sources and the separate native SNES M5–M10 line unchanged. The inventory records the separately retained historical audio experiments.
 
-M39 continues the recovered isometric game. The separately developed Git-native M6–M10 builds retain their own household, flight, homecoming/visitor and free-skate implementations. Those later features have not all been ported into M39; both source lines and their separate ROM builds are preserved. Do not describe this integration as one cartridge containing every feature of both lines.
+M40 continues the recovered isometric game. The separately developed Git-native M6–M10 builds retain their own household, flight, homecoming/visitor and free-skate implementations. Both source lines and their separate ROM builds are preserved.
+
+## M40 Blank Town growth and bank-zero capacity
+
+This pass continues main `b263263b6557ea841b4f587e1a1b8f703e44cc18`. In the
+Blank Town editor, hold **SELECT** and press **X** to grow once from 16×16 to
+24×24. The sidebar changes from `SEL&X / GROW` to `24X24 / MAX`. The 320 new
+cells take bare dirt or sand from the old southeast corner when eligible, or
+grass otherwise. Roads and avenues extend from the old east and south edges.
+All 256 original terrain cells, all lot bytes and the current brush and plot
+settings survive growth. The editor supports coordinates through (23,23),
+plots from 3×3 through 10×10 and up to 16 lots. SELECT+A still finds
+construction space, A paints or builds, and X alone visits.
+
+Use the existing **Save Game** action to retain expanded land. The loader
+first validates the existing 705-byte terrain record. It restores Blank Town
+to size 24 when the last saved terrain cell is below 112. Compact saves keep
+the void code 112 at (23,23) and open at size 16. There is no new save field.
+An invalid selected terrain snapshot falls back to the town seed with valid
+core life. An invalid newest core can fall back to the previous matched
+core and terrain snapshot.
+
+The goal, background/object light, material light and furniture light tables
+occupy physical ROM offsets `[$200000,$200A00)` and are byte-identical to M39.
+Five long-indexed readers use CPU addresses `$40:8000`–`$40:89FF` on stock and
+`$80:8000`–`$80:89FF` on SA-1. All executable code remains in bank zero.
+Growth reuses direct-page `$13` and the existing renderer scratch. The M39
+finder retains its separate workspace at `$0183–$018B`.
+All bytes outside bank zero and the relocation interval match M39, including
+the six songs and 30 voices. Mapper, SRAM and region header fields match
+M39 as well.
+
+| Cartridge | Bytes | SHA-256 | First unused address | Bytes before `$FFC0` |
+| --- | ---: | --- | --- | ---: |
+| M40 stock | 4,194,304 | `d42bfd67af648ed9939dcd8a0293a6cc9047b6ed2a99018273c1261cf79fa520` | `$F015` | 4,011 |
+| M40 SA-1 | 8,388,608 | `a1ca87c7561ce90dd53463db703a1ce1c8c715d56999b249058f6b88962c5cf2` | `$F326` | 3,226 |
+
+Relocation frees 2,555 bytes and the new growth, sidebar and restore code uses
+271 bytes, for a net gain of 2,284 bytes over M39 on each mapper. Physical
+console testing remains outstanding and SA-1 remains experimental.
 
 ## M39 construction-space search and GBA preview correction
 
@@ -236,17 +276,41 @@ python tools/build_bore1_release.py --output build/bore1-release
 python tools/verify_bore1_recovered_gba.py --output build/bore1-m35-gba
 ```
 
-The SNES release builder runs in temporary copies, preserves all original files, and produces fresh checksums and reports. `snes/bore1/milestone39/verify_m39.py` can also run individual inherited groups: flow, geometry, legacy, audio, zoom, pan, dense, towns and saves. Original M35 and preserved M36/M37/M38 reproduction are checked against their saved cartridge hashes. The GBA archive verifier checks every original file, all 54 voice clips in each cartridge, seven individual patches per variant, all 128 subset CRCs and both full application orders.
+The SNES release builder runs in temporary copies. It verifies the 401-file
+M35 manifest, reproduces M35–M39 against pinned hashes and checks both M40
+cartridge sizes, header fields, checksums and relocated table bytes. It
+packages the full source chain in `BORE1_M40_Source_Kit.zip` and produces
+per-milestone SHA-256 sums. The default gate runs the historical M36–M39
+focused suites, both M40 focused suites and all nine inherited groups on M40.
+`snes/bore1/milestone40/verify_m40.py` can also run individual groups named
+`flow`, `geometry`, `legacy`, `audio`, `zoom`, `pan`, `dense`, `towns` and
+`saves`. Logs and structured results are in `bore1-m40-instruction-evidence`.
+The GBA archive verifier checks every original file, all 54 voice clips in each
+cartridge, seven individual patches per variant, all 128 subset CRCs and both
+full application orders.
 
-The BORE 1 SNES native regression workflow builds pinned Snes9x commit `204ea1c0b851f960cbf223075eb1c25641cb483c` and tests M39 stock NTSC/PAL and SA-1 NTSC. It reuses the preserved M38 controller playthrough, checking visible menus, room movement, atlas zoom/pan, all three editor returns, road/occupied/edge rejection, controller resizing to a 4×3 residence, exactly 12 constructed cells and editor reentry defaults. New probes find space from a road and a clipped edge, retain an already-clear site, check the complete preview tilemap and prove that held SELECT+A changes no terrain, lots or battery bytes. The cold-start Continue check uses appearance preset 2 and the new second residence, then compares the entire 705-byte terrain/lot/count record, saved rectangle dimensions and the existing scene, town, owned home, current lot, appearance and player-position fields. Native stereo output and the SA-1 worker are checked. Focused instruction tests cover nearest ties, no-space/full-town behavior, both town dimensions, asymmetric/max plots, gold-to-gold preview cleanup and exact packed-text output; nine inherited groups retain the broader campaign, geometry, audio upload and save migration checks. Preserved M36, M37 and M38 focused tests still run against their own unchanged builds. Physical-console tests remain outstanding, and SA-1 remains experimental.
+The BORE 1 SNES native regression workflow uses Snes9x commit
+`204ea1c0b851f960cbf223075eb1c25641cb483c` for M40 stock NTSC, stock PAL and
+SA-1 NTSC. In each configuration the growth route checks the complete
+terrain and lot record, readable editor labels, road extension and painting, a
+4×3 home wholly outside the old boundary, both atlas views and the existing
+Save Game action. A fresh emulator process continues in that home with the
+same 705-byte record, dimensions, scene, town, owned home, current lot,
+appearance and position. It then edits (23,23) and checks the updated atlas
+and unchanged battery. A separate process imports an authentic M39 battery
+generated by its controller route on the matching mapper. The restored town
+clamps at (15,15) and retains its complete terrain, old road, lot records and
+saved life. Screenshots and JSON are in `bore1-m40-system-evidence`.
 
-Each Snes9x configuration also runs a dedicated find-then-build scenario. From
-a blocked 4×3 selection at (0,0), SELECT+A finds (1,0). After releasing the
-chord, ordinary A is the next controller input, with no intervening move or
-resize. The test verifies exactly twelve constructed cells and the complete
-new lot record, enters that home with X, saves, and compares the entire saved
-state in another cold process. The default smoke command includes both routes
-and both Continue checks; its JSON records this extra route as `find_and_build`.
+Each configuration also runs both preserved M39 controller routes and their
+cold Continues on the M40 cartridge. They cover camera pan and editor returns,
+placement rejection, plot sizing, three nearest-space probes, direct
+find-then-build at (1,0), native stereo output and the SA-1 worker. The
+original nested JSON names the M39 harness. The enclosing report records the
+actual cartridge milestone and SHA-256. The historical evidence artifacts
+`bore1-m39-instruction-evidence` and `bore1-m39-system-evidence` contain the
+preserved M39 build and focused checks, and compact-save fixture runs
+respectively.
 
 The current GBA build runs `tools/verify_bore1_current_gba.py` after linking. It pins the 54 original voice names, bytes and order, then checks the actual ELF symbols and playable sound-table pointers in both full and base cartridges. Appending new voices is allowed; replacing or redirecting an original voice fails the build. Historical cartridge checks use the same original list. The normal expansion builder verifies all 128 subsets and multiple application orders of the seven matching BPS patches.
 
@@ -256,6 +320,14 @@ Use artifacts from the successful workflow for the exact pushed commit. The curr
 
 ## Continue from this checkpoint
 
-Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone39` or a clearly documented successor. Preserve the original source archives and manifests.
+Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone40` or a clearly documented successor. Preserve the original source archives and manifests.
 
-The saved M35 priorities remain: larger actual neighborhoods, independent building geometry, incremental camera updates, richer house construction, households and relationships, careers/skills, move-in economy, skate physics and venue actions. Larger SNES ports need more code capacity; account for the remaining 942 SA-1 bank-0 bytes before adding another subsystem. GBA's repeated construction preview renderer is a possible next optimization, but requires framebuffer comparison because its lookup scratch is shared with town packing. Start a bounded improvement from the current verified build and preserve its existing content. Do not add Earth or Sunman Sunrise. Music and voice playback are still mutually exclusive in the recovered native SNES implementation. The SNES game has not reached full GBA feature parity.
+The next ports include independent building geometry, richer house construction,
+households and relationships, careers and skills, move-home economy, skate
+physics and venue actions. Towns of 32–64 cells per side, more than 16 lots and
+shrinking remain future work. Account for the remaining 3,226 SA-1 bank-zero
+bytes before adding another subsystem. A GBA construction preview optimization
+requires framebuffer comparison because its lookup scratch is shared with town
+packing. Keep the six-song selection with the original fast Tree-Age. Music
+and voice playback are still mutually exclusive in the recovered native SNES
+implementation.

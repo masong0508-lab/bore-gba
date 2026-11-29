@@ -12,6 +12,7 @@ on:
       - 'CURRENT_BUILD.md'
       - 'AGENTS.md'
       - 'docs/BORE1_MILESTONE_INVENTORY.md'
+      - 'docs/superpowers/**/*bore1-m40*.md'
       - 'tools/toukebox_bank.py'
       - 'source/songs.h'
       - 'source/voices.h'
@@ -30,6 +31,7 @@ on:
       - 'CURRENT_BUILD.md'
       - 'AGENTS.md'
       - 'docs/BORE1_MILESTONE_INVENTORY.md'
+      - 'docs/superpowers/**/*bore1-m40*.md'
       - 'tools/toukebox_bank.py'
       - 'source/songs.h'
       - 'source/voices.h'
@@ -44,7 +46,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   current:
-    name: Preserved M35-M38 and current M39
+    name: Preserved M35-M39 and current M40
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -53,12 +55,17 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install Pillow numpy scipy
-      - name: Preserve sources, reproduce M35-M38, and verify M39
+      - name: Preserve sources, reproduce M35-M39, and verify M40
         run: python tools/build_bore1_release.py --output build/bore1-release
       - uses: actions/upload-artifact@v4
         with:
-          name: bore1-snes-m39
+          name: bore1-snes-m40
           path: build/bore1-release/current/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore1-snes-m39
+          path: build/bore1-release/m39/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -84,8 +91,17 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bore1-m39-instruction-evidence
+          name: bore1-m40-instruction-evidence
           path: build/bore1-release/current/verification/
+          if-no-files-found: warn
+      - name: Preserve M39 build and focused checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bore1-m39-instruction-evidence
+          path: |
+            build/bore1-release/current/verification/m39-build.log
+            build/bore1-release/current/verification/m39-construction-regression.log
           if-no-files-found: warn
 
   recovered-gba:
@@ -105,7 +121,7 @@ jobs:
           if-no-files-found: error
 
   system:
-    name: M39 Snes9x stock NTSC, PAL, and SA-1
+    name: M40 Snes9x stock NTSC, PAL, and SA-1
     needs: current
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -116,8 +132,16 @@ jobs:
           python-version: '3.11'
       - uses: actions/download-artifact@v4
         with:
-          name: bore1-snes-m39
+          name: bore1-snes-m40
           path: build/current
+      - uses: actions/download-artifact@v4
+        with:
+          name: bore1-snes-m39
+          path: build/m39
+      - name: Check downloaded cartridge hashes
+        run: |
+          (cd build/current && sha256sum --check SHA256SUMS.txt)
+          (cd build/m39 && sha256sum --check SHA256SUMS.txt)
       - name: Build pinned Snes9x core
         run: |
           python -m pip install numpy Pillow
@@ -126,18 +150,25 @@ jobs:
           git clone --filter=blob:none --no-checkout https://github.com/snes9xgit/snes9x.git "$RUNNER_TEMP/snes9x"
           git -C "$RUNNER_TEMP/snes9x" checkout --detach 204ea1c0b851f960cbf223075eb1c25641cb483c
           make -C "$RUNNER_TEMP/snes9x/libretro" -j2
-      - name: Find construction space, build, retain the camera, reload saves, and play native audio
+      - name: Grow Blank Town, build, exercise both atlas views, and reload M40 and M39 batteries
         run: |
           core="$RUNNER_TEMP/snes9x/libretro/snes9x_libretro.so"
-          python snes/bore1/milestone39/smoke_snes9x.py --core "$core" --rom build/current/bore1-m39-stock.sfc --output build/system/stock-ntsc --region ntsc
-          python snes/bore1/milestone39/smoke_snes9x.py --core "$core" --rom build/current/bore1-m39-stock.sfc --output build/system/stock-pal --region pal
-          python snes/bore1/milestone39/smoke_snes9x.py --core "$core" --rom build/current/bore1-m39-sa1.sfc --output build/system/sa1-ntsc --region ntsc
+          python snes/bore1/milestone40/smoke_snes9x.py --core "$core" --rom build/current/bore1-m40-stock.sfc --legacy-rom build/m39/bore1-m39-stock.sfc --output build/system/stock-ntsc --region ntsc
+          python snes/bore1/milestone40/smoke_snes9x.py --core "$core" --rom build/current/bore1-m40-stock.sfc --legacy-rom build/m39/bore1-m39-stock.sfc --output build/system/stock-pal --region pal
+          python snes/bore1/milestone40/smoke_snes9x.py --core "$core" --rom build/current/bore1-m40-sa1.sfc --legacy-rom build/m39/bore1-m39-sa1.sfc --output build/system/sa1-ntsc --region ntsc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bore1-m39-system-evidence
+          name: bore1-m40-system-evidence
           path: build/system/
           if-no-files-found: error
+      - name: Preserve M39 compact save fixtures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bore1-m39-system-evidence
+          path: build/system/*/legacy-m39/
+          if-no-files-found: warn
 
   snes:
     name: Preserved native M5 through M10 line
