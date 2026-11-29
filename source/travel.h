@@ -6,7 +6,7 @@
 //                 sends you to a place that is not there. The prison and the arms shop are made by their own code (prLotGet, armsLotGet).
 //   trvGo(lot)    asks for the trip (1 = on the way: the main loop does it at the end of this step). Not from the prison while you are
 //                 doing time, not from a test play, not without a town.
-// Needs: neighborhood.h (nbT, nbOk, nbAt, nbLotAdd, nbSave, nbLives, ctNm), prison.h (prGo, prIn, prLotGet), armsshop.h (armsLotGet, later: declared).
+// Needs: neighborhood.h (nbT, nbOk, nbFree, nbLotAdd, nbSave, nbLives, ctNm), prison.h (prGo, prIn, prLotGet), armsshop.h (armsLotGet, later: declared).
 static u8 trvLot=255;    // where the cab goes (prGo code 3)
 static int armsLotGet(void);   // armsshop.h
 static int lnLot(const NbLot*L);   // lunrado.h: the moonbase lot is a SPACEPORT-kind lot that is not the spaceport
@@ -27,8 +27,7 @@ static int trvPlace1(int ct){
     if(ct==CT_ARMS){ armsLotGet(); return trvFind(ct); }
     int fi=-1; for(int k=0;k<NB_LOTS&&fi<0;k++) if(!nbT.lot[k].on) fi=k;
     if(fi>=0) for(int sz=6;sz>=4;sz--) for(int y=0;y+sz<=NB_H;y++) for(int x=0;x+sz<=NB_W;x++){
-        int ok=1; for(int yy=y;yy<y+sz&&ok;yy++) for(int xx=x;xx<x+sz;xx++) if(nbAt(xx,yy)>=0||NB_GR(nbT.cell[yy][xx])==NT_WATER){ ok=0; break; }
-        if(!ok) continue;
+        if(!nbFree(x,y,sz,sz,-1)) continue;
         nbLotAdd(fi,ctNm[ct],x,y,sz,sz,LKIND_COMM,ct);
         for(int yy=y;yy<y+sz;yy++) for(int xx=x;xx<x+sz;xx++) nbT.cell[yy][xx]=(u8)NT_PLAZA;
         nbSave(); return fi; }

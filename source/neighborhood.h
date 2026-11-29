@@ -136,21 +136,99 @@ static void nbFlagSync(int j){   // the flags on the live lot j (main.c, FLAGS) 
     if(t==L->type&&!conv) return;
     L->type=(u8)t; char q[24]; slCat(slCat(q,"NOW  "),ctNm[t]); toast(q);
 }
-static int nbStore(int j){   // the live map into lot j's house slot (keeps the slot it had when it still fits, else finds a free run)
-    if(arOn) arRestore();   // (a BOREZIES arena is never a lot: whatever got us here, the real lot is put back first)
-    NbLot*L=&nbT.lot[j]; nbValueLive(j); slScan();
-    if(L->slot>=0){
-        if(slOwner[L->slot]==L->slot&&slI[L->slot].kind==SLK_HOUSE){ int e=houseSave(L->slot,L->name); if(e==SLE_OK) return 0; if(e!=SLE_NOROOM) return e; slDelete(L->slot); slScan(); }
-        L->slot=-1;
-    }
-    for(int s=0;s<SLOT_N;s++) if(slOwner[s]<0){ int e=houseSave(s,L->name); if(e==SLE_OK){ L->slot=(s8)s; return 0; } if(e!=SLE_NOROOM) return e; }
-    return SLE_NOROOM;
+// A failed relocation may leave a run occupied. Retry only the exact heads
+// written by this session, with the previous valid record still available.
+typedef struct { int slot; SlInfo info; } NbSaveHead;
+static struct { NbSaveHead old, staged; int town, lot, published; } nbHouseMove={.staged={.slot=-1}};
+static struct { NbSaveHead old, staged; } nbTownMove={.staged={.slot=-1}};
+static int nbHeadMatches(const NbSaveHead*head){   // needs a fresh slScan
+    int s=head->slot;
+    if(s<0||s>=SLOT_N||slOwner[s]!=s) return 0;
+    const SlInfo*a=&head->info, *b=&slI[s];
+    if(a->kind!=b->kind||a->span!=b->span||a->has!=b->has||a->mw!=b->mw||a->mh!=b->mh||
+       a->len!=b->len||a->sum!=b->sum||a->seq!=b->seq||a->pid!=b->pid) return 0;
+    for(int i=0;i<=SLOT_NAME;i++){ if(a->name[i]!=b->name[i]) return 0; if(!a->name[i]) break; }
+    return 1;
+}
+static int nbHouseMoveHere(void){
+    int j=nbHouseMove.lot;
+    if(nbHouseMove.staged.slot<0||nbHouseMove.town!=nbTS||j!=nbT.cur||!nbT.lot[j].on) return 0;
+    int ref=nbT.lot[j].slot;
+    return ref==nbHouseMove.old.slot||ref==nbHouseMove.staged.slot;
+}
+static void nbUseTownSlot(int s){
+    if(nbHouseMoveHere()) nbHouseMove.town=s;
+    nbTS=s;
 }
 static int nbSave(void);
+static int nbPublishHouse(NbLot*L,int fresh){
+    int s=nbHouseMove.staged.slot, ref=L->slot;
+    L->slot=(s8)s;
+    int e=nbSave();
+    if(e){
+        L->slot=(s8)ref;
+        if(e==SLE_NOROOM&&fresh){   // this new HOUSE was never referenced by a town write
+            slDelete(s); slScan();
+            if(!nbHeadMatches(&nbHouseMove.staged)) nbHouseMove.staged.slot=-1;
+        }
+        return e;
+    }
+    nbHouseMove.published=1;
+    slScan();
+    if(nbHeadMatches(&nbHouseMove.old)){
+        svErr=0; slDelete(nbHouseMove.old.slot);
+        if(svErr){ slScan(); if(nbHeadMatches(&nbHouseMove.old)) return SLE_NOSRAM; }
+    }
+    nbHouseMove.staged.slot=-1;
+    return 0;
+}
+static int nbStore(void){   // store the live map in the active lot's house slot, or find a free run
+    int j=nbT.cur;
+    if(j>=NB_LOTS||!nbT.lot[j].on) return 0;
+    if(arOn) arRestore();   // (a BOREZIES arena is never a lot: whatever got us here, the real lot is put back first)
+    NbLot*L=&nbT.lot[j]; nbValueLive(j); slScan();
+    int old=L->slot;
+    if(nbHouseMove.staged.slot>=0&&!nbHeadMatches(&nbHouseMove.staged)){
+        if(nbHouseMove.published){   // a durable lot still refers to this index; never save over the new occupant
+            if(old==nbHouseMove.staged.slot||nbHouseMoveHere()) return SLE_NOSRAM;
+        }else nbHouseMove.staged.slot=-1;
+    }
+    if(nbHouseMoveHere()){
+        if(old==nbHouseMove.old.slot&&slOwner[old]>=0&&!nbHeadMatches(&nbHouseMove.old)) return SLE_NOSRAM;
+        int s=nbHouseMove.staged.slot;
+        int e=houseSave(s,L->name);   // refresh the same run with edits made since the last attempt
+        slScan();
+        if(slOwner[s]==s&&slI[s].kind==SLK_HOUSE) nbHouseMove.staged.info=slI[s];
+        else { if(!nbHouseMove.published) nbHouseMove.staged.slot=-1; return e?e:SLE_NOSRAM; }
+        return e?e:nbPublishHouse(L,0);
+    }
+    if(nbHouseMove.staged.slot>=0&&(old==nbHouseMove.old.slot||old==nbHouseMove.staged.slot)) return SLE_NOSRAM;
+    if(old>=0&&old<SLOT_N&&slOwner[old]==old&&slI[old].kind==SLK_HOUSE){
+        int e=houseSave(old,L->name);
+        if(e!=SLE_NOROOM) return e;   // (no room for the larger HOUSE: the old record is still intact)
+        if(nbHouseMove.staged.slot>=0) return SLE_NOSRAM;   // resolve the previous relocation before starting another one
+    } else { old=-1; L->slot=-1; }
+    for(int s=0;s<SLOT_N;s++) if(slOwner[s]<0){
+        int e=houseSave(s,L->name);
+        if(e==SLE_NOROOM) continue;
+        if(old>=0&&(!e||e==SLE_NOSRAM)){
+            slScan();   // capture even a damaged head created by this attempt, so it cannot block a retry
+            if(slOwner[s]==s&&slI[s].kind==SLK_HOUSE){
+                nbHouseMove.old=(NbSaveHead){old,slI[old]};
+                nbHouseMove.staged=(NbSaveHead){s,slI[s]};
+                nbHouseMove.town=nbTS; nbHouseMove.lot=j; nbHouseMove.published=0;
+                return e?e:nbPublishHouse(L,1);
+            }
+            return SLE_NOSRAM;
+        }
+        if(!e) L->slot=(s8)s;
+        return e;
+    }
+    return SLE_NOROOM;
+}
 static int nbFree(int x,int y,int w,int h,int skip);
-// THE PLACES' SIZES: a hall (venues.h) wants room, so a new place gets its size from this table where there is land (a lot that does not fit takes the next size down), and a place from
-// an older town GROWS to it when it is opened, if the land beside it is free. Its room is built again with the new hall then (its saved house goes). A place whose saved room has no
-// BOXWOOD at the lot's back-left corner (venueBuild's front yard puts one there) still has an old bare room: that is built again too, once.
+// THE PLACES' SIZES: a hall (venues.h) wants room, so a new place gets its size from this table where there is land.
+// On entry a place without a saved layout can also grow into free land before its room is generated.
 static const u8 nbVDim[CT_N][2]={ [CT_TACO]={8,5}, [CT_GYM]={7,5}, [CT_ARCADE]={8,6}, [CT_CLUB]={8,6}, [CT_GROCER]={7,5}, [CT_BANK]={6,5}, [CT_HOSPITAL]={7,5}, [CT_CAFE]={7,5}, [CT_BAR]={8,6},
     [CT_SALON]={6,5}, [CT_PETSHOP]={6,5}, [CT_LIBRARY]={7,6}, [CT_CASINO]={8,6}, [CT_CINEMA]={8,6}, [CT_POOL]={8,6}, [CT_LOUNGE]={7,5}, [CT_PLAZA]={6,5}, [CT_PARK]={7,5}, [CT_DOJO]={6,5}, [CT_SKSHOP]={6,5}, [CT_SPACE]={7,5} };
 static int nbRoomFor(int x,int y,int w,int h);
@@ -158,40 +236,42 @@ static void nbVenueFit(int t,int x,int y,int*w,int*h){   // a new place: the big
     if(t<0||t>=CT_N||!nbVDim[t][0]) return; int tw=nbVDim[t][0], th=nbVDim[t][1];
     for(int sum=0;sum<=4;sum++) for(int a=0;a<=sum;a++){ int ww=tw-a, hh=th-(sum-a); if(ww>=*w&&hh>=*h&&nbRoomFor(x,y,ww,hh)){ *w=ww; *h=hh; return; } }
 }
-static void nbVenueUp(int i){   // a place from an older town grows to its size where there is land, and its room is built again
+static void nbVenueUp(int i){   // give a place about to receive a starting layout more room where there is land
     NbLot*L=&nbT.lot[i]; if(!L->on||L->kind!=LKIND_COMM||L->type>=CT_N||!nbVDim[L->type][0]||lnLot(L)) return;
     int tw=nbVDim[L->type][0], th=nbVDim[L->type][1]; if(L->w>=tw&&L->h>=th) return;
     for(int k=0;k<3;k++){ int w=tw-k>L->w?tw-k:L->w, h=th-k>L->h?th-k:L->h; if(w==L->w&&h==L->h) continue;
         for(int oy=0;oy<=h-L->h;oy++) for(int ox=0;ox<=w-L->w;ox++){ int x=L->x-ox, y=L->y-oy; if(x<0||y<0||!nbFree(x,y,w,h,i)) continue;
             int ok=1; for(int j=y-1;j<=y+h&&ok;j++) for(int q=x-1;q<=x+w;q++){ int o=(q>=0&&j>=0&&q<NB_W&&j<NB_H)?nbAt(q,j):-1; if(o>=0&&o!=i){ ok=0; break; } }
             if(!ok) continue;
-            L->x=(u8)x; L->y=(u8)y; L->w=(u8)w; L->h=(u8)h; if(L->slot>=0) slDelete(L->slot); L->slot=-1; return; } }
-}
-static int nbVenueOld(const NbLot*L){   // 1 = the room on the live map is an old bare one: a shop without BOXWOOD in the lot's back-left corner, a park / plaza / lounge still with its first template's mark
-    if(!L->on||L->kind!=LKIND_COMM||L->type>=CT_N||!nbVDim[L->type][0]||lnLot(L)) return 0;
-    int x0,y0,x1,y1; nbRect(L,&x0,&y0,&x1,&y1);
-    if(L->type==CT_PARK) return lifeMap[y0+2][x0+2]=='Z'||lifeMap[y0+2][x0+2]=='N';
-    if(L->type==CT_PLAZA) return lifeMap[y0+1][x0+1]=='Z';
-    if(L->type==CT_LOUNGE) return lifeMap[y0+2][x0+2]=='V';
-    return lifeMap[y0][x0]!='p';
+            L->x=(u8)x; L->y=(u8)y; L->w=(u8)w; L->h=(u8)h; return; } }
 }
 static int nbGo(int i){   // make lot i the live map. 1 = done (nbErr says why not)
     if(nbT.cur==i) return 1;
     box(60,64,120,24); text(76,72,"MOVING...",WHITE,1); present();
     ldShow("SAVING THE LOT YOU LEAVE",0,3);
-    if(nbT.cur<NB_LOTS&&nbT.lot[nbT.cur].on){ int e=nbStore(nbT.cur); if(e){ nbErr=e==SLE_NOROOM?"NO FREE SLOTS FOR THIS LOT":slErrMsg(e); ldEnd(); return 0; } }
+    NbLot*L=&nbT.lot[i]; int slot=L->slot;
+    if(slot>=0&&slot<SLOT_N){   // check before departure storage can reuse a vacant slot
+        slScan();
+        if(slOwner[slot]!=slot||slI[slot].kind!=SLK_HOUSE) slot=-1;
+    } else slot=-1;
+    L->slot=(s8)slot;   // departure may save the town before opening this lot
+    int e=nbStore(); if(e){ nbErr=e==SLE_NOROOM?"NO FREE SLOTS FOR THIS LOT":slErrMsg(e); ldEnd(); return 0; }
     ldShow("OPENING THE NEW LOT",1,3);
-    NbLot*L=&nbT.lot[i]; int ok=0;
-    nbVenueUp(i);   // (a place from an older town grows to its size)
-    if(L->slot>=0){ slScan(); if(slOwner[L->slot]==L->slot&&slI[L->slot].kind==SLK_HOUSE) ok=(houseLoad(L->slot)==SLE_OK); if(!ok) L->slot=-1; }
-    if(ok&&nbVenueOld(L)){ slDelete(L->slot); L->slot=-1; ok=0; }   // (its saved room is an old bare one: the new hall is built)
-    if(!ok) nbTemplate(i);
+    if(slot<0||houseLoad(slot)!=SLE_OK){ L->slot=-1; nbVenueUp(i); nbTemplate(i); }
     ldShow("SAVING THE TOWN",2,3);
     nbT.cur=(u8)i; nbBounds(); nbSave(); twKeep=0; ldEnd(); return 1;   // (another lot: other passers-by)   // (ldEnd: the loading screen is over, the music may come back)
 }
 
 // ---------- the town on the save chip ----------
-static int nbTownList(int*l,int max){ slScan(); int n=0; for(int i=0;i<SLOT_N&&n<max;i++) if(slOwner[i]==i&&slI[i].kind==SLK_TOWN&&slGood[i]&&slI[i].len>=(int)sizeof(TownHd)) l[n++]=i; return n; }
+static int nbTownList(int*l,int max){
+    slScan();
+    int staged=nbTownMove.staged.slot;
+    int hide=nbHeadMatches(&nbTownMove.staged)&&nbHeadMatches(&nbTownMove.old)&&slGood[nbTownMove.old.slot];
+    int n=0;
+    for(int i=0;i<SLOT_N&&n<max;i++)
+        if(!(hide&&i==staged)&&slOwner[i]==i&&slI[i].kind==SLK_TOWN&&slGood[i]&&slI[i].len>=(int)sizeof(TownHd)) l[n++]=i;
+    return n;
+}
 #define NB_PHDR 28   // a 'TWN2' town: the TownHd (23 bytes), then w, h, lots, version, reserved
 static int nbPackLen(const Town*t){ return NB_PHDR+t->w*t->h+NB_LOTS*(int)sizeof(NbLot)+NB_LOTS*5; }
 _Static_assert(NB_PHDR+NB_WMAX*NB_HMAX+NB_LOTS*sizeof(NbLot)+NB_LOTS*5<=3*SLOT_SZ-SLOT_HDR,"the biggest town must fit three slots");
@@ -243,9 +323,39 @@ static int nbLoad(void){   // the town the live room belongs to (or the first on
     if(pick<0||!nbRead(pick,&nbT)) return 0;
     nbT.NB_ACT|=1; nbTS=pick; return 1;
 }
+static int nbRollbackTown(void){   // do not allocate a third town while a known staged head remains
+    if(!nbHeadMatches(&nbTownMove.staged)){ nbTownMove.staged.slot=-1; return 0; }
+    int old=nbTownMove.old.slot, s=nbTownMove.staged.slot;
+    int sameOld=nbHeadMatches(&nbTownMove.old);
+    if(slGood[s]&&!(sameOld&&slGood[old])){
+        // The staged record is the surviving good copy. Never follow it from a reused old slot.
+        if(nbTS==old){
+            if(old>=0&&!sameOld&&slOwner[old]>=0) return SLE_NOSRAM;
+            nbUseTownSlot(s);
+        }
+    }else{
+        slDelete(s); slScan();
+        if(nbHeadMatches(&nbTownMove.staged)) return SLE_NOSRAM;
+        if(nbTS==s&&sameOld) nbUseTownSlot(old);
+    }
+    nbTownMove.staged.slot=-1;
+    return 0;
+}
+static int nbFailedTownMove(int old,const SlInfo*before,int s){
+    slScan();
+    if(slOwner[s]!=s||slI[s].kind!=SLK_TOWN) return SLE_NOSRAM;
+    if(old<0&&slGood[s]){ nbUseTownSlot(s); return 0; }   // a valid new town with no previous record
+    nbTownMove.old.slot=old;
+    if(old>=0) nbTownMove.old.info=*before;
+    nbTownMove.staged=(NbSaveHead){s,slI[s]};
+    int e=nbRollbackTown();
+    return e?e:nbTS==s?0:SLE_NOSRAM;
+}
 static int nbSave(void){   // into its slot run (one slot, two for a big town); a town that grew past its run moves to a free one
     int len=nbPack(&nbT,nbBuf), span=(SLOT_HDR+len+SLOT_SZ-1)/SLOT_SZ;
-    slScan(); int s=nbTS; SlInfo old; int had=s>=0&&slOwner[s]==s&&slInfo(s,&old)&&old.kind==SLK_TOWN;
+    slScan();
+    if(nbTownMove.staged.slot>=0){ int e=nbRollbackTown(); if(e) return e; }
+    int s=nbTS; SlInfo old; int had=s>=0&&s<SLOT_N&&slOwner[s]==s&&slInfo(s,&old)&&old.kind==SLK_TOWN;
     int fits=had&&slFits(s,span); if(fits) for(int k=0;k<span;k++) if(slOwner[s+k]>=0&&slOwner[s+k]!=s) fits=0;
     int at=fits?s:-1;
     if(at<0) for(int i=0;i+span<=SLOT_N&&at<0;i++){ if(!slFits(i,span)) continue; int ok=1; for(int k=0;k<span;k++) if(slOwner[i+k]>=0) ok=0; if(ok) at=i; }
@@ -253,9 +363,12 @@ static int nbSave(void){   // into its slot run (one slot, two for a big town); 
     int oldspan=had?old.span:1;
     slOpen(at,span); for(int i=0;i<len;i++) svWr(SLO(at)+SLOT_HDR+(u32)i,nbBuf[i]);
     slHeader(at,SLK_TOWN,span,0,len,slSumOf(nbBuf,len),had?old.seq+1:1,nbT.name);
+    int e=slVerify(at);
+    if(e) return at==s?e:nbFailedTownMove(had?s:-1,&old,at);
     if(at==s) for(int k=span;k<oldspan&&s+k<SLOT_N;k++){ svWr(SLO(s+k),0); svWr(SLO(s+k)+1,0); }   // (a town that got smaller gives its spare slot back)
     else if(had) slDelete(s);   // (moved: the old run is free again)
-    nbTS=at; return slVerify(at);
+    if(svErr) return at==s?SLE_NOSRAM:nbFailedTownMove(had?s:-1,&old,at);
+    nbUseTownSlot(at); return 0;
 }
 
 // ---------- a new town ----------
@@ -330,7 +443,7 @@ static void nbDistricts(int style,int ox,int oy){   // the land past ox / oy (th
     for(int x=ox+5;x<tw_;x+=12) for(int y=0;y<th_;y++) if((x>=ox||y>=oy)&&nbAt(x,y)<0&&NB_GR(nbT.cell[y][x])!=NT_WATER) nbT.cell[y][x]=NT_ROAD;   // the new streets
     for(int y=oy+5;y<th_;y+=12) for(int x=0;x<tw_;x++) if((x>=ox||y>=oy)&&nbAt(x,y)<0&&NB_GR(nbT.cell[y][x])!=NT_WATER) nbT.cell[y][x]=NT_ROAD;
     static const u8 kinds[]={CT_TACO,CT_PARK,CT_SKSHOP,CT_GYM,CT_DISP,CT_ARCADE,CT_SKATE,CT_CAFE,CT_CLUB,CT_GROCER,CT_LOUNGE,CT_BAR,CT_PETSHOP,CT_CINEMA,CT_BANK,CT_POOL,CT_LIBRARY,CT_HOSPITAL,CT_CASINO,CT_SALON,CT_PLAZA,CT_ARMS,CT_DOJO,CT_SPACE};
-    int kc=n, homes[12]={0};   // (the kinds go on from where the town's count is: a grown town gets the next ones)
+    int kc=n, homes[12]={0}, fi=0;   // (the kinds go on from where the town's count is: a grown town gets the next ones)
     for(int y=0;y<th_&&n<NB_LOTS;y++) for(int x=0;x<tw_&&n<NB_LOTS;x++){
         if(x<ox&&y<oy) continue;
         r=r*1103515245u+12345u;
@@ -338,10 +451,11 @@ static void nbDistricts(int style,int ox,int oy){   // the land past ox / oy (th
         if(((r>>26)&7)==0) continue;   // now and then a gap of green: more room between the lots
         int w=0, h2=0; for(int q=(int)((r>>16)%12);q>=0;q--){ if(nbRoomFor(x,y,shp[q][0],shp[q][1])){ w=shp[q][0]; h2=shp[q][1]; break; } }
         if(!w) continue;
+        while(nbT.lot[fi].on) fi++;   // n < NB_LOTS guarantees a free entry
         int comm=((r>>12)&3)==0;
-        if(comm){ int t=kinds[kc++%(int)sizeof(kinds)]; nbVenueFit(t,x,y,&w,&h2); nbLotAdd(n,ctNm[t],x,y,w,h2,LKIND_COMM,t); }   // (the places are big: nbVDim)
+        if(comm){ int t=kinds[kc++%(int)sizeof(kinds)]; nbVenueFit(t,x,y,&w,&h2); nbLotAdd(fi,ctNm[t],x,y,w,h2,LKIND_COMM,t); }   // (the places are big: nbVDim)
         else { int st=(int)((r>>24)%12); char nm[NB_NAME+1]; char*e=nm; for(const char*p=nbStreet[st];*p;) *e++=*p++; *e++=' '; homes[st]+=2; int no=homes[st]; if(no>=10) *e++=(char)('0'+no/10); *e++=(char)('0'+no%10); *e=0;
-            nbLotAdd(n,nm,x,y,w,h2,LKIND_RES,0); }
+            nbLotAdd(fi,nm,x,y,w,h2,LKIND_RES,0); }
         n++; }
 }
 // STARTER HOMES: every third home lot of a town stands empty (households.h nbFamOf: the others have a family), and those are the houses a new player can move
@@ -748,13 +862,13 @@ static int nbLotMenu(int li){   // returns 1 when the screen should close (play 
             if(!(id[c]==A_HH?hhPlayAt(li):hhNewAt(li))) return 0;
             if(id[c]==A_NEWHH){ ceFreshBore(); creatureEditor(); if(gToMenu) return 1; }
             else { nbPlaying=1; lifeMode(0); nbPlaying=0; if(gToMenu) return 1; }
-            nbValueLive(li); nbStore(li); nbSave(); menuMusSync(); return 0;
+            break;
         case A_PLAY: case A_BUILD:
             if(!nbGo(li)){ toast(nbErr); return 0; }
             if(id[c]==A_PLAY){ nbPlaying=1; lifeMode(0); nbPlaying=0; if(gToMenu) return 1; }
             else { nbEditPass=1; vpFull(); mapEditor(); nbEditPass=0; }   // (the only way to build a community lot)
             if(id[c]==A_BUILD) nbFlagSync(li);   // (flags placed while building set what kind of place the lot is)
-            nbValueLive(li); nbStore(li); nbSave(); menuMusSync(); return 0;
+            break;
         case A_MOVE: {
             if(nbOthersHome(li)){ toast("ANOTHER PLAYER LIVES HERE"); return 0; }
             money_t have; int price=nbPrice(L), sale=nbT.home<NB_LOTS&&nbT.lot[nbT.home].on?nbPrice(&nbT.lot[nbT.home]):0, net=price-sale;
@@ -788,7 +902,11 @@ static int nbLotMenu(int li){   // returns 1 when the screen should close (play 
             const char*yn[2]={"NO","YES"}; if(menu("DELETE THIS LOT",yn,2)!=1) return 0;
             if(L->slot>=0) slDelete(L->slot);
             L->on=0; L->slot=-1; nbSave(); toast("LOT DELETED"); return 0; }
+        default: return 0;
     }
+    int e=nbStore(); if(!e) e=nbSave();
+    if(e) toast(slErrMsg(e));
+    menuMusSync();
     return 0;
 }
 static const char* const nbHelp[]={
@@ -978,7 +1096,7 @@ static void neighborhoodScreen(void){
         if(!nbMoveMode&&(pr&K_R)){ tool=(tool+1)%5; dirty=1; } if(!nbMoveMode&&(pr&K_L)){ tool=(tool+4)%5; dirty=1; }   // (moving in: the lots only)
         if(tool!=lastTool){ lastTool=tool; menuStemBase=tool?0xB0C0u+(u32)tool*977u:0x7A11u; musStemPick(menuStemBase); }   // THE MUSIC follows the tool: every tool has its own mix of the menu song's layers
         if((rel&K_SEL)&&!selUsed){ int n=tool==1?NT_ROAD:tool==2?4:tool==3?DC_N:tool==4?6:1; do sub[tool]=(sub[tool]+1)%n; while(tool==3&&NB_ONEWAY(sub[3])); if(tool==4){ nbNlW=nbSizes[sub[4]][0]; nbNlH=nbSizes[sub[4]][1]; } dirty=1; }   // SELECT on its own (let go without UP / DOWN / B): the next kind
-        int gw=nbNlW, gh=nbNlH, gok=nbFree(ccx,ccy,gw,gh,-1);
+        int gw=nbNlW, gh=nbNlH, gok=tool==4&&nbFree(ccx,ccy,gw,gh,-1);
         int onLot=nbAt(ccx,ccy)>=0;
         int paintR=0;
         if((k&K_A)&&(tool==1||tool==2||tool==3)&&(pr&K_A||ux||uy)){   // painting: hold A and move
@@ -1007,7 +1125,7 @@ static void neighborhoodScreen(void){
                 if(li<0) toast("PICK A LOT"); else if(nbMoveInAt(li)){ nbMoveMode=0; nbPlaying=1; lifeMode(0); nbPlaying=0; if(gToMenu){ nbSave(); return; } menuMusSync(); }
                 prev=keyNow(); dirty=1; }
             else if(tool==0){ int li=nbAt(ccx,ccy); if(li>=0){ if(nbLotMenu(li)){ nbSave(); return; } }
-                         else { tool=4; } prev=keyNow(); dirty=1; }
+                         else { tool=4; gok=nbFree(ccx,ccy,gw,gh,-1); } prev=keyNow(); dirty=1; }
             else if(tool==4){ if(!gok){ if(nbNearFree(&ccx,&ccy,gw,gh)){ camx=ccx; camy=ccy; toast("THE NEAREST SPACE"); } else toast("NO ROOM LEFT  GROW THE TOWN IN THE MENU"); } else if(nbNewLot(ccx,ccy,gw,gh)) tool=0; prev=keyNow(); dirty=1; }
         }
         if(!nbMoveMode&&(pr&K_START)){ nbTownMenu(&quit); prev=keyNow(); dirty=1; played=1; if(ccx>=NB_W) ccx=NB_W-1; if(ccy>=NB_H) ccy=NB_H-1; camx=ccx; camy=ccy; }   // (a new zoom: the map centres on the cursor)
@@ -1061,7 +1179,7 @@ static int nbSwitch(int s){   // make the town in slot s the one you live in (yo
     if(nbTS==s&&(nbT.NB_ACT&1)) return 1;
     if(nbLoad()){ if(nbT.cur<NB_LOTS&&nbT.lot[nbT.cur].on){ box(60,64,120,24); text(76,72,"PACKING UP...",WHITE,1); present();
             ldShow("PACKING UP YOUR LOT",0,3);
-            int e=nbStore(nbT.cur); if(e){ nbErr=e==SLE_NOROOM?"NO FREE SLOTS FOR YOUR LOT":slErrMsg(e); ldEnd(); return 0; } }
+            int e=nbStore(); if(e){ nbErr=e==SLE_NOROOM?"NO FREE SLOTS FOR YOUR LOT":slErrMsg(e); ldEnd(); return 0; } }
         nbT.NB_ACT&=(u8)~1; nbSave(); }
     if(!nbRead(s,&nbT)){ nbErr="THAT TOWN IS DAMAGED"; nbLoad(); ldEnd(); return 0; }
     nbTS=s; int want=nbT.cur<NB_LOTS&&nbT.lot[nbT.cur].on?nbT.cur:nbT.home; nbT.cur=255; nbT.NB_ACT|=1;

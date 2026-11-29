@@ -1,10 +1,12 @@
 # Bore 1 builds
 
-Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES is M37, extending M36 and the recovered M1–M35 chain at `snes/bore1/milestone35/source/snes`. Keep M35/M36 builders reproducible. The separately numbered native M5–M10 line at `snes/bore1/milestone5` must not replace that chain. Keep original milestone archives and hash manifests under `recovery/`.
+Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES is M38, extending M37, M36 and the recovered M1–M35 chain at `snes/bore1/milestone35/source/snes`. Keep M35/M36/M37 builders reproducible. The separately numbered native M5–M10 line at `snes/bore1/milestone5` must not replace that chain. Keep original milestone archives and hash manifests under `recovery/`.
 
-Preserve the two historical GBA variants and their own 14 matching expansion patches. Build current GBA from the repository root and retain newer main fixes. Keep all 54 original GBA voice clips and the six native songs and 30 voices in M37. The user rejected adding Earth and Sunman Sunrise; do not import the extra-song M11 detour.
+Preserve the two historical GBA variants and their own 14 matching expansion patches. Build current GBA from the repository root and retain newer main fixes. Keep all 54 original GBA voice clips and the six native songs and 30 voices in M38. The user rejected adding Earth and Sunman Sunrise; do not import the extra-song M11 detour.
 
 GBA save records share a small address range. Run `tools/test_skategoals_save.py`, `tools/test_skategap.py` and `tools/test_lineage_save.py` after changes to goals, save-chip detection, household import or lineage. Check the actual neighboring record bounds, the full 48-lot neighborhood limit and older household formats before allocating bytes that appear unused in current saves.
+
+Run `tools/test_neighborhood_integrity.py` after changing neighborhood storage, automatic venue placement, venue load policy or travel returns. Valid authored venue rooms take precedence over automatic size/template upgrades. Save the active live lot after travel, preserve roads using the existing manual vacancy rule, and use free lot indices during district growth. Preserve the bounded HOUSE/TOWN retry bindings and their slot-identity/context guards; a save failure test must also cover clearing the fault, retrying and reloading the latest state.
 
 Start Bore 1 GBA, SNES and expansion work from a freshly fetched `origin/main`. Check open pull requests for Bore 1 changes and compare their commits with `main` before building. Include outstanding Bore 1 content in the integrated build. Pull requests for other games and ports belong to their respective projects.
 

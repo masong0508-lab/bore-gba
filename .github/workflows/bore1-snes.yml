@@ -44,7 +44,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   current:
-    name: Preserved M35/M36 and current M37
+    name: Preserved M35/M36/M37 and current M38
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -53,17 +53,22 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install Pillow numpy scipy
-      - name: Preserve sources, reproduce M35/M36, and verify M37
+      - name: Preserve sources, reproduce M35/M36/M37, and verify M38
         run: python tools/build_bore1_release.py --output build/bore1-release
       - uses: actions/upload-artifact@v4
         with:
-          name: bore1-snes-m37
+          name: bore1-snes-m38
           path: build/bore1-release/current/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: bore1-snes-m36
+          name: bore1-snes-m37
           path: build/bore1-release/previous/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore1-snes-m36
+          path: build/bore1-release/earlier/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -74,7 +79,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bore1-m37-instruction-evidence
+          name: bore1-m38-instruction-evidence
           path: build/bore1-release/current/verification/
           if-no-files-found: warn
 
@@ -95,7 +100,7 @@ jobs:
           if-no-files-found: error
 
   system:
-    name: M37 Snes9x stock NTSC, PAL, and SA-1
+    name: M38 Snes9x stock NTSC, PAL, and SA-1
     needs: current
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -106,7 +111,7 @@ jobs:
           python-version: '3.11'
       - uses: actions/download-artifact@v4
         with:
-          name: bore1-snes-m37
+          name: bore1-snes-m38
           path: build/current
       - name: Build pinned Snes9x core
         run: |
@@ -116,16 +121,16 @@ jobs:
           git clone --filter=blob:none --no-checkout https://github.com/snes9xgit/snes9x.git "$RUNNER_TEMP/snes9x"
           git -C "$RUNNER_TEMP/snes9x" checkout --detach 204ea1c0b851f960cbf223075eb1c25641cb483c
           make -C "$RUNNER_TEMP/snes9x/libretro" -j2
-      - name: Construct lots, retain the camera, reload saves, and play native audio
+      - name: Construct rectangular lots, retain the camera, reload saves, and play native audio
         run: |
           core="$RUNNER_TEMP/snes9x/libretro/snes9x_libretro.so"
-          python snes/bore1/milestone37/smoke_snes9x.py --core "$core" --rom build/current/bore1-m37-stock.sfc --output build/system/stock-ntsc --region ntsc
-          python snes/bore1/milestone37/smoke_snes9x.py --core "$core" --rom build/current/bore1-m37-stock.sfc --output build/system/stock-pal --region pal
-          python snes/bore1/milestone37/smoke_snes9x.py --core "$core" --rom build/current/bore1-m37-sa1.sfc --output build/system/sa1-ntsc --region ntsc
+          python snes/bore1/milestone38/smoke_snes9x.py --core "$core" --rom build/current/bore1-m38-stock.sfc --output build/system/stock-ntsc --region ntsc
+          python snes/bore1/milestone38/smoke_snes9x.py --core "$core" --rom build/current/bore1-m38-stock.sfc --output build/system/stock-pal --region pal
+          python snes/bore1/milestone38/smoke_snes9x.py --core "$core" --rom build/current/bore1-m38-sa1.sfc --output build/system/sa1-ntsc --region ntsc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bore1-m37-system-evidence
+          name: bore1-m38-system-evidence
           path: build/system/
           if-no-files-found: error
 

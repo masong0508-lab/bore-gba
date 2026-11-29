@@ -65,8 +65,7 @@ static int prLotGet(void){   // the prison's lot, made if there is none (-1: no 
     for(int i=0;i<NB_LOTS;i++){ const NbLot*L=&nbT.lot[i]; if(L->on&&L->kind==LKIND_COMM&&L->type==CT_PRISON) return i; }
     int fi=-1; for(int i=0;i<NB_LOTS&&fi<0;i++) if(!nbT.lot[i].on) fi=i;
     if(fi>=0) for(int sz=6;sz>=4;sz--) for(int y=0;y+sz<=NB_H;y++) for(int x=0;x+sz<=NB_W;x++){
-        int ok=1; for(int yy=y;yy<y+sz&&ok;yy++) for(int xx=x;xx<x+sz;xx++) if(nbAt(xx,yy)>=0||NB_GR(nbT.cell[yy][xx])==NT_WATER){ ok=0; break; }
-        if(!ok) continue;
+        if(!nbFree(x,y,sz,sz,-1)) continue;
         nbLotAdd(fi,"PRISON",x,y,sz,sz,LKIND_COMM,CT_PRISON);
         for(int yy=y;yy<y+sz;yy++) for(int xx=x;xx<x+sz;xx++) nbT.cell[yy][xx]=(u8)NT_PLAZA;
         nbSave(); return fi; }

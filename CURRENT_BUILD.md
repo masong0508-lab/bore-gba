@@ -2,14 +2,15 @@
 
 ## Start here
 
-The current SNES development line is **M37**, continuing M36 and the recovered M35 source. The current GBA game is built from the repository root and includes the 48-lot goal and family-lineage persistence fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
+The current SNES development line is **M38**, continuing M37, M36 and the recovered M35 source. The current GBA game is built from the repository root and includes the neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
 
 The previous Git-only view stopped at a separately numbered native M10. Saved M35 packages contained substantial later work. This recovery restores the full source history and preserves both lines, with explicit entry points below. The extra-song M11 detour is excluded by the user's Earth and Sunman Sunrise instructions.
 
 | Target | Source | Workflow artifact |
 | --- | --- | --- |
 | Current GBA, including later fixes | Root `source/` and `Makefile` | `bore-gba` from Build GBA ROM |
-| Current SNES M37, stock and experimental SA-1 | `snes/bore1/milestone37/` | `bore1-snes-m37` |
+| Current SNES M38, stock and experimental SA-1 | `snes/bore1/milestone38/` | `bore1-snes-m38` |
+| Preserved SNES M37 continuation | `snes/bore1/milestone37/` | `bore1-snes-m37` |
 | Preserved SNES M36 continuation | `snes/bore1/milestone36/` | `bore1-snes-m36` |
 | Original recovered SNES M35 | `snes/bore1/milestone35/source/snes/` | `bore1-snes-m35-original` |
 | Historical GBA V15 and native PR102 | `recovery/bore1-m35-gba/` | `bore1-gba-recovered-variants` |
@@ -24,11 +25,94 @@ The original GBA V15 and PR102 packages are preserved as 21 verified files: two 
 
 The main-branch reconciliation started at `f3bd85b4f8057882f7cb33582f328048d4e0c06c`. The audit examined all 85 Git branches, 104 pull-request heads and 21 tags. Relevant work in PRs #83, #98 and #101–#104 was already integrated. Earlier closed-unmerged BORE PRs #61, #62, #64 and #65 were consolidated into merged #66. The final integration starts from refreshed main `039b9ee2751cea188940df77d088f5f93016c261`, which also includes GodGuy PR #97 and its subsequent fixes and handover. There are no open pull requests at this checkpoint. The recovered BORE source tip is available on GitHub as `9f188c479896e0883e9463009c40a3a2f7173266`, with the exact tree of original local checkpoint `00402cd334f8cc9e5a0dfea58cd501be5e8d3850`. The [import map](recovery/IMPORTED_COMMITS.json) preserves all five local-to-GitHub commit identities and their verified tree hashes. The integration preserves the newer GodGuy tree, current GBA gameplay sources and the separate native SNES M5–M10 line unchanged. The inventory records the separately retained historical audio experiments.
 
-M37 continues the recovered isometric game. The separately developed Git-native M6–M10 builds retain their own household, flight, homecoming/visitor and free-skate implementations. Those later features have not all been ported into M37; both source lines and their separate ROM builds are preserved. Do not describe this integration as one cartridge containing every feature of both lines.
+M38 continues the recovered isometric game. The separately developed Git-native M6–M10 builds retain their own household, flight, homecoming/visitor and free-skate implementations. Those later features have not all been ported into M38; both source lines and their separate ROM builds are preserved. Do not describe this integration as one cartridge containing every feature of both lines.
 
-## M37 construction and continuity update
+## M38 adjustable plots and preview work
 
-This pass starts from the completed recovery merge `5fa83381b6f721ef0f0929ba8d74718f6706bfda`.
+This pass continues verified main `edcd6a83b14bc9edb32955780b630ae5b20f7c14`.
+The SNES land editor ports the GBA construction-size controls: in Build Home
+or Build Park, hold SELECT and use LEFT/RIGHT for width or UP/DOWN for depth.
+Each dimension ranges from 3 to 10. Resizing keeps the cursor in place and
+changes no terrain. The size starts at 3×3 when entering the editor and stays
+selected across brush changes during that visit. The footer shows the size.
+
+Construction validates the complete rectangle before changing any cell or
+lot record. The reason priority remains town lot limit, boundary, occupied
+lot, water, then road. A successful 4×3 build changes exactly 12 terrain cells
+and records width 4/depth 3 in the existing saved lot fields. Both 16-cell and
+24-cell towns clip previews safely. These dimensions describe the outdoor
+plot; the existing interior system is retained.
+
+Adjacent moves of a fully visible, same-color preview redraw only the entering
+and departing strips. A 3×3 move uses six terrain tilemap writes, compared
+with M37's 18. A 10×10 move uses 20 instead of the 200 needed to erase and
+redraw both rectangles. Color changes and resizing refresh the affected
+rectangles. These counts describe measured PPU work; they do not establish an
+FPS improvement. Compact loops replace the fixed construction scan/stores.
+
+M38 retains the M37 atlas context and M36 menu fixes. Only code bank 0 changes;
+all non-code banks, six songs, 30 voices, cartridge mappings and SRAM layout
+remain identical to the recovered build. The release builder reproduces
+M35, M36 and M37 against their recorded hashes and packages their full source
+chain with M38.
+
+| Cartridge | Bytes | SHA-256 |
+| --- | ---: | --- |
+| M38 stock | 4,194,304 | `bed3dcc731682b04f9b96ab43237d0927548b7616dc0f69c7a75db7ee95c3347` |
+| M38 SA-1 | 8,388,608 | `01500b0be5df3948abc324cfac099bdf92e61d74b2760680d7a0b927631afa84` |
+
+The complete feature adds 547 bytes to code bank 0 compared with M37. The
+stock build leaves 1,704 bytes before the header and SA-1 leaves 919 bytes.
+Further porting must account for that code-space limit; ROM sizes and asset
+banks have not grown.
+
+## GBA neighborhood preservation
+
+Automatic ordinary venues, prison and arms shop now use the manual
+construction vacancy rule. They skip water, occupied lots, roads and avenues,
+including signs encoded with those road cells. Existing search order, size
+preferences and no-space fallbacks remain. Ordinary decorations on otherwise
+buildable ground remain eligible, as with manual construction.
+
+Returning to Town after a cab journey saves the actual active destination
+lot. The departure save keeps the origin intact; edits made after traveling
+stay with the destination. Visit and Play Household use the same guarded
+active-lot storage path. Building still synchronizes the lot's flags before
+saving. A missing destination HOUSE reference is detached before departure
+can reuse its slot or publish an intermediate town record. Automatic town
+expansion fills genuinely free lot entries, including gaps left by deleted
+lots, and preserves the other lots' records, roofs and HOUSE references.
+
+When a HOUSE needs a larger save run, full or fragmented capacity preserves
+its previous usable copy. A replacement is verified and its town reference
+is saved before the old HOUSE is retired. Temporary write failures retain
+bounded recovery metadata in memory so an explicit retry can reuse that
+verified replacement, include the latest edits, and avoid a stale town copy
+shadowing the successful save. Delayed cleanup checks the recorded slot
+identity and town/lot context. Visit, Play Household and Build report storage
+errors on return. Unresolved cleanup can block further allocation until it
+can be settled; these session-local bindings are not a persistent journal or
+a guarantee of recovery after power loss during a write.
+
+A valid saved venue interior is authoritative. Moving a default corner bush
+or retaining a smaller custom room no longer triggers automatic deletion and
+replacement. Missing or invalid saved rooms still receive the existing
+size/template fallback, and an explicit reset still regenerates the room.
+This changes load policy without changing the save format.
+
+The neighborhood loop calculates a construction footprint only while the
+New Lot tool is active. Other tools avoid that unused scan. The new
+`tools/test_neighborhood_integrity.py` runs 60 production-policy cases under
+UBSan and is included in the GBA workflow. A 14-pass fixture with a 10×10
+selection measures zero footprint scans outside New Lot, down from 14 scans
+and 1,400 cell visits. Capacity, fault-clear retry, repurposed-slot guards and
+real town packing/slot verification/active-load paths run against explicit
+host boundaries. This is host policy evidence; it does not establish physical
+flash timing or a complete emulator playthrough of those GBA scenarios.
+
+## Preserved M37 construction and continuity update
+
+The M37 pass starts from the completed recovery merge `5fa83381b6f721ef0f0929ba8d74718f6706bfda`.
 The land editor now highlights the full 3×3 home or park footprint before
 placement. Gold means the site is clear; red comes with a reason: town lot
 limit, boundary, existing lot, water or road. A rejected placement does not
@@ -104,18 +188,18 @@ python tools/build_bore1_release.py --output build/bore1-release
 python tools/verify_bore1_recovered_gba.py --output build/bore1-m35-gba
 ```
 
-The SNES release builder runs in temporary copies, preserves all original files, and produces fresh checksums and reports. `snes/bore1/milestone37/verify_m37.py` can also run individual inherited groups: flow, geometry, legacy, audio, zoom, pan, dense, towns and saves. Original M35 and preserved M36 reproduction are checked against their saved cartridge hashes. The GBA archive verifier checks every original file, all 54 voice clips in each cartridge, seven individual patches per variant, all 128 subset CRCs and both full application orders.
+The SNES release builder runs in temporary copies, preserves all original files, and produces fresh checksums and reports. `snes/bore1/milestone38/verify_m38.py` can also run individual inherited groups: flow, geometry, legacy, audio, zoom, pan, dense, towns and saves. Original M35 and preserved M36/M37 reproduction are checked against their saved cartridge hashes. The GBA archive verifier checks every original file, all 54 voice clips in each cartridge, seven individual patches per variant, all 128 subset CRCs and both full application orders.
 
-The BORE 1 SNES native regression workflow builds a pinned Snes9x core and tests M37 stock NTSC/PAL and SA-1 NTSC. This checks visible menu screens, room movement, atlas zoom and pan, all three editor return buttons, road/occupied/edge construction rejection, the exact nine-cell new residence, save/Continue after a fresh process, native stereo sound and the SA-1 worker. The save check uses appearance preset 2 and the newly constructed second residence, then compares the scene, town, owned home, current lot, appearance, lot count, painted terrain, built lot and player position after restarting. The committed instruction regression also reruns M36's menu-visibility cases against both M37 cartridges. Inherited instruction-model verification covers the broader campaign, geometry, audio upload and save migration cases. Physical-console tests remain outstanding, and SA-1 remains experimental.
+The BORE 1 SNES native regression workflow builds pinned Snes9x commit `204ea1c0b851f960cbf223075eb1c25641cb483c` and tests M38 stock NTSC/PAL and SA-1 NTSC. It checks visible menus, room movement, atlas zoom/pan, all three editor returns, road/occupied/edge rejection, controller resizing to a 4×3 residence, exactly 12 constructed cells and editor reentry defaults. The cold-start Continue check uses appearance preset 2 and the new second residence, then compares the entire 705-byte terrain/lot/count record, saved rectangle dimensions and the existing scene, town, owned home, current lot, appearance and player-position fields. Native stereo output and the SA-1 worker are checked. Focused instruction tests cover sizes, reason priority, both town dimensions, preview cleanup and PPU writes; nine inherited groups retain the broader campaign, geometry, audio upload and save migration checks. Preserved M36 and M37 focused tests still run against their own unchanged builds. Physical-console tests remain outstanding, and SA-1 remains experimental.
 
 The current GBA build runs `tools/verify_bore1_current_gba.py` after linking. It pins the 54 original voice names, bytes and order, then checks the actual ELF symbols and playable sound-table pointers in both full and base cartridges. Appending new voices is allowed; replacing or redirecting an original voice fails the build. Historical cartridge checks use the same original list. The normal expansion builder verifies all 128 subsets and multiple application orders of the seven matching BPS patches.
 
-At the M36 recovery checkpoint, local GBA verification ran all 18 workflow test executions and 31 additional host suites. Three stale host fixtures were repaired to parse multiline flash functions and the current expansion mission macro. Those full, base and creator ROMs each ran for 960 frames with input in mGBA 0.10.5; that is historical boot/menu/input evidence, not a new M37 gameplay claim or a complete campaign playthrough. The current workflow additionally runs the production-code goal/boot/household-import and lineage regressions. New GBA cartridges must pass the exact pushed commit's devkitARM workflow and voice/expansion checks.
+At the M36 recovery checkpoint, local GBA verification ran all 18 workflow test executions and 31 additional host suites. Three stale host fixtures were repaired to parse multiline flash functions and the current expansion mission macro. Those full, base and creator ROMs each ran for 960 frames with input in mGBA 0.10.5; that is historical boot/menu/input evidence, not a new M38 gameplay claim or a complete campaign playthrough. The current workflow additionally runs production-code neighborhood, goal/boot/household-import and lineage regressions. New GBA cartridges must pass the exact pushed commit's devkitARM workflow and voice/expansion checks.
 
 Use artifacts from the successful workflow for the exact pushed commit. The current GBA workflow publishes `bore.gba`, `bore-base.gba` and matching patches; use those names or the `bore-gba` artifact. An older `bore-complete.gba` release asset is not this workflow's current output.
 
 ## Continue from this checkpoint
 
-Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone37` or a clearly documented successor. Preserve the original source archives and manifests.
+Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone38` or a clearly documented successor. Preserve the original source archives and manifests.
 
 The saved M35 priorities remain: larger actual neighborhoods, independent building geometry, incremental camera updates, richer house construction, households and relationships, careers/skills, move-in economy, skate physics and venue actions. Start a bounded improvement from the current verified build and preserve its existing content. Do not add Earth or Sunman Sunrise. Music and voice playback are still mutually exclusive in the recovered native SNES implementation. The SNES game has not reached full GBA feature parity.

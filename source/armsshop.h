@@ -15,8 +15,7 @@ static int armsLotGet(void){   // the town's arms shop, made once if there is no
     for(int i=0;i<NB_LOTS;i++){ const NbLot*L=&nbT.lot[i]; if(L->on&&L->kind==LKIND_COMM&&L->type==CT_ARMS){ nbSave(); return i; } }
     int fi=-1; for(int i=0;i<NB_LOTS&&fi<0;i++) if(!nbT.lot[i].on) fi=i;
     if(fi>=0) for(int sz=4;sz>=3;sz--) for(int y=0;y+sz<=NB_H;y++) for(int x=0;x+sz<=NB_W;x++){
-        int ok=1; for(int yy=y;yy<y+sz&&ok;yy++) for(int xx=x;xx<x+sz;xx++) if(nbAt(xx,yy)>=0||NB_GR(nbT.cell[yy][xx])==NT_WATER){ ok=0; break; }
-        if(!ok) continue;
+        if(!nbFree(x,y,sz,sz,-1)) continue;
         nbLotAdd(fi,"ARMS",x,y,sz,sz,LKIND_COMM,CT_ARMS);
         for(int yy=y;yy<y+sz;yy++) for(int xx=x;xx<x+sz;xx++) nbT.cell[yy][xx]=(u8)NT_PLAZA;
         nbSave(); return fi; }
