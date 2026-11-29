@@ -67,6 +67,7 @@ jobs:
           make
           make size
           make creator
+          python3 tools/verify_bore1_current_gba.py
       - name: Build Missy hospital cinematic preview
         run: |
           export DEVKITPRO=/opt/devkitpro

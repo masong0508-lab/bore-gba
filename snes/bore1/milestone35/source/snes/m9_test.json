@@ -1,0 +1,16 @@
+{
+  "rom_sha256": "847ccbcab31d1de017bf7cbf5303a90670a4d2c2279bc223be15450a023fd7f8",
+  "modeled_frames": 303,
+  "cpu_instructions": 105851,
+  "mission_titles": 58,
+  "passed": [
+    "unique title on all 58 mission slots",
+    "one-based mission and chapter counters",
+    "completion capped without reading next campaign",
+    "real chapter progression and map transition",
+    "HUD direct-write budget",
+    "12-second needs and 60-second days at 60Hz",
+    "day wrap and no need underflow",
+    "ROM checksum"
+  ]
+}

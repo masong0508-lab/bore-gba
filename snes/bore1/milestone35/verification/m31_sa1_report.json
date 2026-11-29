@@ -1,0 +1,11 @@
+{
+  "passed": {
+    "worker": {
+      "worker_cases": 1028,
+      "matched_render_cases": 48,
+      "timeout_fallback": true,
+      "frames": 1188
+    }
+  },
+  "failed": {}
+}

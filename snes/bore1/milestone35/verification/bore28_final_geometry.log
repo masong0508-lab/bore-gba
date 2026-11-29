@@ -1,0 +1,3 @@
+tiles 762
+stock PASS {'scene_camera_and_decor_views': 36, 'frames': 96, 'legacy_save': True}
+sa1 PASS {'scene_camera_and_decor_views': 36, 'frames': 96, 'legacy_save': True}

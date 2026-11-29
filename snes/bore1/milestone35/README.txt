@@ -1,0 +1,5 @@
+BORE 1 — M35 Zoomable Isometric Neighborhoods
+
+Standard SNES 4 MiB ROM recommended for compatibility; 8 MiB SA-1 remains experimental. Title START > Play > New Player > neighborhood style > home. D-pad moves, A interacts, X rotates, START pauses. At town exit, A opens the live isometric atlas. UP/DOWN selects lot, A enters, X venue directory, Y land editor, R opens the 2x close-up, L returns to overview. In close-up, hold SELECT and tap D-pad to pan; SELECT alone recenters on the selected lot. Dense views automatically use smaller markers. In editor: D-pad moves, L/R selects brush, A applies, X enters lot, B returns. Saved terrain and lot changes appear in both atlas scales. Save Game preserves current venue and independent furnishings/terrain. Stock SRAM remains 4 KiB; back up earlier saves.
+
+Six native songs and 30 SNES voices preserved, fast original Tree-Age in Action only. Both GBA variants and matched expansion patches unchanged. No BORE 2. See docs/BORE1_M35_DEVELOPMENT_HANDOFF.md for build commands, verification and limits.

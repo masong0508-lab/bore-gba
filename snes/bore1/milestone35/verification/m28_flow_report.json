@@ -1,0 +1,35 @@
+{
+  "passed": {
+    "stock": {
+      "frames": 164,
+      "instructions": 45554,
+      "boot_title": true,
+      "valid_save_continue": true,
+      "invalid_continue_stays": true,
+      "creator": true,
+      "normal_start_pause": true,
+      "safe_quit": true,
+      "options": true,
+      "jukebox": true,
+      "expansions": true,
+      "help": true,
+      "debug_shortcuts_hidden": true
+    },
+    "sa1": {
+      "frames": 164,
+      "instructions": 50904,
+      "boot_title": true,
+      "valid_save_continue": true,
+      "invalid_continue_stays": true,
+      "creator": true,
+      "normal_start_pause": true,
+      "safe_quit": true,
+      "options": true,
+      "jukebox": true,
+      "expansions": true,
+      "help": true,
+      "debug_shortcuts_hidden": true
+    }
+  },
+  "failed": {}
+}

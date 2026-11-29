@@ -1,0 +1,25 @@
+tiles 762
+Traceback (most recent call last):
+  File "/tmp/bore34/source/snes/verify_m34.py", line 22, in main
+    try:out[n]=f();print(n,'PASS',str(out[n])[:320],flush=True)
+               ~^^
+  File "/tmp/bore34/source/snes/verify_m34.py", line 20, in <lambda>
+    else:jobs=[(mode+'_'+n,lambda c=c,b=b:CASES[mode](c,b)) for n,c,b in [('stock',v.Machine,m.Stock),('sa1',v.FastSA1,m.Enhanced)]]
+                                          ~~~~~~~~~~~^^^^^
+  File "/tmp/bore34/source/snes/verify_m31.py", line 34, in audio
+    p=prior.NEW_POS[k];assert r[p:p+len(d)]==(bytes(len(d)) if k==8 else d)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+audio_stock FAIL
+Traceback (most recent call last):
+  File "/tmp/bore34/source/snes/verify_m34.py", line 22, in main
+    try:out[n]=f();print(n,'PASS',str(out[n])[:320],flush=True)
+               ~^^
+  File "/tmp/bore34/source/snes/verify_m34.py", line 20, in <lambda>
+    else:jobs=[(mode+'_'+n,lambda c=c,b=b:CASES[mode](c,b)) for n,c,b in [('stock',v.Machine,m.Stock),('sa1',v.FastSA1,m.Enhanced)]]
+                                          ~~~~~~~~~~~^^^^^
+  File "/tmp/bore34/source/snes/verify_m31.py", line 34, in audio
+    p=prior.NEW_POS[k];assert r[p:p+len(d)]==(bytes(len(d)) if k==8 else d)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+audio_sa1 FAIL

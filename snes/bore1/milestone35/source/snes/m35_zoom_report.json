@@ -1,0 +1,14 @@
+{
+  "stock": {
+    "towns": 5,
+    "lot_cursor_checks": 33,
+    "distinct_windows": 23,
+    "edited_source_tiles": 8
+  },
+  "sa1": {
+    "towns": 5,
+    "lot_cursor_checks": 33,
+    "distinct_windows": 23,
+    "edited_source_tiles": 8
+  }
+}

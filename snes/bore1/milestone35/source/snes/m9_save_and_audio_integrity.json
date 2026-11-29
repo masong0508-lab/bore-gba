@@ -1,0 +1,12 @@
+{
+  "rom_sha256": "847ccbcab31d1de017bf7cbf5303a90670a4d2c2279bc223be15450a023fd7f8",
+  "modeled_frames": 85,
+  "cpu_instructions": 41826,
+  "passed": [
+    "eight campaigns accessible",
+    "household min and max",
+    "SRAM latest record",
+    "corrupt newest record fallback",
+    "all four audio banks byte-identical to M7"
+  ]
+}

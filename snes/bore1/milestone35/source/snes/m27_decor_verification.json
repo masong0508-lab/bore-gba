@@ -1,0 +1,20 @@
+{
+  "stock": {
+    "new_views": 12,
+    "warm_camera_switches": 12,
+    "max_warm_transfer_bytes": 1344,
+    "saved_theme": true,
+    "corrupt_extension_fallback": true,
+    "legacy_save": true,
+    "sha256": "a71a0b1da071e538b569a6057f60fb472c95b6e2f3531aa78ab700b1e4e70a75"
+  },
+  "sa1": {
+    "new_views": 12,
+    "warm_camera_switches": 12,
+    "max_warm_transfer_bytes": 1344,
+    "saved_theme": true,
+    "corrupt_extension_fallback": true,
+    "legacy_save": true,
+    "sha256": "60bbd5eb9d049c23dd53eea6adc90fd507cf662f29b2a96e56de0d3dfbf1e709"
+  }
+}

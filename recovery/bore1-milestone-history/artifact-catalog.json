@@ -1,0 +1,767 @@
+{
+  "scope": "127 BORE 1 inventory records including repeated exports across original locations. A repository filename identifies the preserved original under that name. Other rows record original path, creation time and byte length; catalog metadata alone does not verify their bytes.",
+  "records": [
+    {
+      "original_path": "/BORE1_SNES_M35_SA1_64Mbit_Experimental.sfc",
+      "bytes": 8388608,
+      "created_utc": "2026-11-28T21:39:33.613786+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_M35_Stock_32Mbit.sfc",
+      "bytes": 4194304,
+      "created_utc": "2026-11-28T21:39:33.046136+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M35_Dense_Neighborhood_PPU_Preview(1).png",
+      "bytes": 8024,
+      "created_utc": "2026-11-28T21:39:31.285889+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M35_Free_Pan_PPU_Preview(1).png",
+      "bytes": 6398,
+      "created_utc": "2026-11-28T21:39:30.771472+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M35_Boreville_Closeup_PPU_Preview(1).png",
+      "bytes": 9540,
+      "created_utc": "2026-11-28T21:39:30.012527+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M35_GBA_SNES_Full_Package.zip",
+      "bytes": 58577981,
+      "created_utc": "2026-11-28T21:39:24.306891+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M35_DEVELOPMENT_HANDOFF.md",
+      "bytes": 6144,
+      "created_utc": "2026-11-28T21:39:27.051968+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M35_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M35_Recovery_Source_Kit.zip",
+      "bytes": 1491635,
+      "created_utc": "2026-11-28T21:39:26.422807+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M35_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_M35_Dense_Neighborhood_PPU_Preview.png",
+      "bytes": 8024,
+      "created_utc": "2026-11-28T21:39:25.896275+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M35_Free_Pan_PPU_Preview.png",
+      "bytes": 6398,
+      "created_utc": "2026-11-28T21:39:25.440296+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M35_Boreville_Closeup_PPU_Preview.png",
+      "bytes": 9540,
+      "created_utc": "2026-11-28T21:39:24.978095+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M35_GBA_SNES_Full_Package.zip",
+      "bytes": 58577981,
+      "created_utc": "2026-11-28T21:39:07.942723+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M35_Recovery_Source_Kit.zip",
+      "bytes": 1491635,
+      "created_utc": "2026-11-28T21:39:06.392127+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M35_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M35_DEVELOPMENT_HANDOFF.md",
+      "bytes": 6144,
+      "created_utc": "2026-11-28T21:39:05.379782+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M35_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_SNES_M34_SA1_64Mbit_Experimental.sfc",
+      "bytes": 8388608,
+      "created_utc": "2026-11-28T18:37:21.730450+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_M34_Stock_32Mbit.sfc",
+      "bytes": 4194304,
+      "created_utc": "2026-11-28T18:37:16.544599+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M34_DEVELOPMENT_HANDOFF.md",
+      "bytes": 5370,
+      "created_utc": "2026-11-28T18:37:18.126151+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M34_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M34_Recovery_Source_Kit.zip",
+      "bytes": 1507457,
+      "created_utc": "2026-11-28T18:37:17.570565+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M34_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_M34_GBA_SNES_Full_Package.zip",
+      "bytes": 58577421,
+      "created_utc": "2026-11-28T18:37:17.026895+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M34_GBA_SNES_Full_Package.zip",
+      "bytes": 58577421,
+      "created_utc": "2026-11-28T18:36:57.266329+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M34_Recovery_Source_Kit.zip",
+      "bytes": 1507457,
+      "created_utc": "2026-11-28T18:36:54.322737+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M34_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M34_DEVELOPMENT_HANDOFF.md",
+      "bytes": 5370,
+      "created_utc": "2026-11-28T18:36:54.252337+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M34_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_SNES_M33_SA1_64Mbit_Experimental.sfc",
+      "bytes": 8388608,
+      "created_utc": "2026-11-28T18:11:42.033234+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_M33_Stock_32Mbit.sfc",
+      "bytes": 4194304,
+      "created_utc": "2026-11-28T18:11:41.523430+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M33_DEVELOPMENT_HANDOFF.md",
+      "bytes": 4842,
+      "created_utc": "2026-11-28T18:11:39.183365+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M33_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M33_Recovery_Source_Kit.zip",
+      "bytes": 1369843,
+      "created_utc": "2026-11-28T18:11:38.732840+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M33_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_M33_GBA_SNES_Full_Package.zip",
+      "bytes": 58412628,
+      "created_utc": "2026-11-28T18:11:37.139130+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M33_GBA_SNES_Full_Package.zip",
+      "bytes": 58412628,
+      "created_utc": "2026-11-28T18:11:20.259200+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M33_Recovery_Source_Kit.zip",
+      "bytes": 1369843,
+      "created_utc": "2026-11-28T18:11:17.815142+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M33_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M33_DEVELOPMENT_HANDOFF.md",
+      "bytes": 4842,
+      "created_utc": "2026-11-28T18:11:17.678367+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M33_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_SNES_M31_SA1_64Mbit_Experimental.sfc",
+      "bytes": 8388608,
+      "created_utc": "2026-11-28T17:10:32.899880+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_M31_Stock_32Mbit.sfc",
+      "bytes": 4194304,
+      "created_utc": "2026-11-28T17:10:25.230772+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M31_Recovery_Source_Kit.zip",
+      "bytes": 1311752,
+      "created_utc": "2026-11-28T17:10:29.241512+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M31_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_M31_DEVELOPMENT_HANDOFF.md",
+      "bytes": 9839,
+      "created_utc": "2026-11-28T17:10:28.765786+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M31_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M31_GBA_SNES_Full_Package.zip",
+      "bytes": 58419069,
+      "created_utc": "2026-11-28T17:10:28.238781+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M31_GBA_SNES_Full_Package.zip",
+      "bytes": 58419069,
+      "created_utc": "2026-11-28T17:10:02.276144+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M31_Recovery_Source_Kit.zip",
+      "bytes": 1311752,
+      "created_utc": "2026-11-28T17:09:59.835698+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M31_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M31_DEVELOPMENT_HANDOFF.md",
+      "bytes": 9839,
+      "created_utc": "2026-11-28T17:09:59.507107+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M31_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_SNES_M28_SA1_64Mbit_Experimental.sfc",
+      "bytes": 8388608,
+      "created_utc": "2026-11-28T16:39:05.390682+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_M28_Stock_32Mbit.sfc",
+      "bytes": 4194304,
+      "created_utc": "2026-11-28T16:39:04.841317+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M28_DEVELOPMENT_HANDOFF.md",
+      "bytes": 9373,
+      "created_utc": "2026-11-28T16:38:57.294456+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M28_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M28_Recovery_Source_Kit.zip",
+      "bytes": 1183309,
+      "created_utc": "2026-11-28T16:38:56.782856+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M28_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_M28_GBA_SNES_Full_Package.zip",
+      "bytes": 58081649,
+      "created_utc": "2026-11-28T16:38:52.717035+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M28_GBA_SNES_Full_Package.zip",
+      "bytes": 58081649,
+      "created_utc": "2026-11-28T16:38:27.410672+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M28_Recovery_Source_Kit.zip",
+      "bytes": 1183309,
+      "created_utc": "2026-11-28T16:38:25.351879+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M28_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M28_DEVELOPMENT_HANDOFF.md",
+      "bytes": 9373,
+      "created_utc": "2026-11-28T16:38:25.128391+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M28_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M26_DEVELOPMENT_HANDOFF.md",
+      "bytes": 7074,
+      "created_utc": "2026-11-28T16:13:28.393920+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M26_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M26_Recovery_Source_Kit.zip",
+      "bytes": 1238668,
+      "created_utc": "2026-11-28T16:13:27.724261+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M26_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_M26_GBA_SNES_Full_Package.zip",
+      "bytes": 57201398,
+      "created_utc": "2026-11-28T16:13:26.767548+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M26_GBA_SNES_Full_Package.zip",
+      "bytes": 57201398,
+      "created_utc": "2026-11-28T16:13:02.936533+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M26_Recovery_Source_Kit.zip",
+      "bytes": 1238668,
+      "created_utc": "2026-11-28T16:12:57.982117+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M26_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M26_DEVELOPMENT_HANDOFF.md",
+      "bytes": 7074,
+      "created_utc": "2026-11-28T16:12:57.372448+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M26_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M23_DEVELOPMENT_HANDOFF.md",
+      "bytes": 15231,
+      "created_utc": "2026-11-28T03:36:00.971351+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M23_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_SNES_Milestone23_Interface.sfc",
+      "bytes": 524288,
+      "created_utc": "2026-11-28T03:36:00.466336+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M23_Recovery_Source_Kit.zip",
+      "bytes": 7821668,
+      "created_utc": "2026-11-28T03:35:58.149968+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M23_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_M23_GBA_SNES_Full_Package.zip",
+      "bytes": 64611939,
+      "created_utc": "2026-11-28T03:35:57.667234+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M23_GBA_SNES_Full_Package.zip",
+      "bytes": 64611939,
+      "created_utc": "2026-11-28T03:35:37.059197+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M23_Recovery_Source_Kit.zip",
+      "bytes": 7821668,
+      "created_utc": "2026-11-28T03:35:36.215212+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M23_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M23_DEVELOPMENT_HANDOFF.md",
+      "bytes": 15231,
+      "created_utc": "2026-11-28T03:35:36.062865+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M23_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M20_Recovery_Source_Kit.zip",
+      "bytes": 883965,
+      "created_utc": "2026-11-28T02:26:43.149318+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M20_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_M20_DEVELOPMENT_HANDOFF.md",
+      "bytes": 10679,
+      "created_utc": "2026-11-28T02:26:42.598227+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M20_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M20_GBA_SNES_Full_Package.zip",
+      "bytes": 58190023,
+      "created_utc": "2026-11-28T02:26:40.357029+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M20_GBA_SNES_Full_Package.zip",
+      "bytes": 58190023,
+      "created_utc": "2026-11-28T02:26:24.753621+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M20_Recovery_Source_Kit.zip",
+      "bytes": 883965,
+      "created_utc": "2026-11-28T02:26:22.781985+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M20_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M20_DEVELOPMENT_HANDOFF.md",
+      "bytes": 10679,
+      "created_utc": "2026-11-28T02:26:22.677562+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M20_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M19_DEVELOPMENT_HANDOFF.md",
+      "bytes": 7819,
+      "created_utc": "2026-11-28T02:15:43.712121+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M19_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M19_Recovery_Source_Kit.zip",
+      "bytes": 1140499,
+      "created_utc": "2026-11-28T02:15:43.266738+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M19_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_M19_GBA_SNES_Full_Package.zip",
+      "bytes": 57043219,
+      "created_utc": "2026-11-28T02:15:41.900535+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M19_GBA_SNES_Full_Package.zip",
+      "bytes": 57043219,
+      "created_utc": "2026-11-28T02:15:27.764677+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M19_Recovery_Source_Kit.zip",
+      "bytes": 1140499,
+      "created_utc": "2026-11-28T02:15:26.895140+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M19_Recovery_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE 1 Development Recovery/BORE1_M19_DEVELOPMENT_HANDOFF.md",
+      "bytes": 7819,
+      "created_utc": "2026-11-28T02:15:26.870143+00:00",
+      "recovered_filename_in_this_directory": "BORE1_M19_DEVELOPMENT_HANDOFF.md"
+    },
+    {
+      "original_path": "/BORE1_M18_GBA_Art_SNES_GBA_Full_Package.zip",
+      "bytes": 57016350,
+      "created_utc": "2026-11-28T01:59:29.973558+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M16_Isometric_GBA_SNES_Full_Package.zip",
+      "bytes": 57047579,
+      "created_utc": "2026-11-28T01:46:11.980440+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M12_Isometric_GBA_SNES_Full_Package.zip",
+      "bytes": 56972541,
+      "created_utc": "2026-11-28T01:28:03.686883+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_Milestone10.sfc",
+      "bytes": 524288,
+      "created_utc": "2026-11-28T01:13:37.152017+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_GBA_V15_Life_Pacing.gba",
+      "bytes": 28704768,
+      "created_utc": "2026-11-28T01:13:36.621471+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M10_V15_Life_Pacing_Full_Package.zip",
+      "bytes": 31958223,
+      "created_utc": "2026-11-28T01:13:35.512551+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M9_SNES_GBA_Full_Package.zip",
+      "bytes": 31780077,
+      "created_utc": "2026-11-27T23:52:45.970550+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_M8_SNES_GBA_Full_Package.zip",
+      "bytes": 31797662,
+      "created_utc": "2026-11-27T23:48:43.833105+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_V14_Full_GBA_Package(2).zip",
+      "bytes": 31056814,
+      "created_utc": "2026-11-27T23:45:12.982820+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_Milestone7.sfc",
+      "bytes": 524288,
+      "created_utc": "2026-11-27T23:45:09.235997+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_V14_Full_GBA_Package(1).zip",
+      "bytes": 31056814,
+      "created_utc": "2026-11-27T23:45:10.950125+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_Milestone7_Development_Kit.zip",
+      "bytes": 699190,
+      "created_utc": "2026-11-27T23:45:09.741049+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_SNES_Milestone7_Development_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_V14_Vocal_Clarity.gba",
+      "bytes": 28704768,
+      "created_utc": "2026-11-27T22:53:21.393772+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_Campaign_Audio_Milestone5.sfc",
+      "bytes": 262144,
+      "created_utc": "2026-11-27T23:35:58.281756+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_Milestone5_Development_Kit.zip",
+      "bytes": 277577,
+      "created_utc": "2026-11-27T23:36:47.686708+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_SNES_Milestone5_Development_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_V14_Full_GBA_Package.zip",
+      "bytes": 31056814,
+      "created_utc": "2026-11-27T22:53:18.280507+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_M5_Development_Kit.zip",
+      "bytes": 434768,
+      "created_utc": "2026-11-27T23:35:58.938584+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_SNES_M5_Development_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_V14_Optimization_Report.md",
+      "bytes": 2816,
+      "created_utc": "2026-11-27T22:53:23.954121+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_V14_Optimization_Report.md"
+    },
+    {
+      "original_path": "/BORE1_V14_Cross_Platform_Kit.zip",
+      "bytes": 4276183,
+      "created_utc": "2026-11-27T22:53:23.425113+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_V14_Cross_Platform_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_SNES_Cartridge_Blueprint_V3.md",
+      "bytes": 19846,
+      "created_utc": "2026-11-27T22:48:39.981737+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_SNES_Cartridge_Blueprint_V3.md"
+    },
+    {
+      "original_path": "/BORE1_V13_Full_GBA_Package.zip",
+      "bytes": 30977398,
+      "created_utc": "2026-11-27T22:40:05.320031+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_V13_Lossless_Cartridge.gba",
+      "bytes": 28704768,
+      "created_utc": "2026-11-27T22:36:15.329939+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_Cross_Platform_Optimization_V13.md",
+      "bytes": 5753,
+      "created_utc": "2026-11-27T22:40:06.311308+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_Cross_Platform_Optimization_V13.md"
+    },
+    {
+      "original_path": "/BORE1_V13_SNES_Optimization_Kit.zip",
+      "bytes": 4311833,
+      "created_utc": "2026-11-27T22:40:05.808926+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_V13_SNES_Optimization_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_SNES_Soundtrack_Prototype_Kit.zip",
+      "bytes": 318764,
+      "created_utc": "2026-11-27T22:29:37.217720+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_SNES_Soundtrack_Prototype_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_SNES_Cartridge_Blueprint_V2.md",
+      "bytes": 17270,
+      "created_utc": "2026-11-27T22:29:36.220601+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_SNES_Cartridge_Blueprint_V2.md"
+    },
+    {
+      "original_path": "/BORE1_SNES_Duck_Cover_MSU1_Prototype.pcm",
+      "bytes": 19676520,
+      "created_utc": "2026-11-27T22:17:17.567528+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_SNES_Cartridge_Blueprint.md",
+      "bytes": 12544,
+      "created_utc": "2026-11-27T22:17:13.562239+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_SNES_Cartridge_Blueprint.md"
+    },
+    {
+      "original_path": "/BORE1_Duck_Cover_V3_Studio_Source_Kit.zip",
+      "bytes": 337423,
+      "created_utc": "2026-11-27T22:17:12.626039+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_Duck_Cover_V3_Studio_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_V12_Optimization_Kit.zip",
+      "bytes": 16765,
+      "created_utc": "2026-11-27T19:13:44.799895+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_V12_Optimization_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_V11_Responsive_Jukebox.gba",
+      "bytes": 33084648,
+      "created_utc": "2026-11-27T18:35:04.342960+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_V11_Jukebox_Optimization_Kit.zip",
+      "bytes": 13533,
+      "created_utc": "2026-11-27T18:35:04.945822+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_V11_Jukebox_Optimization_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_V10_Duck_Cover_Storage_Optimization_Kit.zip",
+      "bytes": 337013,
+      "created_utc": "2026-11-27T15:28:54.903290+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_V10_Duck_Cover_Storage_Optimization_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_Duck_and_Cover_V2_Vocal_Source_Kit.zip",
+      "bytes": 334856,
+      "created_utc": "2026-11-27T14:40:43.522925+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_Duck_and_Cover_V2_Vocal_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_Duck_and_Cover_Remix_Source_Kit.zip",
+      "bytes": 9709,
+      "created_utc": "2026-11-27T14:20:23.612723+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_Duck_and_Cover_Remix_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_Winner_V9_Stereo_Source_Kit.zip",
+      "bytes": 1192044,
+      "created_utc": "2026-11-27T11:35:01.931651+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_Winner_V9_Stereo_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_Winner_Studio_Rebuild_V8_Stereo.gba",
+      "bytes": 33540648,
+      "created_utc": "2026-11-27T07:49:31.692430+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_Winner_V7_Source_Kit.zip",
+      "bytes": 5348756,
+      "created_utc": "2026-11-27T01:24:58.111218+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_Winner_V7_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_Winner_V6_Source_Kit.zip",
+      "bytes": 5277052,
+      "created_utc": "2026-11-27T01:18:19.557521+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_Winner_V6_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_Winner_Studio_Rebuild_V5_Source_Kit.zip",
+      "bytes": 5283861,
+      "created_utc": "2026-11-26T23:06:23.294099+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_Winner_Studio_Rebuild_V5_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_Winner_Studio_Rebuild_V4_Source_Kit.zip",
+      "bytes": 5170001,
+      "created_utc": "2026-11-26T21:23:07.122729+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_Winner_Studio_Rebuild_V4_Source_Kit.zip"
+    },
+    {
+      "original_path": "/BORE1_Winner_Jazz_Rock_and_Hidden_Shuffle_V3.gba",
+      "bytes": 32225096,
+      "created_utc": "2026-11-26T16:58:56.396588+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_Winner_V3_Source_Audio_Kit.zip",
+      "bytes": 5353152,
+      "created_utc": "2026-11-26T16:58:54.262264+00:00",
+      "recovered_filename_in_this_directory": "early/BORE1_Winner_V3_Source_Audio_Kit.zip"
+    },
+    {
+      "original_path": "/Winner_BORE1_Shuffle_Rephase_Vocals.flac",
+      "bytes": 26979719,
+      "created_utc": "2026-11-26T16:28:40.149308+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/Winner_BORE1_BassRework_SingAlong_CleanLoud_6m28s.flac",
+      "bytes": 73840452,
+      "created_utc": "2026-11-22T19:25:10.330051+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/Winner_BORE1_Full_Instrumental_Clean_Louder_6m28s.flac",
+      "bytes": 73908027,
+      "created_utc": "2026-11-22T19:25:08.974337+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1-Winner-stem-aligned-GBA.zip",
+      "bytes": 24306116,
+      "created_utc": "2026-11-22T19:09:08.314809+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_Winner_stem_aligned_20261122.gba",
+      "bytes": 28704768,
+      "created_utc": "2026-11-22T19:09:07.280582+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1-Winner-fixed-build.zip",
+      "bytes": 24305086,
+      "created_utc": "2026-11-22T18:46:39.634225+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1_Winner_arrangement_fix.gba",
+      "bytes": 28704768,
+      "created_utc": "2026-11-22T18:46:38.798280+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/Winner_BORE1_arrangement_preview.xm",
+      "bytes": 1405407,
+      "created_utc": "2026-11-22T18:46:38.068721+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1-Winner-vocal-shuffle-test.gba",
+      "bytes": 28704768,
+      "created_utc": "2026-11-22T16:08:29.661158+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1-Winner-Koala-full.gba",
+      "bytes": 28704768,
+      "created_utc": "2026-11-22T15:26:16.120032+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/BORE1-ROM-Set-68d5314.zip",
+      "bytes": 47952680,
+      "created_utc": "2026-11-22T04:42:21.578253+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/bore1-pr70-new-bed-screenshots.zip",
+      "bytes": 11576,
+      "created_utc": "2026-11-21T23:13:39.035647+00:00",
+      "recovered_filename_in_this_directory": null
+    },
+    {
+      "original_path": "/bore1-icu-ci-screenshots.zip",
+      "bytes": 30269,
+      "created_utc": "2026-11-21T22:28:59.852482+00:00",
+      "recovered_filename_in_this_directory": null
+    }
+  ]
+}

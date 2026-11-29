@@ -1,0 +1,16 @@
+{
+  "rom_sha256": "9b485da6779a500dac27ce95ae6ed91186cfb6964f37893be86f7591c59ccf70",
+  "modeled_frames": 538,
+  "cpu_instructions": 74365,
+  "passed": [
+    "cardinal reach all four sides",
+    "diagonal rejected",
+    "adjacent travel",
+    "adjacent mission reporting",
+    "adjacent shopping and rest",
+    "16x16 OBJ anchors and populated tiles",
+    "rival art and hide on exit",
+    "environment tile variation",
+    "ROM checksum"
+  ]
+}

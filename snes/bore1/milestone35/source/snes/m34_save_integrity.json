@@ -1,0 +1,22 @@
+{
+  "stock": {
+    "park_placement": true,
+    "edge_rejection": true,
+    "park_visit": true,
+    "corrupt_map_fallback": true,
+    "previous_snapshot": true,
+    "unsaved_edit_isolation": true
+  },
+  "sa1": {
+    "park_placement": true,
+    "edge_rejection": true,
+    "park_visit": true,
+    "corrupt_map_fallback": true,
+    "previous_snapshot": true,
+    "unsaved_edit_isolation": true
+  },
+  "migration": {
+    "stock": true,
+    "sa1": true
+  }
+}

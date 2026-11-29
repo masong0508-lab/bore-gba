@@ -1,0 +1,5 @@
+tiles 762
+stock {'sha256': '4e1b36ffc1785939f282020396f465103cad0a2c8ebf120a17ff7d11e6c2a69f', 'bytes': 4194304, 'reproducible': True, 'changed_banks': [0, 31, 38, 63], 'unchanged_banks': 124, 'bank0_free': 6271, 'sram_code': 2}
+sa1 {'sha256': '9ad21ac915523e148d387b0d73c8c07e50d4efe473339a8f0f57f843b247ddf3', 'bytes': 8388608, 'reproducible': True, 'changed_banks': [0, 31, 38, 63], 'unchanged_banks': 252, 'bank0_free': 5486, 'sram_code': 8}
+GBA all preserved 21
+M33 release integrity PASS

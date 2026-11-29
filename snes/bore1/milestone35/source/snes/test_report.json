@@ -1,0 +1,21 @@
+{
+  "rom_sha256": "4f7bca8091d16df419ad611f06bed2215cac80efd61bec523b332ddb444ae024",
+  "rom_bytes": 131072,
+  "instruction_model_frames": 747,
+  "instruction_model_steps": 508332,
+  "passed": [
+    "reset vector",
+    "PPU initialization and tilemap upload",
+    "directional input and movement bounds",
+    "food meter refill at refrigerator",
+    "needs decay",
+    "8-member family cap and 1-member minimum",
+    "all four pack selections and wrap",
+    "avatar tile restoration",
+    "MSU-1 detect and track switch",
+    "header checksum"
+  ],
+  "real_emulator_tested": false,
+  "spc700_driver_implemented": false,
+  "full_game_ported": false
+}

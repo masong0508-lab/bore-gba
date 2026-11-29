@@ -10,7 +10,7 @@ grep -q "vsLines" "$W/vs_real.h" || { echo "FAILED: could not find vsLines in so
 python3 - "$W" <<'PYX'
 import re, sys
 src = open('source/expand.h').read() + open('source/kingmis.h').read()
-b = ['"%s %s"' % (m.group(2), m.group(3)) for m in re.finditer(r'XM\("((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)"', src)]
+b = ['"%s %s"' % (m.group(2), m.group(3)) for m in re.finditer(r'\bXMS?\("((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)"', src)]
 kp = open('source/kingplay.h').read(); m = re.search(r'static const char\* const pg\[3\]=\{(.*?)\};', kp, re.S)
 b += ['"%s"' % x for x in re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))]                         # the kingdom's HOW TO PLAY pages (212 px wide, 8 rows)
 open(sys.argv[1] + '/briefs.h', 'w').write('static const char*B[]={%s};\n#define NB %d\n' % (",".join(b), len(b)))

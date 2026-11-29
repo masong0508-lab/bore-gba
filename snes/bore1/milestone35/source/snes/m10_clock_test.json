@@ -1,0 +1,13 @@
+{
+  "rom_sha256": "73163c53aedc8f7bd4a547e4966825fb93dbbfbedbf3101c004ae3ceced3436d",
+  "modeled_frames": 899,
+  "cpu_instructions": 124471,
+  "passed": [
+    "independent need intervals",
+    "240 actual frames per quantum",
+    "two day boundaries",
+    "day 99 wrap",
+    "zero clamp",
+    "recovery resets need grace interval"
+  ]
+}

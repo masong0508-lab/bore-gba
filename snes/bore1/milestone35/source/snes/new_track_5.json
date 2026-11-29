@@ -1,0 +1,44 @@
+{
+  "title": "TREE-AGE IN ACTION",
+  "events": 1704,
+  "accepted": 1704,
+  "dropped": 0,
+  "voice_steals": 594,
+  "same_tick_replaced": 2,
+  "score_bytes": 10990,
+  "uncompressed_score_bytes": 12998,
+  "dictionary_entries": 255,
+  "spectral_reductions": [
+    {
+      "instrument": 0,
+      "original_samples": 72228,
+      "new_samples": 36114,
+      "relative_error": 0.00013478022083549652,
+      "original_rate": 5511.549864351749,
+      "stored_rate": 2755.7749321758747
+    },
+    {
+      "instrument": 1,
+      "original_samples": 72617,
+      "new_samples": 36309,
+      "relative_error": 0.00034954333125928683,
+      "original_rate": 5511.549864351749,
+      "stored_rate": 2755.7749321758747
+    },
+    {
+      "instrument": 6,
+      "original_samples": 8529,
+      "new_samples": 7677,
+      "relative_error": 0.0002523812553960769,
+      "original_rate": 4181.499976802617,
+      "stored_rate": 3763.3499791223558
+    }
+  ],
+  "brr_bytes": 47700,
+  "driver_bytes": 700,
+  "aram_end": 60226,
+  "echo_bytes": 2048,
+  "aram_free": 3262,
+  "duration_seconds": 792.0,
+  "source_sha256": "bd42c952b939e311da9d9f454d640a7b096c0eb41217e55ec254aa0b212f4545"
+}

@@ -1,0 +1,21 @@
+{
+  "passed": {
+    "stock": {
+      "frames": 144,
+      "instructions": 77836,
+      "town": true,
+      "venue": true,
+      "action": true,
+      "save": true
+    },
+    "sa1": {
+      "frames": 144,
+      "instructions": 82514,
+      "town": true,
+      "venue": true,
+      "action": true,
+      "save": true
+    }
+  },
+  "failed": {}
+}

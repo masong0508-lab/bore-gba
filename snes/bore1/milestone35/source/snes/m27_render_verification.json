@@ -1,0 +1,16 @@
+{
+  "stock": {
+    "render_cases": 64,
+    "main_instructions_new": 36840,
+    "main_instructions_old": 50600,
+    "percent_reduction": 27.19,
+    "theme_save": true
+  },
+  "sa1": {
+    "render_cases": 64,
+    "main_instructions_new": 31444,
+    "main_instructions_old": 47680,
+    "percent_reduction": 34.05,
+    "theme_save": true
+  }
+}

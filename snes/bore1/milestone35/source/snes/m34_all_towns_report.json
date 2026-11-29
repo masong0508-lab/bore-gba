@@ -1,0 +1,14 @@
+{
+  "stock": {
+    "starter_maps": 5,
+    "lot_markers": 33,
+    "cursor_updates_without_art_redraw": 33,
+    "patched_tiles_in_brush_stress": 114
+  },
+  "sa1": {
+    "starter_maps": 5,
+    "lot_markers": 33,
+    "cursor_updates_without_art_redraw": 33,
+    "patched_tiles_in_brush_stress": 114
+  }
+}

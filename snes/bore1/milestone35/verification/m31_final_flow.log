@@ -1,0 +1,4 @@
+tiles 762
+stock PASS {'frames': 144, 'instructions': 77736, 'town': True, 'venue': True, 'action': True, 'save': True}
+sa1 PASS {'frames': 144, 'instructions': 82414, 'town': True, 'venue': True, 'action': True, 'save': True}
+EXIT=0

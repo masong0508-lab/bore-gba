@@ -1,0 +1,29 @@
+{
+  "worker_cases": 1028,
+  "worker_completed": 1077,
+  "render_equivalence_cases": 48,
+  "forced_timeout_fallback": true,
+  "sram_roundtrip": true,
+  "stock_save_layout": true,
+  "high_rom_windows": [
+    4,
+    5,
+    6,
+    7
+  ],
+  "native_uploads": [
+    1,
+    2,
+    3,
+    5,
+    4,
+    1,
+    2,
+    3,
+    5
+  ],
+  "upload_limit": 128,
+  "frames": 5101,
+  "instructions": 9817524,
+  "limits": "cooperative CPU/peripheral model; not a full-system emulator or hardware timing measurement"
+}

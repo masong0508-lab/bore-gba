@@ -1,0 +1,246 @@
+{
+  "clips": [
+    {
+      "index": 0,
+      "name": "needs_something",
+      "peak": 21241,
+      "rms": 4075.15,
+      "tail_rms": 0.0,
+      "seconds": 0.6643
+    },
+    {
+      "index": 1,
+      "name": "after_smoke_cough",
+      "peak": 29238,
+      "rms": 10800.99,
+      "tail_rms": 0.0,
+      "seconds": 1.2233
+    },
+    {
+      "index": 2,
+      "name": "agree",
+      "peak": 30560,
+      "rms": 12751.6,
+      "tail_rms": 0.0,
+      "seconds": 1.3607
+    },
+    {
+      "index": 3,
+      "name": "amgry",
+      "peak": 24074,
+      "rms": 4678.49,
+      "tail_rms": 0.0,
+      "seconds": 0.867
+    },
+    {
+      "index": 4,
+      "name": "burst_crying",
+      "peak": 27984,
+      "rms": 7302.67,
+      "tail_rms": 0.0,
+      "seconds": 0.6037
+    },
+    {
+      "index": 5,
+      "name": "cry",
+      "peak": 29478,
+      "rms": 12376.51,
+      "tail_rms": 0.0,
+      "seconds": 1.4747
+    },
+    {
+      "index": 6,
+      "name": "death_of_hunger",
+      "peak": 27510,
+      "rms": 8654.68,
+      "tail_rms": 0.0,
+      "seconds": 1.1673
+    },
+    {
+      "index": 7,
+      "name": "disagree",
+      "peak": 28478,
+      "rms": 6994.28,
+      "tail_rms": 0.0,
+      "seconds": 0.542
+    },
+    {
+      "index": 8,
+      "name": "finished",
+      "peak": 29783,
+      "rms": 8604.79,
+      "tail_rms": 0.0,
+      "seconds": 1.6553
+    },
+    {
+      "index": 9,
+      "name": "flirt_2",
+      "peak": 29292,
+      "rms": 5707.77,
+      "tail_rms": 0.0,
+      "seconds": 1.072
+    },
+    {
+      "index": 10,
+      "name": "ghost_scared_female_2",
+      "peak": 27940,
+      "rms": 6274.43,
+      "tail_rms": 0.0,
+      "seconds": 1.2013
+    },
+    {
+      "index": 11,
+      "name": "hey_i_need_something_h",
+      "peak": 29398,
+      "rms": 11245.71,
+      "tail_rms": 0.0,
+      "seconds": 0.897
+    },
+    {
+      "index": 12,
+      "name": "im_hungryrururyry",
+      "peak": 27609,
+      "rms": 6788.61,
+      "tail_rms": 0.0,
+      "seconds": 2.1163
+    },
+    {
+      "index": 13,
+      "name": "joke_not_land",
+      "peak": 29728,
+      "rms": 9888.55,
+      "tail_rms": 0.0,
+      "seconds": 1.2217
+    },
+    {
+      "index": 14,
+      "name": "laughing",
+      "peak": 30418,
+      "rms": 8635.64,
+      "tail_rms": 0.0,
+      "seconds": 1.6117
+    },
+    {
+      "index": 15,
+      "name": "laughing_small_or_not",
+      "peak": 29709,
+      "rms": 10344.27,
+      "tail_rms": 0.0,
+      "seconds": 0.874
+    },
+    {
+      "index": 16,
+      "name": "lets_fight",
+      "peak": 29073,
+      "rms": 9491.39,
+      "tail_rms": 0.0,
+      "seconds": 0.656
+    },
+    {
+      "index": 17,
+      "name": "lighter_spark",
+      "peak": 30047,
+      "rms": 14515.87,
+      "tail_rms": 0.0,
+      "seconds": 1.5403
+    },
+    {
+      "index": 18,
+      "name": "lost_the_fight",
+      "peak": 25987,
+      "rms": 7451.03,
+      "tail_rms": 0.0,
+      "seconds": 0.4903
+    },
+    {
+      "index": 19,
+      "name": "move_in_rejecting",
+      "peak": 29552,
+      "rms": 12449.24,
+      "tail_rms": 0.0,
+      "seconds": 0.8573
+    },
+    {
+      "index": 20,
+      "name": "move_in_welcome_asked",
+      "peak": 29469,
+      "rms": 11101.74,
+      "tail_rms": 0.0,
+      "seconds": 1.8297
+    },
+    {
+      "index": 21,
+      "name": "nah",
+      "peak": 29035,
+      "rms": 7939.85,
+      "tail_rms": 0.0,
+      "seconds": 0.268
+    },
+    {
+      "index": 22,
+      "name": "need_to_pee",
+      "peak": 29583,
+      "rms": 11494.0,
+      "tail_rms": 0.0,
+      "seconds": 3.024
+    },
+    {
+      "index": 23,
+      "name": "peed_self",
+      "peak": 29452,
+      "rms": 14224.86,
+      "tail_rms": 0.0,
+      "seconds": 3.4233
+    },
+    {
+      "index": 24,
+      "name": "reading_or_thinking",
+      "peak": 29943,
+      "rms": 13481.59,
+      "tail_rms": 0.0,
+      "seconds": 0.9497
+    },
+    {
+      "index": 25,
+      "name": "shriek",
+      "peak": 28871,
+      "rms": 6268.52,
+      "tail_rms": 0.0,
+      "seconds": 0.827
+    },
+    {
+      "index": 26,
+      "name": "sniiize_2",
+      "peak": 29263,
+      "rms": 9003.12,
+      "tail_rms": 0.0,
+      "seconds": 0.6107
+    },
+    {
+      "index": 27,
+      "name": "snoore",
+      "peak": 29150,
+      "rms": 10600.88,
+      "tail_rms": 0.0,
+      "seconds": 1.1733
+    },
+    {
+      "index": 28,
+      "name": "win_the_fight",
+      "peak": 30353,
+      "rms": 8894.64,
+      "tail_rms": 0.0,
+      "seconds": 0.3837
+    },
+    {
+      "index": 29,
+      "name": "yeha",
+      "peak": 29668,
+      "rms": 10543.43,
+      "tail_rms": 0.0,
+      "seconds": 0.9193
+    }
+  ],
+  "passed": 30,
+  "emulator": "libgme SPC700/S-DSP; automatic trigger variant of resident driver"
+}

@@ -1,0 +1,23 @@
+{
+  "passed": {
+    "geometry_stock": {
+      "venue_views": 92,
+      "collision_cells": 6072,
+      "frames": 6302,
+      "instructions": 278457
+    },
+    "geometry_sa1": {
+      "venue_views": 92,
+      "collision_cells": 6072,
+      "frames": 6302,
+      "instructions": 281004
+    },
+    "worker": {
+      "worker_cases": 1028,
+      "matched_render_cases": 48,
+      "timeout_fallback": true,
+      "frames": 1188
+    }
+  },
+  "failed": {}
+}

@@ -1,0 +1,24 @@
+{
+  "stock": {
+    "bytes": 4194304,
+    "sha256": "0dcddd421314bbd03b6cf84f399e1fa63a72d879c031e5c1986d48433fd3b557",
+    "rebuild_exact": true,
+    "bank_zero_headroom": 1807,
+    "header": "20020c0101"
+  },
+  "sa1": {
+    "bytes": 8388608,
+    "sha256": "25012afdf43a12bcfb519dc2f3608dd6dddd3df6cd0ecab23a8d07a78ddb879e",
+    "rebuild_exact": true,
+    "bank_zero_headroom": 1017,
+    "header": "23350d0801"
+  },
+  "menus": {
+    "screens": 11,
+    "art_tiles": 762,
+    "tile_bytes": 24384,
+    "map_bytes": 22528,
+    "palette_bytes": 128,
+    "exact_GBA_logo_FNV1a": "0d4b5a0d"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "stock": {
+    "continue_town": true,
+    "corrupt_extension_fallback": true,
+    "old_save_compatible": true,
+    "browse_expansions": true,
+    "explicit_story_start": true,
+    "fast_original_bytes": true,
+    "slow_payload_removed": true,
+    "frames": 112,
+    "instructions": 82068
+  },
+  "sa1": {
+    "continue_town": true,
+    "corrupt_extension_fallback": true,
+    "old_save_compatible": true,
+    "browse_expansions": true,
+    "explicit_story_start": true,
+    "fast_original_bytes": true,
+    "slow_payload_removed": true,
+    "frames": 112,
+    "instructions": 94981
+  }
+}

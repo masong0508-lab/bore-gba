@@ -1,0 +1,15 @@
+{
+  "passed": {
+    "stock": {
+      "scene_camera_and_decor_views": 36,
+      "frames": 96,
+      "legacy_save": true
+    },
+    "sa1": {
+      "scene_camera_and_decor_views": 36,
+      "frames": 96,
+      "legacy_save": true
+    }
+  },
+  "failed": {}
+}

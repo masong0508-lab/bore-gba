@@ -1,0 +1,205 @@
+{
+  "passed": {
+    "flow_stock": {
+      "frames": 144,
+      "instructions": 146876,
+      "town": true,
+      "venue": true,
+      "action": true,
+      "save": true
+    },
+    "flow_sa1": {
+      "frames": 144,
+      "instructions": 151554,
+      "town": true,
+      "venue": true,
+      "action": true,
+      "save": true
+    },
+    "community_stock": {
+      "community_destinations": 5,
+      "distinct_art": true,
+      "activities": 5,
+      "continue_venue": true,
+      "frames": 400,
+      "instructions": 226411
+    },
+    "community_sa1": {
+      "community_destinations": 5,
+      "distinct_art": true,
+      "activities": 5,
+      "continue_venue": true,
+      "frames": 400,
+      "instructions": 231001
+    },
+    "hud_stock": {
+      "normal_hud": true,
+      "goals_and_needs_retained": true,
+      "frames": 37,
+      "instructions": 31222
+    },
+    "hud_sa1": {
+      "normal_hud": true,
+      "goals_and_needs_retained": true,
+      "frames": 37,
+      "instructions": 33953
+    },
+    "residences_stock": {
+      "lot_roundtrips": 5,
+      "venue_cancel": true,
+      "save_from_venue": true,
+      "layouts": [
+        [
+          0,
+          12,
+          12,
+          19,
+          17
+        ],
+        [
+          2,
+          11,
+          12,
+          18,
+          16
+        ],
+        [
+          2,
+          11,
+          12,
+          20,
+          17
+        ],
+        [
+          3,
+          13,
+          12,
+          18,
+          17
+        ]
+      ],
+      "frames": 211,
+      "instructions": 265762
+    },
+    "residences_sa1": {
+      "lot_roundtrips": 5,
+      "venue_cancel": true,
+      "save_from_venue": true,
+      "layouts": [
+        [
+          0,
+          12,
+          12,
+          19,
+          17
+        ],
+        [
+          2,
+          11,
+          12,
+          18,
+          16
+        ],
+        [
+          2,
+          11,
+          12,
+          20,
+          17
+        ],
+        [
+          3,
+          13,
+          12,
+          18,
+          17
+        ]
+      ],
+      "frames": 211,
+      "instructions": 269401
+    },
+    "land_stock": {
+      "terrain": true,
+      "decor": true,
+      "lot_creation": true,
+      "lot_protection": true,
+      "move_in": true,
+      "save_roundtrip": true,
+      "frames": 139,
+      "instructions": 137083
+    },
+    "land_sa1": {
+      "terrain": true,
+      "decor": true,
+      "lot_creation": true,
+      "lot_protection": true,
+      "move_in": true,
+      "save_roundtrip": true,
+      "frames": 139,
+      "instructions": 141845
+    },
+    "geometry_stock": {
+      "venue_views": 92,
+      "collision_cells": 6072,
+      "frames": 6302,
+      "instructions": 278445
+    },
+    "geometry_sa1": {
+      "venue_views": 92,
+      "collision_cells": 6072,
+      "frames": 6302,
+      "instructions": 280992
+    },
+    "worker": {
+      "worker_cases": 1028,
+      "matched_render_cases": 48,
+      "timeout_fallback": true,
+      "frames": 1188
+    },
+    "audio_stock": {
+      "frames": 4440,
+      "instructions": 10253658,
+      "upload_order": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        4,
+        5,
+        4,
+        5,
+        1
+      ],
+      "max_upload_bytes": 128,
+      "voice_previews": 30,
+      "gameplay_voice": true,
+      "retained_tracks_byte_identical": 3,
+      "removed_slow": true
+    },
+    "audio_sa1": {
+      "frames": 4440,
+      "instructions": 10253835,
+      "upload_order": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        4,
+        5,
+        4,
+        5,
+        1
+      ],
+      "max_upload_bytes": 128,
+      "voice_previews": 30,
+      "gameplay_voice": true,
+      "retained_tracks_byte_identical": 3,
+      "removed_slow": true
+    }
+  },
+  "failed": {
+    "legacy": "AssertionError({'editor': 'AssertionError()'})"
+  }
+}

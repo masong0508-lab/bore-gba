@@ -1,0 +1,21 @@
+{
+  "passed": {
+    "stock": {
+      "community_destinations": 5,
+      "distinct_art": true,
+      "activities": 5,
+      "continue_venue": true,
+      "frames": 400,
+      "instructions": 156682
+    },
+    "sa1": {
+      "community_destinations": 5,
+      "distinct_art": true,
+      "activities": 5,
+      "continue_venue": true,
+      "frames": 400,
+      "instructions": 161272
+    }
+  },
+  "failed": {}
+}

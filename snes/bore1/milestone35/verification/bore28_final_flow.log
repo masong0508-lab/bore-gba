@@ -1,0 +1,3 @@
+tiles 762
+stock PASS {'frames': 164, 'instructions': 45554, 'boot_title': True, 'valid_save_continue': True, 'invalid_continue_stays': True, 'creator': True, 'normal_start_pause': True, 'safe_quit': True, 'options': True, 'jukebox': True, 'expansions': True, 'help': True, 'debug_shortcuts_hidden': True}
+sa1 PASS {'frames': 164, 'instructions': 50904, 'boot_title': True, 'valid_save_continue': True, 'invalid_continue_stays': True, 'creator': True, 'normal_start_pause': True, 'safe_quit': True, 'options': True, 'jukebox': True, 'expansions': True, 'help': True, 'debug_shortcuts_hidden': True}

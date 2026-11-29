@@ -1,0 +1,100 @@
+{
+  "title": "GOTTCHO BARRACHO",
+  "events": 4291,
+  "accepted": 4138,
+  "dropped": 153,
+  "voice_steals": 1169,
+  "same_tick_replaced": 574,
+  "score_bytes": 15422,
+  "uncompressed_score_bytes": 26033,
+  "dictionary_entries": 255,
+  "spectral_reductions": [
+    {
+      "instrument": 0,
+      "original_samples": 1480,
+      "new_samples": 987,
+      "relative_error": 2.0241964594313642e-05,
+      "original_rate": 4181.499976802617,
+      "stored_rate": 2787.666651201745
+    },
+    {
+      "instrument": 1,
+      "original_samples": 1424,
+      "new_samples": 1068,
+      "relative_error": 0.0006409561493603757,
+      "original_rate": 16725.999974850565,
+      "stored_rate": 12544.499981137924
+    },
+    {
+      "instrument": 5,
+      "original_samples": 3745,
+      "new_samples": 2497,
+      "relative_error": 1.5101987879328379e-05,
+      "original_rate": 4181.499976802617,
+      "stored_rate": 2787.666651201745
+    },
+    {
+      "instrument": 6,
+      "original_samples": 4132,
+      "new_samples": 2755,
+      "relative_error": 0.0011677726441288614,
+      "original_rate": 5581.632850006223,
+      "stored_rate": 3721.088566670815
+    },
+    {
+      "instrument": 7,
+      "original_samples": 8259,
+      "new_samples": 7434,
+      "relative_error": 0.0006200757062633465,
+      "original_rate": 8363.00002124533,
+      "stored_rate": 7526.700019120797
+    },
+    {
+      "instrument": 8,
+      "original_samples": 4961,
+      "new_samples": 3308,
+      "relative_error": 0.000492589834515315,
+      "original_rate": 5581.632850006223,
+      "stored_rate": 3721.088566670815
+    },
+    {
+      "instrument": 9,
+      "original_samples": 4135,
+      "new_samples": 2757,
+      "relative_error": 9.255849856624684e-05,
+      "original_rate": 8363.00002124533,
+      "stored_rate": 5575.333347496887
+    },
+    {
+      "instrument": 10,
+      "original_samples": 10826,
+      "new_samples": 7218,
+      "relative_error": 5.143531271665228e-05,
+      "original_rate": 8363.00002124533,
+      "stored_rate": 5575.333347496887
+    },
+    {
+      "instrument": 11,
+      "original_samples": 13333,
+      "new_samples": 10000,
+      "relative_error": 0.00020329466965642333,
+      "original_rate": 8363.00002124533,
+      "stored_rate": 6272.250015933998
+    },
+    {
+      "instrument": 13,
+      "original_samples": 5824,
+      "new_samples": 3883,
+      "relative_error": 2.3507153051080287e-05,
+      "original_rate": 4181.499976802617,
+      "stored_rate": 2787.666651201745
+    }
+  ],
+  "brr_bytes": 46422,
+  "driver_bytes": 700,
+  "aram_end": 63380,
+  "echo_bytes": 2048,
+  "aram_free": 108,
+  "duration_seconds": 184.5,
+  "source_sha256": "bd42c952b939e311da9d9f454d640a7b096c0eb41217e55ec254aa0b212f4545"
+}

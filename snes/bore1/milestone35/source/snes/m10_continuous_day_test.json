@@ -1,0 +1,13 @@
+{
+  "rom_sha256": "73163c53aedc8f7bd4a547e4966825fb93dbbfbedbf3101c004ae3ceced3436d",
+  "continuous_game_frames": 43200,
+  "modeled_frames": 43201,
+  "cpu_instructions": 4141005,
+  "day": 2,
+  "needs": [
+    2,
+    4,
+    5,
+    1
+  ]
+}

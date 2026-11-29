@@ -1,0 +1,16 @@
+{
+  "rom_sha256": "d4df63eb37ae0191cdf35306e6a13c4955d86ff657f77c233cc03f5524510b87",
+  "modeled_frames": 2703,
+  "cpu_instructions": 325159,
+  "passed": [
+    "mode chord and no family/pack side effects",
+    "normal/long/epic 240/480/960-frame quantum",
+    "fraction carried across mode switches",
+    "pause freezes passive needs and time, not movement",
+    "midnight wrap and time-of-day display",
+    "timing state saved and loaded",
+    "M10 legacy save compatibility in both directions",
+    "damaged extension keeps valid main save",
+    "audio banks byte-exact"
+  ]
+}

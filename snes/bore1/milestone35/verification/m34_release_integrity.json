@@ -1,0 +1,35 @@
+{
+  "stock": {
+    "sha256": "6734d7b6b9a920726cc5951d0045001e0332f7b9c34c84f48f4c6dc6798a8fc4",
+    "bytes": 4194304,
+    "changed_banks": [
+      0,
+      5,
+      8,
+      28,
+      29
+    ],
+    "unchanged_banks": 123,
+    "audio_banks_unchanged": true,
+    "save_header_unchanged": true,
+    "reproducible": true,
+    "bank0_free": 4746
+  },
+  "sa1": {
+    "sha256": "05257fe00f94ee6d0a56c031f7c0dc70bcca0ffbe118c5b4dafa0c4d9d000a49",
+    "bytes": 8388608,
+    "changed_banks": [
+      0,
+      5,
+      8,
+      28,
+      29
+    ],
+    "unchanged_banks": 251,
+    "audio_banks_unchanged": true,
+    "save_header_unchanged": true,
+    "reproducible": true,
+    "bank0_free": 3961
+  },
+  "gba_files_byte_identical": 21
+}

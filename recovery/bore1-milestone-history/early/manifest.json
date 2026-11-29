@@ -1,0 +1,112 @@
+{
+  "BORE1_Cross_Platform_Optimization_V13.md": {
+    "bytes": 5753,
+    "sha256": "cbdbe99f90114d4615e999d03277c5e71af4ec4bfdbbebf12ca64f50dfe6ecad"
+  },
+  "BORE1_Duck_Cover_V3_Studio_Source_Kit.zip": {
+    "bytes": 337423,
+    "sha256": "5271610cc6dc940d08cdbc96ddffdf9012bdf2b39433cf9dba4c05c003456e09",
+    "archive_files": 7
+  },
+  "BORE1_Duck_and_Cover_Remix_Source_Kit.zip": {
+    "bytes": 9709,
+    "sha256": "1ca367f7be0390c9b351830c3090a33ec2ee17227af3bff4d8c1e09ecddcabf9",
+    "archive_files": 5
+  },
+  "BORE1_Duck_and_Cover_V2_Vocal_Source_Kit.zip": {
+    "bytes": 334856,
+    "sha256": "1e7543a0ea59dd4f3cccec5423d2d8f71d7b7039b044a55aec639a481d5fc279",
+    "archive_files": 7
+  },
+  "BORE1_SNES_Cartridge_Blueprint.md": {
+    "bytes": 12544,
+    "sha256": "a26b7042bba3c6a100fe0d35ae7065c71f65f84445de61ee5a282a9fac750bab"
+  },
+  "BORE1_SNES_Cartridge_Blueprint_V2.md": {
+    "bytes": 17270,
+    "sha256": "802d4a51d65fb2305a41230e3c05f67ad68c83ac02b4b28be7553ce6ff52cb78"
+  },
+  "BORE1_SNES_Cartridge_Blueprint_V3.md": {
+    "bytes": 19846,
+    "sha256": "dc8ed9f44ba535af68a5a6c8e57e59fb5ea5e4a3efe33e9f189fd01afa2dc717"
+  },
+  "BORE1_SNES_M5_Development_Kit.zip": {
+    "bytes": 434768,
+    "sha256": "2ba4e3f8f4e42d3b528cf85ccf2cc9d28145c536c6245394a97c99bcd1282858",
+    "archive_files": 26
+  },
+  "BORE1_SNES_Milestone5_Development_Kit.zip": {
+    "bytes": 277577,
+    "sha256": "9eefa879005f6e67de68a731decfdd226121b3e3f6de8c8576a87a01898bf8bb",
+    "archive_files": 26
+  },
+  "BORE1_SNES_Milestone7_Development_Kit.zip": {
+    "bytes": 699190,
+    "sha256": "fac383c92edf314b42c6b5b7f5ed4a7efbed3535c8ff01b0adfa09690c08e939",
+    "archive_files": 46
+  },
+  "BORE1_SNES_Soundtrack_Prototype_Kit.zip": {
+    "bytes": 318764,
+    "sha256": "8e20c664b635ae8f68e8079867359c0792cf7591cb5b81f02e88ce6b4d249c65",
+    "archive_files": 92
+  },
+  "BORE1_V10_Duck_Cover_Storage_Optimization_Kit.zip": {
+    "bytes": 337013,
+    "sha256": "39520bfd007774a095d579f6c06eebfef7a6917b078739b87ef3ba6b652d1288",
+    "archive_files": 8
+  },
+  "BORE1_V11_Jukebox_Optimization_Kit.zip": {
+    "bytes": 13533,
+    "sha256": "29420560fbeb4400abd8b9191a762619634ef7b05cb1c4ca82560636a072ba7c",
+    "archive_files": 14
+  },
+  "BORE1_V12_Optimization_Kit.zip": {
+    "bytes": 16765,
+    "sha256": "d982ce250c33f3238820eecc9294644e8861bd5e0580e9a64b5fcacfeec3f14a",
+    "archive_files": 14
+  },
+  "BORE1_V13_SNES_Optimization_Kit.zip": {
+    "bytes": 4311833,
+    "sha256": "82428e0b4606b298d186332614ed23df41f970299584769213f8a89ca2d8c73b",
+    "archive_files": 25
+  },
+  "BORE1_V14_Cross_Platform_Kit.zip": {
+    "bytes": 4276183,
+    "sha256": "a8fbf2203e5bc6ef2164ad91042f921630ae89b1e5f040620bea10a90e2dc1e5",
+    "archive_files": 28
+  },
+  "BORE1_V14_Optimization_Report.md": {
+    "bytes": 2816,
+    "sha256": "7c1e5b03bb71a0d5144b13233b437d6ae7b1d3ae126f00c92150104e490117f4"
+  },
+  "BORE1_Winner_Studio_Rebuild_V4_Source_Kit.zip": {
+    "bytes": 5170001,
+    "sha256": "34cf4e87a558c3075f2b8ff100ee4d985e8356892b624902494ae47694f97309",
+    "archive_files": 8
+  },
+  "BORE1_Winner_Studio_Rebuild_V5_Source_Kit.zip": {
+    "bytes": 5283861,
+    "sha256": "f500e99c53fc2f3a2df7c59d1f8207b3e1c24e6c2c223e50d889afd254645f72",
+    "archive_files": 12
+  },
+  "BORE1_Winner_V3_Source_Audio_Kit.zip": {
+    "bytes": 5353152,
+    "sha256": "441850e92e2839f258caff019992d9e5218a57f7d5c04728af39f556726a2418",
+    "archive_files": 5
+  },
+  "BORE1_Winner_V6_Source_Kit.zip": {
+    "bytes": 5277052,
+    "sha256": "9e09f475de79799ae85b2646d166e6bb3740685a25320019f01c99f12e04acb7",
+    "archive_files": 7
+  },
+  "BORE1_Winner_V7_Source_Kit.zip": {
+    "bytes": 5348756,
+    "sha256": "cb56dca6a40387bb4404b767272c4de3ee3d8bf0c1c87b61fdd3b69719f00b42",
+    "archive_files": 11
+  },
+  "BORE1_Winner_V9_Stereo_Source_Kit.zip": {
+    "bytes": 1192044,
+    "sha256": "0ce9ce7e5cd09aa62934fd805881b7d948abf9ad1bb76ac24fc8a1b600b5bac0",
+    "archive_files": 10
+  }
+}

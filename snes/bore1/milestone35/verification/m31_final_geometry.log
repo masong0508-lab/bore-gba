@@ -1,0 +1,4 @@
+tiles 762
+stock PASS {'venue_views': 92, 'collision_cells': 6072, 'frames': 6302, 'instructions': 273362}
+sa1 PASS {'venue_views': 92, 'collision_cells': 6072, 'frames': 6302, 'instructions': 275909}
+EXIT=0

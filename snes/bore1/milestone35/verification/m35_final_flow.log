@@ -1,0 +1,14 @@
+tiles 762
+flow_stock PASS {'frames': 144, 'instructions': 169505, 'town': True, 'venue': True, 'action': True, 'save': True}
+flow_sa1 PASS {'frames': 144, 'instructions': 174183, 'town': True, 'venue': True, 'action': True, 'save': True}
+community_stock PASS {'community_destinations': 5, 'distinct_art': True, 'activities': 5, 'continue_venue': True, 'frames': 400, 'instructions': 263890}
+community_sa1 PASS {'community_destinations': 5, 'distinct_art': True, 'activities': 5, 'continue_venue': True, 'frames': 400, 'instructions': 268480}
+hud_stock PASS {'normal_hud': True, 'goals_and_needs_retained': True, 'frames': 37, 'instructions': 37533}
+hud_sa1 PASS {'normal_hud': True, 'goals_and_needs_retained': True, 'frames': 37, 'instructions': 40264}
+residences_stock PASS {'lot_roundtrips': 5, 'venue_cancel': True, 'save_from_venue': True, 'layouts': [(0, 12, 12, 19, 17), (2, 11, 12, 18, 16), (2, 11, 12, 20, 17), (3, 13, 12, 18, 17)], 'frames': 211, 'instructions': 318043}
+residences_sa1 PASS {'lot_roundtrips': 5, 'venue_cancel': True, 'save_from_venue': True, 'layouts': [(0, 12, 12, 19, 17), (2, 11, 12, 18, 16), (2, 11, 12, 20, 17), (3, 13, 12, 18, 17)], 'frames': 211, 'instructions': 321682}
+land_stock PASS {'terrain': True, 'decor': True, 'lot_creation': True, 'lot_protection': True, 'move_in': True, 'save_roundtrip': True, 'frames': 139, 'instructions': 235423}
+land_sa1 PASS {'terrain': True, 'decor': True, 'lot_creation': True, 'lot_protection': True, 'move_in': True, 'save_roundtrip': True, 'frames': 139, 'instructions': 240185}
+geometry_stock PASS {'venue_views': 92, 'collision_cells': 6072, 'frames': 6302, 'instructions': 278457}
+geometry_sa1 PASS {'venue_views': 92, 'collision_cells': 6072, 'frames': 6302, 'instructions': 281004}
+worker PASS {'worker_cases': 1028, 'matched_render_cases': 48, 'timeout_fallback': True, 'frames': 1188}

@@ -1,0 +1,55 @@
+{
+  "stock": {
+    "sha256": "ae8da99dd38ad0c18bd5417624b400acde4e78fbe8a448e76a1d8eb55de158e0",
+    "bytes": 4194304,
+    "changed_banks": [
+      0,
+      29,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54
+    ],
+    "original_asset_regions_byte_identical": true,
+    "reproducible": true,
+    "bank0_free": 3374
+  },
+  "sa1": {
+    "sha256": "7ce654281e3e8238c8b96bbc166f570609f33caca0f6f885d6943af79c3c366b",
+    "bytes": 8388608,
+    "changed_banks": [
+      0,
+      29,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54
+    ],
+    "original_asset_regions_byte_identical": true,
+    "reproducible": true,
+    "bank0_free": 2589
+  },
+  "gba_files_byte_identical": 21
+}

@@ -1,0 +1,19 @@
+{
+  "stock_rom_sha256": "6a65863bf05cc851bc13e4588d6120cec6b55f29ba81f48822f7b5e7ed8ca165",
+  "sa1_rom_sha256": "a51bbf03637c87d8f5ce30e67b97d819ff87aef1f5ce90010f1ee4574dcf1a44",
+  "legacy_groups_passed": 19,
+  "new_geometry_views": 184,
+  "collision_cells_checked": 12144,
+  "sa1_sort_cases": 1028,
+  "sa1_render_matches": 48,
+  "soundtrack_public": 6,
+  "voice_previews_per_target": 30,
+  "community_destinations": 23,
+  "defined_actions": 58,
+  "active_action_menus": 21,
+  "gba_files_unchanged": 21,
+  "full_system_emulator_verified": false,
+  "physical_hardware_verified": false,
+  "reproducible_builds": 2,
+  "all_final_verification_modes_pass": true
+}

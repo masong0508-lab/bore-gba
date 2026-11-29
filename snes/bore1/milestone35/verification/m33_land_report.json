@@ -1,0 +1,22 @@
+{
+  "stock": {
+    "terrain": true,
+    "decor": true,
+    "lot_creation": true,
+    "lot_protection": true,
+    "move_in": true,
+    "save_roundtrip": true,
+    "frames": 139,
+    "instructions": 137083
+  },
+  "sa1": {
+    "terrain": true,
+    "decor": true,
+    "lot_creation": true,
+    "lot_protection": true,
+    "move_in": true,
+    "save_roundtrip": true,
+    "frames": 139,
+    "instructions": 141845
+  }
+}

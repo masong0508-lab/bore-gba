@@ -1,0 +1,19 @@
+{
+  "title": "TREE-AGE IN ACTION (FAST) (ORIGINAL)",
+  "events": 2334,
+  "accepted": 2314,
+  "dropped": 20,
+  "voice_steals": 300,
+  "same_tick_replaced": 111,
+  "score_bytes": 8386,
+  "uncompressed_score_bytes": 15923,
+  "dictionary_entries": 238,
+  "spectral_reductions": [],
+  "brr_bytes": 38349,
+  "driver_bytes": 700,
+  "aram_end": 48271,
+  "echo_bytes": 2048,
+  "aram_free": 15217,
+  "duration_seconds": 122.86,
+  "source_sha256": "adc952e998e08ec112164d68fc454d207d3b40a0083e52fe64fae54db1406493"
+}

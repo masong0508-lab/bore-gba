@@ -1,0 +1,21 @@
+{
+  "rom_sha256": "847ccbcab31d1de017bf7cbf5303a90670a4d2c2279bc223be15450a023fd7f8",
+  "rom_bytes": 524288,
+  "modeled_frames": 613,
+  "cpu_instructions": 82650,
+  "max_direct_tile_writes_on_hud": 100,
+  "passed": [
+    "specific chapter objective",
+    "reject unrelated activity",
+    "no inactive campaign credit",
+    "explicit report prompt",
+    "screen transfer blanking",
+    "different chapter objective",
+    "independent campaign state",
+    "SRAM roundtrip",
+    "immediate directional input",
+    "opposed input cancellation",
+    "DMA text budget",
+    "checksum"
+  ]
+}

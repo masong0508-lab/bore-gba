@@ -1,0 +1,98 @@
+{
+  "revision": 3,
+  "platform": "SNES",
+  "status": "design_only",
+  "gba_baseline": {
+    "version": "V13",
+    "change": false,
+    "expansion_slots": 7
+  },
+  "mission_chapters": {
+    "typical_min": 3,
+    "typical_max": 5,
+    "applies_to": "many missions, not universal"
+  },
+  "base_game": {
+    "missions": 11,
+    "status": "specified"
+  },
+  "packs": [
+    {
+      "id": 1,
+      "campaigns": [
+        {
+          "name": "BOREagotchi!",
+          "missions": 8,
+          "status": "specified"
+        },
+        {
+          "name": "The Land BOREFORE Time",
+          "missions": 6,
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "campaigns": [
+        {
+          "name": "BOREZIES!",
+          "missions": 4,
+          "status": "proposed"
+        },
+        {
+          "name": "World War Bore",
+          "missions": 6,
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "campaigns": [
+        {
+          "name": "BORTUA FIGHTER",
+          "missions": 4,
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "campaigns": [
+        {
+          "name": "BOREpilogue + legacy content",
+          "missions": 15,
+          "status": "specified"
+        },
+        {
+          "name": "BORE-OUT MAN!",
+          "missions": 4,
+          "status": "proposed"
+        }
+      ]
+    }
+  ],
+  "scope": {
+    "dojos": false,
+    "arcade_minigames_to_remove": {
+      "min": 1,
+      "max": 2,
+      "titles": null,
+      "selection": "audit pending"
+    },
+    "shared_combat_maps_max": 4,
+    "active_household_members_max": 8,
+    "unspecified_campaign_mission_range": [
+      4,
+      8
+    ]
+  },
+  "soundtrack": {
+    "catalog_target": 44,
+    "preserve_hidden_arrangements": true,
+    "native_quality_priority": true,
+    "rom_cap_mib": 8,
+    "budget_status": "unverified"
+  }
+}
