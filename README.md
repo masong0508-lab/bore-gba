@@ -12,7 +12,7 @@ The view is isometric and pseudo-3D. The CPU draws every pixel and no libraries 
 ## Get the game
 **From GitHub.** Push to the repository and the *Build GBA ROM* workflow makes the ROMs. Download them from the run's artifacts, or from the *Latest build* release, which every push to `main` updates.
 
-**SNES.** Download the `bore1-snes-m8` artifact from a successful build on `main`. It includes the native SNES ROM, controls and checksum. [SNES builds on main](https://github.com/masong0508-lab/bore-gba/actions/workflows/bore1-snes.yml?query=branch%3Amain)
+**SNES.** Download the `bore1-snes-m9` artifact from a successful build on `main`. It includes the native SNES ROM, controls and checksum. [SNES builds on main](https://github.com/masong0508-lab/bore-gba/actions/workflows/bore1-snes.yml?query=branch%3Amain)
 
 **Locally.** Install devkitARM and Python 3, then run `make`. Play `bore.gba` in mGBA or on a flash cart.
 

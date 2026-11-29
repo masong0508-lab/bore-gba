@@ -72,7 +72,7 @@ def orbit_map(town):
     return struct.pack('<1024H', *cells)
 
 
-def upgrade(source):
+def upgrade(source, *, flights=FLIGHTS, hints=HINTS):
     def replace(old, new):
         nonlocal source
         assert source.count(old) == 1, old
@@ -103,8 +103,9 @@ def upgrade(source):
     # dirty() loads 1 into A and changes Z. Branch on the actual remaining HP.
     replace("E(0xc6,HP);dirty();R(0xd0,'arena_tick_done')", "E(0xc6,HP);dirty();ld(HP);R(0xd0,'arena_tick_done')")
 
-    replace('for s in TASK_NAMES for c', f'for s in TASK_NAMES+{HINTS!r} for c')
-    titles = tuple('BORE OUT MAN / '+title for title, _ in FLIGHTS)
+    replace('for s in TASK_NAMES for c', f'for s in TASK_NAMES+{hints!r} for c')
+    titles = tuple('BORE OUT MAN / '+title if len(title) <= 15 else title for title, _ in flights)
+    assert all(len(title) <= 30 for title in titles)
     replace('for s in CAMPAIGNS for c', f'for s in CAMPAIGNS+{titles!r} for c')
     replace("'ARENA EXITED')", "'ARENA EXITED','SELECT BORE OUT MAN TO FLY','DOCKED AT ORBITAL STATION','LANDED AT TOWN PORT','STATION CHECKED')")
     # Select string indices before the existing fixed-width HUD transfer.
@@ -114,7 +115,7 @@ def upgrade(source):
         else: ld(p)
         E(0xc2,0x20);""")
 
-    flight_steps = tuple(action for _, steps in FLIGHTS for action in steps)
+    flight_steps = tuple(action for _, steps in flights for action in steps)
     code = f"""
     L('launch');ld(PACK);cmp(7);R(0xf0,'lift_off')
     status(24);E(0x60)
@@ -133,7 +134,7 @@ def upgrade(source):
     L('flight_step');ld(PROG+7);E(0x0a,0x0a,0x18,0x65,CHAP+7)
     E(0xc2,0x20);W(0x29,255);E(0xaa,0xe2,0x20);W(0xbd,'flight_steps');E(0x60)
     L('flight_event');st(TMP);ld(PACK);cmp(7);R(0xd0,'event_done')
-    ld(PROG+7);cmp(4);R(0xb0,'event_done')
+    ld(PROG+7);cmp({len(flights)});R(0xb0,'event_done')
     call('flight_step');E(0xc5,TMP);R(0xd0,'event_done');nz(TASK+7)
     L('event_done');E(0x60)
     L('flight_steps');a.b.extend(bytes({flight_steps!r}))
@@ -146,7 +147,7 @@ def upgrade(source):
     L('pending_task');ld(PACK);cmp(7);R(0xd0,'generic_task');jmp('flight_step')
     L('generic_task');E(0x60)
     L('campaign_title');ld(PACK);cmp(7);R(0xd0,'title_ready')
-    ld(PROG+7);cmp(4);R(0xb0,'space_complete');E(0x18,0x69,8,0x60)
+    ld(PROG+7);cmp({len(flights)});R(0xb0,'space_complete');E(0x18,0x69,8,0x60)
     L('space_complete');imm(7);L('title_ready');E(0x60)
 """
     replace("    L('irq');E(0x40)", code+"    L('irq');E(0x40)")

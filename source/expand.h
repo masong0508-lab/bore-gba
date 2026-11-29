@@ -817,7 +817,7 @@ _Static_assert(XN(xmKing)<=KD_MAX,"EP6 has only sixteen done bits (kingdone.h): 
 #undef XN
 // ---- state ----
 static int exKv[EXK_N] EWRAM_BSS;   // the realm's numbers as of the last second played in KINGDOM MODE (kingq.h): for the task list only
-static u8 exP, exM, exTk, exCnt, exDay=255;   // exP: pack + 1 (0: no mission), the mission, its tasks done (bits 0-2; bit 7: someone came over), its counter, the day it began
+static u8 exP, exM, exTk, exCnt, exDay=255;   // exP: pack + 1 (0: no mission), the mission, its tasks done (bits 0-2; older saves use bit 7 for a visit), its counter, the day it began
 static u8 exShown, exLastP, exLastM;          // the mission whose card was shown (a card once per mission and power on); the one just finished (its card)
 // (hzOn, hzScore: main.c, before the HUD. horde.h has the rest)
 static void hzIntroCard(void), hzPerkCard(void), hzResultCard(void), hzCommandCard(void), hzEnd(int res); static int hzSetup(void), hzUnlocked(void), hzUnlockedP(int p);
@@ -1192,7 +1192,11 @@ static int exTkNow(const XT*t){   // is a task's state met right now?
     switch(t->k){
     case QK_AT: return trvHere(t->a);
     case QK_HOME: return !nbOk||nbT.cur==nbT.home;
-    case QK_GUEST: return (exTk>>7)&1;
+    case QK_GUEST:
+        if(exTk&0x80) return 1;   // a visit recorded by an older save
+        if(nbOk&&nbT.cur!=nbT.home) return 0;
+        for(int k=0;k<TW_N;k++) if(!exHT[k]&&guestHere(GU0+k)) return 1;
+        return 0;
     case QK_STAGE: return stage>=(int)t->n;
     case QK_HAPPY: return moodState()>=MS_HAPPY;
     case QK_BFCHAMP: return bfChamp!=0;
@@ -1305,7 +1309,6 @@ static void exTick(void){   // once per logic step in the life game (main.c, nex
     static u8 c; if(++c<60) return; c=0;
     const XMs*x=exMs(); if(!x){ if(exP&&!xpHave(exP-1)) return; exQuit(); return; }   // (its pack is not in the ROM: the mission sleeps)
     if(exDay==255){ exDay=exDay8(); exSave(); }
-    for(int k=0;k<TW_N;k++) if(twOn[k]==2&&!exHT[k]&&!(exTk&0x80)){ exTk|=0x80; exSave(); }   // someone came over (and is not here to bite)
     exScTick(x);
     int n=exTkN(x);
     for(int i=0;i<n;i++){ if((exTk>>i)&1) continue; const XT*t=&x->t[i]; if(!exEvKind(t->k)&&exTkNow(t)) exTkDone(i,x); }

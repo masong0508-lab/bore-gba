@@ -34,12 +34,13 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libgme0
       - name: Convert actual GBA songs and emulate full SPC playback
         run: python toukebox_to_spc.py
-      - name: M5 through M8 ROM instruction tests
+      - name: M5 through M9 ROM instruction tests
         run: |
           python test_milestone5.py
           python test_milestone6.py
           python test_milestone7.py -v
           python test_milestone8.py -v
+          python test_milestone9.py -v
       - name: Build native SNES candidates
         run: |
           python build_milestone6.py bore1-m6.sfc
@@ -48,6 +49,8 @@ jobs:
           sha256sum bore1-m7.sfc > SHA256SUMS-M7.txt
           python build_milestone8.py bore1-m8.sfc
           sha256sum bore1-m8.sfc > SHA256SUMS-M8.txt
+          python build_milestone9.py bore1-m9.sfc
+          sha256sum bore1-m9.sfc > SHA256SUMS-M9.txt
       - uses: actions/upload-artifact@v4
         with:
           name: bore1-snes-m6-candidate
@@ -71,3 +74,12 @@ jobs:
             snes/bore1/milestone5/bore1-m8.sfc
             snes/bore1/milestone5/SHA256SUMS-M8.txt
             snes/bore1/milestone5/M8_README.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore1-snes-m9
+          path: |
+            snes/bore1/milestone5/bore1-m9.sfc
+            snes/bore1/milestone5/SHA256SUMS-M9.txt
+            snes/bore1/milestone5/M9_README.md
+            snes/bore1/milestone5/M8_README.md
+            snes/bore1/milestone5/M7_README.md

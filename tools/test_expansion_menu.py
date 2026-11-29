@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the GBA mission journal and pack menu with scripted buttons and a simulated ROM slot."""
+"""Exercise the GBA mission journal, pack menu and space homecoming with simulated input and SRAM."""
 import os
 from pathlib import Path
 import re
@@ -9,6 +9,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 expand = (root / "source/expand.h").read_text()
 slots = (root / "source/slots.h").read_text()
+house = (root / "source/house.h").read_text()
 
 
 def lines(pattern, source=expand):
@@ -17,9 +18,9 @@ def lines(pattern, source=expand):
     return "\n".join(found)
 
 
-def section(start, end):
-    first = expand.index(start)
-    return expand[first:expand.index(end, first)]
+def section(start, end, source=expand):
+    first = source.index(start)
+    return source[first:source.index(end, first)]
 
 
 types = r'''
@@ -38,6 +39,14 @@ definitions = "\n".join((
     lines(r"static const char\* const xpFile"), lines(r"static u8 exP,"),
     lines(r"static char\* sl(?:Num|Cat)\(", slots),
     lines(r"enum \{ K_A=", (root / "source/main.c").read_text()),
+    lines(r"#define (?:HH_MAX |HU_N |TW_N |GU0 |RU_N |TW_V\()", house),
+    section("enum { QK_NONE", "typedef struct", (root / "source/story.h").read_text()),
+    section("enum { QK_PETS", "// the handheld"),
+    lines(r"#define (?:XMS|TA|TE|TD|TS|TL)\("),
+    "enum { AMAP_HOME, SE_SHIFT, VA_STUDY, SK_LOGIC, VA_LIFT, VA_SHAKE, SK_BODY, "
+    "CT_SPACE, VA_CENTRI, QE_SPACEWALK, QE_LAUNCH, SC_HUG, QE_SOC, QE_VACT, QE_PET, "
+    "QE_GOTCHI, SE_TRICK, QE_BOUGHT };",
+    section("static const char xns1In[]", "// ---- 2 BOREZIES!"),
 ))
 
 fixture = r'''
@@ -47,10 +56,11 @@ static int missingCard, patchName, storyMenu, journalCards;
 static const char *expectedProgress;
 static XMs missions[3] = {{.nm="FIRST"}, {.nm="SECOND", .ar=2}, {.nm="SOON", .sc=XS_SOON}};
 static XPk xPk[XP_N] = {
+    [XP_SPACE] = {.nm="BORE-OUT MAN!", .ms=xmSpace, .n=sizeof(xmSpace)/sizeof(xmSpace[0])},
     [XP_KING] = {.nm="BOREFORE TIME", .sub="KINGDOM", .ms=missions, .n=3},
     [XP_BASE] = {.nm="BORE", .sub="BASE GAME", .ms=missions, .n=3}
 };
-static int xpHave(int p){ return p==XP_BASE || (p==XP_KING && installed); }
+static int xpHave(int p){ return p==XP_BASE || ((p==XP_KING || p==XP_SPACE) && installed); }
 static int exDone(int p,int m){ (void)p; reads++; return (doneBits>>m)&1; }
 static u16 keyNow(void){
     beforeFrame=reads;
@@ -85,11 +95,16 @@ static void exCardBody(int p,int m,int y,int live){
     journalCards++;
 }
 #define RGB(r,g,b) 0
-enum { GOLD, WHITE, DIMC, TW_N=3, AG_ADULT };
+enum { GOLD, WHITE, DIMC, AG_ADULT, MS_HAPPY };
 static u8 exHT[TW_N], exSpar, exStoryOn, arPend, exShown, exModal, hzOn, hzWar;
 static int sUnlock, stage=AG_ADULT, curFl;
 static const char *ctNm[1], *exCntJn[1];
-static struct { int home; } nbT;
+static struct { int cur, home; } nbT;
+static struct { u8 uid; } hhM[HH_MAX];
+static u8 twHas[TW_N], twOn[TW_N], exIF, bfChamp, goStage;
+static int hhN, nbOk, prDays, sRoom, lnoteT, completions;
+static char exB[52];
+static const char *lnote;
 #define simCat slCat
 #define stBack(...) ((void)0)
 #define exIcon(...) ((void)0)
@@ -120,14 +135,26 @@ static struct { int home; } nbT;
 #define hzEnd(...) assert(0)
 #define exShelf(...) assert(0)
 #define storyScreen() assert(0)
+#define trvHere(ct) 0
+#define moodState() 0
+#define exVal(t) (-1)
+#define exkIs(k) 0
+#define exDay8() 42
+#define exScTick(x) ((void)0)
+#define exComplete() (completions++)
+#define exCountUp(k) assert(0)
 '''
 
 actual = "\n".join((
+    lines(r"static inline int uGuest\(", house),
+    lines(r"static int guestHere\(", house),
     section("static const XMs* exMs(", "static int exDoneBit("),
     section("static int exPackDone(", "static int exNext("),
     section("static void exEnter(void){", "// ---- the look"),
     section("static void exNotIn(", "// ---- THE SHELF"),
     section("static void exJournal(", "// ---- a screen that takes over"),
+    section("static int exEvKind(", "static void exTkText("),
+    section("static void exTick(void){", "static void hzReset("),
 ))
 
 cases = r'''
@@ -175,8 +202,38 @@ static void packBanner(void){
     exPackScreen(XP_KING,0);
     assert(bannerFrames>1);
 }
+static void missionSecond(void){
+    for(int frame=0; frame<60; frame++) exTick();
+}
+static void homecoming(void){
+    installed=1; exP=XP_SPACE+1; exM=4; exDay=42;
+    assert(strcmp(exMs()->nm,"PLANET EARTH IS BLUE")==0);
+    nbOk=1; nbT.home=1; nbT.cur=2;   /* At the spaceport with a friendly visitor. */
+    hhM[TW_V(0)].uid=GU0; twHas[0]=1; twOn[0]=2;
+    missionSecond();
+    assert(exTk==0 && "an encounter away from home counted as having someone over");
+
+    nbT.cur=nbT.home; twOn[0]=1;
+    missionSecond(); assert(exTk==1);   /* Home, visitor still walking in. */
+    twOn[0]=2; exHT[0]=1;
+    missionSecond(); assert(exTk==1);
+    exHT[0]=0; hhM[TW_V(0)].uid=1;   /* A household member occupies that slot. */
+    missionSecond(); assert(exTk==1);
+    hhM[TW_V(0)].uid=GU0;
+    missionSecond(); assert((exTk&7)==5 && !completions);
+    twOn[0]=0; exClear(); exLoad();   /* The visitor has left. The hug is still open. */
+    assert(exP==XP_SPACE+1 && exM==4 && (exTk&7)==5);
+    exQEvent(QE_SOC,SC_HUG);
+    missionSecond(); assert((exTk&7)==7 && completions==1);
+
+    exTk=0x82; exSave(); exClear(); exLoad();   /* An older save recorded a visit and a hug. */
+    missionSecond(); assert((exTk&7)==7 && completions==2);
+    exTk=2; nbOk=0; twOn[0]=2;                 /* Single-lot play also has a home. */
+    missionSecond(); assert((exTk&7)==7 && completions==3);
+}
 int main(int argc,char **argv){
     if(argc==2 && strcmp(argv[1],"journal")==0) savedMission();
+    else if(argc==2 && strcmp(argv[1],"homecoming")==0) homecoming();
     else packBanner();
     return 0;
 }
@@ -187,6 +244,6 @@ with tempfile.TemporaryDirectory() as directory:
     source.write_text("\n".join((types, definitions, fixture, actual, cases)))
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2",
                     "-Werror=implicit-function-declaration", str(source), "-o", str(binary)], check=True)
-    for scenario in ("journal", "banner"):
+    for scenario in ("journal", "banner", "homecoming"):
         subprocess.run([str(binary), scenario], check=True)
         print(f"GBA expansion {scenario} passed")
