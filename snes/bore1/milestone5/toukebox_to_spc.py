@@ -16,13 +16,13 @@ from toukebox_bank import Bank
 # Shorter existing tracks first; eight hardware voices are the SNES limit.
 IDS=("amiga_music","emergency_hitech")
 TITLES=("AMIGA MUSIC","EMERGENCY ON THE DANCE FLOOR")
-def convert_all(out=None):
+def convert_all(out=None, *, ids=IDS, titles=TITLES):
     bank=Bank(GBA)
     payloads=[];reports=[]
     with tempfile.TemporaryDirectory() as td:
         lib=Path(td)/'brr.so'
         subprocess.run(['cc','-O2','-shared','-fPIC',str(ROOT/'brr.c'),'-o',str(lib)],check=True)
-        for sid,title in zip(IDS,TITLES):
+        for sid,title in zip(ids,titles):
             x=bank.get(sid)
             assert x['meta']['title']==title and not x['meta']['hidden'] and not x['meta']['locked']
             grid=x['grid'];rowsec=(x['rowN']+x['rfr']/256)/18157
