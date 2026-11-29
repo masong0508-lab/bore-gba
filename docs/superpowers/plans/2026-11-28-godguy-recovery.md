@@ -83,9 +83,9 @@ interval internally.
 - [x] Obtain an independent code review and resolve important findings.
 - [x] Fetch main again, preserve any newer changes, and push verified
   commits to main with an ordinary fast-forward update.
-- [ ] Verify exact-revision native DS/DSi and independent New3DS jobs,
+- [x] Verify exact-revision native DS/DSi and independent New3DS jobs,
   reproducible New3DS bytes, and checksummed package creation.
-- [ ] Deliver the new package and record source, tests, audit result,
+- [x] Deliver the new package and record source, tests, audit result,
   and remaining hardware/runtime gates in the continuation notes.
 
 ## Additional failures found during verification
@@ -98,3 +98,12 @@ interval internally.
   independent review of the save reader.
 - [x] Isolate the pan fixture from story dialogue and rerun all four
   unchanged control assertions.
+
+## Completion
+
+Delivered build `65cd376c93497850037f83ca33a8b6df63b0df2f`; all three
+native/package jobs passed in workflow `46222841575`. The final DS ROM is
+byte-identical to the actual emulator-tested image, including cold-save
+continuation and the 6,000-frame live run. See
+`docs/GODGUY_CONTINUATION_2026-11-28.md` for source, package digests,
+recovery decisions, verification evidence and remaining hardware limits.

@@ -8,6 +8,42 @@ an old development branch. This pass started at
 `f3bd85b4f8057882f7cb33582f328048d4e0c06c`; its latest prior GodGuy build
 was #100's merge `7ad9acc6a84f585aaededbc177e14dc1eaf37bda`.
 
+## Completed build and delivery
+
+The completed playable/experimental build is
+`65cd376c93497850037f83ca33a8b6df63b0df2f`. The later completion-note
+commit changes documentation only; continue from current main.
+
+- [Native build and packaging](https://github.com/masong0508-lab/bore-gba/actions/runs/46222841575)
+  passed all three jobs: DS/DSi, independent New3DS and packaging. The two
+  SDK jobs produced byte-identical New3DS game executables.
+- [Published port packages](https://github.com/masong0508-lab/bore-gba/releases/tag/godguy-ports-ci-65cd376c93497850037f83ca33a8b6df63b0df2f)
+  passed ROM-header, manifest, ZIP CRC and SHA-256 verification for all ten
+  binaries. The complete delivered archive is
+  `GodGuy-2026-11-28-All-Ports-65cd376c93.zip` (14,015,823 bytes), SHA-256
+  `8f2ebb972df774445db96e376fcc343b9c3491f1d832ce955cef8320e2bbcbed`.
+  Its playable and experimental ROMs are already in separate folders;
+  verification data and actual DS screenshots are included.
+- [Cinematic regression](https://github.com/masong0508-lab/bore-gba/actions/runs/46222107253)
+  passed on game revision `044943e6608946c4dc53023eee1f4de08d297233`.
+  The final test-maintenance revision did not change production source,
+  assets or platform builds. All ten final images were also directly
+  compared with that revision and are byte-identical.
+- The exact final `godguy_hw.nds` digest is
+  `092d5f4e2760576b70f870025fb5dce4d4729902ac615abe8f633cd8a4463080`.
+  That binary passed actual DeSmuME in-game save, process exit, cold
+  Continue and 6,000 additional frames. The persisted archive matched
+  byte for byte at cold Continue; the world advanced from year 1 to year 3
+  and autosaved. There were 5,766 changed frames, 8,839,963 nonzero stereo
+  samples and zero stale SPI errors. All six required captures were
+  visually reviewed. No emulator savestate was used for cold restart.
+- PR #97 is merged as `044943e6608946c4dc53023eee1f4de08d297233`, with its
+  original head retained as a parent. The repository had zero open pull
+  requests when delivery was verified on 28 November 2026.
+
+Physical-console performance and a complete campaign playthrough remain
+unverified. Keep the experimental builds labeled as such.
+
 ## Recovery audit
 
 - The only outstanding repository PR was #97, head
