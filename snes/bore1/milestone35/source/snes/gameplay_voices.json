@@ -1,0 +1,309 @@
+{
+  "original_count": 54,
+  "physical_count": 30,
+  "original_bytes": 230918,
+  "snes_brr_bytes": 60039,
+  "storage_rate": 3277,
+  "snes_storage_rate": 3000,
+  "speed_percent": 122,
+  "compressor_ratio": "8:1 above -23 dB",
+  "alias": {
+    "after_smoke_cough_2": "after_smoke_cough",
+    "angered": "amgry",
+    "cry_after_bad_advent_2": "cry",
+    "cry_after_bad_event": "cry",
+    "die_of_shock": "shriek",
+    "flirt": "flirt_2",
+    "ghost_scared_female_1": "ghost_scared_female_2",
+    "ghost_scared_female_3": "ghost_scared_female_2",
+    "ghost_scared_female_4": "ghost_scared_female_2",
+    "ghost_scared_male_1": "ghost_scared_female_2",
+    "ghost_scared_male_2": "ghost_scared_female_2",
+    "ghost_scared_male_3": "ghost_scared_female_2",
+    "ghost_scared_male_4": "ghost_scared_female_2",
+    "joke_good": "laughing",
+    "laughing_2": "laughing_small_or_not",
+    "losing_the_fight": "lost_the_fight",
+    "move_in_welcome_asker": "move_in_welcome_asked",
+    "naughty_joke": "laughing",
+    "naughty_jokw_2": "laughing",
+    "not_agree": "disagree",
+    "serenade_bad": "joke_not_land",
+    "serenade_good": "flirt_2",
+    "spark_inhale": "after_smoke_cough",
+    "yahoo": "yeha"
+  },
+  "clips": [
+    {
+      "id": 0,
+      "name": "needs_something",
+      "original_bytes": 1663,
+      "brr_bytes": 1125,
+      "frames": 1993,
+      "seconds": 0.6643,
+      "sha256": "bf83817560181e4339dc9ed8df64e8737bd927164105488bcfd8025dbf99b125"
+    },
+    {
+      "id": 1,
+      "name": "after_smoke_cough",
+      "original_bytes": 3097,
+      "brr_bytes": 2070,
+      "frames": 3670,
+      "seconds": 1.2233,
+      "sha256": "14b3af303b223c6b46d4bba4ca9d3c6c5eb5ad3416a117e77da4ca73becfabce"
+    },
+    {
+      "id": 3,
+      "name": "agree",
+      "original_bytes": 3445,
+      "brr_bytes": 2304,
+      "frames": 4082,
+      "seconds": 1.3607,
+      "sha256": "c271f78ee879c1c301de77fc38e414b0fceeccf39c775414f9426764b4d3916d"
+    },
+    {
+      "id": 4,
+      "name": "amgry",
+      "original_bytes": 2216,
+      "brr_bytes": 1467,
+      "frames": 2601,
+      "seconds": 0.867,
+      "sha256": "63a11d711c2e325f5db31f4896da7fd916d15a2465f6cfd1b1a1461b34900d33"
+    },
+    {
+      "id": 6,
+      "name": "burst_crying",
+      "original_bytes": 1520,
+      "brr_bytes": 1026,
+      "frames": 1811,
+      "seconds": 0.6037,
+      "sha256": "283c68ef1b45fbde3c1b217d380551ef153cb0ce5b973fc5849fcabc23ede827"
+    },
+    {
+      "id": 7,
+      "name": "cry",
+      "original_bytes": 3732,
+      "brr_bytes": 2493,
+      "frames": 4424,
+      "seconds": 1.4747,
+      "sha256": "2da74ee369e34d1c45f210fa7b93ab5b485c281d76bb13e5d36279ef30d30543"
+    },
+    {
+      "id": 10,
+      "name": "death_of_hunger",
+      "original_bytes": 4162,
+      "brr_bytes": 1971,
+      "frames": 3502,
+      "seconds": 1.1673,
+      "sha256": "dd91c7ab3107be3f5cbfb75e52e6417b870f3c0b8526e13b8186c2737b07e047"
+    },
+    {
+      "id": 12,
+      "name": "disagree",
+      "original_bytes": 2278,
+      "brr_bytes": 918,
+      "frames": 1626,
+      "seconds": 0.542,
+      "sha256": "19b71cc87868e93b877ff433e3353fe851e0b7ceca911ab0801a808e8b4a57ff"
+    },
+    {
+      "id": 13,
+      "name": "finished",
+      "original_bytes": 4141,
+      "brr_bytes": 2799,
+      "frames": 4966,
+      "seconds": 1.6553,
+      "sha256": "995e71ce1bc914869fa5a480eeb431cd32562215083342c735cdc156c70b3929"
+    },
+    {
+      "id": 15,
+      "name": "flirt_2",
+      "original_bytes": 2687,
+      "brr_bytes": 1809,
+      "frames": 3216,
+      "seconds": 1.072,
+      "sha256": "8641a368ad8df964779a9b05cc040f975be74c1dda03e32df77e951222af8e5b"
+    },
+    {
+      "id": 17,
+      "name": "ghost_scared_female_2",
+      "original_bytes": 3036,
+      "brr_bytes": 2034,
+      "frames": 3604,
+      "seconds": 1.2013,
+      "sha256": "608063bd4001f25214cdaed07c889aa8c5f8325a09dd2e1a140ba9bb5a935b00"
+    },
+    {
+      "id": 24,
+      "name": "hey_i_need_something_h",
+      "original_bytes": 2298,
+      "brr_bytes": 1521,
+      "frames": 2691,
+      "seconds": 0.897,
+      "sha256": "fbf2422f82443ce0fb52f627c788c126637874e9b9179ee1abf7aed178be0d5a"
+    },
+    {
+      "id": 25,
+      "name": "im_hungryrururyry",
+      "original_bytes": 5329,
+      "brr_bytes": 3573,
+      "frames": 6349,
+      "seconds": 2.1163,
+      "sha256": "813825b1b6ac84c465e8f684f8f85c06498ae4b756390ca85c37d853b73e7c38"
+    },
+    {
+      "id": 27,
+      "name": "joke_not_land",
+      "original_bytes": 3056,
+      "brr_bytes": 2070,
+      "frames": 3665,
+      "seconds": 1.2217,
+      "sha256": "fb138cd60296db2b9dc3b50dd4a2f44e0e5017fe3db95fabd98792c57b6df910"
+    },
+    {
+      "id": 28,
+      "name": "laughing",
+      "original_bytes": 4080,
+      "brr_bytes": 2727,
+      "frames": 4835,
+      "seconds": 1.6117,
+      "sha256": "7652e55f094280b3ac438269c2f5d9c0dad0798f4da5442b11dbb73acc3003fe"
+    },
+    {
+      "id": 30,
+      "name": "laughing_small_or_not",
+      "original_bytes": 2237,
+      "brr_bytes": 1476,
+      "frames": 2622,
+      "seconds": 0.874,
+      "sha256": "f6593369289e49fdbfeccd13e56adf1c55f153ddab215edf71ae865483310ac1"
+    },
+    {
+      "id": 31,
+      "name": "lets_fight",
+      "original_bytes": 1643,
+      "brr_bytes": 1107,
+      "frames": 1968,
+      "seconds": 0.656,
+      "sha256": "5bcb5417ffe7c50af6c2c12327cd1727e19995e369ae072e74a62120ac76d507"
+    },
+    {
+      "id": 32,
+      "name": "lighter_spark",
+      "original_bytes": 3852,
+      "brr_bytes": 2601,
+      "frames": 4621,
+      "seconds": 1.5403,
+      "sha256": "15fd7bbcb5ac42c083709e7376f70cca21ccad1762f3febe2e0f8f7f784b26ce"
+    },
+    {
+      "id": 34,
+      "name": "lost_the_fight",
+      "original_bytes": 1274,
+      "brr_bytes": 828,
+      "frames": 1471,
+      "seconds": 0.4903,
+      "sha256": "75ede6cdaff2d1e47f983fb1c908e0c4497cdd2e890bf44e1ee1f8a28bf8f2c6"
+    },
+    {
+      "id": 35,
+      "name": "move_in_rejecting",
+      "original_bytes": 2145,
+      "brr_bytes": 1449,
+      "frames": 2572,
+      "seconds": 0.8573,
+      "sha256": "9e6f3812726e1add2d166c87cab4c04e7a141d1234035c591b63c6cc789f1ace"
+    },
+    {
+      "id": 36,
+      "name": "move_in_welcome_asked",
+      "original_bytes": 4575,
+      "brr_bytes": 3096,
+      "frames": 5489,
+      "seconds": 1.8297,
+      "sha256": "4b15fb388bb6f1b9266e58596c50bffa3446ecd496f835aaf2a5e72f5fea6f96"
+    },
+    {
+      "id": 38,
+      "name": "nah",
+      "original_bytes": 721,
+      "brr_bytes": 459,
+      "frames": 804,
+      "seconds": 0.268,
+      "sha256": "627ec8d3989b77c6f6b23e00689bd75240bde268aea720edb6140a2748fb9558"
+    },
+    {
+      "id": 41,
+      "name": "need_to_pee",
+      "original_bytes": 7623,
+      "brr_bytes": 5103,
+      "frames": 9072,
+      "seconds": 3.024,
+      "sha256": "c8030715614c86b06e0e22da1cdb90771e5b65c114a8c006510293db92115b39"
+    },
+    {
+      "id": 43,
+      "name": "peed_self",
+      "original_bytes": 8606,
+      "brr_bytes": 5778,
+      "frames": 10270,
+      "seconds": 3.4233,
+      "sha256": "2cb45cbfa47d03cd36c0c797ea00388d4dc4d65912653ad8508fd4778ac2fa92"
+    },
+    {
+      "id": 44,
+      "name": "reading_or_thinking",
+      "original_bytes": 2421,
+      "brr_bytes": 1611,
+      "frames": 2849,
+      "seconds": 0.9497,
+      "sha256": "fcfc7f481ca6cdd9004ebdd2454270b9fd6436dc3a6a58d3b8e1f25a739ea2a6"
+    },
+    {
+      "id": 47,
+      "name": "shriek",
+      "original_bytes": 2073,
+      "brr_bytes": 1404,
+      "frames": 2481,
+      "seconds": 0.827,
+      "sha256": "9ba429ced04386217fb66a9488e7c6578e511e0b45df73f8019085bc38883a21"
+    },
+    {
+      "id": 48,
+      "name": "sniiize_2",
+      "original_bytes": 1868,
+      "brr_bytes": 1035,
+      "frames": 1832,
+      "seconds": 0.6107,
+      "sha256": "4d6915dae63ae7c04ab4b3b922c0ddf35df5f875e0fb6bca81f7bf3ca4b12f3b"
+    },
+    {
+      "id": 49,
+      "name": "snoore",
+      "original_bytes": 2935,
+      "brr_bytes": 1980,
+      "frames": 3520,
+      "seconds": 1.1733,
+      "sha256": "76c021cfb0bbb567e4e14204079c61627180aaf7c5378caee90045f962892ee1"
+    },
+    {
+      "id": 51,
+      "name": "win_the_fight",
+      "original_bytes": 1008,
+      "brr_bytes": 648,
+      "frames": 1151,
+      "seconds": 0.3837,
+      "sha256": "4197ac69354a52c3ea00ca430522e3e45cf4905853d41d85b4ff74c536cb96fc"
+    },
+    {
+      "id": 53,
+      "name": "yeha",
+      "original_bytes": 2319,
+      "brr_bytes": 1557,
+      "frames": 2758,
+      "seconds": 0.9193,
+      "sha256": "fef66471d3fe640d8abd9a876cc3c552f5364a1b1ce11e696e82f855139d1182"
+    }
+  ],
+  "scope": "SNES only; original GBA cartridges are read-only voice sources and retain all 54 clips."
+}

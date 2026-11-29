@@ -1,0 +1,47 @@
+{
+  "passed": {
+    "audio_stock": {
+      "frames": 4440,
+      "instructions": 10260035,
+      "upload_order": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        4,
+        5,
+        4,
+        5,
+        1
+      ],
+      "max_upload_bytes": 128,
+      "voice_previews": 30,
+      "gameplay_voice": true,
+      "retained_tracks_byte_identical": 3,
+      "removed_slow": true
+    },
+    "audio_sa1": {
+      "frames": 4440,
+      "instructions": 10260212,
+      "upload_order": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        4,
+        5,
+        4,
+        5,
+        1
+      ],
+      "max_upload_bytes": 128,
+      "voice_previews": 30,
+      "gameplay_voice": true,
+      "retained_tracks_byte_identical": 3,
+      "removed_slow": true
+    }
+  },
+  "failed": {}
+}

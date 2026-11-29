@@ -1,0 +1,76 @@
+{
+  "stock": {
+    "lot_roundtrips": 5,
+    "venue_cancel": true,
+    "save_from_venue": true,
+    "layouts": [
+      [
+        0,
+        12,
+        12,
+        19,
+        17
+      ],
+      [
+        2,
+        11,
+        12,
+        18,
+        16
+      ],
+      [
+        2,
+        11,
+        12,
+        20,
+        17
+      ],
+      [
+        3,
+        13,
+        12,
+        18,
+        17
+      ]
+    ],
+    "frames": 211,
+    "instructions": 162112
+  },
+  "sa1": {
+    "lot_roundtrips": 5,
+    "venue_cancel": true,
+    "save_from_venue": true,
+    "layouts": [
+      [
+        0,
+        12,
+        12,
+        19,
+        17
+      ],
+      [
+        2,
+        11,
+        12,
+        18,
+        16
+      ],
+      [
+        2,
+        11,
+        12,
+        20,
+        17
+      ],
+      [
+        3,
+        13,
+        12,
+        18,
+        17
+      ]
+    ],
+    "frames": 211,
+    "instructions": 165751
+  }
+}

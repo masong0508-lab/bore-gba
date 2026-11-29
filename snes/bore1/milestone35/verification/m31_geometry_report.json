@@ -1,0 +1,17 @@
+{
+  "passed": {
+    "stock": {
+      "venue_views": 92,
+      "collision_cells": 6072,
+      "frames": 6302,
+      "instructions": 273362
+    },
+    "sa1": {
+      "venue_views": 92,
+      "collision_cells": 6072,
+      "frames": 6302,
+      "instructions": 275909
+    }
+  },
+  "failed": {}
+}

@@ -1,0 +1,162 @@
+{
+  "sha256": "d4df63eb37ae0191cdf35306e6a13c4955d86ff657f77c233cc03f5524510b87",
+  "suites": [
+    {
+      "name": "M11 timing modes, HUD, save extension",
+      "result": {
+        "rom_sha256": "d4df63eb37ae0191cdf35306e6a13c4955d86ff657f77c233cc03f5524510b87",
+        "modeled_frames": 2703,
+        "cpu_instructions": 325159,
+        "passed": [
+          "mode chord and no family/pack side effects",
+          "normal/long/epic 240/480/960-frame quantum",
+          "fraction carried across mode switches",
+          "pause freezes passive needs and time, not movement",
+          "midnight wrap and time-of-day display",
+          "timing state saved and loaded",
+          "M10 legacy save compatibility in both directions",
+          "damaged extension keeps valid main save",
+          "audio banks byte-exact"
+        ]
+      }
+    },
+    {
+      "name": "M10 independent needs and midnight",
+      "result": {
+        "rom_sha256": "d4df63eb37ae0191cdf35306e6a13c4955d86ff657f77c233cc03f5524510b87",
+        "modeled_frames": 899,
+        "cpu_instructions": 173065,
+        "passed": [
+          "independent need intervals",
+          "240 actual frames per quantum",
+          "two day boundaries",
+          "day 99 wrap",
+          "zero clamp",
+          "recovery resets need grace interval"
+        ]
+      }
+    },
+    {
+      "name": "58 mission titles",
+      "result": {
+        "modeled_frames": 272,
+        "cpu_instructions": 102191
+      }
+    },
+    {
+      "name": "clinic",
+      "result": {
+        "rom_sha256": "d4df63eb37ae0191cdf35306e6a13c4955d86ff657f77c233cc03f5524510b87",
+        "modeled_frames": 145,
+        "cpu_instructions": 31243,
+        "passed": [
+          "empty action feedback",
+          "clinic sign and adjacent access",
+          "clinic restores rest and wash for five jenes",
+          "no unrelated campaign credit",
+          "insufficient funds leave state unchanged",
+          "diagonal reach rejected",
+          "out-of-range combat feedback",
+          "safe arena exit"
+        ]
+      }
+    },
+    {
+      "name": "gameplay and HUD",
+      "result": {
+        "rom_sha256": "d4df63eb37ae0191cdf35306e6a13c4955d86ff657f77c233cc03f5524510b87",
+        "rom_bytes": 524288,
+        "modeled_frames": 613,
+        "cpu_instructions": 98262,
+        "max_direct_tile_writes_on_hud": 100,
+        "passed": [
+          "specific chapter objective",
+          "reject unrelated activity",
+          "no inactive campaign credit",
+          "explicit report prompt",
+          "screen transfer blanking",
+          "different chapter objective",
+          "independent campaign state",
+          "SRAM roundtrip",
+          "immediate directional input",
+          "opposed input cancellation",
+          "DMA text budget",
+          "checksum"
+        ]
+      }
+    },
+    {
+      "name": "M8 movement and sprites",
+      "result": {
+        "rom_sha256": "d4df63eb37ae0191cdf35306e6a13c4955d86ff657f77c233cc03f5524510b87",
+        "modeled_frames": 538,
+        "cpu_instructions": 88912,
+        "passed": [
+          "cardinal reach all four sides",
+          "diagonal rejected",
+          "adjacent travel",
+          "adjacent mission reporting",
+          "adjacent shopping and rest",
+          "16x16 OBJ anchors and populated tiles",
+          "rival art and hide on exit",
+          "environment tile variation",
+          "ROM checksum"
+        ]
+      }
+    },
+    {
+      "name": "save fallback and family",
+      "result": {
+        "modeled_frames": 85,
+        "cpu_instructions": 45605
+      }
+    },
+    {
+      "name": "native audio and combat",
+      "result": {
+        "rom_sha256": "d4df63eb37ae0191cdf35306e6a13c4955d86ff657f77c233cc03f5524510b87",
+        "rom_bytes": 524288,
+        "track_ids": [
+          0,
+          31,
+          8,
+          24
+        ],
+        "track_payload_bytes": [
+          39923,
+          62662,
+          62644,
+          47759
+        ],
+        "upload_sequence": [
+          1,
+          2,
+          3,
+          1,
+          3,
+          4,
+          3
+        ],
+        "max_upload_bytes_per_frame": 128,
+        "modeled_frames": 4179,
+        "cpu_instructions": 15990162,
+        "passed": [
+          "named native track HUD",
+          "forward track wrap",
+          "backward track wrap",
+          "hidden original chord",
+          "all 4 full native byte transfers",
+          "activity during transfer",
+          "three-rival combat",
+          "four arena maps",
+          "MSU fallback",
+          "APU timeout",
+          "ROM checksums and data ranges"
+        ]
+      }
+    }
+  ],
+  "modeled_frames": 9434,
+  "cpu_instructions": 16854599,
+  "limitations": "Instruction-level model; no integrated system emulator or hardware testing."
+}

@@ -1,0 +1,4 @@
+tiles 762
+stock {'park_placement': True, 'edge_rejection': True, 'park_visit': True, 'corrupt_map_fallback': True, 'previous_snapshot': True, 'unsaved_edit_isolation': True}
+sa1 {'park_placement': True, 'edge_rejection': True, 'park_visit': True, 'corrupt_map_fallback': True, 'previous_snapshot': True, 'unsaved_edit_isolation': True}
+migration {'stock': True, 'sa1': True}

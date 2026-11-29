@@ -1,0 +1,6 @@
+tiles 762
+stock {'edited_tiles': 6, 'terrain_and_new_lot': True, 'selection': True, 'save_roundtrip': True, 'frames': 109, 'instructions': 220699}
+sa1 {'edited_tiles': 6, 'terrain_and_new_lot': True, 'selection': True, 'save_roundtrip': True, 'frames': 109, 'instructions': 225539}
+tiles 762
+stock {'starter_maps': 5, 'lot_markers': 33, 'cursor_updates_without_art_redraw': 33, 'patched_tiles_in_brush_stress': 114}
+sa1 {'starter_maps': 5, 'lot_markers': 33, 'cursor_updates_without_art_redraw': 33, 'patched_tiles_in_brush_stress': 114}

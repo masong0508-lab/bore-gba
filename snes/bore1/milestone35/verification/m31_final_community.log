@@ -1,0 +1,4 @@
+tiles 762
+stock PASS {'community_destinations': 5, 'distinct_art': True, 'activities': 5, 'continue_venue': True, 'frames': 400, 'instructions': 156682}
+sa1 PASS {'community_destinations': 5, 'distinct_art': True, 'activities': 5, 'continue_venue': True, 'frames': 400, 'instructions': 161272}
+EXIT=0

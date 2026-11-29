@@ -1,0 +1,1609 @@
+{
+  "source_archive": "BORE1_M35_Recovery_Source_Kit.zip",
+  "files": {
+    "README.txt": {
+      "bytes": 1050,
+      "sha256": "ceec79197d9bb2ff72a0a73a5de7df29e459f7f18d9c2717de11a9bda0308613"
+    },
+    "docs/BORE1_M26_DEVELOPMENT_HANDOFF.md": {
+      "bytes": 7074,
+      "sha256": "1167586013314e0e5d6835f33e115c9886c6138c1f9b66dd36e8f13e6ed3dff1"
+    },
+    "docs/BORE1_M28_DEVELOPMENT_HANDOFF.md": {
+      "bytes": 9373,
+      "sha256": "5857d7fa4212fc04b3f9db2d2f5c6a4a37bc6cd1785b2500f9d27b1d50fc1bf5"
+    },
+    "docs/BORE1_M31_DEVELOPMENT_HANDOFF.md": {
+      "bytes": 9839,
+      "sha256": "b35186c030b6bba3495d6c7b591d933c4bdd2681dc82a856af1d28e77b21c15f"
+    },
+    "docs/BORE1_M33_DEVELOPMENT_HANDOFF.md": {
+      "bytes": 4842,
+      "sha256": "f42aa8e8f0839cda271ebb4451701bceaa8cd875889ef9ab7e4922be2e2d641b"
+    },
+    "docs/BORE1_M34_DEVELOPMENT_HANDOFF.md": {
+      "bytes": 5370,
+      "sha256": "bc8c51af65fa9a8bb3b0adc165a8a7ad8055463c0e655fc0beeb01f90087c701"
+    },
+    "docs/BORE1_M35_DEVELOPMENT_HANDOFF.md": {
+      "bytes": 6144,
+      "sha256": "3148377bccc2237c7bc0d64e73732a3579c26e17e20733ea2336f65e86a270d6"
+    },
+    "docs/M23_ARCHIVE.md": {
+      "bytes": 15231,
+      "sha256": "07da188b0bf75e1e496ff51fed70257b63782cdb1dc8746c04e1ae718ddbf53c"
+    },
+    "docs/superpowers/plans/2026-11-28-m29-player-continuity.md": {
+      "bytes": 810,
+      "sha256": "7ce3d516ee58cfa3772292ed702bea1f795daeb2a73e0838a4153dcb94002a47"
+    },
+    "docs/superpowers/plans/2026-11-28-m30-neighborhood-venues.md": {
+      "bytes": 904,
+      "sha256": "be99c6efa1c74729bb4fda07f2615c1754ecd483a361276e3248990897f512b9"
+    },
+    "docs/superpowers/plans/2026-11-28-m31-community-hud.md": {
+      "bytes": 1574,
+      "sha256": "803b5f0be9cc3f925c5b6698a4082190d322f26ae1038eb198e4bc081dde820b"
+    },
+    "docs/superpowers/plans/2026-11-28-m32-m33-residences-land.md": {
+      "bytes": 377,
+      "sha256": "e87205eb2b7a9899a639017107060e12eb4db1d2716ff06a87a5784b5be07dbb"
+    },
+    "docs/superpowers/plans/2026-11-28-m34-live-isometric-atlas.md": {
+      "bytes": 747,
+      "sha256": "c823211f4f1fafee7c354dd5a124b007a53b971c3d185be2169a6491e4a79ec8"
+    },
+    "docs/superpowers/plans/2026-11-28-m35-neighborhood-zoom.md": {
+      "bytes": 1468,
+      "sha256": "266021e1ea69cfff29e047939e32f688bea87edaba86a663ed0f3d03e3be3cc1"
+    },
+    "previews/BORE1_M31_Clean_HUD_PPU_Preview.png": {
+      "bytes": 14512,
+      "sha256": "a43eda8dd4b251ee0d921144408c451d5dc7a279e5da548a37d13f58789299cb"
+    },
+    "previews/BORE1_M31_Lounge_PPU_Preview.png": {
+      "bytes": 8650,
+      "sha256": "e96e32c94b173709f66c0a7ff05e26a3fb40390a1fe996d637ea5d24957a8857"
+    },
+    "previews/BORE1_M31_Neighborhood_PPU_Preview.png": {
+      "bytes": 8111,
+      "sha256": "cc74418b935be63921530fcaab63271dc13141f5597bda834a54b78bd5eb84bd"
+    },
+    "previews/BORE1_M31_Old_Town_PPU_Preview.png": {
+      "bytes": 9144,
+      "sha256": "319a31628d768f518a5d9df570190e25ec57f4bc4f9d754214c0ca76e10881bc"
+    },
+    "previews/BORE1_M31_Park_PPU_Preview.png": {
+      "bytes": 10165,
+      "sha256": "5cf1fb212e25e6c9491a3562065e47c4c71b7bcf016c8c5970fffff25c8b540d"
+    },
+    "previews/BORE1_M31_Plaza_PPU_Preview.png": {
+      "bytes": 10285,
+      "sha256": "86669b6d7764d4f275e8dc34196c06891d863d1e82f93bf0aca587cb331412d7"
+    },
+    "previews/BORE1_M31_Skate_Park_PPU_Preview.png": {
+      "bytes": 8242,
+      "sha256": "629bd354701bff041920ffc6a9093991a89dbc84a4d1939cbcae9506768ebd94"
+    },
+    "previews/BORE1_M31_Taco_Bore_PPU_Preview.png": {
+      "bytes": 10033,
+      "sha256": "6e535d7423a18fb39352c5578a6590df46d969343818f315971ee89dd4806a55"
+    },
+    "previews/BORE1_M31_Taco_Menu_PPU_Preview.png": {
+      "bytes": 5580,
+      "sha256": "634e8d8100ebbac50fee63541c9ebf104023167465e0fdda86f52afb72dc03c8"
+    },
+    "previews/BORE1_M31_Venue_Directory_PPU_Preview.png": {
+      "bytes": 5421,
+      "sha256": "a8ca73553b50b0a5991e6602928d59039e58910a566a17c3f6c7c5aa26b0af3c"
+    },
+    "previews/BORE1_M33_Neighborhood_Build_PPU_Preview.png": {
+      "bytes": 7996,
+      "sha256": "837c3e3dad08c4c22e90943c865c699a512c08db5b4290f55570d3316165b720"
+    },
+    "previews/BORE1_M33_Residence_Maple2_PPU_Preview.png": {
+      "bytes": 13688,
+      "sha256": "7434fc969069469871d194a7cf2c6775e56f11a6e6cf050cb737ee6f33dea5b7"
+    },
+    "previews/BORE1_M33_Residence_YourPlace_PPU_Preview.png": {
+      "bytes": 13683,
+      "sha256": "42d16e38ac9900b1f11b217ee0a99153aff0e68164a580e007755b2a387a0825"
+    },
+    "previews/BORE1_M34_Blank_Town_PPU_Preview.png": {
+      "bytes": 6036,
+      "sha256": "b064eeefaa953f43d505b43cc2500f7f7acab986d6ad928f625520ec9f434cce"
+    },
+    "previews/BORE1_M34_Boreville_PPU_Preview.png": {
+      "bytes": 11382,
+      "sha256": "68c5216b0d5297142c254dedba161ee9f8a25b24e9297c21ff7d2d600b1b3a44"
+    },
+    "previews/BORE1_M34_Edited_Neighborhood_PPU_Preview.png": {
+      "bytes": 6417,
+      "sha256": "3f91729ea38abb3087b1dfe2c288464a0a87ad72d962eee26544688217c82ce5"
+    },
+    "previews/BORE1_M34_Mesa_Flats_PPU_Preview.png": {
+      "bytes": 11335,
+      "sha256": "18847682a0da3a90638c37e3737a3f412b24e49dd245e660820f98a0be08fb94"
+    },
+    "previews/BORE1_M34_New_Town_PPU_Preview.png": {
+      "bytes": 7841,
+      "sha256": "3ab9ba4afca2ca4fca22a1b3234d57e712595e2677fd4714f623b5b64f293166"
+    },
+    "previews/BORE1_M34_Pine_Cove_PPU_Preview.png": {
+      "bytes": 10615,
+      "sha256": "632fb85085e2e771ba1bf672c039685d168e06d2050dddddf9e2090f7d7cc230"
+    },
+    "previews/BORE1_M35_Boreville_Closeup_PPU_Preview.png": {
+      "bytes": 9540,
+      "sha256": "af0e9544f064429e922be427cc4639117b80b7300c06894ff23b44414b949261"
+    },
+    "previews/BORE1_M35_Dense_Neighborhood_PPU_Preview.png": {
+      "bytes": 8024,
+      "sha256": "f97712fe4d598eca328ade05fc38584ce9456933759c422809d379e816a60a1d"
+    },
+    "previews/BORE1_M35_Edited_Closeup_PPU_Preview.png": {
+      "bytes": 6880,
+      "sha256": "92a6c39640042f3f3e8369fbc7c43c86ba8dd9161a5b5dbf816bc6e6c059b663"
+    },
+    "previews/BORE1_M35_Free_Pan_PPU_Preview.png": {
+      "bytes": 6398,
+      "sha256": "9b9c9c00dcc9aa1d2aa5cf38be99d431fd423f29aef8eb103ca203c2d8484edd"
+    },
+    "previews/Creator.png": {
+      "bytes": 10975,
+      "sha256": "4d708feb396f110de28e3f5d9712a5ab8169b7cee62439823640d6a6ea055f9b"
+    },
+    "previews/Expansions.png": {
+      "bytes": 11341,
+      "sha256": "5635d805873ef236c80aaff9f81be72f725e03adba87d853427ff6c644fa5619"
+    },
+    "previews/Jukebox.png": {
+      "bytes": 11620,
+      "sha256": "c88a2cf260688680cfaf6df239ff68d332152cce3d922adf207e6319f4e96186"
+    },
+    "previews/Main_Menu.png": {
+      "bytes": 11090,
+      "sha256": "7e3087714d350f0ef93b5612c7cf1489c2ba3f75c1bbfb28eb7f4dc871d06c74"
+    },
+    "previews/New_Player.png": {
+      "bytes": 10621,
+      "sha256": "671fef9c15dfae58199896f2c94502688ff1eca8ccfeed69a2b0bdf5dbd9240c"
+    },
+    "previews/Options.png": {
+      "bytes": 10033,
+      "sha256": "b2dfd085302b5cdec50ec0c1ec0b6de22dbbd3863cf2d82b9bae07df34b38bf8"
+    },
+    "previews/Pause.png": {
+      "bytes": 10945,
+      "sha256": "ffa665e63caef0b02cfdf37f3dffcab572b9ed71fec6518fc78b8022f3d589ef"
+    },
+    "previews/Restored_Life.png": {
+      "bytes": 14398,
+      "sha256": "7c31d525bf49612fcdba76a66a93e6485bd49205dd3d71d603650f4a2498a6d2"
+    },
+    "previews/Title.png": {
+      "bytes": 10484,
+      "sha256": "92a66ec0d39eb924c1d8c17de21cf0b3365d27b0b666f0e811d59882e65e9ed5"
+    },
+    "source/gba_meter/source/jukebox_meter.h": {
+      "bytes": 4025,
+      "sha256": "03ee62880910ffb2df4a5e05c313048f1e6459774255a633a21c3ec12cbc2eed"
+    },
+    "source/gba_meter/tools/test_jukebox_meter.c": {
+      "bytes": 2460,
+      "sha256": "e0d97664c4f16b619f2816f7912c95498df7ab2cc8e97cf720d93986d501c395"
+    },
+    "source/gba_pacing/bps.py": {
+      "bytes": 4127,
+      "sha256": "8396997b3289e1954cca696453da697c88fa92adafb1038046774c0ce8be13de"
+    },
+    "source/gba_pacing/patch_v11.py": {
+      "bytes": 7897,
+      "sha256": "524835bd4cb1c66c956990108f768cc027c4d39b43cfe3d0eba872f630963d6b"
+    },
+    "source/gba_pacing/patch_v12.py": {
+      "bytes": 7869,
+      "sha256": "60ecb30c2a47b673a7776f024931678527a21ef60ae4f7ef30bedcf554f80bf3"
+    },
+    "source/gba_pacing/patch_v15.py": {
+      "bytes": 6063,
+      "sha256": "ab28a6cafffbeb90ee95bcf1a4f8c482e4369467b86072ed825d00e0c04dbe0f"
+    },
+    "source/gba_pacing/regression_guard.py": {
+      "bytes": 2134,
+      "sha256": "cf86b731cf2e6d42987366918d44460d8ebb606a4c7cdef694f793a3ec4c6e32"
+    },
+    "source/snes/README_M10.txt": {
+      "bytes": 1045,
+      "sha256": "3d3c4e8019b2c8379f5037c5f58d58b680e1911e64bd54619b4f0304cee75e80"
+    },
+    "source/snes/README_M12.txt": {
+      "bytes": 2011,
+      "sha256": "fdc720371954f9f11f9c8521f335b246843303a35b8619aa059f7fee9cca340a"
+    },
+    "source/snes/README_M16.txt": {
+      "bytes": 1513,
+      "sha256": "c9cb651d8956ea09f3b7cbc6f82705b380ccf83b46744aec46d61f43aac11de6"
+    },
+    "source/snes/README_M5.txt": {
+      "bytes": 1036,
+      "sha256": "2a49f5f2b188cdab880a4f1d6ffacbe35a4e926fa5be2c7edb08040ca3bd798f"
+    },
+    "source/snes/README_M7.txt": {
+      "bytes": 3061,
+      "sha256": "25734bd2823b59498ca113edad4f2a632282c55e0954876ce5cdd8d84d69e19c"
+    },
+    "source/snes/README_M8.txt": {
+      "bytes": 2344,
+      "sha256": "8e4d57323333e90e3258c747ee5a5906b588972271026b541890350024073253"
+    },
+    "source/snes/README_M9.txt": {
+      "bytes": 2997,
+      "sha256": "0d1818e20ec4a87240ad6a903627c51a8a2999c1700c3a20a8f3c0eab16f49a6"
+    },
+    "source/snes/brr.c": {
+      "bytes": 1229,
+      "sha256": "8c13e7c20a2f127f0f8e641dac58b6882dd60d0d3007238b2af7ad0df398edd5"
+    },
+    "source/snes/build_milestone10.py": {
+      "bytes": 2085,
+      "sha256": "910e95ee6e19ce8758eef595e6378be1b086bc01af8e911e201dc44841470085"
+    },
+    "source/snes/build_milestone11.py": {
+      "bytes": 5009,
+      "sha256": "c882a4fa345e9b96b9c529dd5b8fcf2744085826644e6d7eaf898db1ab45251f"
+    },
+    "source/snes/build_milestone12.py": {
+      "bytes": 6704,
+      "sha256": "102da442bc9e111f0b9e4c4a037c7e7046477bcad022327f69549de8d09b3cb2"
+    },
+    "source/snes/build_milestone13.py": {
+      "bytes": 11922,
+      "sha256": "ed9b574c9041b7494a006aae80ee5a49e65a6bc0ce415c31713e9f2d29164158"
+    },
+    "source/snes/build_milestone14.py": {
+      "bytes": 6342,
+      "sha256": "a9f1701cae8bac10e403030fed83f6c60cac89b038b64e4e48a1578e6415da11"
+    },
+    "source/snes/build_milestone15.py": {
+      "bytes": 5383,
+      "sha256": "820fdcdc34c1ed9a0182c19d42894a23d8198b65038429c973733965602abbda"
+    },
+    "source/snes/build_milestone16.py": {
+      "bytes": 6278,
+      "sha256": "5212d7efd779a6281ac6e93088b07e8c063912c0aaff343bf6bda2160f390d93"
+    },
+    "source/snes/build_milestone17.py": {
+      "bytes": 2730,
+      "sha256": "7fd9217c5947dcdc8bc55bd42a1aea1fc3ee9cbde04b12d4c1e760ac80bf4150"
+    },
+    "source/snes/build_milestone18.py": {
+      "bytes": 3343,
+      "sha256": "485f8fd881ae397788a4039b029e5021177e05399263ca0e7f3e857dd3fa330c"
+    },
+    "source/snes/build_milestone19.py": {
+      "bytes": 5137,
+      "sha256": "e0c26ee2954fcf471648b5ff983dd68aca6ce87b081faa78633c22cb06203293"
+    },
+    "source/snes/build_milestone2.py": {
+      "bytes": 15148,
+      "sha256": "583c850b61663f54590ff7a4caabdb7f0d9ff3c10c481250f36b2c79d117457c"
+    },
+    "source/snes/build_milestone20.py": {
+      "bytes": 3114,
+      "sha256": "c96cfdd79d50fc3bc75644bd9bd344d4644c8cbc7046948def115b8e33ed54db"
+    },
+    "source/snes/build_milestone21.py": {
+      "bytes": 5853,
+      "sha256": "61e4617b2daebdfed3ba982b02071597772518eec8a43278e526cd6ffd69b4f2"
+    },
+    "source/snes/build_milestone22.py": {
+      "bytes": 5096,
+      "sha256": "af1fb2eb43ef15f314dbdfd5707951afd50a633c4d4a4b3c200cf1a95a79c83b"
+    },
+    "source/snes/build_milestone23.py": {
+      "bytes": 10728,
+      "sha256": "2c477d943023a9eb24bc2e55ab09ecd8dfba5d9615b07bb60d59fed4d42e2cab"
+    },
+    "source/snes/build_milestone24.py": {
+      "bytes": 6103,
+      "sha256": "6ca90ecec135eed81c3c522e908e7e3e1c30fcd593b5caa07770f23c58a549f5"
+    },
+    "source/snes/build_milestone25.py": {
+      "bytes": 8362,
+      "sha256": "dd68d127160705d37823fc257d26f2733153cf07878ec01038dd737705ced957"
+    },
+    "source/snes/build_milestone26_sa1.py": {
+      "bytes": 5864,
+      "sha256": "21400a091ca7bcc10e4e76acabbaccc761ee90c50eca57fed33b360681667bd2"
+    },
+    "source/snes/build_milestone27.py": {
+      "bytes": 8745,
+      "sha256": "d5a943b0362e1aaa624b13c184e2cce19e04154f0291e2cc3f1de6a3243a5f18"
+    },
+    "source/snes/build_milestone28.py": {
+      "bytes": 21425,
+      "sha256": "dc41eb7933851243e41da8a0152f564c19afe92f7828054ce2ca44a0faf17eca"
+    },
+    "source/snes/build_milestone29.py": {
+      "bytes": 24632,
+      "sha256": "f36976ed1d03718df3a47f958b4368563f75b9623ac38afe213846d86c0064d7"
+    },
+    "source/snes/build_milestone3.py": {
+      "bytes": 4424,
+      "sha256": "0cd13cef1599ceb4ea5081226dff269abb45951f22c13356bc794486f1e6004a"
+    },
+    "source/snes/build_milestone30.py": {
+      "bytes": 18567,
+      "sha256": "da00330334ef3f955711ba533b36b2299f4a639972547161020a2ca1a9443230"
+    },
+    "source/snes/build_milestone31.py": {
+      "bytes": 20921,
+      "sha256": "c1abbcbf5e8f6fc54135b2e4a48a3a85859d1fa1302f712d9f0c0a0bbc23175a"
+    },
+    "source/snes/build_milestone32.py": {
+      "bytes": 6635,
+      "sha256": "afba5016d61fd3dd374052d7fb00442398b7ac62c0f363831989cdb1c5e0769f"
+    },
+    "source/snes/build_milestone33.py": {
+      "bytes": 13566,
+      "sha256": "a684e3a1a888e9dca6c4a0405242d6d986c100dca6f7d8d0b4723be2b11544b3"
+    },
+    "source/snes/build_milestone34.py": {
+      "bytes": 8382,
+      "sha256": "f844cf18170bb26e7e88176bacc307fb4893f7a6aac1d5e0586b34b41a63e836"
+    },
+    "source/snes/build_milestone35.py": {
+      "bytes": 13608,
+      "sha256": "870e0051316703c13dcc00785738e63a5e88486a84d5618f5aa7d7e9d40422d4"
+    },
+    "source/snes/build_milestone4.py": {
+      "bytes": 12813,
+      "sha256": "bc66c07de47e6fb3db72c14c34c9adf28b8e011a930201ab726d085ec6e3774a"
+    },
+    "source/snes/build_milestone5.py": {
+      "bytes": 6085,
+      "sha256": "90106d30288e2f200139a34b84eb1107c70201b779a38e7e53b0b2d04e423711"
+    },
+    "source/snes/build_milestone6.py": {
+      "bytes": 5380,
+      "sha256": "7b811aadf63ffa9420155b3214db89a2f2a6a5d0c54f2c8a82bbf84e6384a210"
+    },
+    "source/snes/build_milestone7.py": {
+      "bytes": 4311,
+      "sha256": "a1255cf8864aa2acc3f9d6ff87565199e932bb9d0bd8d87b3177b030a3d94490"
+    },
+    "source/snes/build_milestone8.py": {
+      "bytes": 5993,
+      "sha256": "f491a6e6d3e1c32df6c14e7d63c76965aec39df8c5588cac120b0633bf5454d6"
+    },
+    "source/snes/build_milestone9.py": {
+      "bytes": 5740,
+      "sha256": "4dd22446e1c4ef12e5ec01470c32012c1df74e8caf116f7e620b35f481b25399"
+    },
+    "source/snes/build_prototype.py": {
+      "bytes": 10425,
+      "sha256": "79d16865b7cbf4872e5c37502d8697121643c84290efdad520a0f02d98770b47"
+    },
+    "source/snes/build_voice_bank.py": {
+      "bytes": 6096,
+      "sha256": "1474281964c54049e956638d108f2c3fe37eb46bd97720b49c1949cee6376033"
+    },
+    "source/snes/fixture_art.py": {
+      "bytes": 1732,
+      "sha256": "99111220781e8ccaa11e05d54463262d3b0bbc2efa98684ac41229c161b73f68"
+    },
+    "source/snes/gameplay_voices.brrbank": {
+      "bytes": 60415,
+      "sha256": "7d98ae3d89564af579cf5c2833a0ab1458faccd98e3b5cc1f3ce6a1900e355d9"
+    },
+    "source/snes/gameplay_voices.json": {
+      "bytes": 8614,
+      "sha256": "9f29a8e5487b053adaf41ad1b82bbae9a60d76efaa669b5122fb8dd04cf69d61"
+    },
+    "source/snes/gba_furniture_art.py": {
+      "bytes": 8390,
+      "sha256": "168435fb5de14fad32d23b1a84726e5ec2c8898b4fd42ba4cd121d359ea39740"
+    },
+    "source/snes/gba_materials.py": {
+      "bytes": 7571,
+      "sha256": "c51fdb489638bea99296bb4a1e3e9ba1390b4e7ca9380c7296187f5f38d79f7a"
+    },
+    "source/snes/gba_voxel_art.py": {
+      "bytes": 4206,
+      "sha256": "a4b3a3b3937dd0c29a7fad30672c5aeca3c1e5751033c48f358b19923051869e"
+    },
+    "source/snes/iso_art.py": {
+      "bytes": 12210,
+      "sha256": "058973397619f37a6c597d6a3db903c004f00f99cb00f1868bdde45a246d7d11"
+    },
+    "source/snes/light_palettes.py": {
+      "bytes": 822,
+      "sha256": "b755adce9fead58cb634787bbad95cfea2541a8a90af54426e3d35ebd3abd7f7"
+    },
+    "source/snes/live_furniture_art.py": {
+      "bytes": 2088,
+      "sha256": "791758ef3ad4278aadc14bb258740b507a3091ffb01fb3d4d19cb4429d2b891e"
+    },
+    "source/snes/m10_audio_test.json": {
+      "bytes": 733,
+      "sha256": "4d42b17044394cdece91a3d9ac474937806a6ae6dec155d8dc01be8b15b65c96"
+    },
+    "source/snes/m10_clock_test.json": {
+      "bytes": 336,
+      "sha256": "cd6ed0963b6c60688b7738b28a8169528f6ee2e3b1e676e50f00700756e6c3b0"
+    },
+    "source/snes/m10_continuous_day_test.json": {
+      "bytes": 236,
+      "sha256": "6235cc6843f349e7c2e7a84abc331876871965e1f7ffd9648481030c0b76f0b5"
+    },
+    "source/snes/m11_clock_test.json": {
+      "bytes": 579,
+      "sha256": "fafb73759522af79c86f71d3d185a0ec4c3eaccc79abcc46fdd903fe8932f20d"
+    },
+    "source/snes/m11_verification.json": {
+      "bytes": 4789,
+      "sha256": "1fea81d358f7bab947aea9f9c02107270466c159153ad1ea4447f4fcd2d79dbc"
+    },
+    "source/snes/m12_verification.json": {
+      "bytes": 4901,
+      "sha256": "b47fce78e5f2b494a54b52b3c2ec015e18f224f0769a6f6203e00d740140932d"
+    },
+    "source/snes/m14_verification.json": {
+      "bytes": 5754,
+      "sha256": "b39af1a33d7a90cd5d8d47e4f85e720b44da9950bd06f76289f341048299dec7"
+    },
+    "source/snes/m15_verification.json": {
+      "bytes": 6062,
+      "sha256": "3d5f19402e5c44d1639b72385ac59c7ea09ad7f7cce177d82597b397bd25ad6b"
+    },
+    "source/snes/m16_verification.json": {
+      "bytes": 6616,
+      "sha256": "97c9565bf12029def0b9718efafcb3f8e3bcb1b353c530fcc284426a939bcbe5"
+    },
+    "source/snes/m18_verification.json": {
+      "bytes": 7009,
+      "sha256": "dc4e234f07fd7a5b0d03839caed863961762e7dc47fc8814e4d0537d66e33f32"
+    },
+    "source/snes/m19_verification.json": {
+      "bytes": 7307,
+      "sha256": "fbf2f6d715388c41744db69f2f52dd58cee36b2c0e069e84846d7320b29637aa"
+    },
+    "source/snes/m20_verification.json": {
+      "bytes": 7765,
+      "sha256": "6ae7dc93b031b9899ff989f4e3c4986374750762c71c533018842349134739cc"
+    },
+    "source/snes/m21_art.py": {
+      "bytes": 5685,
+      "sha256": "ca5cb7419afdd61c853f598f657883ace6b6467a9423c5d684aaea5ac3401cb5"
+    },
+    "source/snes/m22_verification.json": {
+      "bytes": 8738,
+      "sha256": "5cac03b4425b394f758d4a1cdd20ac934f493f04f9eda549911a7ddc1c3085ed"
+    },
+    "source/snes/m23_verification.json": {
+      "bytes": 9022,
+      "sha256": "432ae21930265845fc5339247dfa1bec9c3e95cd8c958b5df83cf0db02ff9c7d"
+    },
+    "source/snes/m25_brr_verification.json": {
+      "bytes": 4662,
+      "sha256": "bc2ad72c2a8b16ee19707eb4aafc21585da896bbcef7541dd64aa6d980b197e8"
+    },
+    "source/snes/m25_stock_verification.json": {
+      "bytes": 11618,
+      "sha256": "a762af1201f8db8aac5762570dd1cc3cce0edef0013a82f5d166561de96c58f5"
+    },
+    "source/snes/m26_capacity_and_continuity.json": {
+      "bytes": 4888,
+      "sha256": "87a37b36e49e6974f912ed666450a8e9243cff0372193e1f0a50574a41273fed"
+    },
+    "source/snes/m26_sa1_verification.json": {
+      "bytes": 498,
+      "sha256": "8e090ada5989d14625e3299671e1ab8398b051dfbcb151522a991b85863b1c16"
+    },
+    "source/snes/m27_audio_verification.json": {
+      "bytes": 733,
+      "sha256": "fd487a115f5680fac80a6bf55f4a2f22f61fb98e38a18a097d7fee2091cc4bff"
+    },
+    "source/snes/m27_decor.py": {
+      "bytes": 2135,
+      "sha256": "dbedee7f5f49cdfec3fe394932f225b2d82d207cebd559be79013681d0ee2b0d"
+    },
+    "source/snes/m27_decor_verification.json": {
+      "bytes": 558,
+      "sha256": "fdf6340c7648e9f964f577e8d05cd1a5cd12f436c74838024fff6dacc7e46786"
+    },
+    "source/snes/m27_extra_verification.json": {
+      "bytes": 1622,
+      "sha256": "d7b5e80b77f250a905c335bd5f75b668840196d812b1b6f96787b8afab479ca2"
+    },
+    "source/snes/m27_render_verification.json": {
+      "bytes": 338,
+      "sha256": "05d31dd17bca73cce51a65cb1987fcb7564322b1370e47256a294f5e31f32112"
+    },
+    "source/snes/m27_sa1_verification.json": {
+      "bytes": 498,
+      "sha256": "c78c1e6d1d240af5a28f184482d059e437b3b6537c7a6c01485d7d3fbb236ed1"
+    },
+    "source/snes/m27_voice_verification.json": {
+      "bytes": 158,
+      "sha256": "78afe11ec5a2c15357aec2c77a7494ba878b9826ccdd2fe128855be07f6f1203"
+    },
+    "source/snes/m28_audio_report.json": {
+      "bytes": 828,
+      "sha256": "bb5ccdc68b20834db17b347c2ab9c07619d8d04c63db815702729d4274b66187"
+    },
+    "source/snes/m28_build_verification.json": {
+      "bytes": 589,
+      "sha256": "6879a2e0696fed8083bfafbb9b65a8ed59704f95d795eaf65d86d6b457945182"
+    },
+    "source/snes/m28_flow_art.py": {
+      "bytes": 10549,
+      "sha256": "e6c792d5be490bf27df172caf7af440f91e364903413077336fcbbe3c987d436"
+    },
+    "source/snes/m28_flow_report.json": {
+      "bytes": 798,
+      "sha256": "1e7553527a0bb48a0ef677c8ce88240da3cbec86ef8620d9c0c68a9408780729"
+    },
+    "source/snes/m28_flow_verification.json": {
+      "bytes": 704,
+      "sha256": "0030c82b5b7d19fc79c53cb75abcd9f115838cecbeb7e8a8cdf7042844530abf"
+    },
+    "source/snes/m28_geometry_report.json": {
+      "bytes": 254,
+      "sha256": "511ccae7fe64500ba2903e7db68082bc472c20b50d13e360fdd545b784981334"
+    },
+    "source/snes/m28_legacy_report.json": {
+      "bytes": 5274,
+      "sha256": "56027be0ed8e3463ce3460776525a393c5ddb23ca7b51333b292d7274212be55"
+    },
+    "source/snes/m28_legacy_verification.json": {
+      "bytes": 4900,
+      "sha256": "459a9128ee075e86b9716e14bce2db4609067facc3b8a3fe5b6f12f3787b2e16"
+    },
+    "source/snes/m28_normal_life_report.json": {
+      "bytes": 666,
+      "sha256": "ef2f4785fdb2a108ccbcb03cfa5895209a460c280666460c94c6b0f5434c271a"
+    },
+    "source/snes/m28_sa1_report.json": {
+      "bytes": 174,
+      "sha256": "20a21ed7eb6b5402fa2d23c295c942bae349f5c6d32af3d4fe4ef419c5ae22ce"
+    },
+    "source/snes/m28_spc_verification.json": {
+      "bytes": 10596,
+      "sha256": "4c6422545ec15e79e31418de64f9a76e948df5238ba7791a871af1c3beacbb0f"
+    },
+    "source/snes/m29_flow_art.py": {
+      "bytes": 1225,
+      "sha256": "af579c56b2e1224c5075407facdf9b39a6eecff6f428be5405a500beaead3e5f"
+    },
+    "source/snes/m30_world.py": {
+      "bytes": 11489,
+      "sha256": "bf91512f9ccff26f330febfa9d109f81f482e91ffedfe185d162a4fdf81812d2"
+    },
+    "source/snes/m31_world.py": {
+      "bytes": 15995,
+      "sha256": "124f4b1787885b2fd85e9a16734ff83100d8b30701964e54eeea93f358403aaa"
+    },
+    "source/snes/m32_residence_report.json": {
+      "bytes": 934,
+      "sha256": "15f231e8f3ddc71440e806192ee5dfec41d9966fe26d363eefd50d18fd8d9e1e"
+    },
+    "source/snes/m33_land_art.py": {
+      "bytes": 3500,
+      "sha256": "002cd8c3fedd3ba41196af6a6099bc0f22cedfb4ba820d9e08031047b3b9a487"
+    },
+    "source/snes/m33_land_report.json": {
+      "bytes": 414,
+      "sha256": "42fbcb86925699d97c66189330921f633a180006b6b7fff704d8a6c7e83e9057"
+    },
+    "source/snes/m33_regression_flow.json": {
+      "bytes": 3832,
+      "sha256": "71d6ce2dd0c49bd37bdd6b9b7007ae562dfe58dabe36c054dcc532d9a7cd5e58"
+    },
+    "source/snes/m33_regression_legacy.json": {
+      "bytes": 5276,
+      "sha256": "5a70dcded660bcb6497fd54fb0d5169bfcf37e0579a08b52a1ff01106911ff55"
+    },
+    "source/snes/m33_release_integrity.json": {
+      "bytes": 608,
+      "sha256": "4ce4cd2e0c8eebc2bc0e6aa3cc9b689752f9d99424a6fc5ea10c72a16dec8b68"
+    },
+    "source/snes/m33_save_integrity.json": {
+      "bytes": 453,
+      "sha256": "0295c83d6ee07052b7b76101d52b4798fd9f58dd425379eccd04ea28f61399d4"
+    },
+    "source/snes/m34_all_towns_report.json": {
+      "bytes": 300,
+      "sha256": "e28c82ad32130de2e8cb3aa2464ccdc1aa70b1e0b2ca7ba7b7f6885687cef014"
+    },
+    "source/snes/m34_atlas_art.py": {
+      "bytes": 3703,
+      "sha256": "5b6c32cf54b64eb894542f80df5a98a3021347620a4a3a9afc277318897e84f5"
+    },
+    "source/snes/m34_atlas_report.json": {
+      "bytes": 342,
+      "sha256": "7e199c8e02c4889856b153e1fc14a7e55a7d0110f86e8d46dfa6c4a092673099"
+    },
+    "source/snes/m34_regression_audio.json": {
+      "bytes": 800,
+      "sha256": "7b9ed3b4fbb88d6a02a823e8fa47e96021a90168231f5390ca752af15dfb54df"
+    },
+    "source/snes/m34_regression_flow.json": {
+      "bytes": 2590,
+      "sha256": "418ec453f6288febe696ff6586d41dd98d3b4e068c3258d2d62353bd7e918f1a"
+    },
+    "source/snes/m34_regression_geometry.json": {
+      "bytes": 448,
+      "sha256": "4b73ff33d45c4a3d764afa06ccda23027805d3a4dba17c9864fdd0c9556d9daa"
+    },
+    "source/snes/m34_regression_legacy.json": {
+      "bytes": 5276,
+      "sha256": "4c11ea3492689e94e69ee5903c142240a6d0e51d184655e9346893095d512160"
+    },
+    "source/snes/m34_release_integrity.json": {
+      "bytes": 725,
+      "sha256": "418c5932aa642cfb9f909beeaae22c020fd1cafb5152c04df8a429036960e455"
+    },
+    "source/snes/m34_save_integrity.json": {
+      "bytes": 453,
+      "sha256": "0295c83d6ee07052b7b76101d52b4798fd9f58dd425379eccd04ea28f61399d4"
+    },
+    "source/snes/m35_all_towns_report.json": {
+      "bytes": 300,
+      "sha256": "e28c82ad32130de2e8cb3aa2464ccdc1aa70b1e0b2ca7ba7b7f6885687cef014"
+    },
+    "source/snes/m35_dense_report.json": {
+      "bytes": 234,
+      "sha256": "3588b6688ca0784c60b61b1e1949aa3236a8fb8f827baf9563d0580e2c88ab47"
+    },
+    "source/snes/m35_final_new_and_saves.json": {
+      "bytes": 1573,
+      "sha256": "5b8895a6b4cac21567547962ece5619da5380ee488f789a7859b096c6c096b38"
+    },
+    "source/snes/m35_pan_report.json": {
+      "bytes": 294,
+      "sha256": "6ce2d4ae42b0120a4e175033dedeee69ce9a361edb73679aa948faa16941bb15"
+    },
+    "source/snes/m35_regression_audio.json": {
+      "bytes": 800,
+      "sha256": "4269be0bc8c7270cd8d86cd133fc6e5ddd059e43589657cfb0db72ef26c479f2"
+    },
+    "source/snes/m35_regression_flow.json": {
+      "bytes": 3002,
+      "sha256": "8a72b2ee9faa1336c8ed3a0883bdc1572b21b26fc04a49e07cf8ea2676bb219e"
+    },
+    "source/snes/m35_regression_geometry.json": {
+      "bytes": 448,
+      "sha256": "4b73ff33d45c4a3d764afa06ccda23027805d3a4dba17c9864fdd0c9556d9daa"
+    },
+    "source/snes/m35_regression_legacy.json": {
+      "bytes": 5276,
+      "sha256": "92dd3f9a9fa16482dcd89a7e7b55cd25d5ac571fc2b3e405fc4461ea3dd5f6e9"
+    },
+    "source/snes/m35_release_integrity.json": {
+      "bytes": 875,
+      "sha256": "f5996e93714e731daf9c2846cf535775520bc002a72cc4e0525198228c3679ba"
+    },
+    "source/snes/m35_save_integrity.json": {
+      "bytes": 453,
+      "sha256": "0295c83d6ee07052b7b76101d52b4798fd9f58dd425379eccd04ea28f61399d4"
+    },
+    "source/snes/m35_zoom_art.py": {
+      "bytes": 3780,
+      "sha256": "da562817cd3c7486080331833dfd02093745022007a9c8cd8ecab80aefdd12b7"
+    },
+    "source/snes/m35_zoom_report.json": {
+      "bytes": 240,
+      "sha256": "f01f98fc3c4473d4e70cba71004e9f2f5e81a13c6fcd6abc18628b3c8dfc46cb"
+    },
+    "source/snes/m4_test.json": {
+      "bytes": 989,
+      "sha256": "f2c7e4e3d15e58376ed809bbe1531aeab8a6e98559678b066e8df29d05b7f022"
+    },
+    "source/snes/m5_test.json": {
+      "bytes": 980,
+      "sha256": "cb59392d74e85cd526bd505427619ae38c59d4d3723e896ec45d0b752790fac1"
+    },
+    "source/snes/m6_test.json": {
+      "bytes": 584,
+      "sha256": "d5ee68fca0969bf3eacde9a7279bca1003997d315cb472d1b88d97055209fee9"
+    },
+    "source/snes/m7_gameplay_test.json": {
+      "bytes": 584,
+      "sha256": "33e13d83b53eaee2f828953251427793352f58ab1e1d5d3b8fc984fa1e788134"
+    },
+    "source/snes/m7_native_verification.json": {
+      "bytes": 3142,
+      "sha256": "7125212182a0c6b1776e8d643421c9a8c17337ca860614016867122e7335c8b3"
+    },
+    "source/snes/m7_test.json": {
+      "bytes": 733,
+      "sha256": "ad10f0c7d7de96eec9f3e64289c656b1e2de6d8a83283c639ab3a48ec3cdeafa"
+    },
+    "source/snes/m8_audio_transfer_test.json": {
+      "bytes": 733,
+      "sha256": "2dc9264b519fc5c11d307501e2e55d6335286065b8d6f6b8c81a53b107eb862c"
+    },
+    "source/snes/m8_gameplay_test.json": {
+      "bytes": 584,
+      "sha256": "e6b32fdef3709ffce233983a3a168ba2c784ee3d2411c2ba9370bd79a976034c"
+    },
+    "source/snes/m8_save_and_audio_integrity.json": {
+      "bytes": 333,
+      "sha256": "cc956e484eab038b88dd57ceb951d4f14c6464e088d4b32915da1ba1e0810e5c"
+    },
+    "source/snes/m8_test.json": {
+      "bytes": 444,
+      "sha256": "c4104c48c93987eb3cbfdeb97dcfec06eeb38b5061fb832ebab0f5201da15130"
+    },
+    "source/snes/m9_audio_transfer_test.json": {
+      "bytes": 734,
+      "sha256": "4d714e012b8cbcb3c358a66e1b90ab5d29fe6942cbf34f3a9289a7ac18ec035a"
+    },
+    "source/snes/m9_clinic_test.json": {
+      "bytes": 452,
+      "sha256": "099546b3d63ecfa2966c087a51cbe71cd2493bf653de0c99fec87206ac4043ac"
+    },
+    "source/snes/m9_gameplay_test.json": {
+      "bytes": 585,
+      "sha256": "a88a9751bdfd5872173a41ea4dc999480a8347b309ed0329ccd6154519e1a310"
+    },
+    "source/snes/m9_reach_test.json": {
+      "bytes": 445,
+      "sha256": "50104d78cba454359ad2cdd036d26fb75ad6efa974f4492d762aa264cb59202d"
+    },
+    "source/snes/m9_save_and_audio_integrity.json": {
+      "bytes": 334,
+      "sha256": "5a2b2a97c150eca156278534cb7d9f11837740d7a40ff93833882b13a6b40bb7"
+    },
+    "source/snes/m9_test.json": {
+      "bytes": 518,
+      "sha256": "0f21397cbb5ade5762edd3a2816a73818cc618a1ef04e96aea0bfd4f3ee0c892"
+    },
+    "source/snes/manifest.json": {
+      "bytes": 2658,
+      "sha256": "627c429ff50c461d1fc3f64437b0faee73d472cef128caf96ca5e259bf5ac6e9"
+    },
+    "source/snes/native_audio.py": {
+      "bytes": 12747,
+      "sha256": "e53a814c2d92ca672641a7d8aa1d56c2ea339786e5c2f00e0f50f90fa6b48882"
+    },
+    "source/snes/native_audio_m28.py": {
+      "bytes": 12884,
+      "sha256": "bd115862cdf298cdd949b55955a7ed532aa0b6144a5de605f438f48777cc5c7a"
+    },
+    "source/snes/native_title.bin": {
+      "bytes": 51696,
+      "sha256": "3cb719f9852b5109a92790cce106655492632a1a53562ef07daaedab76cd96c6"
+    },
+    "source/snes/native_verification.json": {
+      "bytes": 1562,
+      "sha256": "7acd5efa02c4b25e77f046ea2eb73e7ad7439f477dea9bef98e2622bdaced56e"
+    },
+    "source/snes/new_track_11.bin": {
+      "bytes": 60729,
+      "sha256": "29f5234fd5d4fdbff66a57a9d2ea2ee3a20ae99fd7f505a597e1a2909910dac9"
+    },
+    "source/snes/new_track_11.json": {
+      "bytes": 2964,
+      "sha256": "f08078636887324c0eb9b49a7dacbe99450eecc9801df782057cc8912d5c68d5"
+    },
+    "source/snes/new_track_11.spc": {
+      "bytes": 66048,
+      "sha256": "5a053e4fb51d0ea5c9b9162d59638397c889e73412ce5abb45c84db7070540a9"
+    },
+    "source/snes/new_track_14.bin": {
+      "bytes": 56726,
+      "sha256": "0323a05e94b16b4d1921c4c268a246694e9726200e4c191364bdd93f5c26a471"
+    },
+    "source/snes/new_track_14.json": {
+      "bytes": 2054,
+      "sha256": "226851b9a7cb3698292cd323fd749e322a9b981fa43b731932fab02097333534"
+    },
+    "source/snes/new_track_14.spc": {
+      "bytes": 66048,
+      "sha256": "c434d04f86fad0103493442963d4499442bebd512abe87938aab85a70aae67fc"
+    },
+    "source/snes/new_track_5.bin": {
+      "bytes": 59714,
+      "sha256": "7777ccc0aa3048bc6aef3730c8038aa2b242601850947b0c88166d642d576caa"
+    },
+    "source/snes/new_track_5.json": {
+      "bytes": 1163,
+      "sha256": "3eca10dead4e5ccd12be62c8d7ae31170e2e54f9e9b42c3d1e049ea950177f93"
+    },
+    "source/snes/new_track_5.spc": {
+      "bytes": 66048,
+      "sha256": "396e30769f2209a170844f1ab330ecbd9dd0e44bc9bc0a36ff22d93b9cc49ed8"
+    },
+    "source/snes/new_track_9.bin": {
+      "bytes": 62868,
+      "sha256": "a19dfe8ae71bc73ff286b65d048f8a9d021453cddb491ac332b8033cf3bc3f65"
+    },
+    "source/snes/new_track_9.json": {
+      "bytes": 2723,
+      "sha256": "2f551ec0b1db8c45b24c5a6e3d8e53c6225a72a039dcf6ec0586528291015b02"
+    },
+    "source/snes/new_track_9.spc": {
+      "bytes": 66048,
+      "sha256": "94b354a1b545793960cf5b4f4cd6fe461a1dd057aa3def215221629779e54961"
+    },
+    "source/snes/rebuild_m28_music.py": {
+      "bytes": 1341,
+      "sha256": "5a6d0192d4e2010cf34b681e9a262d5151389abeca96c72ea006da13dd3e04d8"
+    },
+    "source/snes/render_m12_preview.py": {
+      "bytes": 1980,
+      "sha256": "aae56db815a8f959057927126049ed21f66a39650d33a9e76ddab17a9e5f69ac"
+    },
+    "source/snes/render_m14_preview.py": {
+      "bytes": 3173,
+      "sha256": "5e27ab56bba128ba68dfbea76c241e9743b1e398bbf7a053e73d826f1542a686"
+    },
+    "source/snes/render_m16_preview.py": {
+      "bytes": 888,
+      "sha256": "3e92be067ad318b437debe89e6d30e1bec221710d37d212c2c6a1fdf42853d1c"
+    },
+    "source/snes/render_m17_preview.py": {
+      "bytes": 888,
+      "sha256": "df9508aa8e70f1a4171ddb190cbf985d5353a69555949bc26006e2f8fee3bec8"
+    },
+    "source/snes/render_m18_preview.py": {
+      "bytes": 888,
+      "sha256": "e44c0b97656ed6da1c12fdbbbe9881689f687fbcbba6cee9a54a70465ddc1dd6"
+    },
+    "source/snes/render_m19_preview.py": {
+      "bytes": 888,
+      "sha256": "ee593d93adc7310334adb0efaddc4884de113a47a27089b11bb71de0f8af7023"
+    },
+    "source/snes/render_m20_preview.py": {
+      "bytes": 888,
+      "sha256": "b69fa8d1aa1de678669e4e063dd394d8675ce72b6d598b3ef59bb67cb7a83f2f"
+    },
+    "source/snes/render_m22_preview.py": {
+      "bytes": 888,
+      "sha256": "50c547b3256e10c9ac3fbabb4165febcc15cdc96bec50203ba4b29c682a87fba"
+    },
+    "source/snes/render_m23_preview.py": {
+      "bytes": 993,
+      "sha256": "e02eebd663aea6853ba5cba6e28d2f41951583579fa51862a02c90b5449790ea"
+    },
+    "source/snes/scan_m28.py": {
+      "bytes": 773,
+      "sha256": "bc4824049222c7f65e2a2eef6b0717a661f83d44a0a81a398edb9b02c81e5c32"
+    },
+    "source/snes/scan_new_songs.py": {
+      "bytes": 770,
+      "sha256": "55aacb8a8e155cb36a81aceee832d0a53877572f753853d7e639577689045468"
+    },
+    "source/snes/scan_spectral.py": {
+      "bytes": 769,
+      "sha256": "4d06d67657586d58172d348fbba1a3b6877110efedf3861854c4c3d44006dec0"
+    },
+    "source/snes/scope.json": {
+      "bytes": 1894,
+      "sha256": "2976b81bcceb07315faa6e427d6f9c853a6fce3df22b484f1b5f05ee1729145f"
+    },
+    "source/snes/test_iso_camera.py": {
+      "bytes": 2368,
+      "sha256": "3299be9124142e247e4c2218f30a5a17a3fe0d62ca61f111e290059dc1212b29"
+    },
+    "source/snes/test_m13_editor.py": {
+      "bytes": 4487,
+      "sha256": "de41c8f5858f2bf22423c1bd9f4eb43067d2ac4a0a51c28dd291206ffd73d2d4"
+    },
+    "source/snes/test_m14_renderer.py": {
+      "bytes": 2306,
+      "sha256": "4859d745c9bf73c5f4d10994c32bc62d770ec313be097f6ec836e9d2a13a87d3"
+    },
+    "source/snes/test_m15_motion_lighting.py": {
+      "bytes": 2564,
+      "sha256": "8260cffe1e13a18127d75a5c48ee65c362571a35ee2c5bbab7208b2c6d50dd4d"
+    },
+    "source/snes/test_m16_bounds.py": {
+      "bytes": 2683,
+      "sha256": "6247ccf704e219031356270cea332ae4b55ae6460e5478e7e2c24fc525155af3"
+    },
+    "source/snes/test_m16_town.py": {
+      "bytes": 1778,
+      "sha256": "897431a775b12b3be3fdab405cc760c27c9559fa8af67f188e5a385c6f6a12b0"
+    },
+    "source/snes/test_m17_materials.py": {
+      "bytes": 1830,
+      "sha256": "b1774cf5cf45a012ba44d764bce74fc19f9b51078b64d35d26511556e9d7ebbd"
+    },
+    "source/snes/test_m18_voxel.py": {
+      "bytes": 1224,
+      "sha256": "509ad670beeae23185bceb22fa637a5294219e25cf35054c27eaec904bc93891"
+    },
+    "source/snes/test_m19_hud.py": {
+      "bytes": 2510,
+      "sha256": "64356e694131ac5b35225c501c44831df46f618631f17f7a4829c32693298951"
+    },
+    "source/snes/test_m20_fidelity.py": {
+      "bytes": 3048,
+      "sha256": "e6d9c97556ded8579c76a93815c33627155870109ec08d98b5232b3e8663c8ca"
+    },
+    "source/snes/test_m21_expansion.py": {
+      "bytes": 2763,
+      "sha256": "1a40ee35e6d9abc61f5a523297644f338f4cbc5a7339a4b52d41091ff4426ab7"
+    },
+    "source/snes/test_m22_appearance.py": {
+      "bytes": 2973,
+      "sha256": "d3a33e6fef78a1f16d6e02d11a046a89ac246b1fccda5a0dbeaed6e1c9df1825"
+    },
+    "source/snes/test_m22_venue_art.py": {
+      "bytes": 1059,
+      "sha256": "0c0c51061721718477b00a73ef99249f634afd39d67d5fa7f66456bf3be90aca"
+    },
+    "source/snes/test_m23_interface.py": {
+      "bytes": 3445,
+      "sha256": "f861f29099955b7177e668fbaae92e03790cdc9579f5fcf131b55ccbe1094f90"
+    },
+    "source/snes/test_m24_capacity.py": {
+      "bytes": 1908,
+      "sha256": "88c0389b1b0354a6476ee3d9225e7fa70625d756e9e144ef4c9261a13b25fa3a"
+    },
+    "source/snes/test_m25_voice.py": {
+      "bytes": 310,
+      "sha256": "89a6bbf340d7c5c65a010292b7a7761e16e6726bd4be139f1b40b28d709c9195"
+    },
+    "source/snes/test_m26_runtime.py": {
+      "bytes": 7004,
+      "sha256": "f6d177db98e80ed4b1a63722395ff48e908477981a9b43cb84342cf3abe8901d"
+    },
+    "source/snes/test_m26_sa1.py": {
+      "bytes": 822,
+      "sha256": "d94c829953b4758aa5b3725c585c25f3ce87816733d13e96efab94b31a87fa33"
+    },
+    "source/snes/test_m27_render.py": {
+      "bytes": 2731,
+      "sha256": "cf4ffc7a8dff45349d6f0b87b2b423ef809e8e53a56b177833aebf63c04bfd5b"
+    },
+    "source/snes/test_m28_flow.py": {
+      "bytes": 3119,
+      "sha256": "b79ac9624756433fbd3464d33d4a17151ef62e560637943672c11f5cd158234c"
+    },
+    "source/snes/test_m28_normal_life.py": {
+      "bytes": 2427,
+      "sha256": "7989c66a3ae219d9fe9a0df9bc313a6c9446ce5d702158693ec65d11eeb86a21"
+    },
+    "source/snes/test_m29.py": {
+      "bytes": 3192,
+      "sha256": "873db4302b1f632eead9e62a902244df887b4f8c9c185472f8b9641a437d0187"
+    },
+    "source/snes/test_m30.py": {
+      "bytes": 2092,
+      "sha256": "d9f7045b92ecbf39bac7b7221a3e57803b4ac7b43121b699b4c323af58423119"
+    },
+    "source/snes/test_m31.py": {
+      "bytes": 1634,
+      "sha256": "ad5a948edba06f168b252742c3fb3384fe0dfdf578a84ff8ff3de63e30719a5f"
+    },
+    "source/snes/test_m31_hud.py": {
+      "bytes": 1454,
+      "sha256": "232326a03ec081b9475f9f14cb47e24a4e14d76dfc4880b44bc40bca41ea3113"
+    },
+    "source/snes/test_m32.py": {
+      "bytes": 2526,
+      "sha256": "cdb42199197e688b9e0f71ecacf3520ff432fed9cf64054942f84fd5d94234da"
+    },
+    "source/snes/test_m33.py": {
+      "bytes": 2459,
+      "sha256": "7e98bab31270cc58af72f43b66066edc1907914468b027e5f1feb29d0a7012b5"
+    },
+    "source/snes/test_m34.py": {
+      "bytes": 2166,
+      "sha256": "cea8f093d18e9ac7d18ef2aeb2edb32cda36a8b54c09096f4d454d13b8cc00cd"
+    },
+    "source/snes/test_m34_all_towns.py": {
+      "bytes": 2879,
+      "sha256": "d6d8652ef20b16567e358cd4ad73c6c9d70b0af64b23e13ff34dce9086801d12"
+    },
+    "source/snes/test_m34_audio.py": {
+      "bytes": 1804,
+      "sha256": "9a5bbefe9659c6c301ae71a3f33008bbe0509e924c8384670c996d9e50725e6e"
+    },
+    "source/snes/test_m35_all_towns.py": {
+      "bytes": 2921,
+      "sha256": "755903d06392a568b5761a37abfdf7cf951f83a96e1f4fc20bf624837fe3ddc7"
+    },
+    "source/snes/test_m35_dense.py": {
+      "bytes": 2315,
+      "sha256": "fc3472abe99b31a53e5600ea77333579b2a5509cba382d8ba1efa1d56c7fabfc"
+    },
+    "source/snes/test_m35_pan.py": {
+      "bytes": 1783,
+      "sha256": "fa38aad89eda6ae0ce49f3776d1eff60a907907877afda88593e5e38c07bc997"
+    },
+    "source/snes/test_m35_zoom.py": {
+      "bytes": 3040,
+      "sha256": "c2970db00438cafb90609c380c8e9bf58fe485f85721f8a0ae51eeb7661b267b"
+    },
+    "source/snes/test_m8_save_and_audio.py": {
+      "bytes": 1487,
+      "sha256": "1bc184408a2fbab7318aecbb20ee05976baee0025ceed97fec92e5b92864d48e"
+    },
+    "source/snes/test_m9_clinic.py": {
+      "bytes": 1992,
+      "sha256": "4b2da860b14ecdd995eb4e9a9b0a80e5264ec34336947184633c17070dcea628"
+    },
+    "source/snes/test_milestone10.py": {
+      "bytes": 1872,
+      "sha256": "c597c48091a12dae42db0d73daa0a2355772873f38f38bd005136444db057b9b"
+    },
+    "source/snes/test_milestone11.py": {
+      "bytes": 3670,
+      "sha256": "5d3398ad773484664c08c66aa7b16a5b1bbd33e9c3fc7f76e0bc1f0524b62e00"
+    },
+    "source/snes/test_milestone12.py": {
+      "bytes": 2073,
+      "sha256": "7001915c2f4420b9b2f41fdd7f6443fe5ab96ffca83bc79ec62af4335c554a92"
+    },
+    "source/snes/test_milestone4.py": {
+      "bytes": 12946,
+      "sha256": "7ebfadc068aa5392c304ef9eb01276aa9f19016ef43f82039dcecf0c99a0b445"
+    },
+    "source/snes/test_milestone5.py": {
+      "bytes": 6457,
+      "sha256": "e6fd24122f16dd209bca4512a4222c7e1e14c3bc34358c0e02c612d822a3cad1"
+    },
+    "source/snes/test_milestone6.py": {
+      "bytes": 4536,
+      "sha256": "31a8bcd31d4cf1c5943a20c2ed4b864db223d8785b7f9af85a041d1c9be73776"
+    },
+    "source/snes/test_milestone7.py": {
+      "bytes": 3752,
+      "sha256": "916072bbccb712b8a4a4f930978d43ad2d024a5ec4e529f5fa487f5d0ef35647"
+    },
+    "source/snes/test_milestone8.py": {
+      "bytes": 2492,
+      "sha256": "7af70082929ac8802553e9acd27c800696b11b8d7fac7b0a386f666136b12f84"
+    },
+    "source/snes/test_milestone9.py": {
+      "bytes": 3445,
+      "sha256": "66159bafb6af5958877321cd8cc5c5e5309c7f4880c02605d95439edf4b1a67a"
+    },
+    "source/snes/test_prototype.py": {
+      "bytes": 6012,
+      "sha256": "3fd02a4a7e957892614b27df30fdbfd4b074668e7ea4ee63072047fcb7639f34"
+    },
+    "source/snes/test_report.json": {
+      "bytes": 649,
+      "sha256": "14ec5d93c88a7dd0b8aefe0fc698f09febfc6d81cfd1ea8f77f875d834466d61"
+    },
+    "source/snes/town_art.py": {
+      "bytes": 2164,
+      "sha256": "7c6e90a441f1a6c45f52975d107568ce9b32969cea3a50eb61eda20e0de8b4e3"
+    },
+    "source/snes/track_0.bin": {
+      "bytes": 39923,
+      "sha256": "8b4b1f4a4f4e93bfa76e41d3612b63700a64185c6e703326e736fc8df44351bb"
+    },
+    "source/snes/track_0.json": {
+      "bytes": 481,
+      "sha256": "e96101dbec692c51de2fab6b7abde172a8754bda054a443edfaf6efbc3237366"
+    },
+    "source/snes/track_0.spc": {
+      "bytes": 66048,
+      "sha256": "c2322259248b83e0634c23f02d7f2f50461bb1c6e392200c5459afb921e3487c"
+    },
+    "source/snes/track_24.bin": {
+      "bytes": 47759,
+      "sha256": "f4b6cbea5a4982ec45f59260f28623384e52884f6d7fae9e6ad38a84f3ca2e21"
+    },
+    "source/snes/track_24.json": {
+      "bytes": 505,
+      "sha256": "7e6b6db7711d7d89e14fa74f5ef239df007056285e054ab38887d48e596b3b0e"
+    },
+    "source/snes/track_24.spc": {
+      "bytes": 66048,
+      "sha256": "004be40a7f6ca906d5d96352ffc1af0964199d54ad5296f3b74817db2980787f"
+    },
+    "source/snes/track_31.bin": {
+      "bytes": 62662,
+      "sha256": "c06fbfaa02b1292f63bba7a0d6ab03b85eaa92352a6b02e62660d922b2d6a865"
+    },
+    "source/snes/track_31.json": {
+      "bytes": 482,
+      "sha256": "7fa9c1957f86dea92744b8e07c46a3f874f00f721f3a14bbebd90849e88deb24"
+    },
+    "source/snes/track_31.spc": {
+      "bytes": 66048,
+      "sha256": "9a0813529f3ff1c485d29c7e09ca612c1e8b8f30109c5383c8684ac474e280d5"
+    },
+    "source/snes/track_8.bin": {
+      "bytes": 62644,
+      "sha256": "a342b734bac661228cdb877c13f969b81abb6c987e4fef61e8c41c7bbeb536c0"
+    },
+    "source/snes/track_8.json": {
+      "bytes": 481,
+      "sha256": "1b4adf4a2224ff99a821e29811b7e220e864a9bfefc3f1aff2fa677b0dd2b363"
+    },
+    "source/snes/track_8.spc": {
+      "bytes": 66048,
+      "sha256": "b8815dd31a704698cac6369b37fc51a8603f9120ceb100ea84c3850d32d6ed02"
+    },
+    "source/snes/verify_audio.py": {
+      "bytes": 1830,
+      "sha256": "1d9267a226d95ca0d557888575b748811b3e82ad2ff3b313243b9022881ff5a5"
+    },
+    "source/snes/verify_gba_furniture_source.py": {
+      "bytes": 2226,
+      "sha256": "c7351089af81f3d5344be76a3f5b4e6ae72390ed5462e34fdd3387c2449c3855"
+    },
+    "source/snes/verify_m11.py": {
+      "bytes": 2510,
+      "sha256": "f5b3006128faa884c27aa92c64df07cfd673485e8b2045a5b96d50aae23545ac"
+    },
+    "source/snes/verify_m12.py": {
+      "bytes": 5698,
+      "sha256": "71e20ee95f2e48618dd46ac4758072ad1fad40deded6371d9e9afabf66cc1adb"
+    },
+    "source/snes/verify_m14.py": {
+      "bytes": 6023,
+      "sha256": "d14f4fe60bda7cfce5d2e21092420b29447ce34868239dfe70651480a52d5fda"
+    },
+    "source/snes/verify_m15.py": {
+      "bytes": 6151,
+      "sha256": "21a023a9b1569db08396fc3016679927855fbd76c6eed9579b53e59c4ea5f412"
+    },
+    "source/snes/verify_m16.py": {
+      "bytes": 6411,
+      "sha256": "711f193b594e3dcf5a2fd8ac55a715e452f36af91542f87ccffcfb1d15d2ddcf"
+    },
+    "source/snes/verify_m18.py": {
+      "bytes": 6849,
+      "sha256": "ff7ac6f2a6563b96f540fe59772b10f64b4c21cbfd2dff5c84485468fa9d6775"
+    },
+    "source/snes/verify_m19.py": {
+      "bytes": 6942,
+      "sha256": "c167f417943fdfc56dab4492e8457357f634eef43361def32007a7e6b9dac4e7"
+    },
+    "source/snes/verify_m20.py": {
+      "bytes": 7105,
+      "sha256": "ee808847ce64b2014af84dcffeb2ccd85659295d5dd99d978790aae6870a25a4"
+    },
+    "source/snes/verify_m22.py": {
+      "bytes": 7940,
+      "sha256": "4a5577c554b3a83007926b4417f93e450e9a0a390690999bdfd129e007072c27"
+    },
+    "source/snes/verify_m23.py": {
+      "bytes": 8074,
+      "sha256": "cefcf9ef14d4c4db94d30b20162d37fcb970ccd52ae2088c3c60523c7699511a"
+    },
+    "source/snes/verify_m25_brr.py": {
+      "bytes": 1493,
+      "sha256": "43d7952517d0bf81ea041bafa68f390a66e43afc74d0151193a189af532ecb2b"
+    },
+    "source/snes/verify_m25_stock.py": {
+      "bytes": 4772,
+      "sha256": "730b7b5727e8ad697477a6c68d8a88d3ed8b268dddc5909f9d12465decd9253c"
+    },
+    "source/snes/verify_m26_extra.py": {
+      "bytes": 1988,
+      "sha256": "51c3732ad883dc25ae14d209b2ba75d02237715628a3e8ee79bed79dffb20900"
+    },
+    "source/snes/verify_m27.py": {
+      "bytes": 1082,
+      "sha256": "478c8c8f4d97a9ed86702efd5d22e8674bcb5c4e78f56b891e0b6625cdab01b8"
+    },
+    "source/snes/verify_m27_audio.py": {
+      "bytes": 916,
+      "sha256": "c80623c1a16ebf3f01a0263593a5f0d1103ce70895b287a1c29ab8c5d34f7f1d"
+    },
+    "source/snes/verify_m27_decor.py": {
+      "bytes": 2490,
+      "sha256": "867b3109d2b9091f357b5cb27b1d94ee3ac080eef69e0cf1f3090c9a512185b8"
+    },
+    "source/snes/verify_m28.py": {
+      "bytes": 8331,
+      "sha256": "9216c328aad47739223153dd457c846fc5734de2d25408c35edaa43e9f56ad0d"
+    },
+    "source/snes/verify_m28_spc.py": {
+      "bytes": 1187,
+      "sha256": "5c81eaa999d369a4c52faa7f3983d17e9f53c40f2b3bd069bd840877406afd98"
+    },
+    "source/snes/verify_m30.py": {
+      "bytes": 3801,
+      "sha256": "75bece31f9ff5c298a9539ecebc25b0eb579245c6a60265418719385e0144462"
+    },
+    "source/snes/verify_m31.py": {
+      "bytes": 4290,
+      "sha256": "c76f1cba738f843fac9dfc29b9a546890a8cec13f40d52dd8822737afba46400"
+    },
+    "source/snes/verify_m32.py": {
+      "bytes": 242,
+      "sha256": "7af2ffdb83237edec22c8d3309547374f65c94acc9bd66a8b669a699eadd6893"
+    },
+    "source/snes/verify_m33.py": {
+      "bytes": 1561,
+      "sha256": "8a955638ff216e56a1712128c20931d1fdb51b210f8135e6fc6322b88b55e877"
+    },
+    "source/snes/verify_m33_release.py": {
+      "bytes": 1837,
+      "sha256": "36ab09ead4b5cf0f5eb6e3f0203e5d3992dfc267c26d5802104c71f6b76f829d"
+    },
+    "source/snes/verify_m33_saves.py": {
+      "bytes": 3465,
+      "sha256": "be94341e42be1b465518dea18844ba2ff9d40b23b8e2c4e6465031fd87baa014"
+    },
+    "source/snes/verify_m34.py": {
+      "bytes": 1589,
+      "sha256": "4e4048eecfe548e10b79be55cd14d15b69b96907b7e58cd858920e4753d5a609"
+    },
+    "source/snes/verify_m34_release.py": {
+      "bytes": 1783,
+      "sha256": "253184e04966fa3cf46053a58b3ef0b547372f8d35ac1ebc4a9557d575bfc00d"
+    },
+    "source/snes/verify_m34_saves.py": {
+      "bytes": 3465,
+      "sha256": "e753b3e347474134430c8667b23fc5609c471a50eb222b63a60b114e61f0d845"
+    },
+    "source/snes/verify_m35.py": {
+      "bytes": 1597,
+      "sha256": "af98386cbe326a4062406ce7b4b638d50c411eb7ba4d7c9425b3028e307cf1f5"
+    },
+    "source/snes/verify_m35_release.py": {
+      "bytes": 1742,
+      "sha256": "0963655460aac3538953e02965819b5ed149064c221e882b97f8e50e209b6a37"
+    },
+    "source/snes/verify_m35_saves.py": {
+      "bytes": 3465,
+      "sha256": "85c1c1e036d8db75b531cfed5cbd7030755ece7d1d7994dd6826a1f970abf990"
+    },
+    "source/snes/verify_m7_audio.py": {
+      "bytes": 1141,
+      "sha256": "00e182d1e57fe0ae24a2b5667481d8577b30c46beccf53cee2079fa06f2c65ed"
+    },
+    "source/snes/walk_harness.py": {
+      "bytes": 1393,
+      "sha256": "f163000a82b6fb62f06ef5c164d2762b72602321dbbc0c03d664602a0dc79dec"
+    },
+    "verification/GBA_ROLLBACK_VERIFICATION.json": {
+      "bytes": 727,
+      "sha256": "52ecd4691943aaee231ba51fd877d466d3c9a61eb20eedfd7c947413cc2ed76d"
+    },
+    "verification/M28_GBA_UNCHANGED.json": {
+      "bytes": 2495,
+      "sha256": "69865e0089294e299b0ae874487f5dfe181149fb3147a98767ed4f46ff2c1fa0"
+    },
+    "verification/M31_GBA_UNCHANGED.json": {
+      "bytes": 2431,
+      "sha256": "2c32c5468e789f8669fe5abe719c8c68321dc205459d085e38c544e23ff1c57d"
+    },
+    "verification/M31_RELEASE_VERIFICATION.json": {
+      "bytes": 659,
+      "sha256": "d18d3db387ffe58bb3199e3d6734bec38313b6e815e6710503f3101b76574142"
+    },
+    "verification/M33_FINAL_REGRESSION.json": {
+      "bytes": 9275,
+      "sha256": "6ccc10fa3bf73e78308beba1ad049f8a8c0b079e9ab3d373cb74b922d887c343"
+    },
+    "verification/M34_FINAL_REGRESSION.json": {
+      "bytes": 11124,
+      "sha256": "d448e235de88f521a182489adc61b25866f37d062a3034dc9e9836e081f2814c"
+    },
+    "verification/M35_FINAL_REGRESSION.json": {
+      "bytes": 12680,
+      "sha256": "08c9990d97bbae786952b42c3bdc28b139df53aee9c3ed7418c12c7cf1ceabaf"
+    },
+    "verification/SHA256SUMS.txt": {
+      "bytes": 2122,
+      "sha256": "389d988578b33c43ee2e1183c62bfcaa4b3098b54c0fcfc52625397a2be909e6"
+    },
+    "verification/bore26_brr.log": {
+      "bytes": 894,
+      "sha256": "ee442f2c49b03d8206d17157da49ece2e83d7955c8c1001882b1d2c8d840a9ac"
+    },
+    "verification/bore26_extra.log": {
+      "bytes": 158,
+      "sha256": "65711a933fee06346cee28555b100cbe684b9582bd111bf39290608966dc9664"
+    },
+    "verification/bore26_music.log": {
+      "bytes": 156,
+      "sha256": "8d2b6fd45d5995f746daf3b3ebd790912a5ea987e0eef77ad5b032f8dd4cdedd"
+    },
+    "verification/bore26_runtime.log": {
+      "bytes": 499,
+      "sha256": "3ddca0f94266318b50297693d261f6222040557b76e6d83c8eb7750d880fe37c"
+    },
+    "verification/bore26_stock.log": {
+      "bytes": 556,
+      "sha256": "7329424314ac0d3da80791d78711770a0ab98064b977de20f4b761bd89da8222"
+    },
+    "verification/bore28_final_audio.log": {
+      "bytes": 496,
+      "sha256": "c5b016d9e6545c66cc00e010fecfa14179ffc6cb8668c8f82b4b80987bf5f714"
+    },
+    "verification/bore28_final_flow.log": {
+      "bytes": 598,
+      "sha256": "812337f0fe37cf9f98e598a2e4addecf316262e7f5936fbc15a9dd9ad67f5381"
+    },
+    "verification/bore28_final_geometry.log": {
+      "bytes": 174,
+      "sha256": "e21b231a714238587fa15d574eb821db609c1e1691b2ba41353d2064675b8e27"
+    },
+    "verification/bore28_final_legacy.log": {
+      "bytes": 771,
+      "sha256": "e54ec09887ad765043d53b9f24ece69668e7edcd9a39603f91dc3fa1bf4d450a"
+    },
+    "verification/bore28_final_sa1.log": {
+      "bytes": 115,
+      "sha256": "4f560a1bf4be63b59726bb05651de541dfd872fc7fd7d0db45cd86de00cbc06d"
+    },
+    "verification/bore28_spc.log": {
+      "bytes": 177,
+      "sha256": "fc7ea8c82e90fd6139cf8132be3e41e17b63e9990472816846fffbf3e3abce0d"
+    },
+    "verification/m25_brr_verification.json": {
+      "bytes": 4662,
+      "sha256": "bc2ad72c2a8b16ee19707eb4aafc21585da896bbcef7541dd64aa6d980b197e8"
+    },
+    "verification/m25_stock_verification.json": {
+      "bytes": 11618,
+      "sha256": "a762af1201f8db8aac5762570dd1cc3cce0edef0013a82f5d166561de96c58f5"
+    },
+    "verification/m26_capacity_and_continuity.json": {
+      "bytes": 4888,
+      "sha256": "87a37b36e49e6974f912ed666450a8e9243cff0372193e1f0a50574a41273fed"
+    },
+    "verification/m26_extra_verification.json": {
+      "bytes": 1622,
+      "sha256": "5affae1a65d0d3a7d43757a8cf8c04241a3262da0eb980a37a90135c50504444"
+    },
+    "verification/m26_sa1_verification.json": {
+      "bytes": 498,
+      "sha256": "8e090ada5989d14625e3299671e1ab8398b051dfbcb151522a991b85863b1c16"
+    },
+    "verification/m27_decor_verification.json": {
+      "bytes": 558,
+      "sha256": "fdf6340c7648e9f964f577e8d05cd1a5cd12f436c74838024fff6dacc7e46786"
+    },
+    "verification/m28_audio_report.json": {
+      "bytes": 828,
+      "sha256": "bb5ccdc68b20834db17b347c2ab9c07619d8d04c63db815702729d4274b66187"
+    },
+    "verification/m28_build_verification.json": {
+      "bytes": 589,
+      "sha256": "6879a2e0696fed8083bfafbb9b65a8ed59704f95d795eaf65d86d6b457945182"
+    },
+    "verification/m28_flow_report.json": {
+      "bytes": 798,
+      "sha256": "1e7553527a0bb48a0ef677c8ce88240da3cbec86ef8620d9c0c68a9408780729"
+    },
+    "verification/m28_geometry_report.json": {
+      "bytes": 254,
+      "sha256": "511ccae7fe64500ba2903e7db68082bc472c20b50d13e360fdd545b784981334"
+    },
+    "verification/m28_legacy_report.json": {
+      "bytes": 5274,
+      "sha256": "56027be0ed8e3463ce3460776525a393c5ddb23ca7b51333b292d7274212be55"
+    },
+    "verification/m28_legacy_verification.json": {
+      "bytes": 4898,
+      "sha256": "0eccb521ba7330416abe2719e439c6bd018a3f7213a0bdb8142aa91cc676deb5"
+    },
+    "verification/m28_normal_life_report.json": {
+      "bytes": 666,
+      "sha256": "ef2f4785fdb2a108ccbcb03cfa5895209a460c280666460c94c6b0f5434c271a"
+    },
+    "verification/m28_sa1_report.json": {
+      "bytes": 174,
+      "sha256": "20a21ed7eb6b5402fa2d23c295c942bae349f5c6d32af3d4fe4ef419c5ae22ce"
+    },
+    "verification/m28_spc_verification.json": {
+      "bytes": 10596,
+      "sha256": "4c6422545ec15e79e31418de64f9a76e948df5238ba7791a871af1c3beacbb0f"
+    },
+    "verification/m29_continuity.json": {
+      "bytes": 590,
+      "sha256": "ab3b678fdfb7c427182249975f820740b95f8b16ef3917de40c5626ba5ecf1fb"
+    },
+    "verification/m30_flow_report.json": {
+      "bytes": 342,
+      "sha256": "fc1dd6172fb2a9f888b5928fff1d2997ea31425d122cafdd9e62f66bcd32308f"
+    },
+    "verification/m31_audio_report.json": {
+      "bytes": 788,
+      "sha256": "a23ff55be504f4131e853987e12713e2ac7c6e1a6f2aa71bf3902cf38f170883"
+    },
+    "verification/m31_community_report.json": {
+      "bytes": 410,
+      "sha256": "443263a5a382f73cb49418efef70d8d04c8417e432bbbc1f6e7e5ecf0a646705"
+    },
+    "verification/m31_final_audio.log": {
+      "bytes": 479,
+      "sha256": "194dea0c09b87036fef035b9170e30bbee7fb79bbdd16aba95b2a8bdf2d46f9e"
+    },
+    "verification/m31_final_community.log": {
+      "bytes": 301,
+      "sha256": "61fcd26972aa5eef7629122dedc44f952b185892caf019bdcff5060d899ce49b"
+    },
+    "verification/m31_final_flow.log": {
+      "bytes": 233,
+      "sha256": "ffe07bf1557a70e184ee66dab190efe921988bf25eff382b69862bc882f4f683"
+    },
+    "verification/m31_final_geometry.log": {
+      "bytes": 207,
+      "sha256": "bf51ed41600aeeef620044e885f3f60006ff846f2abda7b264d4e7700227590c"
+    },
+    "verification/m31_final_hud.log": {
+      "bytes": 221,
+      "sha256": "29b8fdecd1c92a394f091a534d37ba81fc05fa38d45acb9eb84a438cdd30cb9d"
+    },
+    "verification/m31_final_legacy.log": {
+      "bytes": 778,
+      "sha256": "e3d68649438077b92d7fb37944f629e4e75be857c9e5ba965970f674fdf16897"
+    },
+    "verification/m31_final_sa1.log": {
+      "bytes": 122,
+      "sha256": "e0661e0b784816c840c67b7e45cbaaf188eda17f057f494a1a1131bd0ff69cfd"
+    },
+    "verification/m31_finalbuild.log": {
+      "bytes": 185,
+      "sha256": "ca09aa687308396fcc9846d8c9c56ef22c6debbac6a9f984804d0b74ae516836"
+    },
+    "verification/m31_flow_report.json": {
+      "bytes": 342,
+      "sha256": "1c379f30960df1a0ebc7df3f101001eed59e72218a59dc67abba188abdf4f8f6"
+    },
+    "verification/m31_geometry_report.json": {
+      "bytes": 292,
+      "sha256": "a222e9e25ffdcf5ccef86f5f97a9694c75baa6f3f6ad3cef8d2f53b87804840e"
+    },
+    "verification/m31_hud_report.json": {
+      "bytes": 306,
+      "sha256": "ffb4cd464d165b79041bcfe75775513d2011bc44a501718f2a78bc00c6fd5e15"
+    },
+    "verification/m31_legacy_report.json": {
+      "bytes": 5274,
+      "sha256": "136c2afc6069a917768afa8f07daaa72d96f7882cf0cfbe6f10d2ea2fd1a915c"
+    },
+    "verification/m31_red.log": {
+      "bytes": 432,
+      "sha256": "1f8089e1c81d088c12733cbd558fb2704e110ddbc5fd600ef5627a1eead4df78"
+    },
+    "verification/m31_repro.log": {
+      "bytes": 189,
+      "sha256": "be98e3d0bfcee96ae7f9092dbf1b32e224709b970a3029e617918e0ac4d336c8"
+    },
+    "verification/m31_sa1_report.json": {
+      "bytes": 174,
+      "sha256": "20a21ed7eb6b5402fa2d23c295c942bae349f5c6d32af3d4fe4ef419c5ae22ce"
+    },
+    "verification/m31hudred.log": {
+      "bytes": 427,
+      "sha256": "5f55fb4c6f15ec20a2a35a70d830c9d8a8753385bff69da6bfcbf83c4989215d"
+    },
+    "verification/m33_all.log": {
+      "bytes": 4838,
+      "sha256": "02bf2cba42ee0c746e2cda7418cb0d5ed2490c4d892f4b8de6331d6f665450fa"
+    },
+    "verification/m33_land_report.json": {
+      "bytes": 414,
+      "sha256": "42fbcb86925699d97c66189330921f633a180006b6b7fff704d8a6c7e83e9057"
+    },
+    "verification/m33_legacy_final.log": {
+      "bytes": 591,
+      "sha256": "0546eceebdfdde9273affe3fe2b7d7b6a4702e4b8111bd2156f525997578a812"
+    },
+    "verification/m33_regression_flow.json": {
+      "bytes": 3832,
+      "sha256": "71d6ce2dd0c49bd37bdd6b9b7007ae562dfe58dabe36c054dcc532d9a7cd5e58"
+    },
+    "verification/m33_regression_legacy.json": {
+      "bytes": 5276,
+      "sha256": "5a70dcded660bcb6497fd54fb0d5169bfcf37e0579a08b52a1ff01106911ff55"
+    },
+    "verification/m33_release.log": {
+      "bytes": 494,
+      "sha256": "d17f6592e4af26345878e10cadc31d706eaf8ba3313878022a30b5e3761811de"
+    },
+    "verification/m33_release_integrity.json": {
+      "bytes": 608,
+      "sha256": "4ce4cd2e0c8eebc2bc0e6aa3cc9b689752f9d99424a6fc5ea10c72a16dec8b68"
+    },
+    "verification/m33_save_integrity.json": {
+      "bytes": 453,
+      "sha256": "0295c83d6ee07052b7b76101d52b4798fd9f58dd425379eccd04ea28f61399d4"
+    },
+    "verification/m33_saves.log": {
+      "bytes": 375,
+      "sha256": "a8d645773354297c9b7b9d590532c1b50bda989cf377bcc7c6aa1890677bf304"
+    },
+    "verification/m34_all_towns_report.json": {
+      "bytes": 300,
+      "sha256": "e28c82ad32130de2e8cb3aa2464ccdc1aa70b1e0b2ca7ba7b7f6885687cef014"
+    },
+    "verification/m34_atlas.log": {
+      "bytes": 538,
+      "sha256": "f94e2efc1cf995de81ecbcbeffa7f0a4aa3751319479b224df57accaf772137b"
+    },
+    "verification/m34_atlas_report.json": {
+      "bytes": 342,
+      "sha256": "7e199c8e02c4889856b153e1fc14a7e55a7d0110f86e8d46dfa6c4a092673099"
+    },
+    "verification/m34_audio.log": {
+      "bytes": 484,
+      "sha256": "e8a5825942e153fa98d77cbcb9d0ffffc91bff0e262cffa67bb2d4186aaf0140"
+    },
+    "verification/m34_flow.log": {
+      "bytes": 1554,
+      "sha256": "ed84b15338d6b774a27e7c925ca32d04488b2576fbca7095e6056296bb9a0ab7"
+    },
+    "verification/m34_geometry.log": {
+      "bytes": 323,
+      "sha256": "9fbbb728dc1f3bf29099cc2e5076d88c540c3f0b987f2ff201650b1d4dd75c6a"
+    },
+    "verification/m34_legacy.log": {
+      "bytes": 591,
+      "sha256": "d0b03c56c15e37a3897531376e2848740ad8d722aedc5e45fd6c8f76b30b1a62"
+    },
+    "verification/m34_red.log": {
+      "bytes": 678,
+      "sha256": "fd5ea673cac5e7fa4e488c830be30ad686689033ab5fb84d5438a23856dfe134"
+    },
+    "verification/m34_regression_audio.json": {
+      "bytes": 800,
+      "sha256": "7b9ed3b4fbb88d6a02a823e8fa47e96021a90168231f5390ca752af15dfb54df"
+    },
+    "verification/m34_regression_flow.json": {
+      "bytes": 2590,
+      "sha256": "418ec453f6288febe696ff6586d41dd98d3b4e068c3258d2d62353bd7e918f1a"
+    },
+    "verification/m34_regression_geometry.json": {
+      "bytes": 448,
+      "sha256": "4b73ff33d45c4a3d764afa06ccda23027805d3a4dba17c9864fdd0c9556d9daa"
+    },
+    "verification/m34_regression_legacy.json": {
+      "bytes": 5276,
+      "sha256": "4c11ea3492689e94e69ee5903c142240a6d0e51d184655e9346893095d512160"
+    },
+    "verification/m34_release.log": {
+      "bytes": 560,
+      "sha256": "14618518a256a3af05c8bc35cb541741ba8c7494a535a6fa9ebe61fa53402546"
+    },
+    "verification/m34_release_integrity.json": {
+      "bytes": 725,
+      "sha256": "418c5932aa642cfb9f909beeaae22c020fd1cafb5152c04df8a429036960e455"
+    },
+    "verification/m34_save_integrity.json": {
+      "bytes": 453,
+      "sha256": "0295c83d6ee07052b7b76101d52b4798fd9f58dd425379eccd04ea28f61399d4"
+    },
+    "verification/m34_saves.log": {
+      "bytes": 375,
+      "sha256": "a8d645773354297c9b7b9d590532c1b50bda989cf377bcc7c6aa1890677bf304"
+    },
+    "verification/m34_superseded_audio_assertion.log": {
+      "bytes": 1396,
+      "sha256": "c417fe65ced1d28f346b8509dbbdff26c1ae184f04e3804dccb9e54db9c0bfec"
+    },
+    "verification/m35_final_audio.log": {
+      "bytes": 484,
+      "sha256": "55e8bcac8949c8a617c82cf6ff1be5c9d081e6c2f882bd7108ad57f1b7e92298"
+    },
+    "verification/m35_final_flow.log": {
+      "bytes": 1867,
+      "sha256": "f584b9486e427526a940302accad1d9469a29928d03b550e72c127e5a4fd23de"
+    },
+    "verification/m35_final_legacy.log": {
+      "bytes": 591,
+      "sha256": "d0b03c56c15e37a3897531376e2848740ad8d722aedc5e45fd6c8f76b30b1a62"
+    },
+    "verification/m35_final_zoom.log": {
+      "bytes": 1269,
+      "sha256": "6bb115c032154cfe295fd049d48b0f8bc5b87d2c4d735d9311d34f9c0c072f6c"
+    },
+    "verification/m35_release.log": {
+      "bytes": 581,
+      "sha256": "f5c2b6972f87addcc8b7700d575669010b0d8bbcb885eb7ebb1810b28e3bb9da"
+    },
+    "verification/m7_native_verification.json": {
+      "bytes": 3142,
+      "sha256": "7125212182a0c6b1776e8d643421c9a8c17337ca860614016867122e7335c8b3"
+    }
+  }
+}

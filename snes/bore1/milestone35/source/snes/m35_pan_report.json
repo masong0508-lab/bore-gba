@@ -1,0 +1,16 @@
+{
+  "stock": {
+    "bounded_camera": true,
+    "selection_unchanged": true,
+    "recenter": true,
+    "frames": 127,
+    "instructions": 231116
+  },
+  "sa1": {
+    "bounded_camera": true,
+    "selection_unchanged": true,
+    "recenter": true,
+    "frames": 127,
+    "instructions": 233847
+  }
+}

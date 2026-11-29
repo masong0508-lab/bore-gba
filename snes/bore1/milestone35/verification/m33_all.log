@@ -1,0 +1,55 @@
+tiles 762
+flow_stock PASS {'frames': 144, 'instructions': 146876, 'town': True, 'venue': True, 'action': True, 'save': True}
+flow_sa1 PASS {'frames': 144, 'instructions': 151554, 'town': True, 'venue': True, 'action': True, 'save': True}
+community_stock PASS {'community_destinations': 5, 'distinct_art': True, 'activities': 5, 'continue_venue': True, 'frames': 400, 'instructions': 226411}
+community_sa1 PASS {'community_destinations': 5, 'distinct_art': True, 'activities': 5, 'continue_venue': True, 'frames': 400, 'instructions': 231001}
+hud_stock PASS {'normal_hud': True, 'goals_and_needs_retained': True, 'frames': 37, 'instructions': 31222}
+hud_sa1 PASS {'normal_hud': True, 'goals_and_needs_retained': True, 'frames': 37, 'instructions': 33953}
+residences_stock PASS {'lot_roundtrips': 5, 'venue_cancel': True, 'save_from_venue': True, 'layouts': [(0, 12, 12, 19, 17), (2, 11, 12, 18, 16), (2, 11, 12, 20, 17), (3, 13, 12, 18, 17)], 'frames': 211, 'instructions': 265762}
+residences_sa1 PASS {'lot_roundtrips': 5, 'venue_cancel': True, 'save_from_venue': True, 'layouts': [(0, 12, 12, 19, 17), (2, 11, 12, 18, 16), (2, 11, 12, 20, 17), (3, 13, 12, 18, 17)], 'frames': 211, 'instructions': 269401}
+land_stock PASS {'terrain': True, 'decor': True, 'lot_creation': True, 'lot_protection': True, 'move_in': True, 'save_roundtrip': True, 'frames': 139, 'instructions': 137083}
+land_sa1 PASS {'terrain': True, 'decor': True, 'lot_creation': True, 'lot_protection': True, 'move_in': True, 'save_roundtrip': True, 'frames': 139, 'instructions': 141845}
+geometry_stock PASS {'venue_views': 92, 'collision_cells': 6072, 'frames': 6302, 'instructions': 278445}
+geometry_sa1 PASS {'venue_views': 92, 'collision_cells': 6072, 'frames': 6302, 'instructions': 280992}
+worker PASS {'worker_cases': 1028, 'matched_render_cases': 48, 'timeout_fallback': True, 'frames': 1188}
+legacy_pause PASS
+venue_art PASS
+community PASS
+appearance PASS
+furniture PASS
+hud PASS
+voxel PASS
+bounds PASS
+town PASS
+motion PASS
+Traceback (most recent call last):
+  File "/tmp/bore32/source/snes/verify_m28.py", line 122, in old_suites
+    try:report[name]=f();print(name,'PASS',flush=True)
+                     ~^^
+  File "/tmp/bore32/source/snes/verify_m28.py", line 119, in <lambda>
+    suites=[('legacy_pause',lambda:legacy.interface.test(stock)),('venue_art',legacy.venue_art.test),('community',lambda:community(stock)),('appearance',lambda:legacy.appearance.test(stock)),('furniture',lambda:furniture(stock)),('hud',lambda:legacy.hud.test(stock)),('voxel',lambda:legacy.voxel.test(stock)),('bounds',lambda:legacy.bounds.test(stock)),('town',lambda:legacy.town.test(stock)),('motion',lambda:legacy.motion.test(stock)),('editor',lambda:legacy.editor.test(stock)),('camera',lambda:legacy.cam.test(stock)),('travel',lambda:legacy.iso.test(stock)),('clock',lambda:clock(stock)),('needs',lambda:legacy.m10.test(stock)),('titles',lambda:dict(frames=legacy.m9.test_titles(stock).frames)),('gameplay',lambda:legacy.m6.test(stock)),('clinic',legacy.reach_and_clinic),('save_fallback',legacy.saves)]
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                      ~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/tmp/bore32/source/snes/test_m13_editor.py", line 52, in test
+    e=Machine(rom,l,bad,apu=False);e.run_to_frame();assert (e.mem[SOFAX],e.mem[SOFAY],e.mem[CAM])==(12,12,0)
+                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+editor FAIL
+camera PASS
+travel PASS
+clock PASS
+needs PASS
+titles PASS
+gameplay PASS
+clinic PASS
+save_fallback PASS
+Traceback (most recent call last):
+  File "/tmp/bore32/source/snes/verify_m33.py", line 22, in main
+    try:out[n]=f();print(n,'PASS',str(out[n])[:320],flush=True)
+               ~^^
+  File "/tmp/bore32/source/snes/verify_m28.py", line 126, in old_suites
+    if failed:raise AssertionError(failed)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'editor': 'AssertionError()'}
+legacy FAIL
+audio_stock PASS {'frames': 4440, 'instructions': 10253658, 'upload_order': [1, 2, 3, 6, 7, 4, 5, 4, 5, 1], 'max_upload_bytes': 128, 'voice_previews': 30, 'gameplay_voice': True, 'retained_tracks_byte_identical': 3, 'removed_slow': True}
+audio_sa1 PASS {'frames': 4440, 'instructions': 10253835, 'upload_order': [1, 2, 3, 6, 7, 4, 5, 4, 5, 1], 'max_upload_bytes': 128, 'voice_previews': 30, 'gameplay_voice': True, 'retained_tracks_byte_identical': 3, 'removed_slow': True}

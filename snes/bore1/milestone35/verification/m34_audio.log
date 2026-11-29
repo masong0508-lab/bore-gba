@@ -1,0 +1,3 @@
+tiles 762
+audio_stock PASS {'frames': 4440, 'instructions': 10259758, 'upload_order': [1, 2, 3, 6, 7, 4, 5, 4, 5, 1], 'max_upload_bytes': 128, 'voice_previews': 30, 'gameplay_voice': True, 'retained_tracks_byte_identical': 3, 'removed_slow': True}
+audio_sa1 PASS {'frames': 4440, 'instructions': 10259935, 'upload_order': [1, 2, 3, 6, 7, 4, 5, 4, 5, 1], 'max_upload_bytes': 128, 'voice_previews': 30, 'gameplay_voice': True, 'retained_tracks_byte_identical': 3, 'removed_slow': True}

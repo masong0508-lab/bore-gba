@@ -1,0 +1,184 @@
+{
+  "passed": {
+    "legacy": {
+      "legacy_pause": {
+        "frames": 163,
+        "instructions": 92004,
+        "menu_entries": 8,
+        "idle_writes": 0,
+        "selection_writes": 4,
+        "save_roundtrip": true
+      },
+      "venue_art": {
+        "scene_views": 4,
+        "service_icons": 3,
+        "checked_icon_views": 12
+      },
+      "community": {
+        "frames": 200,
+        "instructions": 148839,
+        "unchanged_hud_writes": 0,
+        "unchanged_hud_dma": 0,
+        "one_need_writes": 16,
+        "one_need_dma": 0,
+        "new_services": 3,
+        "bank0_free": 3374
+      },
+      "appearance": {
+        "frames": 189,
+        "instructions": 180666,
+        "presets": 6,
+        "lighting_combinations": 24,
+        "camera_hud_bytes_avoided": 832,
+        "old_save_compatible": true
+      },
+      "furniture": {
+        "frames": 328,
+        "instructions": 53602,
+        "home_cells": 264,
+        "furniture_bounds": 684,
+        "source_sprite_views": 20,
+        "opaque_pixels": 2355,
+        "exact_rgb555_pixels": 2118,
+        "old_palette_weighted_error": 90316,
+        "new_palette_weighted_error": 1045,
+        "object_page_bytes": 8192
+      },
+      "hud": {
+        "frames": 172,
+        "instructions": 110174,
+        "unchanged_direct_writes": 0,
+        "unchanged_dma_bytes": 0,
+        "one_need_direct_writes": 16,
+        "one_need_dma_bytes": 0
+      },
+      "voxel": {
+        "frames": 84,
+        "instructions": 54729,
+        "actor_views": 4,
+        "home_and_town": true
+      },
+      "bounds": {
+        "frames": 351,
+        "instructions": 56099,
+        "art_bounds": 24,
+        "collision_cells": 264,
+        "max_objects_per_scanline": 5,
+        "max_slivers_per_scanline": 16
+      },
+      "town": {
+        "frames": 296,
+        "instructions": 173813,
+        "town_views": 4,
+        "live_town_objects": 6,
+        "collision_and_prompt": true
+      },
+      "motion": {
+        "frames": 141,
+        "instructions": 88056,
+        "lighting_phases": 4,
+        "actor_interpolation": "2 horizontal, 1 vertical pixel per frame",
+        "no_geometry_dma": true
+      },
+      "editor": {
+        "frames": 166,
+        "instructions": 156916,
+        "passed": [
+          "live coordinates",
+          "sorted OBJ depth",
+          "editor commit and cancel",
+          "collision",
+          "sofa recovery",
+          "four views",
+          "layout and camera save",
+          "damaged extension fallback",
+          "hide furniture outside home"
+        ]
+      },
+      "camera": {
+        "frames": 1221,
+        "instructions": 768221,
+        "positions": 1056,
+        "angles": 4
+      },
+      "travel": {
+        "frames": 503,
+        "instructions": 318788,
+        "sha256": "ae8da99dd38ad0c18bd5417624b400acde4e78fbe8a448e76a1d8eb55de158e0",
+        "projection_positions": 264,
+        "scene_maps": 6
+      },
+      "clock": {
+        "rom_sha256": "ae8da99dd38ad0c18bd5417624b400acde4e78fbe8a448e76a1d8eb55de158e0",
+        "modeled_frames": 2791,
+        "cpu_instructions": 642594,
+        "passed": [
+          "mode chord and no family/pack side effects",
+          "normal/long/epic 240/480/960-frame quantum",
+          "fraction carried across mode switches",
+          "pause freezes passive needs and time, not movement",
+          "midnight wrap and time-of-day display",
+          "timing state saved and loaded",
+          "M10 legacy save compatibility in both directions",
+          "damaged extension keeps valid main save",
+          "audio banks byte-exact"
+        ]
+      },
+      "needs": {
+        "rom_sha256": "ae8da99dd38ad0c18bd5417624b400acde4e78fbe8a448e76a1d8eb55de158e0",
+        "modeled_frames": 921,
+        "cpu_instructions": 294482,
+        "passed": [
+          "independent need intervals",
+          "240 actual frames per quantum",
+          "two day boundaries",
+          "day 99 wrap",
+          "zero clamp",
+          "recovery resets need grace interval"
+        ]
+      },
+      "titles": {
+        "frames": 294
+      },
+      "gameplay": {
+        "rom_sha256": "ae8da99dd38ad0c18bd5417624b400acde4e78fbe8a448e76a1d8eb55de158e0",
+        "rom_bytes": 4194304,
+        "modeled_frames": 657,
+        "cpu_instructions": 402020,
+        "max_direct_tile_writes_on_hud": 0,
+        "passed": [
+          "specific chapter objective",
+          "reject unrelated activity",
+          "no inactive campaign credit",
+          "explicit report prompt",
+          "screen transfer blanking",
+          "different chapter objective",
+          "independent campaign state",
+          "SRAM roundtrip",
+          "immediate directional input",
+          "opposed input cancellation",
+          "DMA text budget",
+          "checksum"
+        ]
+      },
+      "clinic": {
+        "modeled_frames": 320,
+        "cpu_instructions": 194036,
+        "passed": [
+          "cardinal reach",
+          "diagonal rejection",
+          "adjacent travel",
+          "clinic price and need recovery",
+          "insufficient funds",
+          "return home",
+          "bed reach"
+        ]
+      },
+      "save_fallback": {
+        "modeled_frames": 151,
+        "cpu_instructions": 136359
+      }
+    }
+  },
+  "failed": {}
+}

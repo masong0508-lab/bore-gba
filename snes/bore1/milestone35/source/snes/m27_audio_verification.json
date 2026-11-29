@@ -1,0 +1,41 @@
+{
+  "rom_sha256": "a71a0b1da071e538b569a6057f60fb472c95b6e2f3531aa78ab700b1e4e70a75",
+  "rom_bytes": 4194304,
+  "track_ids": [
+    0,
+    31,
+    8,
+    24
+  ],
+  "track_payload_bytes": [
+    39923,
+    62662,
+    62644,
+    47759
+  ],
+  "upload_sequence": [
+    1,
+    2,
+    3,
+    1,
+    3,
+    4,
+    3
+  ],
+  "max_upload_bytes_per_frame": 128,
+  "modeled_frames": 4179,
+  "cpu_instructions": 9223634,
+  "passed": [
+    "named native track HUD",
+    "forward track wrap",
+    "backward track wrap",
+    "hidden original chord",
+    "all 4 full native byte transfers",
+    "activity during transfer",
+    "three-rival combat",
+    "four arena maps",
+    "MSU fallback",
+    "APU timeout",
+    "ROM checksums and data ranges"
+  ]
+}

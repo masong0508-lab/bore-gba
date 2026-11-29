@@ -1,0 +1,76 @@
+{
+  "title": "WHISTLER MAN",
+  "events": 7077,
+  "accepted": 6975,
+  "dropped": 102,
+  "voice_steals": 574,
+  "same_tick_replaced": 439,
+  "score_bytes": 20089,
+  "uncompressed_score_bytes": 44078,
+  "dictionary_entries": 255,
+  "spectral_reductions": [
+    {
+      "instrument": 0,
+      "original_samples": 1226,
+      "new_samples": 818,
+      "relative_error": 2.0888493806355534e-05,
+      "original_rate": 4181.499976802617,
+      "stored_rate": 2787.666651201745
+    },
+    {
+      "instrument": 8,
+      "original_samples": 2488,
+      "new_samples": 1659,
+      "relative_error": 4.3999151994825516e-05,
+      "original_rate": 4181.499976802617,
+      "stored_rate": 2787.666651201745
+    },
+    {
+      "instrument": 9,
+      "original_samples": 13341,
+      "new_samples": 6671,
+      "relative_error": 0.00020531241024318952,
+      "original_rate": 8363.00002124533,
+      "stored_rate": 4181.500010622665
+    },
+    {
+      "instrument": 10,
+      "original_samples": 4092,
+      "new_samples": 2728,
+      "relative_error": 0.0012532298092958081,
+      "original_rate": 16725.999974850565,
+      "stored_rate": 11150.666649900377
+    },
+    {
+      "instrument": 11,
+      "original_samples": 6079,
+      "new_samples": 4053,
+      "relative_error": 0.0009650839636512244,
+      "original_rate": 11163.265700012445,
+      "stored_rate": 7442.17713334163
+    },
+    {
+      "instrument": 12,
+      "original_samples": 2201,
+      "new_samples": 1981,
+      "relative_error": 7.062547609786353e-06,
+      "original_rate": 2790.8164250031114,
+      "stored_rate": 2511.7347825028
+    },
+    {
+      "instrument": 13,
+      "original_samples": 11545,
+      "new_samples": 7697,
+      "relative_error": 0.0013090962341121407,
+      "original_rate": 16725.999974850565,
+      "stored_rate": 11150.666649900377
+    }
+  ],
+  "brr_bytes": 35613,
+  "driver_bytes": 700,
+  "aram_end": 57238,
+  "echo_bytes": 2048,
+  "aram_free": 6250,
+  "duration_seconds": 337.6,
+  "source_sha256": "bd42c952b939e311da9d9f454d640a7b096c0eb41217e55ec254aa0b212f4545"
+}

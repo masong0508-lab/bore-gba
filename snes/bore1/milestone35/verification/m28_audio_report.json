@@ -1,0 +1,49 @@
+{
+  "passed": {
+    "stock": {
+      "frames": 4998,
+      "instructions": 11565719,
+      "upload_order": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        5,
+        4,
+        8,
+        5,
+        1
+      ],
+      "max_upload_bytes": 128,
+      "voice_previews": 30,
+      "gameplay_voice": true,
+      "retired_sunman_zeroed": true,
+      "retained_tracks_byte_identical": 3
+    },
+    "sa1": {
+      "frames": 4998,
+      "instructions": 11565980,
+      "upload_order": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        5,
+        4,
+        8,
+        5,
+        1
+      ],
+      "max_upload_bytes": 128,
+      "voice_previews": 30,
+      "gameplay_voice": true,
+      "retired_sunman_zeroed": true,
+      "retained_tracks_byte_identical": 3
+    }
+  },
+  "failed": {}
+}

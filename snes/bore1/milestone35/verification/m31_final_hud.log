@@ -1,0 +1,4 @@
+tiles 762
+stock PASS {'normal_hud': True, 'goals_and_needs_retained': True, 'frames': 37, 'instructions': 16026}
+sa1 PASS {'normal_hud': True, 'goals_and_needs_retained': True, 'frames': 37, 'instructions': 18757}
+EXIT=0

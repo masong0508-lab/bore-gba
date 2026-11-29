@@ -1,0 +1,12 @@
+tiles 762
+zoom stock {'towns': 5, 'lot_cursor_checks': 33, 'distinct_windows': 23, 'edited_source_tiles': 8}
+pan stock {'bounded_camera': True, 'selection_unchanged': True, 'recenter': True, 'frames': 127, 'instructions': 234990}
+dense stock {'lots': 14, 'visible': 10, 'maximum_sprite_tiles_per_scanline': 8, 'compact': True}
+overview stock {'starter_maps': 5, 'lot_markers': 33, 'cursor_updates_without_art_redraw': 33, 'patched_tiles_in_brush_stress': 114}
+saves stock {'park_placement': True, 'edge_rejection': True, 'park_visit': True, 'corrupt_map_fallback': True, 'previous_snapshot': True, 'unsaved_edit_isolation': True}
+zoom sa1 {'towns': 5, 'lot_cursor_checks': 33, 'distinct_windows': 23, 'edited_source_tiles': 8}
+pan sa1 {'bounded_camera': True, 'selection_unchanged': True, 'recenter': True, 'frames': 127, 'instructions': 237721}
+dense sa1 {'lots': 14, 'visible': 10, 'maximum_sprite_tiles_per_scanline': 8, 'compact': True}
+overview sa1 {'starter_maps': 5, 'lot_markers': 33, 'cursor_updates_without_art_redraw': 33, 'patched_tiles_in_brush_stress': 114}
+saves sa1 {'park_placement': True, 'edge_rejection': True, 'park_visit': True, 'corrupt_map_fallback': True, 'previous_snapshot': True, 'unsaved_edit_isolation': True}
+{'stock': True, 'sa1': True}

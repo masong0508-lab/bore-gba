@@ -1,0 +1,22 @@
+{
+  "GBA_V15/bore-base.gba": {
+    "sha256": "b09842bd941584135fc4de1e20e30c23b86efb8a4c50f3558760d78478c2c261",
+    "physical_voice_clips": 54,
+    "unchanged_from_M23": true
+  },
+  "GBA_V15/bore.gba": {
+    "sha256": "bd42c952b939e311da9d9f454d640a7b096c0eb41217e55ec254aa0b212f4545",
+    "physical_voice_clips": 54,
+    "unchanged_from_M23": true
+  },
+  "GBA_Native_PR102/bore-base.gba": {
+    "sha256": "0b235073f9e51990042464f2c92bc573fbd33f9234842f22c5821ec7198852c3",
+    "physical_voice_clips": 54,
+    "unchanged_from_M23": true
+  },
+  "GBA_Native_PR102/bore.gba": {
+    "sha256": "aba8e3d30ab1851428e1a942159fe56bf22580f681cdf036ddd9bafdb6a58cfe",
+    "physical_voice_clips": 54,
+    "unchanged_from_M23": true
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "stock": {
+    "edited_tiles": 6,
+    "terrain_and_new_lot": true,
+    "selection": true,
+    "save_roundtrip": true,
+    "frames": 109,
+    "instructions": 220699
+  },
+  "sa1": {
+    "edited_tiles": 6,
+    "terrain_and_new_lot": true,
+    "selection": true,
+    "save_roundtrip": true,
+    "frames": 109,
+    "instructions": 225539
+  }
+}

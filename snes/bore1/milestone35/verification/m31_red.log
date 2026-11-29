@@ -1,0 +1,9 @@
+tiles 762
+Traceback (most recent call last):
+  File "/tmp/bore29/test_m31.py", line 24, in <module>
+    import build_milestone30 as b;test(Machine,b.Stock)
+                                  ~~~~^^^^^^^^^^^^^^^^^
+  File "/tmp/bore29/test_m31.py", line 15, in test
+    c.taps(DOWN,5+i);c.taps(A);assert c.mem[VENUE]==target,(i,c.mem[VENUE],target)
+                                      ^^^^^^^^^^^^^^^^^^^^
+AssertionError: (0, 0, 19)

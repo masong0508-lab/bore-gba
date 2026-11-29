@@ -1,0 +1,30 @@
+{
+  "stock": {
+    "normal_gameplay": true,
+    "food": true,
+    "rotate": true,
+    "build_buy": true,
+    "travel": true,
+    "cafe": true,
+    "story_selection": true,
+    "save_and_discard": true,
+    "new_life_preserves_saved_life": true,
+    "gameplay_palette_restored": true,
+    "frames": 248,
+    "instructions": 130067
+  },
+  "sa1": {
+    "normal_gameplay": true,
+    "food": true,
+    "rotate": true,
+    "build_buy": true,
+    "travel": true,
+    "cafe": true,
+    "story_selection": true,
+    "save_and_discard": true,
+    "new_life_preserves_saved_life": true,
+    "gameplay_palette_restored": true,
+    "frames": 248,
+    "instructions": 125508
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "stock": {
+    "lots": 14,
+    "visible": 10,
+    "maximum_sprite_tiles_per_scanline": 8,
+    "compact": true
+  },
+  "sa1": {
+    "lots": 14,
+    "visible": 10,
+    "maximum_sprite_tiles_per_scanline": 8,
+    "compact": true
+  }
+}

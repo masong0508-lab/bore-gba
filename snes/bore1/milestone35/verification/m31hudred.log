@@ -1,0 +1,9 @@
+tiles 762
+Traceback (most recent call last):
+  File "/tmp/bore29/test_m31_hud.py", line 23, in <module>
+    if '--red' in sys.argv:test(Machine,m.Stock)
+                           ~~~~^^^^^^^^^^^^^^^^^
+  File "/tmp/bore29/test_m31_hud.py", line 11, in test
+    assert not c.text(1,4,30).strip(),'normal HUD must hide soundtrack title'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: normal HUD must hide soundtrack title

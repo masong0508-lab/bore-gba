@@ -1,0 +1,17 @@
+{
+  "passed": {
+    "stock": {
+      "normal_hud": true,
+      "goals_and_needs_retained": true,
+      "frames": 37,
+      "instructions": 16026
+    },
+    "sa1": {
+      "normal_hud": true,
+      "goals_and_needs_retained": true,
+      "frames": 37,
+      "instructions": 18757
+    }
+  },
+  "failed": {}
+}

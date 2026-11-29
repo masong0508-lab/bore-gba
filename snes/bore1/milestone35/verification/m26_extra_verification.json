@@ -1,0 +1,66 @@
+{
+  "stock_reach_and_clinic": {
+    "modeled_frames": 298,
+    "cpu_instructions": 211586,
+    "passed": [
+      "cardinal reach",
+      "diagonal rejection",
+      "adjacent travel",
+      "clinic price and need recovery",
+      "insufficient funds",
+      "return home",
+      "bed reach"
+    ]
+  },
+  "stock_save_fallback": {
+    "modeled_frames": 85,
+    "cpu_instructions": 46509
+  },
+  "stock_material_lighting": {
+    "phases": 4
+  },
+  "sa1_gameplay_and_hud": {
+    "rom_sha256": "23fc55c137a2a5facb5a4e2bec8631af6274654db14a0fec181c2dec756ca25c",
+    "rom_bytes": 8388608,
+    "modeled_frames": 613,
+    "cpu_instructions": 399247,
+    "max_direct_tile_writes_on_hud": 0,
+    "passed": [
+      "specific chapter objective",
+      "reject unrelated activity",
+      "no inactive campaign credit",
+      "explicit report prompt",
+      "screen transfer blanking",
+      "different chapter objective",
+      "independent campaign state",
+      "SRAM roundtrip",
+      "immediate directional input",
+      "opposed input cancellation",
+      "DMA text budget",
+      "checksum"
+    ]
+  },
+  "sa1_pause_settings": {
+    "frames": 119,
+    "instructions": 49284,
+    "menu_entries": 8,
+    "idle_writes": 0,
+    "selection_writes": 4,
+    "save_roundtrip": true
+  },
+  "sa1_furniture_editor": {
+    "frames": 78,
+    "instructions": 77293,
+    "passed": [
+      "live coordinates",
+      "sorted OBJ depth",
+      "editor commit and cancel",
+      "collision",
+      "sofa recovery",
+      "four views",
+      "layout and camera save",
+      "damaged extension fallback",
+      "hide furniture outside home"
+    ]
+  }
+}

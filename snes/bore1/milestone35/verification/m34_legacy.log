@@ -1,0 +1,21 @@
+tiles 762
+legacy_pause PASS
+venue_art PASS
+community PASS
+appearance PASS
+furniture PASS
+hud PASS
+voxel PASS
+bounds PASS
+town PASS
+motion PASS
+editor PASS
+camera PASS
+travel PASS
+clock PASS
+needs PASS
+titles PASS
+gameplay PASS
+clinic PASS
+save_fallback PASS
+legacy PASS {'legacy_pause': {'frames': 163, 'instructions': 92004, 'menu_entries': 8, 'idle_writes': 0, 'selection_writes': 4, 'save_roundtrip': True}, 'venue_art': {'scene_views': 4, 'service_icons': 3, 'checked_icon_views': 12}, 'community': {'frames': 200, 'instructions': 148839, 'unchanged_hud_writes': 0, 'unchanged_hud_dma':

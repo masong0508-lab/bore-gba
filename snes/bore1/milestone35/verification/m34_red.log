@@ -1,0 +1,12 @@
+tiles 762
+Traceback (most recent call last):
+  File "/tmp/bore34/source/snes/test_m34.py", line 28, in <module>
+    import build_milestone33 as m;test(Machine,m.Stock)
+                                  ~~~~^^^^^^^^^^^^^^^^^
+  File "/tmp/bore34/source/snes/test_m34.py", line 16, in test
+    check(c);before=pixels(c);assert c.mem[TOWN]==4
+    ~~~~~^^^
+  File "/tmp/bore34/source/snes/test_m34.py", line 12, in check
+    for x in range(art.W):assert c.vram[(art.Y0+y)*32+art.X0+x]==(0x1000|art.TILE+y*art.W+x),'atlas must use live geometry'
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: atlas must use live geometry
