@@ -24,5 +24,10 @@ int main(void){
     // lists and records
     stage(1001); camera(0); wgBuild(); for(int t=1;t<=1500;t++){ tick=t; simulate(); if(t%256==0) { for(int v=0;v<VIL_N;v++) for(u32 k=0;k<wgLen[v];k++){ int ci=wgMem[wgOff[v]+k]; if(ci<nCr&&cr[ci].alive&&wgOf[ci]!=v+1){ bad++; } } } }
     CHK(bad==0,"a group's member list names only its own soldiers"); int kills=0,fallen=0,wounded=0; for(int k=0;k<nNb;k++){ kills+=nb[k].kills; fallen+=nb[k].st; wounded+=nb[k].wounds; }
-    printf("notables %d, kills on record %d, fallen %d, wounds %d\n",nNb,kills,fallen,wounded); CHK(nNb>0&&kills>0,"far battles reach the notable table");
+    printf("notables %d, kills on record %d, fallen %d, wounds %d\n",nNb,kills,fallen,wounded);
+#ifndef GG_NOTIER
+    CHK(nNb>0&&kills>0,"far battles reach the notable table");
+#endif
+    // The no-tier control deliberately disables deferred crowd battles;
+    // its save/replay and member-list checks above still apply.
     printf(fails?"FAR FAILED (%d)\n":"FAR OK\n",fails); return fails?1:0; }

@@ -77,11 +77,11 @@ interval internally.
 
 **Interfaces:** Existing SDK build jobs and `package_port_candidates.py`.
 
-- [ ] Run `bash -o pipefail godguy/tools/run_tests.sh` and resolve concrete
+- [x] Run `bash -o pipefail godguy/tools/run_tests.sh` and resolve concrete
   failures; record skipped optional probes honestly.
-- [ ] Run relevant cinematic, interaction and release-format checks.
+- [x] Run relevant cinematic, interaction and release-format checks.
 - [x] Obtain an independent code review and resolve important findings.
-- [ ] Fetch main again, preserve any newer changes, and push verified
+- [x] Fetch main again, preserve any newer changes, and push verified
   commits to main with an ordinary fast-forward update.
 - [ ] Verify exact-revision native DS/DSi and independent New3DS jobs,
   reproducible New3DS bytes, and checksummed package creation.

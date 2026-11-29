@@ -92,6 +92,17 @@ the production ARM build retains `HW_CACHE` and the real linker limit.
 The test runner also enables `pipefail` so a failing test is not hidden by
 its output-shortening pipeline.
 
+The boat compatibility fixture now locates the actual pre-boat boundary.
+It verifies rejection of an incomplete modern v14 file, then identifies
+the same supported prefix as v11 and verifies restored world state with
+no boats. Modern boat position, race, destination and route survive the
+round trip. The old 80-power catalogue ceiling was also obsolete after
+Construction became power 81: the test now saves and reloads every power
+favorite. These changes affect tests only. The no-tier benchmark control also keeps
+its save/replay and group-membership checks, while the deferred-battle
+notable assertion remains enabled for the normal game where that system
+is active.
+
 ## Regression evidence and reproduction
 
 - `pc_title_globe.c` first failed because the WORLD globe was absent.
@@ -113,6 +124,17 @@ Run the full host suite from `godguy/` with
 check both the native DS/DSi job and independent New3DS job in
 `godguy-nds.yml`, their byte-identical New3DS gate, packaging, and the
 cinematic workflow. Use the resulting source-addressed candidate ZIPs.
+
+## Host verification status
+
+The legacy host suite was completed in sections, rerunning every corrected
+case. Save safety, capacities, world/war replay, population and world laws,
+plague/traits/weather, map/zoom/input, audio, cinematic geometry, current
+and legacy boats, all power favorites, disasters and civic regressions
+passed. The local optional Unicorn DSi16 boot probe was skipped because
+its emulator/build prerequisites were unavailable. The separate optional
+`GG_BIGWAR=1` extended war run was not requested by this pass. Authoritative
+native ARM links and console-specific packaging remain the CI gates.
 
 ## Port and runtime boundaries
 

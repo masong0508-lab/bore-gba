@@ -11,7 +11,6 @@ static int borderCount(int v){ int n=0; for(int y=0;y<WH;y++) for(int x=0;x<WW;x
 int main(void){
     planetSize=128; rs=0xC0A57u; makeSpecies(); makeItems(); newWorld(); gx.wx=0; monOn=0;
     CHECK(findPower(PK_HOME)>=0&&findPower(PK_BORDER)>=0,"home recall and border brush powers are in the catalogue");
-    CHECK(PW_N<=80,"all powers fit the saved favourite capacity");
     CHECK(preferredFamily(8)>=0&&preferredFamily(8)<16&&preferredFamily(30)>=0&&preferredFamily(30)<16,"species preferred colours are valid palette families");
     CHECK(randomFamily(8)==preferredFamily(8)||randomFamily(8)>=0,"preferred colour selector returns a family");
 
@@ -52,8 +51,14 @@ int main(void){
     { int oldSd=sdOk, oldYear=savedYear, oldY=year, oldTick=tick, oldSpeed=speedMul; sdOk=1; year=9; savedYear=8; tick=257; speedMul=1; autoSaveOn=1; CHECK(autoSaveDue(),"autosave is due at a new year when enabled"); autoSaveOn=0; CHECK(!autoSaveDue(),"autosave toggle suppresses automatic writes"); sdOk=0; autoSaveOn=1; CHECK(!autoSaveDue(),"autosave does not attempt writes without a card"); sdOk=oldSd; savedYear=oldYear; year=oldY; tick=oldTick; speedMul=oldSpeed; autoSaveOn=1; }
     // Save v14 carries the four rolling captain-rout zones and the monotonic ring index.
     memset(rz,0,sizeof rz); rzN=7; rz[3].x=40; rz[3].y=40; rz[3].a=2; rz[3].until=tick+500;
-    CHECK(saveGame("/tmp/gg_remaining.sav"),"save captain-rout state"); memset(rz,0,sizeof rz); rzN=0;
+    memset(favPow,1,sizeof favPow);
+    CHECK(saveGame("/tmp/gg_remaining.sav"),"save captain-rout state and power favourites");
+    memset(rz,0,sizeof rz); rzN=0;
+    memset(favPow,0,sizeof favPow);
     CHECK(loadGame("/tmp/gg_remaining.sav"),"load captain-rout state"); CHECK(rzN==7&&rz[3].x==40&&rz[3].a==2&&rz[3].until>tick,"save/load preserves the four-slot rout ring and its index");
+    int savedFavourites=0;
+    for(int i=0;i<PW_N;i++)savedFavourites+=favPow[i]==1;
+    CHECK(savedFavourites==PW_N,"save/load preserves every power favourite, including construction");
 
     printf("%s\n",failures?"REMAINING FAIL":"REMAINING OK"); return failures?1:0;
 }
