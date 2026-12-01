@@ -31,3 +31,6 @@ Detailed first slice: [M41 relocation plan](superpowers/plans/2026-11-30-bore1-m
 
 ## M43 Options checkpoint
 M42 verified all hosted workflows. M43 intervening Options pass adds eight working category tabs with native behaviors, explicit-save safety and backward-readable batteries. See [implementation plan](superpowers/plans/2026-12-01-bore1-m43-options.md). Independent interiors and property economy remain next after hosted gates.
+
+## M44 reliability checkpoint
+M43 failed its three full-system save-confirmation gates. M44 defers the notice to the next vblank and introduces a confirmed reset of seven preferences without changing life or SRAM. Keep M42 as verified fallback until M44 gates pass. See [plan](superpowers/plans/2026-12-01-bore1-m44-reset.md). This is a reliability pass; independent interiors and other original gameplay targets remain pending.
