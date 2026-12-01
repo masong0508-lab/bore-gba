@@ -1,13 +1,16 @@
 # BORE 1 SNES continuation roadmap — 30 November 2026
 
-## Authoritative baseline
+## December 1 checkpoint
+M41 passed all 14 candidate jobs and both regular workflows. M42 is the intervening menu usability candidate. Its local menu, relocation, growth and all nine inherited groups passed; real-emulator gate remains to be confirmed. See [M42 menu plan](superpowers/plans/2026-12-01-bore1-m42-menu.md) and [current build](../CURRENT_BUILD.md). The table below is the original gameplay roadmap; independent interiors and later gameplay milestones shift by one after the menu pass, rather than being silently dropped.
+
+## Original M40 baseline
 M40 at 1c8399540ca2a8dc926fbfd6acb433283665cef7 on main, not the independent native M10 line. Stock 4 MiB and experimental SA-1 8 MiB; 4,011 and 3,226 free bank-zero bytes respectively. Blank Town grows 16x16 to 24x24, 16 lots maximum; 705-byte terrain snapshot and explicit Save Game. Both exact-revision workflows passed.
 - [M40 ROM and source kit](https://github.com/masong0508-lab/bore-gba/actions/runs/46323471363/artifacts/15335137630)
 - [M40 emulator evidence](https://github.com/masong0508-lab/bore-gba/actions/runs/46323471363/artifacts/15334538970)
 - [Current GBA package](https://github.com/masong0508-lab/bore-gba/actions/runs/46323471365/artifacts/15335291351)
 - [Milestone inventory](BORE1_MILESTONE_INVENTORY.md)
 
-## Ordered work (proposed, not completed)
+## Ordered work (original proposed numbering)
 | Milestone | Gameplay goal | Acceptance gate |
 | --- | --- | --- |
 | M41 | Same-town relocation economy; later property purchase and sale accounting | Initial home choice free; normal visits free; explicit move shows cost, checks funds and residential destination, preserves both layouts, saves and reloads correctly. No fee on rejected/current-home choice. |

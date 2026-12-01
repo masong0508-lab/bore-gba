@@ -35,7 +35,7 @@ jobs:
           cp snes/bore1/milestone42/README.md build/m42/
           git archive --format=zip -o build/m42/BORE1_M42_Source_Kit.zip HEAD \
             AGENTS.md CURRENT_BUILD.md docs/BORE1_MILESTONE_INVENTORY.md \
-            docs/BORE1_SNES_ROADMAP.md docs/superpowers/plans/2026-11-30-bore1-m42.md \
+            docs/BORE1_SNES_ROADMAP.md docs/superpowers/plans/2026-11-30-bore1-m41.md docs/superpowers/plans/2026-12-01-bore1-m42-menu.md \
             snes/bore1/milestone35 snes/bore1/milestone36 snes/bore1/milestone37 \
             snes/bore1/milestone38 snes/bore1/milestone39 snes/bore1/milestone40 \
             snes/bore1/milestone41 snes/bore1/milestone42 tools/build_bore1_release.py .github/workflows/bore1-m42.yml
