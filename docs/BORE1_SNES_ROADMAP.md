@@ -28,3 +28,6 @@ Keep all executable code below $FFC0 unless a deliberate mapper-safe banked arch
 Publish reviewed changes directly to main with an expected-head lease and no force push. Do not overwrite unrelated GodGuy work. Keep previous artifacts reproducible. Record exact revision, checksums, test results, known limits and next task; package complete ROMs and source, not only patches. No untested candidate is a verified release.
 
 Detailed first slice: [M41 relocation plan](superpowers/plans/2026-11-30-bore1-m41.md).
+
+## M43 Options checkpoint
+M42 verified all hosted workflows. M43 intervening Options pass adds eight working category tabs with native behaviors, explicit-save safety and backward-readable batteries. See [implementation plan](superpowers/plans/2026-12-01-bore1-m43-options.md). Independent interiors and property economy remain next after hosted gates.

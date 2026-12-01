@@ -2,7 +2,7 @@
 
 ## Start here
 
-The current SNES development line is **M42 menu usability candidate**, extending verified M41 and the recovered isometric M35–M40 chain. M41 remains the verified release until the M42 full-system gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
+The current SNES development line is **M43 advanced Options candidate**, extending verified M42 and the recovered isometric M35–M41 chain. M42 remains the verified release until the M43 full-system gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
 
 The previous Git-only view stopped at a separately numbered native M10. Saved M35 packages contained substantial later work. This recovery restores the full source history and preserves both lines, with explicit entry points below. The extra-song M11 detour is excluded by the user's Earth and Sunman Sunrise instructions.
 
@@ -331,11 +331,17 @@ M42 is a separately reproducible menu usability candidate, not a hardware-verifi
 
 Next: after reviewing M42 hosted results, continue independent residence interiors and property economy from the [roadmap](docs/BORE1_SNES_ROADMAP.md); this UI pass precedes that feature. Keep prior source and audio intact.
 
+## M43 advanced Options candidate — December 1, 2026
+
+M42 completed [candidate](https://github.com/masong0508-lab/bore-gba/actions/runs/46645315556), [GBA](https://github.com/masong0508-lab/bore-gba/actions/runs/46645315551) and [native SNES](https://github.com/masong0508-lab/bore-gba/actions/runs/46645315600) checks on 107918b. [Verified M42 artifact](https://github.com/masong0508-lab/bore-gba/actions/runs/46645315556/artifacts/15487402309).
+
+M43 brings eight working Options pages with tab/row navigation, reverse editing, reset, help, need drain, lighting, repeat, HUD clock, plot size, native track selection and explicit save. Read [controls and storage details](snes/bore1/milestone43/README.md) and [plan](docs/superpowers/plans/2026-12-01-bore1-m43-options.md). New optional 8-byte extension defaults independently; existing camera stays in legacy furniture record. Original data and audio preserved. Local build hashes stock f80700f9b8d2cff7870985d1f7854d2e379c9ad53c33455d576cd1e3ca8e4c75, SA-1 3c59f3656e359beb558f8ef2a9a129aba9e05c0dbbe1f0e3d2f7c11886b70280. Free bank-zero bytes 2054/1269. M43 candidate CI must pass before promotion; physical hardware not verified. Next gameplay work remains independent residence geometry and property economy.
+
 ## Continue from this checkpoint
 
-See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M41 cleared its gates; M42 is the current candidate. See the M42 section above before choosing another baseline.
+See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M42 cleared its gates; M43 is the current candidate. See the M43 section above before choosing another baseline.
 
-Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone42` after its gates pass, or the verified M41 fallback if M42 needs repair. Preserve the original source archives and manifests.
+Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone43` after its gates pass, or the verified M42 fallback if M43 needs repair. Preserve the original source archives and manifests.
 
 The next ports include independent building geometry, richer house construction,
 households and relationships, careers and skills, move-home economy, skate

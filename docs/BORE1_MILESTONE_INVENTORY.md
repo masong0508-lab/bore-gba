@@ -1,11 +1,12 @@
 # BORE 1 milestone inventory
 
-The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix, and M37 adds construction previews, placement explanations, bounded construction redraws and atlas context retention. M38 ports independently adjustable 3–10-cell plot width/depth and updates adjacent preview strips. M39 adds SELECT+A nearest-space selection and compacts status/footer glyph storage. M40 adds Blank Town growth from 16×16 to 24×24 and moves four immutable tables out of bank zero. The 127-record recovery catalog ends at M35. M36–M42 are documented continuations in this repository. M41 adds same-town primary-home relocation; M42 is the menu usability candidate with contextual hints and preserved atlas browsing. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
+The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix, and M37 adds construction previews, placement explanations, bounded construction redraws and atlas context retention. M38 ports independently adjustable 3–10-cell plot width/depth and updates adjacent preview strips. M39 adds SELECT+A nearest-space selection and compacts status/footer glyph storage. M40 adds Blank Town growth from 16×16 to 24×24 and moves four immutable tables out of bank zero. The 127-record recovery catalog ends at M35. M36–M43 are documented continuations in this repository. M41 adds same-town primary-home relocation; M42 is the menu usability candidate with contextual hints and preserved atlas browsing. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
 
 | Build or archive | Entry point |
 | --- | --- |
-| Current SNES development candidate | [M42 menu builder and tests](../snes/bore1/milestone42/) |
-| Verified SNES release | [M41 relocation builder and tests](../snes/bore1/milestone41/) |
+| Current SNES development candidate | [M43 Options builder and tests](../snes/bore1/milestone43/) |
+| Verified SNES release | [M42 menu builder and tests](../snes/bore1/milestone42/) |
+| Preserved M41 relocation | [M41 relocation builder and tests](../snes/bore1/milestone41/) |
 | Preserved M40 growth | [M40 builder and tests](../snes/bore1/milestone40/) |
 | Preserved nearest-space construction continuation | [M39 builder and tests](../snes/bore1/milestone39/) |
 | Preserved rectangular construction continuation | [M38 builder and tests](../snes/bore1/milestone38/) |

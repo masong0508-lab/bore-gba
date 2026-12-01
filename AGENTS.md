@@ -1,6 +1,6 @@
 # Bore 1 builds
 
-Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES development candidate is M42; M41 is the verified fallback. Both extend the recovered M1–M40 chain at `snes/bore1/milestone35/source/snes`. Keep M35–M41 builders reproducible. Verify the M42 workflow before promoting it; preserve M42 source and the menu plan. The separately numbered native M5–M10 line at `snes/bore1/milestone5` retains its own builds. Keep original milestone archives and hash manifests under `recovery/`.
+Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES development candidate is M43; M42 is the verified fallback. Both extend the recovered M1–M40 chain at `snes/bore1/milestone35/source/snes`. Keep M35–M42 builders reproducible. Verify the M43 workflow before promoting it; preserve M42/M43 source and plans. The separately numbered native M5–M10 line at `snes/bore1/milestone5` retains its own builds. Keep original milestone archives and hash manifests under `recovery/`.
 
 Preserve the two historical GBA variants and their own 14 matching expansion patches. Build current GBA from the repository root and retain newer main fixes. Keep all 54 original GBA voice clips and the six native songs and 30 voices in M41/M42. The user rejected adding Earth and Sunman Sunrise. Keep the existing six-song selection.
 
@@ -25,3 +25,5 @@ Run the relevant GBA and SNES checks, then push completed Bore 1 changes to `mai
 Update CURRENT_BUILD.md at each completed checkpoint with source paths, tests, limits and next work. Account for saved and remote milestones before calling a baseline current. Preserve recovery checkpoints in Git before lengthy work and verify their exact commit IDs. Milestone numbers alone are not enough to identify the current game.
 
 M42 uses transient WRAM $018C for directory return selection, and ROM [$200A00,$200B80) for contextual hint text. Preserve this allocation and M40's relocated tables. Check M42's menu, relocation, growth, inherited and real-emulator suites before changing the baseline.
+
+M43 Options uses WRAM $018D–$01A0 and physical ROM [$201000,$20687C). Preserve optional eight-byte per-slot settings at offset 264, the existing camera/furniture fallback, and title/combat save lock. Verify every setting and older batteries on both mappers. Do not add options that lack native behavior.
