@@ -320,6 +320,8 @@ Use artifacts from the successful workflow for the exact pushed commit. The curr
 
 ## Continue from this checkpoint
 
+See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M40 remains the verified release until the M41 candidate clears its gates.
+
 Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone40` or a clearly documented successor. Preserve the original source archives and manifests.
 
 The next ports include independent building geometry, richer house construction,

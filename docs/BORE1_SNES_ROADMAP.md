@@ -1,0 +1,27 @@
+# BORE 1 SNES continuation roadmap — 30 November 2026
+
+## Authoritative baseline
+M40 at 1c8399540ca2a8dc926fbfd6acb433283665cef7 on main, not the independent native M10 line. Stock 4 MiB and experimental SA-1 8 MiB; 4,011 and 3,226 free bank-zero bytes respectively. Blank Town grows 16x16 to 24x24, 16 lots maximum; 705-byte terrain snapshot and explicit Save Game. Both exact-revision workflows passed.
+- [M40 ROM and source kit](https://github.com/masong0508-lab/bore-gba/actions/runs/46323471363/artifacts/15335137630)
+- [M40 emulator evidence](https://github.com/masong0508-lab/bore-gba/actions/runs/46323471363/artifacts/15334538970)
+- [Current GBA package](https://github.com/masong0508-lab/bore-gba/actions/runs/46323471365/artifacts/15335291351)
+- [Milestone inventory](BORE1_MILESTONE_INVENTORY.md)
+
+## Ordered work (proposed, not completed)
+| Milestone | Gameplay goal | Acceptance gate |
+| --- | --- | --- |
+| M41 | Same-town relocation economy; later property purchase and sale accounting | Initial home choice free; normal visits free; explicit move shows cost, checks funds and residential destination, preserves both layouts, saves and reloads correctly. No fee on rejected/current-home choice. |
+| M42 | Independent residence geometry and house construction | Per-lot dimensions, collision, furniture, doors, camera and save compatibility; no overlap or unreachable exits. |
+| M43 | Autonomous housemates and relationships | Individual needs and activities, direction/stride, bounded per-frame scheduling and readable household interactions; reference preserved native M7. |
+| M44 | Careers, skills, family progression and community venues | Meaningful actions affect needs, money and progression; distinct persistent outcomes and no reward exploits. Reference GBA and preserved M8/M9 flight and visitor work. |
+| M45 | Integrate skating into the isometric game | Native M10 momentum, ollies, grinds, combos and bail recovery; park entrance/exit and no accidental campaign or cash changes. |
+| M46+ | Larger neighborhoods, more lots, connected destinations, fuller GBA parity | Design versioned terrain/lot storage and migration first; bounded tile rendering, navigation, save and both mapper budgets. 32–64-cell towns are a target, not a current capability. |
+
+Reassess ordering after each measured build; do not substitute the separate native prototypes for the recovered isometric line. Do not claim GBA parity before feature-by-feature testing.
+
+## Continuity and release gates
+Read AGENTS.md, CURRENT_BUILD.md and the inventory at the freshly fetched main tip before implementation. Compare remote and saved milestones; audit relevant open PRs. Preserve the 401-file M35 manifest, historical M35–M40 cartridge hashes, separate native M5–M10 and historical GBA V15/PR102 packages. Retain the six native songs (original fast Tree-Age), 30 SNES voices and 54 original GBA voices; do not add Earth or Sunman Sunrise. Keep historical audio experiments rather than deleting them.
+Keep all executable code below $FFC0 unless a deliberate mapper-safe banked architecture is introduced and tested; preserve M40 table mapping, SRAM bounds and existing WRAM. Measure instruction/VRAM work and distinguish it from physical FPS. Test new behavior against actual emitted instructions, all nine inherited groups, old and new batteries, stock NTSC/PAL and SA-1 NTSC in Snes9x. Hardware validation is still outstanding.
+Publish reviewed changes directly to main with an expected-head lease and no force push. Do not overwrite unrelated GodGuy work. Keep previous artifacts reproducible. Record exact revision, checksums, test results, known limits and next task; package complete ROMs and source, not only patches. No untested candidate is a verified release.
+
+Detailed first slice: [M41 relocation plan](superpowers/plans/2026-11-30-bore1-m41.md).
