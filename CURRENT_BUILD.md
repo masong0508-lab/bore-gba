@@ -323,6 +323,14 @@ Use artifacts from the successful workflow for the exact pushed commit. The curr
 
 The [M41 source and tests](snes/bore1/milestone41/) implement the first same-town relocation slice without altering the M40 save layout. In the atlas, SELECT+X changes the primary home for 10 Jenes; A remains a free visit and initial move-in is free. The existing home incurs no fee. Multiple property deeds and cross-town ownership are deferred. This is a development candidate, not the verified release. Local emitted-instruction tests passed on stock and SA-1 (five focused groups; eight M40 growth tests; inherited flow, geometry and legacy). Both pinned M40 hashes reproduced; 401 recovered source files and all bytes outside bank zero match. The candidate has 3,836 stock and 3,051 SA-1 bytes free before the header. The remaining inherited and Snes9x gates must pass before promotion. The [candidate workflow](.github/workflows/bore1-m41.yml) builds the full source kit and runs these checks independently of the M40 release workflow.
 
+## M42 menu usability candidate — December 1, 2026
+
+M41 is now fully verified: all 14 [candidate jobs](https://github.com/masong0508-lab/bore-gba/actions/runs/46568305796), [native SNES](https://github.com/masong0508-lab/bore-gba/actions/runs/46568305822) and [GBA](https://github.com/masong0508-lab/bore-gba/actions/runs/46568305807) passed at 9355c5d. [Verified M41 ROM/source archive](https://github.com/masong0508-lab/bore-gba/actions/runs/46568305796/artifacts/15448178932).
+
+M42 is a separately reproducible menu usability candidate, not a hardware-verified release. See [M42 controls, constraints and build steps](snes/bore1/milestone42/README.md). It adds context-sensitive atlas prompts, bright labels, preservation of selection and free-pan position when returning from venue browsing, and a complete home/atlas/construction help page. Local five focused groups, eight inherited growth tests, all nine inherited groups, M41 hash comparison and original 401-file verification passed. No persistent storage changes. Bank-zero free bytes: stock 3784, SA-1 2999. Local ROM SHA-256: stock 7b6ac75c923546ec3554a74b8f263f89869f7075276e51fb4fc855b68311bd76; SA-1 5c823e61492c9e0917b1512c7bf193487d43bf2e07a7d28c1a5d32b3535bfc4e. [M42 candidate CI](.github/workflows/bore1-m42.yml) must pass before promotion. M41 is the verified fallback.
+
+Next: after reviewing M42 hosted results, continue independent residence interiors and property economy from the [roadmap](docs/BORE1_SNES_ROADMAP.md); this UI pass precedes that feature. Keep prior source and audio intact.
+
 ## Continue from this checkpoint
 
 See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M40 remains the verified release until the M41 candidate clears its gates.
