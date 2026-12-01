@@ -1,0 +1,125 @@
+name: BORE 1 SNES M41 candidate
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'snes/bore1/milestone41/**'
+      - '.github/workflows/bore1-m41.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow numpy scipy
+      - name: Preserve original source and run M41 relocation regressions
+        run: |
+          python -c 'import sys;sys.path.insert(0,"tools");import build_bore1_release as b;assert b.verify_sources()==401'
+          python snes/bore1/milestone41/test_milestone41.py -v
+      - name: Build full M41 candidate and matching M40 reference
+        run: |
+          mkdir -p build/m41 build/m40
+          python snes/bore1/milestone41/build_milestone41.py --out-dir build/m41
+          python snes/bore1/milestone40/build_milestone40.py --out-dir build/m40
+          (cd build/m41 && sha256sum *.sfc > SHA256SUMS.txt)
+          (cd build/m40 && sha256sum *.sfc > SHA256SUMS.txt)
+          git rev-parse HEAD > build/m41/SOURCE_COMMIT.txt
+          cp snes/bore1/milestone41/README.md build/m41/
+          git archive --format=zip -o build/m41/BORE1_M41_Source_Kit.zip HEAD \
+            AGENTS.md CURRENT_BUILD.md docs/BORE1_MILESTONE_INVENTORY.md \
+            docs/BORE1_SNES_ROADMAP.md docs/superpowers/plans/2026-11-30-bore1-m41.md \
+            snes/bore1/milestone35 snes/bore1/milestone36 snes/bore1/milestone37 \
+            snes/bore1/milestone38 snes/bore1/milestone39 snes/bore1/milestone40 \
+            snes/bore1/milestone41 tools/build_bore1_release.py .github/workflows/bore1-m41.yml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore1-snes-m41-candidate
+          path: build/m41/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore1-m40-reference
+          path: build/m40/
+          if-no-files-found: error
+
+  inherited:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [growth, flow, geometry, legacy, audio, zoom, pan, dense, towns, saves]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow numpy scipy
+      - run: python snes/bore1/milestone41/verify_m41.py ${{ matrix.group }} --out-dir build/verification
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bore1-m41-model-${{ matrix.group }}
+          path: build/verification/
+          if-no-files-found: warn
+
+  emulator:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mapper: stock
+            region: ntsc
+          - mapper: stock
+            region: pal
+          - mapper: sa1
+            region: ntsc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: bore1-snes-m41-candidate
+          path: build/m41
+      - uses: actions/download-artifact@v4
+        with:
+          name: bore1-m40-reference
+          path: build/m40
+      - name: Build pinned Snes9x core
+        run: |
+          python -m pip install numpy Pillow
+          sudo apt-get update
+          sudo apt-get install -y build-essential zlib1g-dev
+          git clone --filter=blob:none --no-checkout https://github.com/snes9xgit/snes9x.git "$RUNNER_TEMP/snes9x"
+          git -C "$RUNNER_TEMP/snes9x" checkout --detach 204ea1c0b851f960cbf223075eb1c25641cb483c
+          make -C "$RUNNER_TEMP/snes9x/libretro" -j2
+      - name: Run preserved growth and paid relocation on released cartridges
+        run: |
+          (cd build/m41 && sha256sum --check SHA256SUMS.txt)
+          (cd build/m40 && sha256sum --check SHA256SUMS.txt)
+          core="$RUNNER_TEMP/snes9x/libretro/snes9x_libretro.so"
+          python snes/bore1/milestone40/smoke_snes9x.py --core "$core" --rom build/m40/bore1-m40-${{ matrix.mapper }}.sfc --output build/legacy --region ${{ matrix.region }} --growth-only
+          python snes/bore1/milestone40/smoke_snes9x.py --core "$core" --rom build/m41/bore1-m41-${{ matrix.mapper }}.sfc --output build/growth --region ${{ matrix.region }} --growth-only
+          python snes/bore1/milestone41/smoke_snes9x.py --core "$core" --rom build/m41/bore1-m41-${{ matrix.mapper }}.sfc --output build/relocation --region ${{ matrix.region }} --battery build/legacy/cartridge.srm
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bore1-m41-system-${{ matrix.mapper }}-${{ matrix.region }}
+          path: |
+            build/legacy/
+            build/growth/
+            build/relocation/
+          if-no-files-found: warn

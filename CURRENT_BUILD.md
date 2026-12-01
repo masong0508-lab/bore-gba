@@ -318,6 +318,11 @@ At the M36 recovery checkpoint, local GBA verification ran all 18 workflow test 
 
 Use artifacts from the successful workflow for the exact pushed commit. The current GBA workflow publishes `bore.gba`, `bore-base.gba` and matching patches; use those names or the `bore-gba` artifact. An older `bore-complete.gba` release asset is not this workflow's current output.
 
+
+## M41 development candidate (30 November 2026)
+
+The [M41 source and tests](snes/bore1/milestone41/) implement the first same-town relocation slice without altering the M40 save layout. In the atlas, SELECT+X changes the primary home for 10 Jenes; A remains a free visit and initial move-in is free. The existing home incurs no fee. Multiple property deeds and cross-town ownership are deferred. This is a development candidate, not the verified release. Local emitted-instruction tests passed on stock and SA-1 (five focused groups; eight M40 growth tests; inherited flow, geometry and legacy). Both pinned M40 hashes reproduced; 401 recovered source files and all bytes outside bank zero match. The candidate has 3,836 stock and 3,051 SA-1 bytes free before the header. The remaining inherited and Snes9x gates must pass before promotion. The [candidate workflow](.github/workflows/bore1-m41.yml) builds the full source kit and runs these checks independently of the M40 release workflow.
+
 ## Continue from this checkpoint
 
 See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M40 remains the verified release until the M41 candidate clears its gates.
