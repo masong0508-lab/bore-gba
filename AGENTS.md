@@ -1,6 +1,6 @@
 # Bore 1 builds
 
-Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES development candidate is M44; M42 is the verified fallback. Both extend the recovered M1–M40 chain at `snes/bore1/milestone35/source/snes`. Keep M35–M43 builders reproducible. Verify the M44 workflow before promoting it; preserve M42–M44 source and plans. The separately numbered native M5–M10 line at `snes/bore1/milestone5` retains its own builds. Keep original milestone archives and hash manifests under `recovery/`.
+Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES development candidate is M45; M44 is the verified fallback. Both extend the recovered M1–M40 chain at `snes/bore1/milestone35/source/snes`. Keep M35–M44 builders reproducible. Verify M45 before promotion; preserve all prior source and plans. The separately numbered native M5–M10 line at `snes/bore1/milestone5` retains its own builds. Keep original milestone archives and hash manifests under `recovery/`.
 
 Preserve the two historical GBA variants and their own 14 matching expansion patches. Build current GBA from the repository root and retain newer main fixes. Keep all 54 original GBA voice clips and the six native songs and 30 voices in M41/M42. The user rejected adding Earth and Sunman Sunrise. Keep the existing six-song selection.
 
@@ -29,3 +29,5 @@ M42 uses transient WRAM $018C for directory return selection, and ROM [$200A00,$
 M43 Options uses WRAM $018D–$01A0 and physical ROM [$201000,$20687C). Preserve optional eight-byte per-slot settings at offset 264, the existing camera/furniture fallback, and title/combat save lock. Verify every setting and older batteries on both mappers. Do not add options that lack native behavior.
 
 M44 reserves transient WRAM $01A1–$01A2 for reset confirmation and deferred save notice. Do not clear battery RAM on reset; only the documented seven preferences reset. Verify the notice after the normal frame wait in real Snes9x before promotion.
+
+M45 direction: no separate house hub, no playable prison; chance-based event/results pop-ups only. Hard maximum of ten people visible on any screen (existing eight-member household remains). Preserve the nine-byte optional life extension at offset 272 and WRAM $01A3–$01AC. Preserve relocated exact clock/hint data at physical ROM $208000. Do not claim individual autonomy until implemented and tested.

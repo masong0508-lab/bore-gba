@@ -34,3 +34,6 @@ M42 verified all hosted workflows. M43 intervening Options pass adds eight worki
 
 ## M44 reliability checkpoint
 M43 failed its three full-system save-confirmation gates. M44 defers the notice to the next vblank and introduces a confirmed reset of seven preferences without changing life or SRAM. Keep M42 as verified fallback until M44 gates pass. See [plan](superpowers/plans/2026-12-01-bore1-m44-reset.md). This is a reliability pass; independent interiors and other original gameplay targets remain pending.
+
+## M45 revised gameplay direction
+M44 verified all hosted checks. User requires actual GBA-inspired life gameplay, no separate house hub, no playable prison (chance outcomes and pop-ups only), and at most ten visible people on any screen. M45 adds shift/skill progression, social bonds, housemates and abstract justice. Next focus on individual household needs, relationships, bounded autonomy, jobs, family and skating rather than a house hub. Read [M45 plan](superpowers/plans/2026-12-01-bore1-m45-life.md).
