@@ -40,3 +40,6 @@ M44 verified all hosted checks. User requires actual GBA-inspired life gameplay,
 
 ## M46 household checkpoint
 M45 passed build/model checks but failed the bank-approach emulator route. M46 fixes the route and adds per-companion needs, friendship, round-robin self-care and selective social actions with save migration. M44 is verified fallback pending M46 hosted results. Next reclaim code-bank capacity and port real movement, individual activities, careers/family progression and skating. See [M46 plan](superpowers/plans/2026-12-02-bore1-m46-household.md).
+
+## M47 household navigation checkpoint
+M46 verified all hosted gates. M47 adds bounded native companion movement, urgent requests, care on arrival and a current-task display. Reclaims code space and leaves SRAM unchanged. No new house hub, prison scene or actor slots. Next improve movement animation/depth ordering, personal schedules, aging, career/family mechanics and skating. See [M47 plan](superpowers/plans/2026-12-02-bore1-m47-navigation.md); promote only after hosted gates pass.

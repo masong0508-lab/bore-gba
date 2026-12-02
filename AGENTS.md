@@ -1,6 +1,6 @@
 # Bore 1 builds
 
-Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES development candidate is M46; M44 is the verified fallback. Both extend the recovered M1–M40 chain at `snes/bore1/milestone35/source/snes`. Keep M35–M45 builders reproducible. Verify M46 before promotion; preserve all prior source and plans. The separately numbered native M5–M10 line at `snes/bore1/milestone5` retains its own builds. Keep original milestone archives and hash manifests under `recovery/`.
+Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES development candidate is M47; M46 is the verified fallback. Both extend the recovered M1–M40 chain at `snes/bore1/milestone35/source/snes`. Keep M35–M46 builders reproducible. Verify M47 before promotion; preserve all prior source and plans. The separately numbered native M5–M10 line at `snes/bore1/milestone5` retains its own builds. Keep original milestone archives and hash manifests under `recovery/`.
 
 Preserve the two historical GBA variants and their own 14 matching expansion patches. Build current GBA from the repository root and retain newer main fixes. Keep all 54 original GBA voice clips and the six native songs and 30 voices in M41/M42. The user rejected adding Earth and Sunman Sunrise. Keep the existing six-song selection.
 
@@ -33,3 +33,5 @@ M44 reserves transient WRAM $01A1–$01A2 for reset confirmation and deferred sa
 M45 direction: no separate house hub, no playable prison; chance-based event/results pop-ups only. Hard maximum of ten people visible on any screen (existing eight-member household remains). Preserve the nine-byte optional life extension at offset 272 and WRAM $01A3–$01AC. Preserve relocated exact clock/hint data at physical ROM $208000. Do not claim individual autonomy until implemented and tested.
 
 M46 adds optional household save bytes [281,319) per neighborhood slot and WRAM $01AD–$01DA. Preserve individual values, checksum bindings, explicit save, M45 extension and slot-index restoration before venue loading. Bank-zero space stock 1912/SA-1 1127; reclaim capacity before large systems. Keep ten-person visible cap and no house hub or playable prison.
+
+M47 relocates exact goal/campaign text and precomputed route data into physical ROM [$210000,$214300), stock $42 / SA-1 $82, and uses transient WRAM $01DB–$01F9. Do not overlap the prior roster, saves or ROM tables. Preserve deferred four-byte OAM movement upload, bounded candidate checks, time settings and care only on arrival in the owned home. M46 is verified fallback; test M47 on stock NTSC/PAL and SA-1 NTSC before promotion.
