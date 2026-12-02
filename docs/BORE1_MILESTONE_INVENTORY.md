@@ -1,10 +1,11 @@
 # BORE 1 milestone inventory
 
-The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix, and M37 adds construction previews, placement explanations, bounded construction redraws and atlas context retention. M38 ports independently adjustable 3–10-cell plot width/depth and updates adjacent preview strips. M39 adds SELECT+A nearest-space selection and compacts status/footer glyph storage. M40 adds Blank Town growth from 16×16 to 24×24 and moves four immutable tables out of bank zero. The 127-record recovery catalog ends at M35. M36–M45 are documented continuations in this repository. M41 adds same-town primary-home relocation; M42 is the menu usability candidate with contextual hints and preserved atlas browsing. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
+The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix, and M37 adds construction previews, placement explanations, bounded construction redraws and atlas context retention. M38 ports independently adjustable 3–10-cell plot width/depth and updates adjacent preview strips. M39 adds SELECT+A nearest-space selection and compacts status/footer glyph storage. M40 adds Blank Town growth from 16×16 to 24×24 and moves four immutable tables out of bank zero. The 127-record recovery catalog ends at M35. M36–M46 are documented continuations in this repository. M41 adds same-town primary-home relocation; M42 is the menu usability candidate with contextual hints and preserved atlas browsing. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
 
 | Build or archive | Entry point |
 | --- | --- |
-| Current SNES development candidate | [M45 life simulation builder and tests](../snes/bore1/milestone45/) |
+| Current SNES development candidate | [M46 individual household builder and tests](../snes/bore1/milestone46/) |
+| Preserved M45 life candidate | [M45 life simulation builder and tests](../snes/bore1/milestone45/) |
 | Verified SNES release | [M44 reliability and reset builder and tests](../snes/bore1/milestone44/) |
 | Preserved M43 Options candidate | [M43 Options builder and tests](../snes/bore1/milestone43/) |
 | Verified SNES release | [M42 menu builder and tests](../snes/bore1/milestone42/) |

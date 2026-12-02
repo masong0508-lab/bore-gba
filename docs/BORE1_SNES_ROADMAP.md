@@ -37,3 +37,6 @@ M43 failed its three full-system save-confirmation gates. M44 defers the notice 
 
 ## M45 revised gameplay direction
 M44 verified all hosted checks. User requires actual GBA-inspired life gameplay, no separate house hub, no playable prison (chance outcomes and pop-ups only), and at most ten visible people on any screen. M45 adds shift/skill progression, social bonds, housemates and abstract justice. Next focus on individual household needs, relationships, bounded autonomy, jobs, family and skating rather than a house hub. Read [M45 plan](superpowers/plans/2026-12-01-bore1-m45-life.md).
+
+## M46 household checkpoint
+M45 passed build/model checks but failed the bank-approach emulator route. M46 fixes the route and adds per-companion needs, friendship, round-robin self-care and selective social actions with save migration. M44 is verified fallback pending M46 hosted results. Next reclaim code-bank capacity and port real movement, individual activities, careers/family progression and skating. See [M46 plan](superpowers/plans/2026-12-02-bore1-m46-household.md).

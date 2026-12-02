@@ -2,14 +2,15 @@
 
 ## Start here
 
-The current SNES development line is **M45 life simulation candidate**, extending verified M44 (all 14 hosted jobs and both regular builds passed). M44 remains verified until M45 gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
+The current SNES development line is **M46 individual household candidate**, extending M45 and verified M44. M44 remains the verified fallback until M46 gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
 
 The previous Git-only view stopped at a separately numbered native M10. Saved M35 packages contained substantial later work. This recovery restores the full source history and preserves both lines, with explicit entry points below. The extra-song M11 detour is excluded by the user's Earth and Sunman Sunrise instructions.
 
 | Target | Source | Workflow artifact |
 | --- | --- | --- |
 | Current GBA, including later fixes | Root `source/` and `Makefile` | `bore-gba` from Build GBA ROM |
-| Current SNES M40, stock and experimental SA-1 | `snes/bore1/milestone40/` | `bore1-snes-m40` |
+| Current SNES M46, stock and experimental SA-1 | `snes/bore1/milestone46/` | `bore1-snes-m46-candidate` |
+| Preserved SNES M40, stock and experimental SA-1 | `snes/bore1/milestone40/` | `bore1-snes-m40` |
 | Preserved SNES M39 nearest-space search | `snes/bore1/milestone39/` | `bore1-snes-m39` |
 | Preserved SNES M38 rectangular plots | `snes/bore1/milestone38/` | `bore1-snes-m38` |
 | Preserved SNES M37 continuation | `snes/bore1/milestone37/` | `bore1-snes-m37` |
@@ -345,16 +346,20 @@ M43 hosted full-system jobs failed at the save confirmation despite passing the 
 
 M44 is verified at a3d7b22; [all 14 jobs](https://github.com/masong0508-lab/bore-gba/actions/runs/46715421465) passed. M45 adds paid shift tiers with study requirements, social bonds, bounded housemates, and abstract chance-based justice pop-ups without any prison scene or house hub. See [controls and limits](snes/bore1/milestone45/README.md) and [plan](docs/superpowers/plans/2026-12-01-bore1-m45-life.md). Five local focused groups passed on stock and SA-1; original 401 source files and M44 hashes preserved. M45 hosted gates must pass before promotion.
 
+## M46 individual household candidate — December 2, 2026
+
+M45 passed 11 build/model jobs and regular GBA/SNES workflows; three emulator routes failed at the bank counter because the test stopped two cells away. M46 fixes that route, checks both interaction boundaries and adds persistent individual needs/friendship, bounded self-care and selected companion chat/meal. See [controls and storage](snes/bore1/milestone46/README.md) and [plan](docs/superpowers/plans/2026-12-02-bore1-m46-household.md). Local five focused groups plus growth/flow/geometry/legacy passed; six inherited groups not completed locally. All 401 source files and M45 hashes preserved. Free bank-zero bytes stock 1912, SA-1 1127. Hosted verification pending; M44 verified fallback. No new actors, house hub or playable prison.
+
 ## Continue from this checkpoint
 
-See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M44 cleared its gates; M45 is the current candidate. See the M45 section above before choosing another baseline.
+See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M44 cleared its gates; M46 is the current candidate. See the M46 section above before choosing another baseline.
 
-Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone45` after its gates pass, or repair using verified M44. Preserve the original source archives and manifests.
+Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone46` after its gates pass, or repair using verified M44. Preserve the original source archives and manifests.
 
 The next ports include independent building geometry, richer house construction,
 households and relationships, careers and skills, move-home economy, skate
 physics and venue actions. Towns of 32–64 cells per side, more than 16 lots and
-shrinking remain future work. Account for the remaining 3,226 SA-1 bank-zero
+shrinking remain future work. Account for the remaining 1,127 SA-1 bank-zero
 bytes before adding another subsystem. A GBA construction preview optimization
 requires framebuffer comparison because its lookup scratch is shared with town
 packing. Keep the six-song selection with the original fast Tree-Age. Music
