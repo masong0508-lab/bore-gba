@@ -2,40 +2,69 @@
   "as_of": "2026-12-03",
   "repository": "masong0508-lab/bore-gba",
   "verified_snes": {
-    "milestone": 60,
-    "commit": "2050853b52ba99c79a134239a846194fcbe35719",
-    "run": 47198223825,
-    "jobs_passed": 19,
+    "milestone": 61,
+    "commit": "c9751fb40bb33208db7cdcc743e56ab0cd7a12e7",
+    "run": 47201745134,
+    "jobs_passed": 20,
+    "regular_workflows": {
+      "gba": 47201745370,
+      "native_snes": 47201744810
+    },
+    "source_kit": 15774090225,
     "variants": {
       "448": {
-        "artifact": 15769754348,
-        "stock": "4036c6b6eac3d902bdae3060745ea3b0fe5d04747d3ee6cd0ab270f7f2ca92bb",
-        "sa1": "eb624018777ee82123433ab6937337a2d8614cc0a52d222962c3f0e0ffe0292d"
+        "artifact": 15773742056,
+        "stock": "39d66d01770b42dac85e487accd1ea69b9a19024d1ceeb85a023b74d3c32507d",
+        "sa1": "a25f0939453ec334827cc9d0d4bdb6bafb8b2c728398c64533ae4369c019899a"
       },
       "128": {
-        "artifact": 15770994479,
-        "stock": "f51ddeb48845b049814dd1ed0efcf938886e8fc2788138d000c4c07033eae145",
-        "sa1": "609100ef0a8c53cbd77781f68adbb5eb3456348a2c91375159cffcba57cdf01c"
+        "artifact": 15773347483,
+        "stock": "ffeeff3dd0f833421f0070e715e348e506fade394aca728e2a81878347a22a9e",
+        "sa1": "bd17a0a93d28e73f21fc25937b2b21b3eb34ddeabad50d156f483f5ff98d7824"
       }
     },
-    "bank_zero_free_fast": {
-      "stock": 838,
-      "sa1": 53
-    },
-    "bank_zero_free_safe": {
-      "stock": 884,
-      "sa1": 99
+    "bank_zero_free": {
+      "stock": 1161,
+      "sa1": 376
     },
     "physical_console_tested": false,
-    "regular_workflows": {
-      "gba": 47198223679,
-      "native_snes": 47198223705
+    "first_audible_frames_sum_11_songs": {
+      "stock-ntsc": {
+        "standard": {
+          "m60": 1431,
+          "m61": 1426
+        },
+        "safe": {
+          "m60": 4708,
+          "m61": 4697
+        }
+      },
+      "stock-pal": {
+        "standard": {
+          "m60": 1415,
+          "m61": 1410
+        },
+        "safe": {
+          "m60": 4692,
+          "m61": 4681
+        }
+      },
+      "sa1-ntsc": {
+        "standard": {
+          "m60": 1431,
+          "m61": 1426
+        },
+        "safe": {
+          "m60": 4708,
+          "m61": 4697
+        }
+      }
     }
   },
   "verified_gba": {
-    "commit": "2050853b52ba99c79a134239a846194fcbe35719",
-    "run": 47198223679,
-    "artifact": 15771532507
+    "commit": "c9751fb40bb33208db7cdcc743e56ab0cd7a12e7",
+    "run": 47201745370,
+    "artifact": 15771348504
   },
   "audio": {
     "visible_songs": 11,
@@ -92,27 +121,35 @@
     "repair_commit": "e24e906de99285e49822608f25ffc824aeb55c02",
     "repair_run": 47197930564
   },
-  "candidate": {
-    "milestone": 61,
-    "workflow": ".github/workflows/bore1-m61.yml",
-    "baseline": "2050853b52ba99c79a134239a846194fcbe35719",
-    "bank_zero_free": {
-      "stock": 1161,
-      "sa1": 376
-    },
-    "native_jukebox_caps": {
-      "standard": 448,
-      "safe": 128
-    },
-    "rom_sha256": {
-      "standard": {
-        "stock": "39d66d01770b42dac85e487accd1ea69b9a19024d1ceeb85a023b74d3c32507d",
-        "sa1": "a25f0939453ec334827cc9d0d4bdb6bafb8b2c728398c64533ae4369c019899a"
+  "milestone60": {
+    "milestone": 60,
+    "commit": "2050853b52ba99c79a134239a846194fcbe35719",
+    "run": 47198223825,
+    "jobs_passed": 19,
+    "variants": {
+      "448": {
+        "artifact": 15769754348,
+        "stock": "4036c6b6eac3d902bdae3060745ea3b0fe5d04747d3ee6cd0ab270f7f2ca92bb",
+        "sa1": "eb624018777ee82123433ab6937337a2d8614cc0a52d222962c3f0e0ffe0292d"
       },
-      "safe": {
-        "stock": "ffeeff3dd0f833421f0070e715e348e506fade394aca728e2a81878347a22a9e",
-        "sa1": "bd17a0a93d28e73f21fc25937b2b21b3eb34ddeabad50d156f483f5ff98d7824"
+      "128": {
+        "artifact": 15770994479,
+        "stock": "f51ddeb48845b049814dd1ed0efcf938886e8fc2788138d000c4c07033eae145",
+        "sa1": "609100ef0a8c53cbd77781f68adbb5eb3456348a2c91375159cffcba57cdf01c"
       }
+    },
+    "bank_zero_free_fast": {
+      "stock": 838,
+      "sa1": 53
+    },
+    "bank_zero_free_safe": {
+      "stock": 884,
+      "sa1": 99
+    },
+    "physical_console_tested": false,
+    "regular_workflows": {
+      "gba": 47198223679,
+      "native_snes": 47198223705
     }
   }
 }

@@ -8,7 +8,16 @@ The M60 repair at `e24e906de99285e49822608f25ffc824aeb55c02` guarded the two M33
 
 ## M61 release
 
-Build artifacts and their exact source revision are tracked in the [release record](BORE1_BUILD_STATUS.json). Repaired M60 remains available above.
+M61 was built and verified at `c9751fb40bb33208db7cdcc743e56ab0cd7a12e7`. All 20 milestone jobs passed, including the pinned emulator build, all nine inherited groups, three audio configurations and six old-battery gameplay configurations. The GBA and historical native workflows also passed. The release-record commit updates documentation only. [M61 tests](https://github.com/masong0508-lab/bore-gba/actions/runs/47201745134) · [GBA tests](https://github.com/masong0508-lab/bore-gba/actions/runs/47201745370) · [Historical regressions](https://github.com/masong0508-lab/bore-gba/actions/runs/47201744810)
+
+| Download | Contents |
+| --- | --- |
+| [Standard SNES](https://github.com/masong0508-lab/bore-gba/actions/runs/47201745134/artifacts/15773742056) | Stock and SA-1, 448-byte Jukebox budget |
+| [Conservative SNES](https://github.com/masong0508-lab/bore-gba/actions/runs/47201745134/artifacts/15773347483) | Stock and SA-1, 128-byte budget |
+| [Source kit](https://github.com/masong0508-lab/bore-gba/actions/runs/47201745134/artifacts/15774090225) | Source snapshot, pinned M59 inputs and M42 save fixtures |
+| [GBA and expansions](https://github.com/masong0508-lab/bore-gba/actions/runs/47201745370/artifacts/15771348504) | Current GBA cartridges and matching expansion packs |
+
+The [release record](BORE1_BUILD_STATUS.json) includes the four ROM hashes. Both transfer editions retain 1,161 bytes of executable space on stock and 376 on SA-1. Local verification included all 401 recovery-file digests and 736 venue-render comparisons. GBA's 54 original voices and the seven matching expansion patches passed the regular build. Physical-console validation is outstanding.
 
 ## Reproduce M61
 
