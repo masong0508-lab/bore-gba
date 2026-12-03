@@ -847,6 +847,31 @@ static void idle(void){
     assert(uiTicks==14 && keyIndex==keyCount && !ghostDraws);
     assert(!footprintCalls && !cellChecks);
 }
+static void idleNewLot(int blocked){
+    /* 180 input-loop passes with the same footprint. The panel and every
+       blink redraw share the one computed vacancy result. */
+    u16 script[184]={0};
+    script[1]=K_L; script[181]=K_B; script[183]=K_B;
+    setup(script,sizeof script/sizeof script[0],10,NT_GRASS);
+    if(blocked) nbT.cell[5][5]=NT_WATER|(DC_LAMP<<3);
+    neighborhoodScreen();
+    printf("Stationary New Lot: %u passes, %d footprint calls, %d cell checks\n",
+           (unsigned)uiTicks,footprintCalls,cellChecks);
+    assert(keyIndex==keyCount && ghostDraws>1 && ghostOk==!blocked);
+    assert(panelFit==(blocked?-1:1));
+    assert(footprintCalls==1 && cellChecks==(blocked?1:100));
+    assert(!menuCalls && !saveCalls && !nbT.lot[0].on);
+}
+static void resizePreview(void){
+    static const u16 script[]={0,K_L,0,K_SEL|K_RIGHT,0,K_B,0,K_B};
+    setup(script,sizeof script/sizeof script[0],4,NT_GRASS);
+    nbT.cell[5][9]=NT_WATER;
+    neighborhoodScreen();
+    assert(nbNlW==5 && nbNlH==4);
+    assert(ghostOk==0 && panelFit==-1 && footprintCalls==2);
+    assert(!menuCalls && !saveCalls && !nbT.lot[0].on);
+    puts("Resize invalidated the cached fit and shared the blocked result");
+}
 static void preview(int blocked,int shortcut){
     /* A enters from Lots (and re-reads the keys), or L changes directly to
        New Lot. */
@@ -861,7 +886,7 @@ static void preview(int blocked,int shortcut){
            shortcut?"A":"L",blocked,ghostOk,footprintCalls);
     assert(ghostDraws && ghostOk==!blocked && ghostX==5 && ghostY==5);
     assert(panelFit==(blocked?-1:1));
-    assert(footprintCalls>0 && !menuCalls && !saveCalls);
+    assert(footprintCalls==1 && !menuCalls && !saveCalls);
     assert(!nbT.lot[0].on);
 }
 static void confirm(int blocked){
@@ -1015,6 +1040,8 @@ int main(int argc,char **argv){
     int arg=atoi(argv[2]);
     if(!strcmp(argv[1],"idle")) idle();
     else if(!strcmp(argv[1],"preview")) preview(arg&1,arg&2);
+    else if(!strcmp(argv[1],"idle-new-lot")) idleNewLot(arg);
+    else if(!strcmp(argv[1],"resize-preview")) resizePreview();
     else if(!strcmp(argv[1],"confirm")) confirm(arg);
     else if(!strcmp(argv[1],"nearest")) nearest();
     else if(!strcmp(argv[1],"nearest-preview")) nearestPreview();
@@ -1249,6 +1276,8 @@ def main():
     screen_cases = (
         [("idle non-New-Lot", "idle", 0)]
         + [(f"preview {i}", "preview", i) for i in range(4)]
+        + [("idle clear New Lot", "idle-new-lot", 0), ("idle blocked New Lot", "idle-new-lot", 1),
+           ("resize invalidates preview", "resize-preview", 0)]
         + [("confirm clear", "confirm", 0), ("confirm blocked", "confirm", 1),
            ("nearest clear", "nearest", 0), ("nearest first preview", "nearest-preview", 0),
            ("nearest then shrink", "nearest-shrink", 0),

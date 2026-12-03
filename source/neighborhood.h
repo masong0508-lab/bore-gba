@@ -747,7 +747,7 @@ static int nbMovePrice(int li){ return nbPrice(&nbT.lot[li]); }   // (every lot 
 static u32 nbLotSeed(int li){ u32 h=2166136261u; for(int i=0;i<NB_NAME&&nbT.name[i];i++) h=(h^(u8)nbT.name[i])*16777619u; return h^((u32)(li+1)*2654435761u); }   // a lot's own seed: its house is always the same one
 static int nbLotStyle(int li){ return hgStyleFor((int)nbLotSeed(li),nbT.lot[li].w*nbT.lot[li].h); }   // the kind of house an empty lot comes with (housegen.h)
 static int nbFree(int x,int y,int w,int h,int skip);
-static void nbPanel(int ccx,int ccy,int tool,int sub){
+static void nbPanel(int ccx,int ccy,int tool,int sub,int gok){
     rect(0,0,SW,12,PANEL); text(4,3,nbT.name,GOLD,1);
     { char b[24]; char*e=slCat(b,seasNm[nbT.season]); e=slCat(e," "); slCat(e,todNm[nbT.tod]); text(SW-4-tw(b,1),3,b,DIMC,1); }
     rect(0,122,SW,38,PANEL);
@@ -779,7 +779,7 @@ static void nbPanel(int ccx,int ccy,int tool,int sub){
     else if(tool==2){ static const char* const rn[4]={"ROAD","AVENUE  FASTER TRAFFIC","ONE WAY  THE WAY YOU DRAW","BULLDOZE"}; e=slCat(b,rn[sub&3]); if((sub&3)==3&&nbBrush) slCat(e,"   3 X 3"); }
     else if(tool==3){ e=slCat(b,"PLACE  "); e=slCat(e,dcNm[sub]); if(nbBrush) slCat(e,"   3 X 3"); }
     else { e=slCat(b,"EMPTY LOT  "); e=slNum(e,nbNlW*4); e=slCat(e," X "); slNum(e,nbNlH*4);
-        int ok=nbFree(ccx,ccy,nbNlW,nbNlH,-1); slCat(c2,ok?"IT FITS HERE  A PLACES IT":"NO ROOM HERE  A FINDS SPACE"); c2c=ok?RGB(10,26,10):RGB(30,10,8); }
+        slCat(c2,gok?"IT FITS HERE  A PLACES IT":"NO ROOM HERE  A FINDS SPACE"); c2c=gok?RGB(10,26,10):RGB(30,10,8); }
     text(4,135,b,WHITE,1);
     text(4,145,c2,c2c,1);
     text(4,153,"START  TOWN MENU AND CONTROLS",RGB(12,14,16),1);
@@ -1108,7 +1108,7 @@ static void neighborhoodScreen(void){
         toast("PICK A HOME  A ON A LOT TO MOVE IN"); }
     int camx=ccx, camy=ccy;   // the zoomed map's centre: the cursor wanders inside a dead zone round it, the map is drawn again (whole) only when it leaves
     int lastTool=-1, selUsed=0, dragLock=0, roadsNew=0, lastDx=1, lastDy=0; nbUndoOk=0;
-    int tool=0, sub[5]={0,0,0,1,2}, hold[4]={0}, dirty=1, quit=0, played=0, pcx=ccx, pcy=ccy, step=0; u16 prev=keyNow(); KRep nrp[4]={{0,0},{0,0},{0,0},{0,0}};   // pcx, pcy: the cursor in the last picture; step: the cursor moved (a part redraw does)
+    int tool=0, sub[5]={0,0,0,1,2}, hold[4]={0}, dirty=1, quit=0, played=0, pcx=ccx, pcy=ccy, step=0, gok=0; u16 prev=keyNow(); KRep nrp[4]={{0,0},{0,0},{0,0},{0,0}};   // pcx, pcy: the cursor in the last picture; step: the cursor moved (a part redraw does)
     static const u16 dirK[4]={K_RIGHT,K_LEFT,K_UP,K_DOWN};
     nbCarsInit();
     while(!quit){
@@ -1137,13 +1137,18 @@ static void neighborhoodScreen(void){
         if(!nbMoveMode&&(pr&K_R)){ tool=(tool+1)%5; dirty=1; } if(!nbMoveMode&&(pr&K_L)){ tool=(tool+4)%5; dirty=1; }   // (moving in: the lots only)
         if(tool!=lastTool){ lastTool=tool; menuStemBase=tool?0xB0C0u+(u32)tool*977u:0x7A11u; musStemPick(menuStemBase); }   // THE MUSIC follows the tool: every tool has its own mix of the menu song's layers
         if((rel&K_SEL)&&!selUsed){ int n=tool==1?NT_ROAD:tool==2?4:tool==3?DC_N:tool==4?6:1; do sub[tool]=(sub[tool]+1)%n; while(tool==3&&NB_ONEWAY(sub[3])); if(tool==4){ nbNlW=nbSizes[sub[4]][0]; nbNlH=nbSizes[sub[4]][1]; } dirty=1; }   // SELECT on its own (let go without UP / DOWN / B): the next kind
-        int gw=nbNlW, gh=nbNlH, gok=tool==4&&nbFree(ccx,ccy,gw,gh,-1);
-        int onLot=nbAt(ccx,ccy)>=0;
+        int gw=nbNlW, gh=nbNlH;
+        // Only the New Lot tool consumes the cached fit. Moving, editing,
+        // entering the tool or confirming invalidates/rechecks it; the town
+        // menu and nearest-site jump below explicitly refresh it as well.
+        // Traffic, blinking and idle redraws do not change occupancy.
+        if(tool!=4) gok=0;
+        else if(dirty||step||(pr&K_A)) gok=nbFree(ccx,ccy,gw,gh,-1);
         int paintR=0;
         if((k&K_A)&&(tool==1||tool==2||tool==3)&&(pr&K_A||ux||uy)){   // painting: hold A and move
             if(pr&K_A){ for(int y=0;y<NB_H;y++)for(int x=0;x<NB_W;x++) nbUndo[y][x]=nbT.cell[y][x]; nbUndoOk=1; }   // (a new stroke: what it changes can be undone)
             int bs=(tool==2&&sub[2]!=3)?0:nbBrush;   // (roads are drawn a cell wide; paint, decor and the bulldozer take the brush)
-            if(onLot&&!bs){ if(pr&K_A) toast("THAT IS A LOT"); }
+            if(!bs&&nbAt(ccx,ccy)>=0){ if(pr&K_A) toast("THAT IS A LOT"); }
             else for(int jy=-bs;jy<=bs;jy++)for(int jx=-bs;jx<=bs;jx++){ int x=ccx+jx, y=ccy+jy; if(x<0||y<0||x>=NB_W||y>=NB_H||nbAt(x,y)>=0) continue;
                 u8*c=&nbT.cell[y][x];
                 if(tool==1) *c=(u8)((*c&~7)|sub[1]);
@@ -1185,7 +1190,7 @@ static void neighborhoodScreen(void){
         }
         { static u16 tn; if(tn!=toastN){ tn=toastN; dirty=1; } }   // (a toast covered part of the town: draw it all again)
         if(step&&tool==4) dirty=1;   // (the NEW LOT ghost is a block of cells: all of it. The lots tool and the paint tools only repaint round the cursor, zoomed in too)
-        if(dirty){ nbDrawTown(ccx,ccy,camx,camy,tool,gw,gh,gok); nbPanel(ccx,ccy,tool,sub[tool]); present(); dirty=0; step=0; pcx=ccx; pcy=ccy; }
+        if(dirty){ nbDrawTown(ccx,ccy,camx,camy,tool,gw,gh,gok); nbPanel(ccx,ccy,tool,sub[tool],gok); present(); dirty=0; step=0; pcx=ccx; pcy=ccy; }
         else if(step||paintR||(uiTicks&15)==0){   // a cursor step on the lots, or the lot outline's blink: only round the old and the new spot (the whole town took a third of a second)
             int bx0=SW, by0=SH, bx1=0, by1=0;
             #define NBBOX(X0,Y0,X1,Y1) { if((X0)<bx0) bx0=(X0); if((Y0)<by0) by0=(Y0); if((X1)>bx1) bx1=(X1); if((Y1)>by1) by1=(Y1); }
@@ -1197,7 +1202,7 @@ static void neighborhoodScreen(void){
             if(by0<12) by0=12; if(by1>122) by1=122; if(bx0<0) bx0=0; if(bx1>SW) bx1=SW;
             if(bx0<bx1&&by0<by1){ clipSet(bx0,by0,bx1,by1); nbPart=1; nbDrawTown(ccx,ccy,camx,camy,tool,gw,gh,gok); nbPart=0; clipAll(); }
             int pan=step&&nbAt(ccx,ccy)!=nbAt(pcx,pcy);   // the panel tells about the lot under the cursor: drawn again only when that lot changes
-            if(pan) nbPanel(ccx,ccy,tool,sub[tool]);
+            if(pan) nbPanel(ccx,ccy,tool,sub[tool],gok);
             if(zoomShow&&!zoomKeep) zoomOff();
             if(bx0<bx1&&by0<by1) edCopyRows(bx0,by0,bx1,by1);
             if(pan){ edCopyRows(0,0,SW,12); edCopyRows(0,122,SW,SH); }

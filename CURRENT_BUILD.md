@@ -2,14 +2,15 @@
 
 ## Start here
 
-The current SNES development line is **M48 cross-port candidate**, extending M47 and verified M46. M46 remains the verified fallback until the M47/M48 hosted gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
+The current SNES development line is **M49 cross-port candidate**, extending fully verified M48. M48 remains the verified fallback until the M49 hosted gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
 
 The previous Git-only view stopped at a separately numbered native M10. Saved M35 packages contained substantial later work. This recovery restores the full source history and preserves both lines, with explicit entry points below. The extra-song M11 detour is excluded by the user's Earth and Sunman Sunrise instructions.
 
 | Target | Source | Workflow artifact |
 | --- | --- | --- |
 | Current GBA, including later fixes | Root `source/` and `Makefile` | `bore-gba` from Build GBA ROM |
-| Current SNES M48, stock and experimental SA-1 | `snes/bore1/milestone48/` | `bore1-snes-m48-candidate` |
+| Current SNES M49, stock and experimental SA-1 | `snes/bore1/milestone49/` | `bore1-snes-m49-candidate` |
+| Verified M48 cross-port build | `snes/bore1/milestone48/` | `bore1-snes-m48-candidate` |
 | Preserved M47 household navigation | `snes/bore1/milestone47/` | `bore1-snes-m47-candidate` |
 | Verified M46 household | `snes/bore1/milestone46/` | `bore1-snes-m46-candidate` |
 | Preserved SNES M40, stock and experimental SA-1 | `snes/bore1/milestone40/` | `bore1-snes-m40` |
@@ -360,11 +361,15 @@ M46 verified all 14 [candidate jobs](https://github.com/masong0508-lab/bore-gba/
 
 M48 continues M47 at f0efbed; M47's GBA build passed, SNES hosted gates were still pending at publication. Stock and SA-1 now choose the lowest depleted companion need below three, keep an existing request until care or cancellation, and alternate existing native idle/stride tiles while walking. The 256-byte pose lookup is in physical ROM [$214300,$214400), with no new saved fields or actors. Both M47 hashes reproduce; non-code assets outside the lookup remain byte-identical. Four focused suites and inherited gameplay flow passed locally on both mappers; remaining model and Snes9x gates run in M48 CI. The recovered 401-file manifest passed. Stock SHA-256 fa4385f3df70f92709fc0a4df8c66821d7085778dd4e26a208a26b99748a1cb6; SA-1 59737a8c6698fbe90398a83b3fa091ce6b25d34a454aeeaa708fd50ce3a511c9. GBA new-lot vacancy checks now scan terrain once then inspect at most 48 lot rectangles, preserving existing resize and hidden-lot behavior. Host UBSan comparison against the old rule passed 64,005 cases (clear 10x10: 4,800 to 48 lot probes). The full GBA devkitARM build and integrated regression are hosted gates, not local results. See [M48 documentation](snes/bore1/milestone48/README.md) and [plan](docs/superpowers/plans/2026-12-02-bore1-m48-cross-port.md).
 
+## M49 collision and idle-preview candidate — December 2, 2026
+
+M48 passed [all 14 SNES candidate jobs](https://github.com/masong0508-lab/bore-gba/actions/runs/47000212550), the [GBA build](https://github.com/masong0508-lab/bore-gba/actions/runs/47000212514) and [native SNES workflow](https://github.com/masong0508-lab/bore-gba/actions/runs/47000212697) at 3b4a6fd. [Verified SNES package](https://github.com/masong0508-lab/bore-gba/actions/runs/47000212550/artifacts/15670380419), [verified GBA package](https://github.com/masong0508-lab/bore-gba/actions/runs/47000212514/artifacts/15670101163). M49 adds reciprocal player/furniture occupancy, transient navigation reset on departure, and an idle-route shortcut reducing 70 turns from 16,110 to 4,980 modeled instructions. No new persistent state or assets apart from ten row-offset bytes. Stock/SA-1 bank-zero headroom 2114/1329. Local six focused groups, flow, M48 hash reproduction and all 401 recovery files passed. GBA New Lot fit now persists across idle passes, with revalidation on edits and confirmation; the panel uses the same fit as the ghost. Added actual integrated UBSan screen cases; GBA build and other inherited/Snes9x gates pending. Exact ROM hashes and limits in [M49 README](snes/bore1/milestone49/README.md); see [plan](docs/superpowers/plans/2026-12-02-bore1-m49-collision-preview.md).
+
 ## Continue from this checkpoint
 
-See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M46 cleared its gates; M48 is the current candidate. See the M48 section above before choosing another baseline.
+See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M48 cleared its gates; M49 is the current candidate. See the M49 section above before choosing another baseline.
 
-Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone48` after its gates pass, or repair using verified M46. Preserve the original source archives and manifests.
+Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone49` after its gates pass, or repair using verified M48. Preserve the original source archives and manifests.
 
 The next ports include independent building geometry, richer house construction,
 households and relationships, careers and skills, move-home economy, skate

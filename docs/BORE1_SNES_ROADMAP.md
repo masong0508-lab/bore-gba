@@ -46,3 +46,6 @@ M46 verified all hosted gates. M47 adds bounded native companion movement, urgen
 
 ## M48 cross-port checkpoint
 SNES: lowest-need priority, existing native stride/idle frames, unchanged saves and cap. GBA: equivalent rectangular vacancy tests reduce lot scans in new construction; resize first-match behavior preserved. See [M48 plan](superpowers/plans/2026-12-02-bore1-m48-cross-port.md). Hosted gates remain required; no FPS claims. Next: directional and depth-aware actors, individual schedules, career/family/skating parity, and further measured GBA editor/rendering improvements.
+
+## M49 cross-port coherence checkpoint
+M48 verified all hosted gates. M49 reciprocal player/furniture collision, travel route reset and idle fast path preserve M48's life systems and saved records; GBA shares cached construction fit across the preview and panel. Six SNES focused groups and flow passed locally. Complete hosted gates before promotion. See [M49 plan](superpowers/plans/2026-12-02-bore1-m49-collision-preview.md).
