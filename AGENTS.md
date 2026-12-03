@@ -1,6 +1,6 @@
 # Bore 1 builds
 
-Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES development candidate is M51; M49 is the verified fallback. Both extend the recovered M1–M40 chain at `snes/bore1/milestone35/source/snes`. Keep M35–M50 builders reproducible. Verify M51 before promotion; preserve all prior source and plans. The separately numbered native M5–M10 line at `snes/bore1/milestone5` retains its own builds. Keep original milestone archives and hash manifests under `recovery/`.
+Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES development candidate is M52; M49 is the verified fallback. Both extend the recovered M1–M40 chain at `snes/bore1/milestone35/source/snes`. Keep M35–M51 builders reproducible. Verify M52 before promotion; preserve all prior source and plans. The separately numbered native M5–M10 line at `snes/bore1/milestone5` retains its own builds. Keep original milestone archives and hash manifests under `recovery/`.
 
 Preserve the two historical GBA variants and their own 14 matching expansion patches. Build current GBA from the repository root and retain newer main fixes. Keep all 54 original GBA voice clips and the six native songs and 30 voices in M41/M42. The user rejected adding Earth and Sunman Sunrise. Keep the existing six-song selection.
 
@@ -43,3 +43,5 @@ M49 uses a ten-byte row lookup at [$214400,$21440A), no new WRAM or SRAM. Preser
 M50 reuses SEL only in household flow 20 to distinguish direct entry from My Sim. Preserve door/fixture priority, owned-home restriction, bounded actor scans and Back semantics. The walking span is max(3, active companions), still one actor per eligible frame. GBA thumbnail owners are two local diagonal rows; never overwrite nbScr.t. Run tools/test_nbthumb.py for exact pixel and source-town preservation checks. Verify M50 hosted gates before promotion.
 
 M51 uses physical ROM $218000–$21FFFF for graphical Options assets and replaces only the existing Options map/value windows. Temporary glyphs at VRAM $2000 and menu graphics at $2800 must be restored on exit. Preserve bounded live DMA, save/reset behavior and actual GBA-inspired visuals. Verify M51 emulator and GBA gates before promotion.
+
+M52 retains M51's Options physical ROM page and VRAM allocation; palette and tile refinements only. Keep opaque glyph paper consistent across row/help surfaces and the actual bounded slider value indices. Export m35 for inherited verify_m40 adapter; never promote after just local focused tests. Preserve all historical M51 builder bytes.

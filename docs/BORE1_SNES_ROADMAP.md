@@ -55,3 +55,6 @@ M49 verified all hosted gates. M50 brings contextual A-at-housemate access and p
 
 ## M51 graphical Options checkpoint
 Adapted GBA's actual tab icons, rounded pale-blue panel, selected green controls, value wells and help to native SNES tiles. No new saved fields, options semantics or gameplay scenes. Three focused groups passed both models, previous hashes exact. GBA thumbnail compile fix retains pixel-equivalence and M50+ walking test observes each frame. Hosted gates pending; M49 verified fallback. See [plan](superpowers/plans/2026-12-02-bore1-m51-options-art.md).
+
+## M52 UI refinement checkpoint
+Rounded pale-blue and sage-green surfaces, softened native glyphs/icons, single track/knob indicators, action-specific controls, cohesive help/footer. No extra save fields or settings. M51 passed all three emulator gates and regular builds; nine inherited adapter errors repaired by M52 m35 export. Local focused, flow and geometry passed; remaining hosted checks required. See [M52 plan](superpowers/plans/2026-12-02-bore1-m52-ui-refine.md). Preserve original GBA behavior and previous source.

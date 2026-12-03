@@ -1,0 +1,143 @@
+name: BORE 1 SNES M52 candidate
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'snes/bore1/milestone52/**'
+      - '.github/workflows/bore1-m52.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow numpy scipy
+      - name: Preserve original source and run M52 life regressions
+        run: |
+          python -c 'import sys;sys.path.insert(0,"tools");import build_bore1_release as b;assert b.verify_sources()==401'
+          python snes/bore1/milestone47/test_milestone47.py -v
+          python snes/bore1/milestone48/test_milestone48.py -v
+          python snes/bore1/milestone49/test_milestone49.py -v
+          python snes/bore1/milestone50/test_milestone50.py -v
+          python snes/bore1/milestone52/test_milestone52.py -v
+      - name: Build full M52 candidate and matching M42 reference
+        run: |
+          mkdir -p build/m52 build/m42
+          python snes/bore1/milestone52/build_milestone52.py --out-dir build/m52
+          python snes/bore1/milestone42/build_milestone42.py --out-dir build/m42
+          (cd build/m52 && sha256sum *.sfc > SHA256SUMS.txt)
+          (cd build/m52 && printf "%s\n" "1feaa04e76930e0ce0ca6b49e1428934b94052f38522edd304e5099108fcaddf  bore1-m52-stock.sfc" "b6f8de5534616296480dbad7f875a8c868dcc70ffa98660f69e33df0754ef61c  bore1-m52-sa1.sfc" | sha256sum --check)
+          (cd build/m42 && sha256sum *.sfc > SHA256SUMS.txt)
+          git rev-parse HEAD > build/m52/SOURCE_COMMIT.txt
+          cp snes/bore1/milestone52/README.md build/m52/
+          cp -r build/m52-previews build/m52/model-previews
+          git archive --format=zip -o build/m52/BORE1_M52_Source_Kit.zip HEAD \
+            AGENTS.md CURRENT_BUILD.md docs/BORE1_MILESTONE_INVENTORY.md \
+            docs/BORE1_SNES_ROADMAP.md docs/superpowers/plans/2026-11-30-bore1-m41.md docs/superpowers/plans/2026-12-01-bore1-m42-menu.md docs/superpowers/plans/2026-12-01-bore1-m43-options.md docs/superpowers/plans/2026-12-01-bore1-m44-reset.md docs/superpowers/plans/2026-12-01-bore1-m45-life.md docs/superpowers/plans/2026-12-02-bore1-m46-household.md docs/superpowers/plans/2026-12-02-bore1-m47-navigation.md docs/superpowers/plans/2026-12-02-bore1-m48-cross-port.md docs/superpowers/plans/2026-12-02-bore1-m49-collision-preview.md docs/superpowers/plans/2026-12-02-bore1-m50-direct-social.md docs/superpowers/plans/2026-12-02-bore1-m51-options-art.md docs/superpowers/plans/2026-12-02-bore1-m52-ui-refine.md \
+            snes/bore1/milestone35 snes/bore1/milestone36 snes/bore1/milestone37 \
+            snes/bore1/milestone38 snes/bore1/milestone39 snes/bore1/milestone40 \
+            snes/bore1/milestone41 snes/bore1/milestone42 snes/bore1/milestone43 snes/bore1/milestone44 snes/bore1/milestone45 snes/bore1/milestone46 snes/bore1/milestone47 snes/bore1/milestone48 snes/bore1/milestone49 snes/bore1/milestone50 snes/bore1/milestone51 snes/bore1/milestone52 tools/build_bore1_release.py .github/workflows/bore1-m42.yml .github/workflows/bore1-m43.yml .github/workflows/bore1-m44.yml .github/workflows/bore1-m45.yml .github/workflows/bore1-m46.yml .github/workflows/bore1-m47.yml .github/workflows/bore1-m48.yml .github/workflows/bore1-m49.yml .github/workflows/bore1-m50.yml .github/workflows/bore1-m51.yml .github/workflows/bore1-m52.yml source/neighborhood.h tools/test_neighborhood_integrity.py tools/test_nbfree_rectangles.py tools/test_nbthumb.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore1-snes-m52-candidate
+          path: build/m52/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore1-m42-reference
+          path: build/m42/
+          if-no-files-found: error
+
+  inherited:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [growth, flow, geometry, legacy, audio, zoom, pan, dense, towns, saves]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow numpy scipy
+      - run: python snes/bore1/milestone52/verify_m52.py ${{ matrix.group }} --out-dir build/verification
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bore1-m52-model-${{ matrix.group }}
+          path: build/verification/
+          if-no-files-found: warn
+
+  emulator:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mapper: stock
+            region: ntsc
+          - mapper: stock
+            region: pal
+          - mapper: sa1
+            region: ntsc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: bore1-snes-m52-candidate
+          path: build/m52
+      - uses: actions/download-artifact@v4
+        with:
+          name: bore1-m42-reference
+          path: build/m42
+      - name: Build pinned Snes9x core
+        run: |
+          python -m pip install numpy Pillow
+          sudo apt-get update
+          sudo apt-get install -y build-essential zlib1g-dev
+          git clone --filter=blob:none --no-checkout https://github.com/snes9xgit/snes9x.git "$RUNNER_TEMP/snes9x"
+          git -C "$RUNNER_TEMP/snes9x" checkout --detach 204ea1c0b851f960cbf223075eb1c25641cb483c
+          make -C "$RUNNER_TEMP/snes9x/libretro" -j2
+      - name: Run preserved growth, relocation, menus and Options on released cartridges
+        run: |
+          (cd build/m52 && sha256sum --check SHA256SUMS.txt)
+          (cd build/m42 && sha256sum --check SHA256SUMS.txt)
+          core="$RUNNER_TEMP/snes9x/libretro/snes9x_libretro.so"
+          python snes/bore1/milestone40/smoke_snes9x.py --core "$core" --rom build/m42/bore1-m42-${{ matrix.mapper }}.sfc --output build/legacy --region ${{ matrix.region }} --growth-only
+          python snes/bore1/milestone40/smoke_snes9x.py --core "$core" --rom build/m52/bore1-m52-${{ matrix.mapper }}.sfc --output build/growth --region ${{ matrix.region }} --growth-only
+          python snes/bore1/milestone41/smoke_snes9x.py --core "$core" --rom build/m52/bore1-m52-${{ matrix.mapper }}.sfc --output build/relocation --region ${{ matrix.region }} --battery build/legacy/cartridge.srm
+          python snes/bore1/milestone42/smoke_snes9x.py --core "$core" --rom build/m52/bore1-m52-${{ matrix.mapper }}.sfc --output build/menu --region ${{ matrix.region }} --battery build/legacy/cartridge.srm
+          python snes/bore1/milestone43/smoke_snes9x.py --core "$core" --rom build/m52/bore1-m52-${{ matrix.mapper }}.sfc --output build/options --region ${{ matrix.region }} --battery build/legacy/cartridge.srm
+          python snes/bore1/milestone44/smoke_snes9x.py --core "$core" --rom build/m52/bore1-m52-${{ matrix.mapper }}.sfc --output build/reset --region ${{ matrix.region }} --battery build/options/cartridge.srm
+          python snes/bore1/milestone46/smoke_snes9x.py --core "$core" --rom build/m52/bore1-m52-${{ matrix.mapper }}.sfc --output build/life --region ${{ matrix.region }} --battery build/reset/cartridge.srm
+          python snes/bore1/milestone51/smoke_walking.py --core "$core" --rom build/m52/bore1-m52-${{ matrix.mapper }}.sfc --output build/walking --region ${{ matrix.region }} --battery build/reset/cartridge.srm
+          python snes/bore1/milestone50/smoke_snes9x.py --core "$core" --rom build/m52/bore1-m52-${{ matrix.mapper }}.sfc --output build/direct-social --region ${{ matrix.region }} --battery build/reset/cartridge.srm
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bore1-m52-system-${{ matrix.mapper }}-${{ matrix.region }}
+          path: |
+            build/legacy/
+            build/growth/
+            build/relocation/
+            build/menu/
+            build/options/
+            build/reset/
+            build/life/
+            build/walking/
+            build/direct-social/
+          if-no-files-found: warn
