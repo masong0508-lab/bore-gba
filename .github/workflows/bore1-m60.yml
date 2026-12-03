@@ -1,0 +1,199 @@
+name: BORE 1 SNES M60 night venues and counter polish
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'snes/bore1/milestone60/**'
+      - '.github/workflows/bore1-m60.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow==13.0.0 numpy==2.4.6 scipy==1.17.1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47154707785
+          name: m59-turbo-experimental
+          path: build/baseline/standard
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47154707785
+          name: m59-safe-candidate
+          path: build/baseline/safe
+      - run: python -c 'import sys;sys.path.insert(0,"tools");import build_bore1_release as b;assert b.verify_sources()==401'
+      - run: python snes/bore1/milestone60/test_milestone60.py --baseline build/baseline --out-dir build/m60-model
+      - run: python snes/bore1/milestone60/test_venues.py --baseline build/baseline --out-dir build/m60-model
+      - run: |
+          for speed in standard safe; do
+            python snes/bore1/milestone60/build_milestone60.py --baseline build/baseline --out-dir build/m60-$speed --speed $speed
+            (cd build/m60-$speed && sha256sum *.sfc > SHA256SUMS.txt)
+            git rev-parse HEAD > build/m60-$speed/SOURCE_COMMIT.txt
+            cp snes/bore1/milestone60/README.md build/m60-$speed/
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m60-standard-candidate
+          path: build/m60-standard/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m60-safe-candidate
+          path: build/m60-safe/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m60-model-report
+          path: build/m60-model/
+          if-no-files-found: warn
+  system:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mapper: stock
+            region: ntsc
+          - mapper: stock
+            region: pal
+          - mapper: sa1
+            region: ntsc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: m60-standard-candidate
+          path: build/m60-standard
+      - uses: actions/download-artifact@v4
+        with:
+          name: m60-safe-candidate
+          path: build/m60-safe
+      - run: |
+          python -m pip install numpy Pillow
+          sudo apt-get update
+          sudo apt-get install -y build-essential zlib1g-dev
+          git clone --filter=blob:none --no-checkout https://github.com/snes9xgit/snes9x.git "$RUNNER_TEMP/snes9x"
+          git -C "$RUNNER_TEMP/snes9x" checkout --detach 204ea1c0b851f960cbf223075eb1c25641cb483c
+          make -C "$RUNNER_TEMP/snes9x/libretro" -j2
+      - run: |
+          for speed in standard safe; do
+            (cd build/m60-$speed && sha256sum --check SHA256SUMS.txt)
+            python snes/bore1/milestone58/smoke_jukebox.py --core "$RUNNER_TEMP/snes9x/libretro/snes9x_libretro.so" --rom build/m60-$speed/bore1-m60-${{ matrix.mapper }}.sfc --output build/system/$speed --region ${{ matrix.region }}
+          done
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          def total(variant):
+              r=json.loads((Path('build/system')/variant/'jukebox-system.json').read_text())
+              assert r['passed']
+              return sum(t['wait_frames_after_tap'] for t in r['tracks'].values())
+          assert total('standard') < total('safe')
+          assert total('standard')<=1243, 'verified M59 loading timing regressed'
+          print('standard frames:',total('standard'),'safe frames:',total('safe'))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m60-system-${{ matrix.mapper }}-${{ matrix.region }}
+          path: build/system/
+  inherited:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [growth, flow, geometry, legacy, zoom, pan, dense, towns, saves]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow==13.0.0 numpy==2.4.6 scipy==1.17.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: m60-safe-candidate
+          path: build/m60-safe
+      - run: (cd build/m60-safe && sha256sum --check SHA256SUMS.txt)
+      - run: python snes/bore1/milestone60/verify_inherited.py ${{ matrix.group }} --rom-dir build/m60-safe --out-dir build/inherited
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m60-inherited-${{ matrix.group }}
+          path: build/inherited/
+          if-no-files-found: warn
+
+  full-gameplay:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [stock-ntsc, stock-pal, sa1-ntsc]
+        speed: [standard, safe]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.speed == 'safe' && 'm60-safe-candidate' || 'm60-standard-candidate' }}
+          path: build/m60
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47021394524
+          name: bore1-m42-reference
+          path: build/m42
+      - name: Build pinned Snes9x core
+        run: |
+          python -m pip install numpy Pillow
+          sudo apt-get update
+          sudo apt-get install -y build-essential zlib1g-dev
+          git clone --filter=blob:none --no-checkout https://github.com/snes9xgit/snes9x.git "$RUNNER_TEMP/snes9x"
+          git -C "$RUNNER_TEMP/snes9x" checkout --detach 204ea1c0b851f960cbf223075eb1c25641cb483c
+          make -C "$RUNNER_TEMP/snes9x/libretro" -j2
+      - name: Preserved real-system gameplay, save, and old-battery routes
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          (cd build/m60 && sha256sum --check SHA256SUMS.txt)
+          (cd build/m42 && sha256sum --check SHA256SUMS.txt)
+          mapper="${TARGET%-*}"
+          region="${TARGET#*-}"
+          core="$RUNNER_TEMP/snes9x/libretro/snes9x_libretro.so"
+          rom="build/m60/bore1-m60-$mapper.sfc"
+          fixture="build/m42/bore1-m42-$mapper.sfc"
+          python snes/bore1/milestone40/smoke_snes9x.py --core "$core" --rom "$fixture" --output build/full/legacy --region "$region" --growth-only
+          python snes/bore1/milestone40/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/growth --region "$region" --growth-only
+          python snes/bore1/milestone41/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/relocation --region "$region" --battery build/full/legacy/cartridge.srm
+          python snes/bore1/milestone42/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/menu --region "$region" --battery build/full/legacy/cartridge.srm
+          python snes/bore1/milestone58/smoke_options.py --core "$core" --rom "$rom" --output build/full/options --region "$region" --battery build/full/legacy/cartridge.srm
+          python snes/bore1/milestone44/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/reset --region "$region" --battery build/full/options/cartridge.srm
+          python snes/bore1/milestone46/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/life --region "$region" --battery build/full/reset/cartridge.srm
+          python snes/bore1/milestone51/smoke_walking.py --core "$core" --rom "$rom" --output build/full/walking --region "$region" --battery build/full/reset/cartridge.srm
+          python snes/bore1/milestone50/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/direct-social --region "$region" --battery build/full/reset/cartridge.srm
+          python snes/bore1/milestone59/smoke_services.py --core "$core" --rom "$rom" --output build/full/added-services --region "$region" --battery build/full/legacy/cartridge.srm
+          python snes/bore1/milestone60/smoke_night.py --core "$core" --rom "$rom" --output build/full/night-services --region "$region" --battery build/full/legacy/cartridge.srm
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m60-full-gameplay-${{ matrix.speed }}-${{ matrix.target }}
+          path: build/full/
+          if-no-files-found: warn

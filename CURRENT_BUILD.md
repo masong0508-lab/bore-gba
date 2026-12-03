@@ -1,5 +1,9 @@
 # BORE 1 current build and continuation
 
+## M60 development checkpoint
+
+M59 77e1277 passed all 19 targeted/full-system/inherited jobs and GBA/native workflows. 448-byte package run 47154707785 artifact 15749203848 is verified in emulation. M60 adds GBA nighttime FOURTH MEAL and DJ A SET with actual game-clock gating, concise 23 counter footers, and keeps 448-byte audio unchanged. See M60 README and workflow. M59 remains the latest verified build until M60 passes.
+
 ## M59 development checkpoint
 
 Initial M59 run 47152827202 stopped at its guarded old index byte pattern; the actual M58 routine is already 16-bit. The repaired M59 uses a length-preserving 64-byte-stride patch and original $0135 scratch, tests both initial carry flags and all four GBA service controller routes. No additional executable allocation. Retain M58 until the repaired candidate passes.
