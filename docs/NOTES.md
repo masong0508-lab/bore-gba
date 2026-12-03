@@ -1,5 +1,8 @@
 # BORE: full technical notes (the long README)
 
+**Scope update — December 3, 2026.** These extensive GBA notes retain period-specific implementation and design history, including older expansion counts, ROM/RAM figures and job defaults. For the current GBA build use [root README](../README.md) and production source. For SNES read [current build](../CURRENT_BUILD.md), [Codex handoff](BORE1_CODEX_HANDOFF.md) and [milestone inventory](BORE1_MILESTONE_INVENTORY.md). M59 is the latest fully emulator-tested SNES release; M60 is a repaired development candidate. The repaired code revision e24e906de99285e49822608f25ffc824aeb55c02 has [workflow 47197930564](https://github.com/masong0508-lab/bore-gba/actions/runs/47197930564); verify exact results before promotion. The GBA and native SNES architectures, saves and controls differ; do not apply GBA addresses or streamed-music instructions to SNES.
+
+
 GBA voxel creature creator, the seed of a later life sim. Pseudo-3D isometric view, humanoid-friendly build space:
 **6 wide × 4 long × 8 high** blocks. Parts: HEAD, TORSO, ARM, LEG, EYE, MOUTH, EAR, HAIR, each in 3 sizes (S/M/L = 1×/2×/3× blocks).
 

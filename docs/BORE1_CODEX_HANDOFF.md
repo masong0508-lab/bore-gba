@@ -1,5 +1,8 @@
 # BORE 1 — Codex handoff (2026-12-03)
 
+**Repair checkpoint:** code revision `e24e906de99285e49822608f25ffc824aeb55c02`, [M60 verification run](https://github.com/masong0508-lab/bore-gba/actions/runs/47197930564). As of documentation preparation, its candidate job was running model tests. The subsequent documentation changes do not alter emitted game code. Recheck the latest exact source revision and gate results before reporting a new verified build.
+
+
 Read AGENTS.md, CURRENT_BUILD.md, BORE1_MILESTONE_INVENTORY.md and BORE1_SNES_ROADMAP.md. Fetch origin/main first; check the exact head and CI, not just a milestone number. Work directly on main with non-forced fast-forward commits, preserving all previous work. Do not modify unrelated projects in this repository.
 
 ## Verified baseline and candidate

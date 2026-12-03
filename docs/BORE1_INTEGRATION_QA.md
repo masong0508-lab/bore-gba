@@ -1,5 +1,10 @@
 # BORE 1 — Campaign continuity and rendering acceptance
 
+## Current SNES acceptance pointer — December 3, 2026
+
+This file preserves its original GBA campaign and rendering evidence below. M59 is the latest fully emulator-tested SNES release; M60 is a repaired development candidate. The repaired code revision e24e906de99285e49822608f25ffc824aeb55c02 has [workflow 47197930564](https://github.com/masong0508-lab/bore-gba/actions/runs/47197930564); verify exact results before promotion. M59 passed [all 19 candidate jobs](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785), including three native audio Snes9x targets, six full gameplay/battery jobs and nine inherited model groups; regular GBA/native workflows also passed. Initial M60 failed before emission because its message-table guard omitted two M33-edited rows. The repair explicitly checks those rows and retains the exact M59 hash guard. See [handoff and reproducible checks](BORE1_CODEX_HANDOFF.md). Neither physical-console nor full GBA-parity certification is implied.
+
+
 ## Scope
 
 This acceptance record covers the patient/cast work in PR #70, the campaign and rendering corrections in PR #73, and the current follow-up based on `6aef481`. The current changes count town friendships in story goals, recover valid GROW UP saves, correct flash polling, clarify the bedside and completed-chapter counts, and reduce darkened-shot rendering cost. Hospital artwork, camera compositions and save offsets are unchanged.

@@ -47,7 +47,9 @@
     "failed_job": 144487880095,
     "initial_status": "failure",
     "repair": "match M33-edited world message rows 2 and 3; preserve exact M59 hash guard",
-    "verification": "pending; query current main exact SHA"
+    "verification": "in progress at documentation checkpoint; query exact run before promotion",
+    "repair_commit": "e24e906de99285e49822608f25ffc824aeb55c02",
+    "repair_run": 47197930564
   },
   "audio": {
     "visible_songs": 11,
