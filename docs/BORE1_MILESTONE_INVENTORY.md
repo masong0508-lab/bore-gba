@@ -1,10 +1,14 @@
 # BORE 1 milestone inventory
 
-The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix, and M37 adds construction previews, placement explanations, bounded construction redraws and atlas context retention. M38 ports independently adjustable 3–10-cell plot width/depth and updates adjacent preview strips. M39 adds SELECT+A nearest-space selection and compacts status/footer glyph storage. M40 adds Blank Town growth from 16×16 to 24×24 and moves four immutable tables out of bank zero. The 127-record recovery catalog ends at M35. M36–M52 are documented continuations in this repository. M41 adds same-town primary-home relocation; M42 is the menu usability candidate with contextual hints and preserved atlas browsing. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
+The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix, and M37 adds construction previews, placement explanations, bounded construction redraws and atlas context retention. M38 ports independently adjustable 3–10-cell plot width/depth and updates adjacent preview strips. M39 adds SELECT+A nearest-space selection and compacts status/footer glyph storage. M40 adds Blank Town growth from 16×16 to 24×24 and moves four immutable tables out of bank zero. The 127-record recovery catalog ends at M35. M36–M60 are documented continuations in this repository. M41 adds same-town primary-home relocation; M42 is the menu usability candidate with contextual hints and preserved atlas browsing. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
 
 | Build or archive | Entry point |
 | --- | --- |
-| Current SNES development candidate | [M52 refined Options builder and tests](../snes/bore1/milestone52/) |
+| Current SNES candidate | [M60 night venues](../snes/bore1/milestone60/) (repair verification pending) |
+| Latest verified SNES | [M59 builder](../snes/bore1/milestone59/) · [ROM](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785/artifacts/15749203848) |
+| Verified M58 | [M58 builder](../snes/bore1/milestone58/) |
+| Verified M57 | [M57 builder](../snes/bore1/milestone57/) |
+| Verified historical M52 | [M52 Options](../snes/bore1/milestone52/) |
 | Preserved M51 graphical Options | [M51 graphical Options builder and tests](../snes/bore1/milestone51/) |
 | Preserved M50 direct social | [M50 direct social builder and tests](../snes/bore1/milestone50/) |
 | Verified M49 SNES | [M49 collision and preview builder and tests](../snes/bore1/milestone49/) |
@@ -76,6 +80,22 @@ The original [builder directory](../snes/bore1/milestone35/source/snes/) contain
 | M39 | [build_milestone39.py](../snes/bore1/milestone39/build_milestone39.py) | SELECT+A finds the nearest valid plot without construction, with deterministic tie order and full preview cleanup. Packed status/footer glyphs recover enough space that code is 23 bytes smaller than M38. All non-code banks and earlier builders remain unchanged. |
 | M40 | [build_milestone40.py](../snes/bore1/milestone40/build_milestone40.py) | SELECT+X grows Blank Town from 16×16 to 24×24, adding 320 cells with the 16-lot limit. Compact and expanded towns share the 705-byte saved record. Four exact M39 tables move to physical ROM `[$200000,$200A00)`, leaving stock 4,011 bytes and SA-1 3,226 bytes in bank zero before `$FFC0`. |
 
+## M52–M60 continuation status (December 3, 2026)
+
+| Stage | Scope | Evidence | Status |
+| --- | --- | --- | --- |
+| [M52](../snes/bore1/milestone52/) | Graphical Options refinement | [CI](https://github.com/masong0508-lab/bore-gba/actions/runs/47021394524) | All 3 workflows passed |
+| [M53](../snes/bore1/milestone53/) | Menu cleanup and standalone audio conversion | [CI](https://github.com/masong0508-lab/bore-gba/actions/runs/47024047683) | UI gate failed; superseded by M54 |
+| [M54](../snes/bore1/milestone54/) | Nine songs and compact Jukebox | [CI](https://github.com/masong0508-lab/bore-gba/actions/runs/47034709838) | All 4 workflows passed |
+| [M55](../snes/bore1/milestone55/) | AIM fidelity; twelve songs at the time | [CI](https://github.com/masong0508-lab/bore-gba/actions/runs/47037925766) | All 11 targeted jobs passed; GBA/native green |
+| [M56](../snes/bore1/milestone56/) | Shared transfer helper; CYNICAL attempt | [CI](https://github.com/masong0508-lab/bore-gba/actions/runs/47118080101) | CYNICAL exceeded SPC RAM; no integrated ROM |
+| [M57](../snes/bore1/milestone57/) | EXCUSES removed, Dipper hidden, HOT DAMN, 240 cap | [CI](https://github.com/masong0508-lab/bore-gba/actions/runs/47121955669) | All 21 jobs passed; GBA/native green |
+| [M58](../snes/bore1/milestone58/) | Status/retry, 320 cap, full gameplay routes | [CI](https://github.com/masong0508-lab/bore-gba/actions/runs/47148516480) | All 19 jobs passed after repair; GBA/native green |
+| [M59](../snes/bore1/milestone59/) | Eight action records and four new services, 448 cap | [CI](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785) | All 19 jobs passed after repair; GBA/native green |
+| [M60](../snes/bore1/milestone60/) | Nighttime meal and DJ shift; counter polish | [CI](https://github.com/masong0508-lab/bore-gba/actions/runs/47197930564) | Initial failure repaired; verification pending |
+
+[Codex handoff](BORE1_CODEX_HANDOFF.md) records exact hashes and reproduction instructions.
+
 ## Native Git line and later commits
 
 The two source trees carry byte-identical prototype and M2–M4 builders. Git M5 added a source-transform hook and preserves the original M5 ROM SHA-256 `f712f0dc7241ad9f3af4d084ca06f74091defda6d7872c8437b84d3f965eba95`. From M6 onward the matching numbers identify different implementations.
@@ -89,7 +109,7 @@ The two source trees carry byte-identical prototype and M2–M4 builders. Git M5
 | M9 | [M9 notes](../snes/bore1/milestone5/M9_README.md), `9dba331d` | Homecoming and a saved visitor; the GBA game counts guests at home. |
 | M10 | [M10 notes](../snes/bore1/milestone5/M10_README.md), `f3bd85b4` | Native free skate plus corrected GBA gap and goal award displays. |
 
-Integration commit `ed1b4374d42ccd34dbb8e511fb37c669162ac164` includes the original-session Winner mix (#83), GBA stereo meter (#101), GBA household pacing (#102), and native SNES candidate (#103). The Duck & Cover change (#98) also reached main. The two extra-song converter commits on the branch ending at `d153adf5ee8ee34825643ec904a4140bb341b25d` remain in that branch’s history. The active recovered program keeps the six-song M35 selection and the original fast Tree-Age arrangement.
+Integration commit `ed1b4374d42ccd34dbb8e511fb37c669162ac164` includes the original-session Winner mix (#83), GBA stereo meter (#101), GBA household pacing (#102), and native SNES candidate (#103). The Duck & Cover change (#98) also reached main. The two extra-song converter commits on the branch ending at `d153adf5ee8ee34825643ec904a4140bb341b25d` remain in that branch’s history. At M35 the recovered program kept six songs and the original fast Tree-Age. M59 now retains 11 selectable songs, title-only Dipper and separate voice mode; keep original fast Tree-Age.
 
 ## GBA, audio and pre-port records
 

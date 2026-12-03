@@ -12,7 +12,7 @@ The view is isometric and pseudo-3D. The CPU draws every pixel and no libraries 
 ## Get the game
 **From GitHub.** Push to the repository and the *Build GBA ROM* workflow makes the ROMs. Download them from the run's artifacts, or from the *Latest build* release, which every push to `main` updates.
 
-**SNES.** For the latest verified stock and experimental SA-1 builds, see [Current build and continuation](CURRENT_BUILD.md). The verified M49 package contains both cartridges, with editable towns, individual housemates, need-driven walking and the advanced Options menu. [Verified M49 SNES package](https://github.com/masong0508-lab/bore-gba/actions/runs/47002692434/artifacts/15671170814) · [All milestone history](docs/BORE1_MILESTONE_INVENTORY.md). Newer candidates remain separate until their hosted gates pass.
+**SNES.** M59 at `77e127798db5db8f09cf8bb42e803f7421fd0783` is the latest fully emulator-tested SNES build (19 green candidate jobs plus GBA/native workflows). M60's initial workflow 47172086412 failed before ROM creation; repair `e24e906de99285e49822608f25ffc824aeb55c02` preserves M33's two changed venue hints. [Repaired M60 workflow](https://github.com/masong0508-lab/bore-gba/actions/runs/47197930564) is not yet verified. Download [M59 448-byte edition](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785/artifacts/15749203848), [320-byte edition](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785/artifacts/15751646802) or [128-byte conservative edition](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785/artifacts/15751816506). Each contains stock SNES and experimental SA-1 cartridges. M59 retains editable towns, household navigation and graphical Options, and adds four GBA-derived venue actions. [Current build](CURRENT_BUILD.md) · [Milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) · [Codex handoff](docs/BORE1_CODEX_HANDOFF.md). Physical-console validation remains outstanding.
 
 The `bore1-snes-m35-original` artifact reproduces the original M35 cartridges. `bore1-gba-recovered-variants` preserves both older GBA packages with all 14 matching expansion patches. The current GBA game remains the separate `bore-gba` artifact with the newer fixes from `main`.
 
@@ -178,6 +178,8 @@ Body shape and sliders, life stage, faces, hair and beards, hats and clothes are
 - A Bore with a cat part gets a `C` code. Every other Bore keeps its `A` / `B` code, and old codes still load.
 
 ## Music
+**SNES native Jukebox:** 11 visible songs, title-only THE DIPPER MAN, 30-clip voice mode, original fast Tree-Age and the improved native AIM AND SHOOT. EXCUSES, Earth and Sunman Sunrise are excluded from active SNES. No streamed audio or claim of gapless switching. See [SNES controls and catalog](docs/BORE1_CODEX_HANDOFF.md#native-snes-player-state). The following Toukebox instructions describe GBA.
+
 **Toukebox** is a music player with a NOW PLAYING card (song, artist, elapsed and total time, progress bar) above one list showing every song's length.
 
 | Button | What it does |
@@ -206,6 +208,8 @@ Your Sim has free will too: with **SIM > BORES > YOUR SIM ALONE** on (LOW by def
 - Slots hold 58 on flash and 12 on SRAM. DATA > SAVE MEMORY TEST checks that your cart or emulator really keeps saves.
 
 ## For developers
+For current SNES work use [AGENTS](AGENTS.md), [CURRENT_BUILD](CURRENT_BUILD.md), [Codex handoff](docs/BORE1_CODEX_HANDOFF.md) and [build status JSON](docs/BORE1_BUILD_STATUS.json). The remaining technical notes here describe the separate GBA source.
+
 | Path | What |
 |---|---|
 | `source/main.c` | The game: screens, creator, life, audio mixer |

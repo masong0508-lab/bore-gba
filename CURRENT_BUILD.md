@@ -1,5 +1,20 @@
 # BORE 1 current build and continuation
 
+## Authoritative current status — December 3, 2026
+
+M59 at `77e127798db5db8f09cf8bb42e803f7421fd0783` is the latest fully emulator-tested SNES build (19 green candidate jobs plus GBA/native workflows). M60's initial workflow 47172086412 failed before ROM creation; repair `e24e906de99285e49822608f25ffc824aeb55c02` preserves M33's two changed venue hints. [Repaired M60 workflow](https://github.com/masong0508-lab/bore-gba/actions/runs/47197930564) is not yet verified.
+
+[Codex handoff](docs/BORE1_CODEX_HANDOFF.md) · [Machine-readable status and hashes](docs/BORE1_BUILD_STATUS.json)
+
+| Target | Verified package |
+| --- | --- |
+| SNES M59 448-byte | [ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785/artifacts/15749203848) |
+| SNES M59 320-byte | [ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785/artifacts/15751646802) |
+| SNES M59 128-byte | [ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785/artifacts/15751816506) |
+| GBA at initial M60 SHA | [ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47172086435/artifacts/15759223524) |
+
+The following entries are historical checkpoints; their older pending/fallback language is not the current instruction.
+
 ## M60 development checkpoint
 
 M59 77e1277 passed all 19 targeted/full-system/inherited jobs and GBA/native workflows. 448-byte package run 47154707785 artifact 15749203848 is verified in emulation. M60 adds GBA nighttime FOURTH MEAL and DJ A SET with actual game-clock gating, concise 23 counter footers, and keeps 448-byte audio unchanged. See M60 README and workflow. M59 remains the latest verified build until M60 passes.
@@ -34,14 +49,16 @@ M52's three hosted workflows passed; it is the verified rollback baseline. M53's
 
 ## Start here
 
-The current SNES development line is **M52 refined Options candidate**, extending M51 and verified M49. M49 remains the fully verified fallback until M52 hosted gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
+The current SNES development line is **M60 night venues**, extending fully emulator-tested M59. M59 remains fallback until repaired M60 passes. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
 
 The previous Git-only view stopped at a separately numbered native M10. Saved M35 packages contained substantial later work. This recovery restores the full source history and preserves both lines, with explicit entry points below. The extra-song M11 detour is excluded by the user's Earth and Sunman Sunrise instructions.
 
 | Target | Source | Workflow artifact |
 | --- | --- | --- |
 | Current GBA, including later fixes | Root `source/` and `Makefile` | `bore-gba` from Build GBA ROM |
-| Current SNES M52, stock and experimental SA-1 | `snes/bore1/milestone52/` | `bore1-snes-m52-candidate` |
+| Current M60 candidate | `snes/bore1/milestone60/` | Pending repaired CI |
+| Verified M59 stock and SA-1 | `snes/bore1/milestone59/` | [m59-turbo-experimental](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785/artifacts/15749203848) |
+| Preserved M52 refined Options | `snes/bore1/milestone52/` | `bore1-snes-m52-candidate` |
 | Preserved M51 graphical Options | `snes/bore1/milestone51/` | `bore1-snes-m51-candidate` |
 | Preserved M50 direct social | `snes/bore1/milestone50/` | `bore1-snes-m50-candidate` |
 | Verified M49 collision and preview | `snes/bore1/milestone49/` | `bore1-snes-m49-candidate` |
@@ -414,16 +431,4 @@ M51 [GBA build](https://github.com/masong0508-lab/bore-gba/actions/runs/47018776
 
 ## Continue from this checkpoint
 
-See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M49 cleared its gates; M52 is the current candidate. See the M52 section above before choosing another baseline.
-
-Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone52` after its gates pass, or repair using verified M49. Preserve the original source archives and manifests.
-
-The next ports include independent building geometry, richer house construction,
-households and relationships, careers and skills, move-home economy, skate
-physics and venue actions. Towns of 32–64 cells per side, more than 16 lots and
-shrinking remain future work. Account for the remaining 783 SA-1 bank-zero
-bytes before adding another subsystem. A GBA construction preview optimization
-requires framebuffer comparison because its lookup scratch is shared with town
-packing. Keep the six-song selection with the original fast Tree-Age. Music
-and voice playback are still mutually exclusive in the recovered native SNES
-implementation.
+Follow the [Codex handoff](docs/BORE1_CODEX_HANDOFF.md) and [ordered roadmap](docs/BORE1_SNES_ROADMAP.md). Fetch main, inspect exact repaired M60 CI, fix remaining failures without weakening checks, then deliver verified ROMs. Retain M59 fallback. Reclaim executable capacity before large additions. Continue real GBA parity: careers, individual schedules and relationships, independent construction, skating and larger neighborhoods only after save design. Preserve 448-byte verified loading, native audio curation, no house hub, no playable prison and ten visible people maximum. Distinguish model/emulator tests from physical hardware. Earlier continuation instructions remain in Git history and historical sections.

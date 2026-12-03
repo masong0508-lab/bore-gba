@@ -1,4 +1,19 @@
-# BORE 1 SNES continuation roadmap — 30 November 2026
+# BORE 1 SNES continuation roadmap — original November 30; updated December 3, 2026
+
+## Current priorities (supersede historical numbering)
+
+M59 at `77e127798db5db8f09cf8bb42e803f7421fd0783` is the latest fully emulator-tested SNES build (19 green candidate jobs plus GBA/native workflows). M60's initial workflow 47172086412 failed before ROM creation; repair `e24e906de99285e49822608f25ffc824aeb55c02` preserves M33's two changed venue hints. [Repaired M60 workflow](https://github.com/masong0508-lab/bore-gba/actions/runs/47197930564) is not yet verified. Read [Codex handoff](BORE1_CODEX_HANDOFF.md).
+
+| Order | Work | Acceptance |
+| --- | --- | --- |
+| 1 | Finish repaired M60 | All 19 gates and regular workflows; exact ROM hashes; old and night services; no audio timing regression |
+| 2 | Reclaim executable capacity | Exact mapper-safe table relocation/shared code; hundreds of free bytes before substantial features; preserved gameplay and saves |
+| 3 | Improve native song transitions | Keep 448-byte baseline and 128 fallback; measure first audible PCM and frame/input timing; resident driver/sample architecture needed for truly seamless switching |
+| 4 | Real GBA venue, career, skill, household and relationship features | Source flags, costs, meaningful progression, no fake services; explicit save |
+| 5 | Independent residence geometry, construction, landscaping, actual skating and campaign | Collision, doors, depth, ownership, actual trick goals; no house hub or playable prison; ten people visible max |
+| 6 | Larger neighborhoods | Versioned terrain/lot migration before exceeding 16 lots or 24×24 native size |
+
+The remaining roadmap is historical; its candidate labels do not override the current status.
 
 ## December 1 checkpoint
 M41 passed all 14 candidate jobs and both regular workflows. M42 is the intervening menu usability candidate. Its local menu, relocation, growth and all nine inherited groups passed; real-emulator gate remains to be confirmed. See [M42 menu plan](superpowers/plans/2026-12-01-bore1-m42-menu.md) and [current build](../CURRENT_BUILD.md). The table below is the original gameplay roadmap; independent interiors and later gameplay milestones shift by one after the menu pass, rather than being silently dropped.
@@ -23,7 +38,7 @@ M40 at 1c8399540ca2a8dc926fbfd6acb433283665cef7 on main, not the independent nat
 Reassess ordering after each measured build; do not substitute the separate native prototypes for the recovered isometric line. Do not claim GBA parity before feature-by-feature testing.
 
 ## Continuity and release gates
-Read AGENTS.md, CURRENT_BUILD.md and the inventory at the freshly fetched main tip before implementation. Compare remote and saved milestones; audit relevant open PRs. Preserve the 401-file M35 manifest, historical M35–M40 cartridge hashes, separate native M5–M10 and historical GBA V15/PR102 packages. Retain the six native songs (original fast Tree-Age), 30 SNES voices and 54 original GBA voices; do not add Earth or Sunman Sunrise. Keep historical audio experiments rather than deleting them.
+Read AGENTS.md, CURRENT_BUILD.md and the inventory at the freshly fetched main tip before implementation. Compare remote and saved milestones; audit relevant open PRs. Preserve the 401-file M35 manifest, historical M35–M40 cartridge hashes, separate native M5–M10 and historical GBA V15/PR102 packages. Retain 11 visible SNES songs, original fast Tree-Age, title-only Dipper, 30 SNES voices and 54 original GBA voices; do not re-add EXCUSES, Earth or Sunman Sunrise to SNES. Keep historical audio experiments rather than deleting them.
 Keep all executable code below $FFC0 unless a deliberate mapper-safe banked architecture is introduced and tested; preserve M40 table mapping, SRAM bounds and existing WRAM. Measure instruction/VRAM work and distinguish it from physical FPS. Test new behavior against actual emitted instructions, all nine inherited groups, old and new batteries, stock NTSC/PAL and SA-1 NTSC in Snes9x. Hardware validation is still outstanding.
 Publish reviewed changes directly to main with an expected-head lease and no force push. Do not overwrite unrelated GodGuy work. Keep previous artifacts reproducible. Record exact revision, checksums, test results, known limits and next task; package complete ROMs and source, not only patches. No untested candidate is a verified release.
 
