@@ -2,6 +2,8 @@
 
 ## M58 development checkpoint
 
+Initial M58 workflow 47147698388 failed at the status cache comparison because the preserved instruction model does not support absolute CMP $CD. Repair uses equivalent supported EOR equality, adds voice-mode status and explicit same-track retry after timeout. Full real-system gameplay routes for both standard and experimental turbo variants are added to the completion gate. M57 remains the last tested soundtrack build until repaired M58 gates pass.
+
 M57 9b8bf15 passed all 21 soundtrack workflow jobs, including nine inherited model groups, three real Snes9x playback configurations and focused Options tests. Verified M57 fast package is run 47121955669 artifact 15731878153 (safe 15731002553). M58 at `snes/bore1/milestone58/` is a separate unverified candidate with truthful loading status and optional 320-byte transfer in Jukebox only. Retain the exact M57 audio, curation and all prior content. See M58 README for the verification limits.
 
 ## M57 development checkpoint

@@ -33,7 +33,7 @@ def main():
             assert core.byte(0x121)==row
             core.tap('A');assert 'LOADING' in m41.text(core,25)
             frames=ready(core,track);core.run(2)
-            assert 'PLAYING' in m41.text(core,25)
+            assert ('VOICE MODE' if track==5 else 'PLAYING') in m41.text(core,25)
             core.audio.clear()
             if track==5:core.tap('X')
             core.run(180)

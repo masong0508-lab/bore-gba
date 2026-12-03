@@ -18,7 +18,7 @@ HASHES={
 }
 # M47 ends at $01F9; this is transient, initialized by Jukebox entry.
 STATUS_CACHE=0x01fa
-STATUS_TEXT=('AUDIO UNAVAILABLE','LOADING','PLAYING')
+STATUS_TEXT=('AUDIO UNAVAILABLE','LOADING','PLAYING','VOICE MODE')
 STATUS_LOW=TABLE_LOW+len(TITLES)*160
 STATUS_POS=TEXT_START+len(TITLES)*160
 STATUS_SIZE=36
@@ -55,7 +55,9 @@ def install(rom,labels,speed):
     L('m58_status_code')
     E(0xa5,72);R(0xd0,'m58_loading')
     E(0xa5,33);R(0xf0,'m58_unavailable')
+    E(0xa5,21,0xc9,5);R(0xf0,'m58_voice')
     E(0xa9,2,0x60)
+    L('m58_voice');E(0xa9,3,0x60)
     L('m58_loading');E(0xa9,1,0x60)
     L('m58_unavailable');E(0xa9,0,0x60)
 
@@ -77,9 +79,18 @@ def install(rom,labels,speed):
 
     L('m58_tick')
     W(0xad,FLOW);E(0xc9,6);R(0xd0,'m58_tick_original')
-    call('m58_status_code');W(0xcd,STATUS_CACHE);R(0xf0,'m58_tick_original')
-    call('m58_status_draw')
+    # XOR tests equality exactly like CMP, using an opcode supported by
+    # both preserved instruction models. Recompute the code only on change.
+    call('m58_status_code');W(0x4d,STATUS_CACHE);R(0xf0,'m58_tick_original')
+    call('m58_status_code');call('m58_status_draw')
     L('m58_tick_original');jmp('flow_tick')
+
+    # Same song is a no-op only when its driver is ready. After a timeout,
+    # explicitly pressing A again can make a fresh bounded load attempt.
+    L('m58_retry_pick');E(0xa5,19,0xc5,21);R(0xd0,'m58_retry_start')
+    E(0xa5,33);R(0xd0,'m58_retry_show')
+    L('m58_retry_start');E(0xa5,19);jmp(labels['flow_play_track']+12)
+    L('m58_retry_show');jmp('flow_music_show')
 
     # The 8-bit counter is retained. In Jukebox ONLY, service two bounded
     # 160-byte chunks when already transferring, never two IPL/ready waits.
@@ -97,6 +108,14 @@ def install(rom,labels,speed):
     hook(rom,labels,'flow_current_song',bytes((0xa5,21,0x85,19)),labels['m58_current'])
     # Pressing A while busy should not erase the selected song title.
     hook(rom,labels,'flow_music_busy',bytes((0xa9,5,0x4c))+word(labels['flow_message']),labels['flow_current_song'])
+    # Guard the entire displaced sequence, including the original branch.
+    p=labels['flow_play_track']-0x8000+6
+    old=bytes(rom[p:p+6])
+    assert old[:5]==bytes((0xa5,19,0xc5,21,0xf0)),old.hex()
+    dest=labels['flow_play_track']+12+int.from_bytes(old[5:6],'little',signed=True)
+    assert dest==labels['flow_music_show']
+    assert rom[p+6:p+8]==bytes((0x85,21))
+    rom[p:p+6]=bytes((0x4c,))+word(labels['m58_retry_pick'])+bytes((0xea,))*3
     p=labels['frame']-0x8000
     q=labels['flow_game_frame']-0x8000
     patch_unique(rom,p,q,bytes((0x20,))+word(labels['flow_tick']),bytes((0x20,))+word(labels['m58_tick']))
@@ -113,7 +132,7 @@ def build(directory,name,speed):
     reference,labels=load(directory,name,speed);rom=bytearray(reference)
     free=install(rom,labels,speed)
     text=b''.join(m29.words(s,STATUS_SIZE//2,6) for s in STATUS_TEXT)
-    assert len(text)==3*STATUS_SIZE
+    assert len(text)==len(STATUS_TEXT)*STATUS_SIZE
     place(rom,STATUS_POS,text)
     # The old row was a redundant CURRENT TRACK caption. Use the same
     # native surface for a short state label. All visible tracks stay intact.

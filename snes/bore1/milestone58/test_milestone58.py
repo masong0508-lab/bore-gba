@@ -34,7 +34,7 @@ def verify(baseline,name,model,speed,out):
             begin=c.frames;c.taps(A)
             assert c.mem[72] and status(c)=='LOADING'
             c.ready(track);report[str(track)]=c.frames-begin
-            c.frame();assert status(c)=='PLAYING'
+            c.frame();assert status(c)==('VOICE MODE' if track==5 else 'PLAYING')
             assert bytes(c.apu_upload)==payloads[track-1],track
             before=len(c.completed);c.taps(A);assert len(c.completed)==before
             if track==8 and speed=='turbo':draw(c,out/f'{name}-playing.png')
@@ -62,6 +62,11 @@ def verify(baseline,name,model,speed,out):
         no.taps(A);assert status(no)=='LOADING'
         for _ in range(250):no.frame()
         assert status(no)=='AUDIO UNAVAILABLE'
+        # Same selected song must retry after failure, not silently no-op.
+        assert no.mem[21]==m.PLAYLIST[0]
+        no.taps(A);assert status(no)=='LOADING' and no.mem[72]!=0
+        for _ in range(250):no.frame()
+        assert status(no)=='AUDIO UNAVAILABLE' and no.mem[72]==0
         no.taps(B);assert no.mem[FLOW]==2
         return {'track_frames':report,'max_cap':m.CAPS[speed],'tested_timeout':True}
     finally:apu.PAYLOADS=old_payloads;apu.b.CHUNK=old_chunk

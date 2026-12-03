@@ -142,3 +142,62 @@ jobs:
           name: m58-inherited-${{ matrix.group }}
           path: build/inherited/
           if-no-files-found: warn
+
+  full-gameplay:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [stock-ntsc, stock-pal, sa1-ntsc]
+        speed: [standard, turbo]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.speed == 'turbo' && 'm58-turbo-experimental' || 'm58-standard-candidate' }}
+          path: build/m58
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47021394524
+          name: bore1-m42-reference
+          path: build/m42
+      - name: Build pinned Snes9x core
+        run: |
+          python -m pip install numpy Pillow
+          sudo apt-get update
+          sudo apt-get install -y build-essential zlib1g-dev
+          git clone --filter=blob:none --no-checkout https://github.com/snes9xgit/snes9x.git "$RUNNER_TEMP/snes9x"
+          git -C "$RUNNER_TEMP/snes9x" checkout --detach 204ea1c0b851f960cbf223075eb1c25641cb483c
+          make -C "$RUNNER_TEMP/snes9x/libretro" -j2
+      - name: Preserved real-system gameplay, save, and old-battery routes
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          (cd build/m58 && sha256sum --check SHA256SUMS.txt)
+          (cd build/m42 && sha256sum --check SHA256SUMS.txt)
+          mapper="${TARGET%-*}"
+          region="${TARGET#*-}"
+          core="$RUNNER_TEMP/snes9x/libretro/snes9x_libretro.so"
+          rom="build/m58/bore1-m58-$mapper.sfc"
+          fixture="build/m42/bore1-m42-$mapper.sfc"
+          python snes/bore1/milestone40/smoke_snes9x.py --core "$core" --rom "$fixture" --output build/full/legacy --region "$region" --growth-only
+          python snes/bore1/milestone40/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/growth --region "$region" --growth-only
+          python snes/bore1/milestone41/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/relocation --region "$region" --battery build/full/legacy/cartridge.srm
+          python snes/bore1/milestone42/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/menu --region "$region" --battery build/full/legacy/cartridge.srm
+          python snes/bore1/milestone58/smoke_options.py --core "$core" --rom "$rom" --output build/full/options --region "$region" --battery build/full/legacy/cartridge.srm
+          python snes/bore1/milestone44/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/reset --region "$region" --battery build/full/options/cartridge.srm
+          python snes/bore1/milestone46/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/life --region "$region" --battery build/full/reset/cartridge.srm
+          python snes/bore1/milestone51/smoke_walking.py --core "$core" --rom "$rom" --output build/full/walking --region "$region" --battery build/full/reset/cartridge.srm
+          python snes/bore1/milestone50/smoke_snes9x.py --core "$core" --rom "$rom" --output build/full/direct-social --region "$region" --battery build/full/reset/cartridge.srm
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m58-full-gameplay-${{ matrix.speed }}-${{ matrix.target }}
+          path: build/full/
+          if-no-files-found: warn
