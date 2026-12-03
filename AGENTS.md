@@ -1,6 +1,6 @@
 # Bore 1 builds
 
-Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES development candidate is M49; M48 is the verified fallback. Both extend the recovered M1–M40 chain at `snes/bore1/milestone35/source/snes`. Keep M35–M48 builders reproducible. Verify M49 before promotion; preserve all prior source and plans. The separately numbered native M5–M10 line at `snes/bore1/milestone5` retains its own builds. Keep original milestone archives and hash manifests under `recovery/`.
+Read `CURRENT_BUILD.md` and `docs/BORE1_MILESTONE_INVENTORY.md` before choosing a baseline. Current SNES development candidate is M50; M49 is the verified fallback. Both extend the recovered M1–M40 chain at `snes/bore1/milestone35/source/snes`. Keep M35–M49 builders reproducible. Verify M50 before promotion; preserve all prior source and plans. The separately numbered native M5–M10 line at `snes/bore1/milestone5` retains its own builds. Keep original milestone archives and hash manifests under `recovery/`.
 
 Preserve the two historical GBA variants and their own 14 matching expansion patches. Build current GBA from the repository root and retain newer main fixes. Keep all 54 original GBA voice clips and the six native songs and 30 voices in M41/M42. The user rejected adding Earth and Sunman Sunrise. Keep the existing six-song selection.
 
@@ -39,3 +39,5 @@ M47 relocates exact goal/campaign text and precomputed route data into physical 
 M48 adds immutable pose lookup at [$214300,$214400); preserve existing routing scratch, save fields, max actor count and one deferred four-byte OAM update. GBA nbFree new construction checks terrain once and then visible nonempty lot rectangles; skip>=0 retains nbAt first-match resize semantics. Run test_nbfree_rectangles.py and test_neighborhood_integrity.py on GBA changes.
 
 M49 uses a ten-byte row lookup at [$214400,$21440A), no new WRAM or SRAM. Preserve reciprocal occupancy checks and reset only transient companion paths on departure. GBA New Lot fit must be recalculated after changes to terrain/lot footprint/dimensions and modal edits, and before confirmation; share the same result with the panel and ghost. Test stationary clear/blocked, resize and previous nearest/shrink cases. Verify all M49 gates before promotion.
+
+M50 reuses SEL only in household flow 20 to distinguish direct entry from My Sim. Preserve door/fixture priority, owned-home restriction, bounded actor scans and Back semantics. The walking span is max(3, active companions), still one actor per eligible frame. GBA thumbnail owners are two local diagonal rows; never overwrite nbScr.t. Run tools/test_nbthumb.py for exact pixel and source-town preservation checks. Verify M50 hosted gates before promotion.

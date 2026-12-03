@@ -1215,8 +1215,24 @@ static void neighborhoodScreen(void){
     while((~REG_KEYINPUT)&0x3FF) vsync();
 }
 // ---------- CHOOSE A NEIGHBORHOOD (the screen before the town: one thumbnail per town, made new from a style) ----------
-static u16 nbThumbCol(const Town*t,int cx,int cy){
-    for(int i=0;i<NB_LOTS;i++){ const NbLot*L=&t->lot[i]; if(!L->on||lnLot(L)||cx<L->x||cy<L->y||cx>=L->x+L->w||cy>=L->y+L->h) continue;
+static void nbThumbOwners(const Town*t,int sum,s8 owners[2][NB_WMAX]){
+    // A projected pixel row samples at most two world diagonals. Fill those
+    // from back to front so the lowest visible lot index still wins overlaps.
+    memset(owners,-1,2*NB_WMAX);
+    for(int i=NB_LOTS-1;i>=0;i--){
+        const NbLot*L=&t->lot[i];
+        if(!L->on||!L->w||!L->h||lnLot(L)) continue;
+        for(int d=0;d<2;d++){
+            int line=sum-d, lo=line-L->y-L->h+1, hi=line-L->y;
+            if(lo<L->x) lo=L->x;
+            if(hi>=L->x+L->w) hi=L->x+L->w-1;
+            if(hi>=NB_WMAX) hi=NB_WMAX-1;
+            for(int x=lo;x<=hi;x++) owners[d][x]=(s8)i;
+        }
+    }
+}
+static u16 nbThumbCol(const Town*t,int cx,int cy,int i){
+    if(i>=0){ const NbLot*L=&t->lot[i];
         int mx=cx-L->x, my=cy-L->y, mid=mx>=L->w/2-1&&mx<=L->w/2&&my>=L->h/2-1&&my<=L->h/2;
         if(L->kind==LKIND_COMM) return mid?RGB(12,12,14):RGB(19,19,18);
         if(mid&&(L->slot>=0||((t->NB_ACT&1)&&t->cur==i))) return RGB(22,6,5);   // a house: its roof
@@ -1229,10 +1245,19 @@ static u16 nbThumbCol(const Town*t,int cx,int cy){
 }
 static void nbThumb(const Town*t,int x0,int y0,int w,int h){   // the whole town, iso, w x h pixels
     rect(x0,y0,w,h,RGB(4,6,12));
-    for(int py=0;py<h;py++)for(int px_=0;px_<w;px_++){
-        int X2=(2*px_-w)*t->w*2/w, Y2=py*t->w*4/h;   // twice (cx-cy) and twice (cx+cy)
-        int cx=(X2+Y2)/4, cy=(Y2-X2)/4; if(X2+Y2<0||Y2-X2<0||cx>=t->w||cy>=t->h) continue;
-        px(x0+px_,y0+py,nbThumbCol(t,cx,cy)); }
+    // Keep scratch local: t can itself be nbScr.t. No writes to that union.
+    s8 owners[2][NB_WMAX]; int last=-1;
+    for(int py=0;py<h;py++){
+        int Y2=py*t->w*4/h, sum=Y2/2;
+        if(sum!=last){ nbThumbOwners(t,sum,owners); last=sum; }
+        for(int px_=0;px_<w;px_++){
+            int X2=(2*px_-w)*t->w*2/w;
+            int cx=(X2+Y2)/4, cy=(Y2-X2)/4; if(X2+Y2<0||Y2-X2<0||cx>=t->w||cy>=t->h) continue;
+            // floor(a/4)+floor(b/4) differs from floor((a+b)/4)
+            // by at most one for nonnegative numerators a,b.
+            px(x0+px_,y0+py,nbThumbCol(t,cx,cy,owners[sum-cx-cy][cx]));
+        }
+    }
 }
 static int nbSwitch(int s){   // make the town in slot s the one you live in (your lot there becomes the live room). 1 = done
     if(nbTS==s&&(nbT.NB_ACT&1)) return 1;

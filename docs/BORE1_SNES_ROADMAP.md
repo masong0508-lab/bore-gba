@@ -49,3 +49,6 @@ SNES: lowest-need priority, existing native stride/idle frames, unchanged saves 
 
 ## M49 cross-port coherence checkpoint
 M48 verified all hosted gates. M49 reciprocal player/furniture collision, travel route reset and idle fast path preserve M48's life systems and saved records; GBA shares cached construction fit across the preview and panel. Six SNES focused groups and flow passed locally. Complete hosted gates before promotion. See [M49 plan](superpowers/plans/2026-12-02-bore1-m49-collision-preview.md).
+
+## M50 direct social and thumbnail checkpoint
+M49 verified all hosted gates. M50 brings contextual A-at-housemate access and population-aware walking to the existing home. GBA thumbnail diagonal ownership is pixel exact and preserves shared scratch. No save or actor expansion. See [M50 plan](superpowers/plans/2026-12-02-bore1-m50-direct-social.md); complete hosted gates before promotion. Continue directional art/depth, personal schedules and career/family/skating parity.

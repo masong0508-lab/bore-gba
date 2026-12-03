@@ -2,14 +2,15 @@
 
 ## Start here
 
-The current SNES development line is **M49 cross-port candidate**, extending fully verified M48. M48 remains the verified fallback until the M49 hosted gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
+The current SNES development line is **M50 cross-port candidate**, extending fully verified M49. M49 remains the verified fallback until M50 hosted gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
 
 The previous Git-only view stopped at a separately numbered native M10. Saved M35 packages contained substantial later work. This recovery restores the full source history and preserves both lines, with explicit entry points below. The extra-song M11 detour is excluded by the user's Earth and Sunman Sunrise instructions.
 
 | Target | Source | Workflow artifact |
 | --- | --- | --- |
 | Current GBA, including later fixes | Root `source/` and `Makefile` | `bore-gba` from Build GBA ROM |
-| Current SNES M49, stock and experimental SA-1 | `snes/bore1/milestone49/` | `bore1-snes-m49-candidate` |
+| Current SNES M50, stock and experimental SA-1 | `snes/bore1/milestone50/` | `bore1-snes-m50-candidate` |
+| Verified M49 collision and preview | `snes/bore1/milestone49/` | `bore1-snes-m49-candidate` |
 | Verified M48 cross-port build | `snes/bore1/milestone48/` | `bore1-snes-m48-candidate` |
 | Preserved M47 household navigation | `snes/bore1/milestone47/` | `bore1-snes-m47-candidate` |
 | Verified M46 household | `snes/bore1/milestone46/` | `bore1-snes-m46-candidate` |
@@ -365,16 +366,20 @@ M48 continues M47 at f0efbed; M47's GBA build passed, SNES hosted gates were sti
 
 M48 passed [all 14 SNES candidate jobs](https://github.com/masong0508-lab/bore-gba/actions/runs/47000212550), the [GBA build](https://github.com/masong0508-lab/bore-gba/actions/runs/47000212514) and [native SNES workflow](https://github.com/masong0508-lab/bore-gba/actions/runs/47000212697) at 3b4a6fd. [Verified SNES package](https://github.com/masong0508-lab/bore-gba/actions/runs/47000212550/artifacts/15670380419), [verified GBA package](https://github.com/masong0508-lab/bore-gba/actions/runs/47000212514/artifacts/15670101163). M49 adds reciprocal player/furniture occupancy, transient navigation reset on departure, and an idle-route shortcut reducing 70 turns from 16,110 to 4,980 modeled instructions. No new persistent state or assets apart from ten row-offset bytes. Stock/SA-1 bank-zero headroom 2114/1329. Local six focused groups, flow, M48 hash reproduction and all 401 recovery files passed. GBA New Lot fit now persists across idle passes, with revalidation on edits and confirmation; the panel uses the same fit as the ghost. Added actual integrated UBSan screen cases; GBA build and other inherited/Snes9x gates pending. Exact ROM hashes and limits in [M49 README](snes/bore1/milestone49/README.md); see [plan](docs/superpowers/plans/2026-12-02-bore1-m49-collision-preview.md).
 
+## M50 direct social and thumbnail candidate — December 2, 2026
+
+M49 passed [all 14 SNES candidate jobs](https://github.com/masong0508-lab/bore-gba/actions/runs/47002692434), [GBA](https://github.com/masong0508-lab/bore-gba/actions/runs/47002692444) and [native SNES](https://github.com/masong0508-lab/bore-gba/actions/runs/47002692484) at ff4f5d4. [Verified M49 SNES](https://github.com/masong0508-lab/bore-gba/actions/runs/47002692434/artifacts/15671170814), [verified M49 GBA](https://github.com/masong0508-lab/bore-gba/actions/runs/47002692444/artifacts/15669369001). M50 adds direct adjacent-housemate interaction, direct Back, and adaptive walking cadence with a three-turn minimum. Five focused groups and inherited flow passed locally on both mappers, exact M49 hashes, unchanged non-code assets and 401 recovery files verified. No new saved fields or actors. Stock/SA-1 bank-zero space 2002/1217. GBA town thumbnail lot lookup uses two local diagonal rows; 770 pixel-exact UBSan comparisons, unchanged source town, 78384→2160 lot-slot inspections on the large empty-town preview. Full hosted GBA build and M50 emulator gates remain pending. See [README](snes/bore1/milestone50/README.md) and [plan](docs/superpowers/plans/2026-12-02-bore1-m50-direct-social.md).
+
 ## Continue from this checkpoint
 
-See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M48 cleared its gates; M49 is the current candidate. See the M49 section above before choosing another baseline.
+See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M49 cleared its gates; M50 is the current candidate. See the M50 section above before choosing another baseline.
 
-Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone49` after its gates pass, or repair using verified M48. Preserve the original source archives and manifests.
+Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone50` after its gates pass, or repair using verified M49. Preserve the original source archives and manifests.
 
 The next ports include independent building geometry, richer house construction,
 households and relationships, careers and skills, move-home economy, skate
 physics and venue actions. Towns of 32–64 cells per side, more than 16 lots and
-shrinking remain future work. Account for the remaining 1,525 SA-1 bank-zero
+shrinking remain future work. Account for the remaining 1,217 SA-1 bank-zero
 bytes before adding another subsystem. A GBA construction preview optimization
 requires framebuffer comparison because its lookup scratch is shared with town
 packing. Keep the six-song selection with the original fast Tree-Age. Music

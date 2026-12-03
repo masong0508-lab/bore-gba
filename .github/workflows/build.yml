@@ -46,6 +46,7 @@ jobs:
         run: |
           python3 tools/test_neighborhood_integrity.py
           python3 tools/test_nbfree_rectangles.py
+          python3 tools/test_nbthumb.py
       - name: Verify expansion journal and pack menu
         run: python3 tools/test_expansion_menu.py
       - name: Verify jukebox stereo meter and drawing bounds
