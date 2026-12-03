@@ -1,0 +1,165 @@
+name: BORE 1 SNES M56 compact transfer and expanded soundtrack
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'snes/bore1/milestone56/**'
+      - '.github/workflows/bore1-m56.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  old-tracks:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [aim_and_shoot, amiga_music, emergency_hitech]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y libgme0 build-essential
+      - run: python -m pip install numpy==2.4.6 scipy==1.17.1 soundfile==0.14.0
+      - run: python snes/bore1/milestone53/convert_tracks.py --track ${{ matrix.track }} --out-dir build/old-audio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m56-old-${{ matrix.track }}
+          path: build/old-audio/
+  new-tracks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [aim_and_shoot, meltdown_in_mars_house, mi_cora_zone, excuses_house, cynicaller_dnb, hotdamn_rave]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y libgme0 build-essential
+      - run: python -m pip install numpy==2.4.6 scipy==1.17.1 soundfile==0.14.0
+      - run: python snes/bore1/milestone56/convert_tracks.py --track ${{ matrix.track }} --out-dir build/new-audio
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m56-new-${{ matrix.track }}
+          path: build/new-audio/
+          if-no-files-found: warn
+  candidate:
+    needs: [old-tracks, new-tracks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow==13.0.0 numpy==2.4.6 scipy==1.17.1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: m56-old-*
+          merge-multiple: true
+          path: build/old-audio
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: m56-new-*
+          merge-multiple: true
+          path: build/new-audio
+      - run: python -c 'import sys;sys.path.insert(0,"tools");import build_bore1_release as b;assert b.verify_sources()==401'
+      - run: python snes/bore1/milestone56/test_milestone56.py --old-tracks build/old-audio --new-tracks build/new-audio --out-dir build/m56-model
+      - run: |
+          python snes/bore1/milestone56/build_milestone56.py --old-tracks build/old-audio --new-tracks build/new-audio --out-dir build/m56
+          python snes/bore1/milestone56/build_milestone56.py --old-tracks build/old-audio --new-tracks build/new-audio --out-dir build/m56-safe --safe
+          (cd build/m56 && sha256sum *.sfc > SHA256SUMS.txt)
+          (cd build/m56-safe && sha256sum *.sfc > SHA256SUMS.txt)
+          git rev-parse HEAD > build/m56/SOURCE_COMMIT.txt
+          cp snes/bore1/milestone56/README.md build/m56/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m56-fast-candidate
+          path: build/m56/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m56-safe-candidate
+          path: build/m56-safe/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m56-model-report
+          path: build/m56-model/
+          if-no-files-found: warn
+  system:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mapper: stock
+            region: ntsc
+          - mapper: stock
+            region: pal
+          - mapper: sa1
+            region: ntsc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: m56-fast-candidate
+          path: build/m56
+      - uses: actions/download-artifact@v4
+        with:
+          name: m56-safe-candidate
+          path: build/m56-safe
+      - run: |
+          python -m pip install numpy Pillow
+          sudo apt-get update
+          sudo apt-get install -y build-essential zlib1g-dev
+          git clone --filter=blob:none --no-checkout https://github.com/snes9xgit/snes9x.git "$RUNNER_TEMP/snes9x"
+          git -C "$RUNNER_TEMP/snes9x" checkout --detach 204ea1c0b851f960cbf223075eb1c25641cb483c
+          make -C "$RUNNER_TEMP/snes9x/libretro" -j2
+      - run: |
+          (cd build/m56 && sha256sum --check SHA256SUMS.txt)
+          (cd build/m56-safe && sha256sum --check SHA256SUMS.txt)
+          for variant in m56 m56-safe; do
+            python snes/bore1/milestone56/smoke_jukebox.py --core "$RUNNER_TEMP/snes9x/libretro/snes9x_libretro.so" --rom build/$variant/bore1-m56-${{ matrix.mapper }}.sfc --output build/system/$variant --region ${{ matrix.region }}
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m56-system-${{ matrix.mapper }}-${{ matrix.region }}
+          path: build/system/
+
+  inherited:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [growth, flow, geometry, legacy, zoom, pan, dense, towns, saves]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow==13.0.0 numpy==2.4.6 scipy==1.17.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: m56-safe-candidate
+          path: build/m56-safe
+      - run: (cd build/m56-safe && sha256sum --check SHA256SUMS.txt)
+      - run: python snes/bore1/milestone56/verify_inherited.py ${{ matrix.group }} --rom-dir build/m56-safe --out-dir build/inherited
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m56-inherited-${{ matrix.group }}
+          path: build/inherited/
+          if-no-files-found: warn

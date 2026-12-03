@@ -1,5 +1,9 @@
 # BORE 1 current build and continuation
 
+## M56 development checkpoint
+
+M55 b1f6538 passed all three hosted workflows, including all 11 targeted soundtrack jobs. Its exact fast ROM package is workflow 47037925766 artifact 15686404506; safe package artifact 15688090503. M56 is an unverified additive candidate at `snes/bore1/milestone56/` with two more original GBA songs, compact shared upload code, full-width track status and inherited non-audio gameplay checks. Preserve all M55 payload bytes and hashes. See M56 README; the full inherited real-system regression gate is still required.
+
 ## M55 development checkpoint
 
 M54 4b49049 passed all four hosted workflows, with both native upload variants and all three real-emulator target configurations. M55 at `snes/bore1/milestone55/` is an unverified candidate for instrument-aware AIM AND SHOOT fidelity, three more native Toukebox tracks, and further menu cleanup. Its builder verifies the four exact M54 ROM hashes and preserves the old AIM payload. See the new README and workflow; do not promote before the fidelity, model, system and inherited gates are green.
