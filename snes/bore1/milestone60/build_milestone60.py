@@ -74,7 +74,11 @@ def gate(rom,labels):
     rom[p:p+4]=bytes((0x4c,))+word(labels['m60_night_gate'])+bytes((0xea,))
     low=world_data.TABLE['venuehint'];pos=38*0x8000+low-0x8000
     old=bytes(rom[pos:pos+9*64])
-    assert old==bytes(world_data.TEXT[low-0x8000:low-0x8000+9*64])
+    # M33 deliberately changed two atlas/editor hints; preserve them.
+    expected=bytearray(world_data.TEXT[low-0x8000:low-0x8000+9*64])
+    for row,txt in ((2,'A VISIT / X VENUES / Y LAND'),(3,'MOVE IN / Y BUILD LAND')):
+        expected[row*64:(row+1)*64]=m29.words(txt,32,7)
+    assert old==expected, 'M59 message table differs from M33-preserved source'
     data=old+m29.words(CLOSED,32,7);place(rom,HINT_POS,data)
     lo=labels['world_message']-0x8000;hi=labels['venue_cash']-0x8000
     patch_unique(rom,lo,hi,bytes((0xa9,38,0x8d,4,0x43)),bytes((0xa9,m29.TEXTBANK,0x8d,4,0x43)))

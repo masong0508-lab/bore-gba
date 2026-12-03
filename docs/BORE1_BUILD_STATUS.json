@@ -1,0 +1,62 @@
+{
+  "as_of": "2026-12-03",
+  "repository": "masong0508-lab/bore-gba",
+  "verified_snes": {
+    "milestone": 59,
+    "commit": "77e127798db5db8f09cf8bb42e803f7421fd0783",
+    "run": 47154707785,
+    "jobs_passed": 19,
+    "variants": {
+      "128": {
+        "artifact": 15751816506,
+        "stock": "3dd7824610e16d385f64d323d1fe3d9076b6ed14133d90d3738513316ac34bf7",
+        "sa1": "cd5ee0a8d3afe782086e4cd9597b886ea8f85a34010fb543faa41679d04f5e84"
+      },
+      "320": {
+        "artifact": 15751646802,
+        "stock": "2c5c45c71d48d748f4258841c9bb4376954f7777de2ca407667c327de0a2df51",
+        "sa1": "d89ccabcde646e686f7014a56c6448e4bc792a1d4f09f180a971786913266e85"
+      },
+      "448": {
+        "artifact": 15749203848,
+        "stock": "49650abff769d88f9e01e70ef504b5762c8de0de7b7ad1fbb76bde4b5e249dee",
+        "sa1": "1f77957b954ce1e781df7e233c752ddcf3c6e7d4adef17f70f859b43522eacbb"
+      }
+    },
+    "bank_zero_free_fast": {
+      "stock": 866,
+      "sa1": 81
+    },
+    "bank_zero_free_safe": {
+      "stock": 912,
+      "sa1": 127
+    },
+    "aim_wait_frames": 102,
+    "total_wait_frames": 1243,
+    "physical_console_tested": false
+  },
+  "verified_gba": {
+    "commit": "3b83846c5d6052821b5b8cec372a9179c181fc59",
+    "run": 47172086435,
+    "artifact": 15759223524
+  },
+  "candidate": {
+    "milestone": 60,
+    "initial_commit": "3b83846c5d6052821b5b8cec372a9179c181fc59",
+    "initial_run": 47172086412,
+    "failed_job": 144487880095,
+    "initial_status": "failure",
+    "repair": "match M33-edited world message rows 2 and 3; preserve exact M59 hash guard",
+    "verification": "pending; query current main exact SHA"
+  },
+  "audio": {
+    "visible_songs": 11,
+    "voice_clips": 30,
+    "hidden_title_id": 1,
+    "removed_id": 13,
+    "reserved_id": 14,
+    "aim_sha256": "10934a85f702855b93f86650fc815b92eedef379253c2e6f757b0f666bdb108f",
+    "gapless": false
+  },
+  "recovery_source_files": 401
+}
