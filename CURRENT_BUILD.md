@@ -1,5 +1,9 @@
 # BORE 1 current build and continuation
 
+## M59 development checkpoint
+
+M58 repair 9c33788 passed all 19 soundtrack workflow jobs, including full gameplay emulator routes, plus the GBA/native workflows. M58 turbo verified package: run 47148516480 artifact 15747158171. M59 is a new guarded candidate extending exact M58 turbo/safe ROMs with a 16-bit venue action lookup, four GBA venue services/jobs and optional 448-byte native Jukebox transfer. Preserve M58 fallback and all prior sources, saves and audio. See M59 README for verification limits.
+
 ## M58 development checkpoint
 
 Initial M58 workflow 47147698388 failed at the status cache comparison because the preserved instruction model does not support absolute CMP $CD. Repair uses equivalent supported EOR equality, adds voice-mode status and explicit same-track retry after timeout. Full real-system gameplay routes for both standard and experimental turbo variants are added to the completion gate. M57 remains the last tested soundtrack build until repaired M58 gates pass.
