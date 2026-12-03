@@ -1,11 +1,12 @@
 # BORE 1 milestone inventory
 
-The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix, and M37 adds construction previews, placement explanations, bounded construction redraws and atlas context retention. M38 ports independently adjustable 3–10-cell plot width/depth and updates adjacent preview strips. M39 adds SELECT+A nearest-space selection and compacts status/footer glyph storage. M40 adds Blank Town growth from 16×16 to 24×24 and moves four immutable tables out of bank zero. The 127-record recovery catalog ends at M35. M36–M60 are documented continuations in this repository. M41 adds same-town primary-home relocation; M42 is the menu usability candidate with contextual hints and preserved atlas browsing. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
+The recovered isometric SNES line reaches M35. M36 continues that source with a neighborhood page-transition fix, and M37 adds construction previews, placement explanations, bounded construction redraws and atlas context retention. M38 ports independently adjustable 3–10-cell plot width/depth and updates adjacent preview strips. M39 adds SELECT+A nearest-space selection and compacts status/footer glyph storage. M40 adds Blank Town growth from 16×16 to 24×24 and moves four immutable tables out of bank zero. The 127-record recovery catalog ends at M35. M36–M61 are documented continuations in this repository. M41 adds same-town primary-home relocation; M42 is the menu usability candidate with contextual hints and preserved atlas browsing. The independent Git-native SNES line reaches M10 and carries its own flight, household and skating systems. GBA V15 identifies a different historical cartridge with locally enhanced stereo music and pacing.
 
 | Build or archive | Entry point |
 | --- | --- |
-| Current SNES candidate | [M60 night venues](../snes/bore1/milestone60/) (repair verification pending) |
-| Latest verified SNES | [M59 builder](../snes/bore1/milestone59/) · [ROM](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785/artifacts/15749203848) |
+| Current isometric SNES | [M61 builder, controls and tests](../snes/bore1/milestone61/) · [Release record](BORE1_BUILD_STATUS.json) |
+| Verified M60 | [Night venues](../snes/bore1/milestone60/) · [M60 suite](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825) · [standard ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825/artifacts/15769754348) · [safe ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825/artifacts/15770994479) |
+| Verified M59 | [M59 builder](../snes/bore1/milestone59/) · [ROM](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785/artifacts/15749203848) |
 | Verified M58 | [M58 builder](../snes/bore1/milestone58/) |
 | Verified M57 | [M57 builder](../snes/bore1/milestone57/) |
 | Verified historical M52 | [M52 Options](../snes/bore1/milestone52/) |

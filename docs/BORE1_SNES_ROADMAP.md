@@ -2,14 +2,14 @@
 
 ## Current priorities (supersede historical numbering)
 
-M59 at `77e127798db5db8f09cf8bb42e803f7421fd0783` is the latest fully emulator-tested SNES build (19 green candidate jobs plus GBA/native workflows). M60's initial workflow 47172086412 failed before ROM creation; repair `e24e906de99285e49822608f25ffc824aeb55c02` preserves M33's two changed venue hints. [Repaired M60 workflow](https://github.com/masong0508-lab/bore-gba/actions/runs/47197930564) is not yet verified. Read [Codex handoff](BORE1_CODEX_HANDOFF.md).
+Repaired M60 passed all 19 gates on main at `2050853`. M61 implements the next memory, music and GBA gameplay items below. Follow the current release record before extending the cartridge. [M60 suite](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825) · [standard ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825/artifacts/15769754348) · [safe ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825/artifacts/15770994479) · [Handoff](BORE1_CODEX_HANDOFF.md)
 
 | Order | Work | Acceptance |
 | --- | --- | --- |
-| 1 | Finish repaired M60 | All 19 gates and regular workflows; exact ROM hashes; old and night services; no audio timing regression |
-| 2 | Reclaim executable capacity | Exact mapper-safe table relocation/shared code; hundreds of free bytes before substantial features; preserved gameplay and saves |
-| 3 | Improve native song transitions | Keep 448-byte baseline and 128 fallback; measure first audible PCM and frame/input timing; resident driver/sample architecture needed for truly seamless switching |
-| 4 | Real GBA venue, career, skill, household and relationship features | Source flags, costs, meaningful progression, no fake services; explicit save |
+| 1 | Repaired M60 verified | 19 milestone jobs, GBA and historical native regressions passed. Four local ROMs and label maps matched the hosted packages. |
+| 2 | M61 executable capacity | 500 standard / 454 safe bytes recovered before features. 1,161 stock / 376 SA-1 remain after the new code. |
+| 3 | M61 native transitions | Queue the latest A request during upload. Compare actual first audible PCM and input frames against M60. A resident driver remains future work. |
+| 4 | GBA venue, career and household systems | M61 ports Logic credit at eight existing activities and grocery delivery to active companions. Next cover individual schedules, relationships and more career skills. |
 | 5 | Independent residence geometry, construction, landscaping, actual skating and campaign | Collision, doors, depth, ownership, actual trick goals; no house hub or playable prison; ten people visible max |
 | 6 | Larger neighborhoods | Versioned terrain/lot migration before exceeding 16 lots or 24×24 native size |
 

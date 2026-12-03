@@ -2,6 +2,52 @@
   "as_of": "2026-12-03",
   "repository": "masong0508-lab/bore-gba",
   "verified_snes": {
+    "milestone": 60,
+    "commit": "2050853b52ba99c79a134239a846194fcbe35719",
+    "run": 47198223825,
+    "jobs_passed": 19,
+    "variants": {
+      "448": {
+        "artifact": 15769754348,
+        "stock": "4036c6b6eac3d902bdae3060745ea3b0fe5d04747d3ee6cd0ab270f7f2ca92bb",
+        "sa1": "eb624018777ee82123433ab6937337a2d8614cc0a52d222962c3f0e0ffe0292d"
+      },
+      "128": {
+        "artifact": 15770994479,
+        "stock": "f51ddeb48845b049814dd1ed0efcf938886e8fc2788138d000c4c07033eae145",
+        "sa1": "609100ef0a8c53cbd77781f68adbb5eb3456348a2c91375159cffcba57cdf01c"
+      }
+    },
+    "bank_zero_free_fast": {
+      "stock": 838,
+      "sa1": 53
+    },
+    "bank_zero_free_safe": {
+      "stock": 884,
+      "sa1": 99
+    },
+    "physical_console_tested": false,
+    "regular_workflows": {
+      "gba": 47198223679,
+      "native_snes": 47198223705
+    }
+  },
+  "verified_gba": {
+    "commit": "2050853b52ba99c79a134239a846194fcbe35719",
+    "run": 47198223679,
+    "artifact": 15771532507
+  },
+  "audio": {
+    "visible_songs": 11,
+    "voice_clips": 30,
+    "hidden_title_id": 1,
+    "removed_id": 13,
+    "reserved_id": 14,
+    "aim_sha256": "10934a85f702855b93f86650fc815b92eedef379253c2e6f757b0f666bdb108f",
+    "gapless": false
+  },
+  "recovery_source_files": 401,
+  "milestone59": {
     "milestone": 59,
     "commit": "77e127798db5db8f09cf8bb42e803f7421fd0783",
     "run": 47154707785,
@@ -35,30 +81,38 @@
     "total_wait_frames": 1243,
     "physical_console_tested": false
   },
-  "verified_gba": {
-    "commit": "3b83846c5d6052821b5b8cec372a9179c181fc59",
-    "run": 47172086435,
-    "artifact": 15759223524
-  },
-  "candidate": {
+  "milestone60_initial": {
     "milestone": 60,
     "initial_commit": "3b83846c5d6052821b5b8cec372a9179c181fc59",
     "initial_run": 47172086412,
     "failed_job": 144487880095,
     "initial_status": "failure",
     "repair": "match M33-edited world message rows 2 and 3; preserve exact M59 hash guard",
-    "verification": "in progress at documentation checkpoint; query exact run before promotion",
+    "verification": "19/19 passed on repair and on subsequent documentation revision",
     "repair_commit": "e24e906de99285e49822608f25ffc824aeb55c02",
     "repair_run": 47197930564
   },
-  "audio": {
-    "visible_songs": 11,
-    "voice_clips": 30,
-    "hidden_title_id": 1,
-    "removed_id": 13,
-    "reserved_id": 14,
-    "aim_sha256": "10934a85f702855b93f86650fc815b92eedef379253c2e6f757b0f666bdb108f",
-    "gapless": false
-  },
-  "recovery_source_files": 401
+  "candidate": {
+    "milestone": 61,
+    "workflow": ".github/workflows/bore1-m61.yml",
+    "baseline": "2050853b52ba99c79a134239a846194fcbe35719",
+    "bank_zero_free": {
+      "stock": 1161,
+      "sa1": 376
+    },
+    "native_jukebox_caps": {
+      "standard": 448,
+      "safe": 128
+    },
+    "rom_sha256": {
+      "standard": {
+        "stock": "39d66d01770b42dac85e487accd1ea69b9a19024d1ceeb85a023b74d3c32507d",
+        "sa1": "a25f0939453ec334827cc9d0d4bdb6bafb8b2c728398c64533ae4369c019899a"
+      },
+      "safe": {
+        "stock": "ffeeff3dd0f833421f0070e715e348e506fade394aca728e2a81878347a22a9e",
+        "sa1": "bd17a0a93d28e73f21fc25937b2b21b3eb34ddeabad50d156f483f5ff98d7824"
+      }
+    }
+  }
 }

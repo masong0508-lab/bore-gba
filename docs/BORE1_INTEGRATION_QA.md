@@ -2,7 +2,7 @@
 
 ## Current SNES acceptance pointer — December 3, 2026
 
-This file preserves its original GBA campaign and rendering evidence below. M59 is the latest fully emulator-tested SNES release; M60 is a repaired development candidate. The repaired code revision e24e906de99285e49822608f25ffc824aeb55c02 has [workflow 47197930564](https://github.com/masong0508-lab/bore-gba/actions/runs/47197930564); verify exact results before promotion. M59 passed [all 19 candidate jobs](https://github.com/masong0508-lab/bore-gba/actions/runs/47154707785), including three native audio Snes9x targets, six full gameplay/battery jobs and nine inherited model groups; regular GBA/native workflows also passed. Initial M60 failed before emission because its message-table guard omitted two M33-edited rows. The repair explicitly checks those rows and retains the exact M59 hash guard. See [handoff and reproducible checks](BORE1_CODEX_HANDOFF.md). Neither physical-console nor full GBA-parity certification is implied.
+The M60 suite covered native audio, six mapper/region/speed gameplay and battery routes, and nine inherited model groups. M61 extends those gates with memory relocation, transition and venue tests on the new cartridges. [M60 suite](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825) · [standard ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825/artifacts/15769754348) · [safe ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825/artifacts/15770994479) · [Test commands](../snes/bore1/milestone61/README.md)
 
 
 ## Scope
