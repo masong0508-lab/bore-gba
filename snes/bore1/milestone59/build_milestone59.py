@@ -64,30 +64,27 @@ def install_actions(rom,labels):
     records,counts=make_actions(rom,labels)
     # Keep all old records and labels recoverable in their old locations.
     place(rom,ACTION_POS,records)
-    # Replace the old 8-bit intermediate with a fully 16-bit address:
-    # (venue-1)*64+selection*8. Keep the existing bank special action,
-    # prices, signed need changes, wage/skill/bond rules and messages.
+    # M58 already widened the old 32-byte-stride index to 16 bits.
+    # Preserve its exact instruction window and existing $0135 scratch;
+    # add one ASL to double the stride. The last ASL of masked SEL*8
+    # necessarily clears carry (SEL <= 255, result <= 2040), so the
+    # following CLC is redundant. This recovers the one byte in place.
     p=labels['life_venue_normal']-0x8000
-    old=bytes((0xad,0x32,1,0x3a,*([0x0a]*5),0x85,19,
-               0xad,0x21,1,*([0x0a]*3),0x18,0x65,19,
-               0xc2,0x20,0x29,0xff,1,0xaa,0xe2,0x20))
-    assert len(old)==28 and rom[p:p+28]==old,('unexpected venue index',rom[p:p+28].hex())
-    start=labels['m58_code_end']-0x8000
-    tail=bytes((0x0a,0x0a,0x18,0x6d,0x2a,1,0xaa,0xe2,0x20,0x4c))+word(0x8000+p+28)
-    assert len(tail)==12 and start+len(tail)<=0x7fc0-64,('code reserve',0x7fc0-start-len(tail))
-    place(rom,start,tail)
-    # $012A is the existing two-byte menu arithmetic scratch; no new RAM.
-    code=bytes((0xc2,0x20,0xad,0x21,1,0x29,0xff,0,
-                0x0a,0x0a,0x0a,0x8d,0x2a,1,
-                0xad,0x32,1,0x29,0xff,0,0x3a,
-                0x0a,0x0a,0x0a,0x0a,0x4c))+word(0x8000+start)
-    assert len(code)==28
-    rom[p:p+28]=code
-    labels['m59_index_tail']=0x8000+start
-    labels['m59_action_read']=0x8000+p+28
-    labels['m59_code_end']=0x8000+start+len(tail)
+    prefix=bytes((0xad,0x32,1,0xc2,0x20,0x29,0xff,0,0x3a))
+    save=bytes((0x8d,0x35,1,0xad,0x21,1,0x29,0xff,0))
+    suffix=bytes((0x6d,0x35,1,0xaa,0xe2,0x20))
+    old=prefix+bytes((0x0a,))*5+save+bytes((0x0a,))*3+bytes((0x18,))+suffix
+    code=prefix+bytes((0x0a,))*6+save+bytes((0x0a,))*3+suffix
+    assert len(old)==len(code)==33
+    z=p+len(old)
+    assert rom[p:z]==old,('unexpected M58 venue index',rom[p:z].hex(),old.hex())
+    assert rom[z:z+4]==bytes((0xbf,))+(OLD_CPU+5).to_bytes(3,'little')
+    rom[p:z]=code
+    labels['m59_action_read']=0x8000+z
+    labels['m59_code_end']=labels['m58_code_end']
+    assert 0xffc0-labels['m59_code_end']>=64
     # The seven exact long-indexed reads select the relocated table.
-    begin=p+28;end=labels['venue_paid']-0x8000
+    begin=z;end=labels['venue_paid']-0x8000
     for field in range(6):
         before=bytes((0xbf,))+(OLD_CPU+field).to_bytes(3,'little')
         after=bytes((0xbf,))+(ACTION_CPU+field).to_bytes(3,'little')

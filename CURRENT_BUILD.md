@@ -2,6 +2,8 @@
 
 ## M59 development checkpoint
 
+Initial M59 run 47152827202 stopped at its guarded old index byte pattern; the actual M58 routine is already 16-bit. The repaired M59 uses a length-preserving 64-byte-stride patch and original $0135 scratch, tests both initial carry flags and all four GBA service controller routes. No additional executable allocation. Retain M58 until the repaired candidate passes.
+
 M58 repair 9c33788 passed all 19 soundtrack workflow jobs, including full gameplay emulator routes, plus the GBA/native workflows. M58 turbo verified package: run 47148516480 artifact 15747158171. M59 is a new guarded candidate extending exact M58 turbo/safe ROMs with a 16-bit venue action lookup, four GBA venue services/jobs and optional 448-byte native Jukebox transfer. Preserve M58 fallback and all prior sources, saves and audio. See M59 README for verification limits.
 
 ## M58 development checkpoint

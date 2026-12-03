@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Exercise actual emitted action indexes, existing actions and new GBA services."""
-import argparse,json
+import argparse,json,re
 from pathlib import Path
 import build_milestone59 as m
 from verify_m28 import Machine,FastSA1,call
@@ -13,15 +13,17 @@ def run(baseline,name,model,speed):
     count=len(m.world_data.world.V)
     c=model(rom,labels,apu=False);c.run_to_frame()
     # Execute every legal address and all reserved slots directly through
-    # the actual emitted calculation. Catch both the old 256 and 512 wraps.
+    # the actual emitted calculation. The expanded stride must not alias any
+    # later venue. Exercise either incoming carry; SEL*8 clears it itself.
     for v in range(1,count+1):
         for row in range(8):
-            c.mem[m.VEN]=v;c.mem[m.SEL]=row;c.pc=labels['life_venue_normal']
-            for _ in range(100):
-                if c.pc==labels['m59_action_read']:break
-                c.step()
-            else:raise AssertionError(('index routine did not terminate',v,row))
-            assert c.x==(v-1)*64+row*8 and c.m==8,(v,row,c.x,c.m)
+            for carry in (0,1):
+                c.mem[m.VEN]=v;c.mem[m.SEL]=row;c.pc=labels['life_venue_normal'];c.c=carry
+                for _ in range(100):
+                    if c.pc==labels['m59_action_read']:break
+                    c.step()
+                else:raise AssertionError(('index routine did not terminate',v,row))
+                assert c.x==(v-1)*64+row*8 and c.m==8,(v,row,carry,c.x,c.m)
     c=model(rom,labels,apu=False);c.run_to_frame()
     baseline_rom,base_labels=m.load(baseline,name,speed)
     records,old_counts=m.make_actions(baseline_rom,base_labels)
@@ -55,10 +57,27 @@ def run(baseline,name,model,speed):
                 assert c.mem[CASH]==80 and tuple(c.mem[p] for p in NEEDS)==(4,1,4,4)
                 assert c.mem[SHIFTS]==0
                 rejected+=1
-    return {'venue_indexes':count*8,'ordinary_actions':checked,'rejected_actions':rejected,
+    return {'venue_indexes':count*8*2,'ordinary_actions':checked,'rejected_actions':rejected,
             'added_actions':sum(map(len,m.NEW.values())),'code_reserve':0xffc0-labels['m59_code_end']}
 
+def verify_gba_actions():
+    # All four names/prices/primary needs come from the current GBA source.
+    # Only the documented adaptation of social/comfort to fun is allowed.
+    source=(m.HERE.parents[2]/'source/venues.h').read_text()
+    for rows in m.NEW.values():
+        for name,price,food,rest,wash,fun,work in rows:
+            source_name=name
+            pat=r'\{"'+re.escape(source_name)+r'",\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),[^\n]*?\b(VS_\w+)\b'
+            matches=re.findall(pat,source)
+            assert len(matches)==1,(name,matches)
+            p,f,r,w,comfort,social,kind=matches[0]
+            assert tuple(map(int,(p,f,r,w)))==(price,food,rest,wash),(name,matches)
+            assert (kind=='VS_WORK')==bool(work),(name,kind)
+            if not work:assert fun==int(comfort)+int(social),(name,fun)
+
+
 def main():
+    verify_gba_actions()
     p=argparse.ArgumentParser();p.add_argument('--baseline',type=Path,required=True);p.add_argument('--out-dir',type=Path,required=True)
     a=p.parse_args();a.out_dir.mkdir(parents=True,exist_ok=True)
     result={name:run(a.baseline,name,model,'standard') for name,model in (('stock',Machine),('sa1',FastSA1))}
