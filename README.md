@@ -10,6 +10,9 @@ The view is isometric and pseudo-3D. The CPU draws every pixel and no libraries 
 [Get the game](#get-the-game) · [First ten minutes](#first-ten-minutes) · [Controls](#controls) · [The main menu](#the-main-menu) · [Living your life](#living-your-life) · [Skating](#skating) · [Fighting](#fighting-and-weapons) · [Out and about](#out-and-about) · [Expansion packs](#expansion-packs) · [Building](#building) · [Neighborhoods](#neighborhoods) · [The creator](#the-creator-and-share-codes) · [Music](#music) · [Options](#options) · [Saving](#saving) · [For developers](#for-developers)
 
 ## Get the game
+
+[Download the BORE 1 M61 Player Pack](https://github.com/masong0508-lab/bore-gba/releases/download/latest/BORE-1-M61-Player-Pack.zip) for the complete GBA game, seven optional expansion patches, creator demo, and stock and SA-1 SNES editions. Unzip it and open `GBA/bore.gba` or `SNES/standard/bore1-m61-stock.sfc` to play.
+
 **From GitHub.** Push to the repository and the *Build GBA ROM* workflow makes the ROMs. Download them from the run's artifacts, or from the *Latest build* release, which every push to `main` updates.
 
 **SNES.** The recovered isometric game has stock SNES and experimental SA-1 cartridges. M61 adds a Jukebox queue and brings more GBA venue and household progression into this line. Both editions retain the native soundtrack and explicit save system. [Current build and downloads](CURRENT_BUILD.md) · [Milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) · [Codex handoff](docs/BORE1_CODEX_HANDOFF.md)

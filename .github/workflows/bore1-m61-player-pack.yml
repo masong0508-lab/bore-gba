@@ -1,0 +1,86 @@
+name: Publish BORE 1 M61 player pack
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/bore1-m61-player-pack.yml'
+      - 'docs/releases/bore1-m61/**'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: bore1-m61-player-pack
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47201745370
+          name: bore-gba
+          github-token: ${{ github.token }}
+          path: player/GBA
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47201745370
+          name: bore-creator-demo
+          github-token: ${{ github.token }}
+          path: player/GBA/Extras
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47201745134
+          name: m61-standard
+          github-token: ${{ github.token }}
+          path: inputs/standard
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47201745134
+          name: m61-safe
+          github-token: ${{ github.token }}
+          path: inputs/safe
+      - name: Verify released cartridge and patch bytes and assemble the player ZIP
+        run: |
+          for edition in standard safe; do
+            mkdir -p "player/SNES/$edition"
+            cp "inputs/$edition/"*.sfc "player/SNES/$edition/"
+          done
+          cp docs/releases/bore1-m61/*.txt player/
+          cd player
+          sha256sum --check SHA256SUMS.txt
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+          manifest = Path('SHA256SUMS.txt').read_text().splitlines()
+          files = {line.split('  ', 1)[1] for line in manifest} | {'SHA256SUMS.txt'}
+          archive = Path('../BORE-1-M61-Player-Pack.zip')
+          with ZipFile(archive, 'w') as package:
+              for name in ['START HERE.txt', *sorted(files - {'START HERE.txt'})]:
+                  entry = ZipInfo(name, (2026, 12, 3, 0, 0, 0))
+                  entry.external_attr = 0o100644 << 16
+                  package.writestr(entry, Path(name).read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=9)
+          with ZipFile(archive) as package:
+              assert package.testzip() is None and set(package.namelist()) == files
+          PY
+      - name: Add the versioned download to the existing game release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=BORE-1-M61-Player-Pack.zip
+          asset=$(gh release view latest --json assets --jq '.assets[] | select(.name == "BORE-1-M61-Player-Pack.zip") | .name')
+          if [ -n "$asset" ]; then
+            gh release download latest -p "$name" -D published
+            unzip -tq "published/$name"
+            unzip -q "published/$name" -d published/checked
+            cmp docs/releases/bore1-m61/SHA256SUMS.txt published/checked/SHA256SUMS.txt
+            (cd published/checked && sha256sum --check SHA256SUMS.txt)
+          else
+            gh release upload latest "$name#BORE 1 M61 Player Pack (GBA + SNES)"
+          fi

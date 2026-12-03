@@ -1,0 +1,56 @@
+BORE 1   |   PLAYER PACK
+GBA complete game and expansions   /   SNES milestone 61
+
+QUICK START
+Unzip the package once. To play on Game Boy Advance, open GBA/bore.gba
+in mGBA. It already includes all seven expansion packs. Pick Expansions
+on the main menu to find them.
+
+For regular Super Nintendo, open SNES/standard/bore1-m61-stock.sfc in
+Snes9x. D-pad moves, A interacts and START pauses. Use Save Game in the
+game to write the battery save.
+
+CHOOSE AN EDITION
+GBA/bore-base.gba                  Base game for a custom pack selection
+GBA/packs/*.bps                    Seven optional patches for the GBA base
+GBA/Extras/bore-creator.gba        Standalone character-creator demo
+SNES/standard/bore1-m61-sa1.sfc    Enhanced cartridge for an SA-1-capable emulator
+SNES/safe/                         Stock and SA-1 with the conservative music transfer speed
+
+Both SNES editions have the same gameplay and native soundtrack. The standard
+Jukebox transfers up to 448 bytes per frame. Safe transfers up to 128.
+The .bps files apply to the GBA base. SNES has its own native adaptation.
+
+CUSTOM GBA EXPANSIONS
+Make a copy of GBA/bore-base.gba. Open that copy and one .bps file in
+Floating IPS (Flips) or Rom Patcher JS and save the patched ROM with a
+new name. For additional packs, use the last patched output as the next
+input. Any subset works, in any order. Open the resulting
+.gba file in your emulator. For every pack together, simply use bore.gba.
+
+EP1  BORE-OUT MAN!
+EP2  BOREZIES!
+EP3  WORLD WAR BORE
+EP4  BORTUA FIGHTER
+EP6  THE LAND BOREFORE TIME
+EP7  BOREagotchi!
+EP8  BOREpilogue
+
+The pack numbers follow the game's shipped releases.
+
+BRINGING YOUR SAVE
+Keep a copy of your existing emulator battery file before switching ROMs.
+Keep the ROM's original filename and use the same emulator save directory
+when continuing an existing game. Stock and SA-1 use different cartridge
+mappers. Stay with your original platform and mapper for an existing save.
+
+BUILD AND INTEGRITY
+Game source       c9751fb40bb33208db7cdcc743e56ab0cd7a12e7
+Release record    6bbd8ca344d91919a0c2066c1f6765a568a5f389
+SNES workflow     https://github.com/masong0508-lab/bore-gba/actions/runs/47201745134
+GBA workflow      https://github.com/masong0508-lab/bore-gba/actions/runs/47201745370
+Controls, changes and source kit
+https://github.com/masong0508-lab/bore-gba/blob/6bbd8ca/docs/BORE1_CODEX_HANDOFF.md#m61-release
+
+SHA256SUMS.txt lists a SHA-256 digest for every other file in this ZIP.
+After extraction, run sha256sum -c SHA256SUMS.txt in this folder to check.
