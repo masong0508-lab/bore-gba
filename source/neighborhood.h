@@ -1218,7 +1218,7 @@ static void neighborhoodScreen(void){
 static void nbThumbOwners(const Town*t,int sum,s8 owners[2][NB_WMAX]){
     // A projected pixel row samples at most two world diagonals. Fill those
     // from back to front so the lowest visible lot index still wins overlaps.
-    memset(owners,-1,2*NB_WMAX);
+    for(int x=0;x<NB_WMAX;x++) owners[0][x]=owners[1][x]=-1;
     for(int i=NB_LOTS-1;i>=0;i--){
         const NbLot*L=&t->lot[i];
         if(!L->on||!L->w||!L->h||lnLot(L)) continue;

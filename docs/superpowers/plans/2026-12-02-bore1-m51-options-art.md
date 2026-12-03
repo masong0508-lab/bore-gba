@@ -1,0 +1,3 @@
+# M51 graphical Options — December 2, 2026
+
+Use actual GBA Options icon bitmaps and its pale-blue panel/dark context well, green focus, inset controls and discrete value indicators. Do not introduce fake features or debug-style list-only UI. Retain M50 underlying option addresses and old save records. Native 4bpp tiles and palettes loaded only while Options is active; original fonts and menu artwork restored on exit. Preserve existing control and save/reset semantics, exact M50 cartridge hashes, other ROM banks and hardware mapper sizes. Correct M50 GBA undeclared memset using a bounded initialization loop and sample the walking emulator test each frame rather than every 12. See M51 README for verified local results and hosted gates. M49 verified fallback.

@@ -2,14 +2,15 @@
 
 ## Start here
 
-The current SNES development line is **M50 cross-port candidate**, extending fully verified M49. M49 remains the verified fallback until M50 hosted gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
+The current SNES development line is **M51 graphical Options candidate**, extending M50 and verified M49. M49 remains the verified fallback until M51 hosted gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.
 
 The previous Git-only view stopped at a separately numbered native M10. Saved M35 packages contained substantial later work. This recovery restores the full source history and preserves both lines, with explicit entry points below. The extra-song M11 detour is excluded by the user's Earth and Sunman Sunrise instructions.
 
 | Target | Source | Workflow artifact |
 | --- | --- | --- |
 | Current GBA, including later fixes | Root `source/` and `Makefile` | `bore-gba` from Build GBA ROM |
-| Current SNES M50, stock and experimental SA-1 | `snes/bore1/milestone50/` | `bore1-snes-m50-candidate` |
+| Current SNES M51, stock and experimental SA-1 | `snes/bore1/milestone51/` | `bore1-snes-m51-candidate` |
+| Preserved M50 direct social | `snes/bore1/milestone50/` | `bore1-snes-m50-candidate` |
 | Verified M49 collision and preview | `snes/bore1/milestone49/` | `bore1-snes-m49-candidate` |
 | Verified M48 cross-port build | `snes/bore1/milestone48/` | `bore1-snes-m48-candidate` |
 | Preserved M47 household navigation | `snes/bore1/milestone47/` | `bore1-snes-m47-candidate` |
@@ -370,16 +371,20 @@ M48 passed [all 14 SNES candidate jobs](https://github.com/masong0508-lab/bore-g
 
 M49 passed [all 14 SNES candidate jobs](https://github.com/masong0508-lab/bore-gba/actions/runs/47002692434), [GBA](https://github.com/masong0508-lab/bore-gba/actions/runs/47002692444) and [native SNES](https://github.com/masong0508-lab/bore-gba/actions/runs/47002692484) at ff4f5d4. [Verified M49 SNES](https://github.com/masong0508-lab/bore-gba/actions/runs/47002692434/artifacts/15671170814), [verified M49 GBA](https://github.com/masong0508-lab/bore-gba/actions/runs/47002692444/artifacts/15669369001). M50 adds direct adjacent-housemate interaction, direct Back, and adaptive walking cadence with a three-turn minimum. Five focused groups and inherited flow passed locally on both mappers, exact M49 hashes, unchanged non-code assets and 401 recovery files verified. No new saved fields or actors. Stock/SA-1 bank-zero space 2002/1217. GBA town thumbnail lot lookup uses two local diagonal rows; 770 pixel-exact UBSan comparisons, unchanged source town, 78384→2160 lot-slot inspections on the large empty-town preview. Full hosted GBA build and M50 emulator gates remain pending. See [README](snes/bore1/milestone50/README.md) and [plan](docs/superpowers/plans/2026-12-02-bore1-m50-direct-social.md).
 
+## M51 graphical Options candidate — December 2, 2026
+
+M50 build and ten model groups passed; two Snes9x walking routes failed at the sampled care-on-arrival frame, and GBA compilation failed at an undeclared memset in thumbnail initialization. M51 ports the GBA Options icon/panel art to native SNES 4bpp tiles, green active tabs/rows, light value wells and working position indicators. Settings, saves, audio and gameplay unchanged. All three focused groups passed locally on both mappers, including all eight tabs, live edits, original font/palette restoration, explicit save/cold Continue, safe reset, exact M50 hashes and changed-asset boundaries. Stock and SA-1 headroom 1568/783. GBA bounded-loop initialization passes the 770 pixel-equivalence cases; controller walking test now samples each frame. Hosted gates pending, M49 remains verified fallback. See [M51 README](snes/bore1/milestone51/README.md) and [plan](docs/superpowers/plans/2026-12-02-bore1-m51-options-art.md).
+
 ## Continue from this checkpoint
 
-See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M49 cleared its gates; M50 is the current candidate. See the M50 section above before choosing another baseline.
+See the [ordered SNES continuation roadmap](docs/BORE1_SNES_ROADMAP.md) and [M41 relocation implementation plan](docs/superpowers/plans/2026-11-30-bore1-m41.md). M49 cleared its gates; M51 is the current candidate. See the M51 section above before choosing another baseline.
 
-Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone50` after its gates pass, or repair using verified M49. Preserve the original source archives and manifests.
+Fetch origin/main, read this file and the milestone inventory, compare relevant open BORE PRs and saved milestones, and retain this restored source chain. Extend `snes/bore1/milestone51` after its gates pass, or repair using verified M49. Preserve the original source archives and manifests.
 
 The next ports include independent building geometry, richer house construction,
 households and relationships, careers and skills, move-home economy, skate
 physics and venue actions. Towns of 32–64 cells per side, more than 16 lots and
-shrinking remain future work. Account for the remaining 1,217 SA-1 bank-zero
+shrinking remain future work. Account for the remaining 783 SA-1 bank-zero
 bytes before adding another subsystem. A GBA construction preview optimization
 requires framebuffer comparison because its lookup scratch is shared with town
 packing. Keep the six-song selection with the original fast Tree-Age. Music

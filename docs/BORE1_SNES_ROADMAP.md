@@ -52,3 +52,6 @@ M48 verified all hosted gates. M49 reciprocal player/furniture collision, travel
 
 ## M50 direct social and thumbnail checkpoint
 M49 verified all hosted gates. M50 brings contextual A-at-housemate access and population-aware walking to the existing home. GBA thumbnail diagonal ownership is pixel exact and preserves shared scratch. No save or actor expansion. See [M50 plan](superpowers/plans/2026-12-02-bore1-m50-direct-social.md); complete hosted gates before promotion. Continue directional art/depth, personal schedules and career/family/skating parity.
+
+## M51 graphical Options checkpoint
+Adapted GBA's actual tab icons, rounded pale-blue panel, selected green controls, value wells and help to native SNES tiles. No new saved fields, options semantics or gameplay scenes. Three focused groups passed both models, previous hashes exact. GBA thumbnail compile fix retains pixel-equivalence and M50+ walking test observes each frame. Hosted gates pending; M49 verified fallback. See [plan](superpowers/plans/2026-12-02-bore1-m51-options-art.md).
