@@ -41,3 +41,7 @@ The public pack titles and numbers follow the seven shipped BPS files. EP6 uses 
 2. Take the selected treatment through one full-size EP1 proof, then test EP6’s long title and EP8’s quiet scene in the same layout.
 3. Lay all seven thumbnails in shipped order. Cover the titles and check that each pack can still be identified from its silhouette, prop and colour.
 4. Deliver one layered master per pack, a trimmed sRGB PNG for emulator libraries, and a print PDF with bleed and the printer’s requested colour profile. Name the exports with the shipped EP number and pack slug.
+
+## Native-scene EP1 proof (GBA improvement pass)
+
+The user provided original square BORE-OUT MAN artwork; preserve it without overwriting. The revised proof uses the real EP1 spacewalk background and astronaut sprite from source/space.h, and stages a panel repair instead of a posed portrait. `python tools/render_bore_gba_covers.py --out build/gba-covers` generates the 1500 × 1500 proof and copies the original main-game cover unchanged. This is a source-derived illustration, not a captured screenshot or a finished set of seven new covers. CI bundles the base and EP1 proof with matching full/base/creator ROMs and seven BPS files after all tests. The six other packs' covers remain design plans.

@@ -2,6 +2,8 @@
 
 ## Start from main
 
+GBA-specific final improvement candidate: see [pass plan](superpowers/plans/2026-12-03-bore-gba-final-pass.md). Preserve the seven fixed pack IDs, base save layouts and original cover. New gameplay includes ORBIT SIGNAL, COPY CAT and safe all-pack mission review/resume. Build GBA ROM now produces `BORE-GBA-Complete-Set` after build, mGBA smoke and cover jobs. Initial candidate failed a thumbnail function brace guard; repair restores it. Do not claim new verified release until exact CI passes. SNES M61 is unchanged.
+
 Fetch main, read AGENTS.md, CURRENT_BUILD.md, the build status, inventory and roadmap, then inspect open BORE 1 PRs and the workflows for the exact revision. M61 continues the recovered M35 line through repaired M60. Build and push fast-forward commits to main. [Current release record](BORE1_BUILD_STATUS.json) · [Inventory](BORE1_MILESTONE_INVENTORY.md) · [Roadmap](BORE1_SNES_ROADMAP.md)
 
 The M60 repair at `e24e906de99285e49822608f25ffc824aeb55c02` guarded the two M33 world-message rows. Its 19 jobs passed. The later documentation revision `2050853b52ba99c79a134239a846194fcbe35719` produced identical cartridge code and passed all 19 again. Local reproduction matched the four M60 ROMs and their label maps from that revision. [M60 suite](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825) · [standard ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825/artifacts/15769754348) · [safe ROMs](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223825/artifacts/15770994479) · [GBA release](https://github.com/masong0508-lab/bore-gba/actions/runs/47198223679/artifacts/15771532507)

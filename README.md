@@ -11,6 +11,8 @@ The view is isometric and pseudo-3D. The CPU draws every pixel and no libraries 
 
 ## Get the game
 
+The December 3 GBA improvement candidate adds ORBIT SIGNAL (arcade), COPY CAT (BOREagotchi handheld), non-destructive mission resume and SELECT story review across all packs, and exact thumbnail / spacewalk rendering improvements. Its complete package is produced by the Build GBA ROM workflow only after the build, mGBA smoke and cover jobs pass. Read [the pass notes](docs/superpowers/plans/2026-12-03-bore-gba-final-pass.md) and inspect the exact CI revision; do not treat a pending candidate as verified. M61 SNES is unchanged.
+
 [Download the BORE 1 M61 Player Pack](https://github.com/masong0508-lab/bore-gba/releases/download/latest/BORE-1-M61-Player-Pack.zip) for the complete GBA game, seven optional expansion patches, creator demo, and stock and SA-1 SNES editions. Unzip it and open `GBA/bore.gba` or `SNES/standard/bore1-m61-stock.sfc` to play.
 
 **From GitHub.** Push to the repository and the *Build GBA ROM* workflow makes the ROMs. Download them from the run's artifacts, or from the *Latest build* release, which every push to `main` updates.

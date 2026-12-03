@@ -1265,6 +1265,7 @@ static void nbThumb(const Town*t,int x0,int y0,int w,int h){   // the whole town
             px(x0+px_,y0+py,nbThumbCol(t,cx,cy,owners[sum-cx-cy][cx]));
         }
         Y2+=ystep; yf+=yrem; if(yf>=h){ yf-=h; Y2++; }
+    }
 }
 static int nbSwitch(int s){   // make the town in slot s the one you live in (your lot there becomes the live room). 1 = done
     if(nbTS==s&&(nbT.NB_ACT&1)) return 1;

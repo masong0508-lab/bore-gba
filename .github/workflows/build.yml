@@ -201,3 +201,48 @@ jobs:
             screenshots/*.png
             screenshots/*emulator.log
           if-no-files-found: error
+
+  cover-art:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow==13.0.0
+      - run: python tools/render_bore_gba_covers.py --out build/gba-covers
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore-gba-cover-set
+          path: build/gba-covers/
+          if-no-files-found: error
+  complete-gba-set:
+    needs: [build, missy-visual-smoke, cover-art]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: bore-gba
+          path: build/gba
+      - uses: actions/download-artifact@v4
+        with:
+          name: bore-creator-demo
+          path: build/creator
+      - uses: actions/download-artifact@v4
+        with:
+          name: bore-gba-cover-set
+          path: build/covers
+      - name: Verify patch roundtrips and package complete player set
+        run: python tools/package_bore_gba.py --rom-dir build/gba --creator-dir build/creator --covers build/covers --commit "$GITHUB_SHA" --out build/BORE-GBA-Complete-Set.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BORE-GBA-Complete-Set
+          path: build/BORE-GBA-Complete-Set.zip
+          compression-level: 0
+          if-no-files-found: error
