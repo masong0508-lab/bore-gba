@@ -788,7 +788,21 @@ static void nbPanel(int ccx,int ccy,int tool,int sub){
 // ---------- actions ----------
 static int nbFree(int x,int y,int w,int h,int skip){   // can a lot go there?
     if(x<0||y<0||x+w>NB_W||y+h>NB_H) return 0;
-    for(int j=y;j<y+h;j++)for(int i=x;i<x+w;i++){ int l=nbAt(i,j); if((l>=0&&l!=skip)||NB_RD(NB_GR(nbT.cell[j][i]))||NB_GR(nbT.cell[j][i])==NT_WATER) return 0; }
+    if(w<=0||h<=0) return 1;
+    // Reject blocked terrain once, without scanning 48 lot slots per cell.
+    // Resizing an existing lot retains nbAt's first-match rule on overlaps.
+    for(int j=y;j<y+h;j++)for(int i=x;i<x+w;i++){
+        int g=NB_GR(nbT.cell[j][i]);
+        if(NB_RD(g)||g==NT_WATER) return 0;
+        if(skip>=0){ int l=nbAt(i,j); if(l>=0&&l!=skip) return 0; }
+    }
+    if(skip>=0) return 1;
+    // New lots have no skip exception: any visible intersecting lot blocks.
+    // An empty rectangle and the hidden moonbase occupy no town cells.
+    for(int i=0;i<NB_LOTS;i++){
+        const NbLot*L=&nbT.lot[i];
+        if(L->on&&L->w&&L->h&&!lnLot(L)&&x<L->x+L->w&&x+w>L->x&&y<L->y+L->h&&y+h>L->y) return 0;
+    }
     return 1;
 }
 static int nbNearFree(int*cx,int*cy,int w,int h){   // the nearest spot (ring by ring round the cursor) where a w x h lot fits

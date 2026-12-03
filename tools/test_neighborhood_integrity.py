@@ -932,7 +932,7 @@ static int oracleFits(int x,int y,int w,int h){
     }
     for(int i=0;i<NB_LOTS;i++){
         const NbLot *lot=&nbT.lot[i];
-        if(lot->on && x<lot->x+lot->w && x+w>lot->x &&
+        if(lot->on && lot->w && lot->h && !lnLot(lot) && x<lot->x+lot->w && x+w>lot->x &&
            y<lot->y+lot->h && y+h>lot->y) return 0;
     }
     return 1;
@@ -999,6 +999,7 @@ static void nearestTerrain(void){
     nbT.cell[6][5]=NT_ROAD|(DC_OWE<<3);
     nbT.cell[11][5]=NT_AVENUE|(DC_LAMP<<3);
     nbT.lot[47]=(NbLot){.on=1,.x=11,.y=4,.w=3,.h=3};
+    nbT.lot[0]=(NbLot){.on=1,.x=9,.y=8,.w=3,.h=4,.kind=LKIND_COMM,.type=CT_SPACE,.name="LUNRADO"};
     checkSearch(6,6,3,4,9,8,0);
     puts("Nearest preserves roads, water and lot 47 and accepts decorated land");
 }
@@ -1177,7 +1178,10 @@ def main():
     # Entry probes count the production area check and the cells it visits.
     # No replacement of the placement rule or input-loop control flow.
     measured_free = free.replace("{", "{ ++footprintCalls; recordCandidate(x,y,w,h);", 1)
-    measured_free = measured_free.replace("int l=nbAt", "++cellChecks; int l=nbAt", 1)
+    if "int g=NB_GR" in measured_free:
+        measured_free = measured_free.replace("int g=NB_GR", "++cellChecks; int g=NB_GR", 1)
+    else:
+        measured_free = measured_free.replace("int l=nbAt", "++cellChecks; int l=nbAt", 1)
     assert "++cellChecks" in measured_free
 
     # Include the removed helper when running against the original sources.

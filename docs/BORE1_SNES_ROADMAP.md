@@ -43,3 +43,6 @@ M45 passed build/model checks but failed the bank-approach emulator route. M46 f
 
 ## M47 household navigation checkpoint
 M46 verified all hosted gates. M47 adds bounded native companion movement, urgent requests, care on arrival and a current-task display. Reclaims code space and leaves SRAM unchanged. No new house hub, prison scene or actor slots. Next improve movement animation/depth ordering, personal schedules, aging, career/family mechanics and skating. See [M47 plan](superpowers/plans/2026-12-02-bore1-m47-navigation.md); promote only after hosted gates pass.
+
+## M48 cross-port checkpoint
+SNES: lowest-need priority, existing native stride/idle frames, unchanged saves and cap. GBA: equivalent rectangular vacancy tests reduce lot scans in new construction; resize first-match behavior preserved. See [M48 plan](superpowers/plans/2026-12-02-bore1-m48-cross-port.md). Hosted gates remain required; no FPS claims. Next: directional and depth-aware actors, individual schedules, career/family/skating parity, and further measured GBA editor/rendering improvements.
