@@ -1,5 +1,9 @@
 # BORE 1 current build and continuation
 
+## M57 development checkpoint
+
+M56 f894f8c failed the CYNICAL conversion due to SPC RAM overflow; HOT DAMN independently passed. M57 at `snes/bore1/milestone57/` uses exact verified M55 as baseline, removes EXCUSES from new SNES ROMs, hides THE DIPPER MAN from Jukebox but retains title music, ports HOT DAMN and tests adaptive 240-byte Jukebox-only uploads. M55 remains the targeted-tested fallback. Preserve all previous source, save layouts and original GBA catalog. See M57 README for gate status.
+
 ## M56 development checkpoint
 
 M55 b1f6538 passed all three hosted workflows, including all 11 targeted soundtrack jobs. Its exact fast ROM package is workflow 47037925766 artifact 15686404506; safe package artifact 15688090503. M56 is an unverified additive candidate at `snes/bore1/milestone56/` with two more original GBA songs, compact shared upload code, full-width track status and inherited non-audio gameplay checks. Preserve all M55 payload bytes and hashes. See M56 README; the full inherited real-system regression gate is still required.
