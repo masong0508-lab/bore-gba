@@ -1,5 +1,9 @@
 # BORE 1 current build and continuation
 
+## Latest development checkpoint: M54
+
+M52's three hosted workflows passed; it is the verified rollback baseline. M53's save/reset test and three standalone song conversions passed, but its old-heading assertion failed; the M53 adapter now checks the intentional new layout. M54 is a separate unverified integration candidate at `snes/bore1/milestone54/`: nine native songs plus original voice mode, with exact payload hashes and guarded additive ROM patches. See its README and `.github/workflows/bore1-m54.yml`. Do not promote or deliver as verified until its model, emulator and inherited gates pass.
+
 ## Start here
 
 The current SNES development line is **M52 refined Options candidate**, extending M51 and verified M49. M49 remains the fully verified fallback until M52 hosted gates pass. The current GBA game is built from the repository root and includes the bounded construction search, corrected first-frame preview, neighborhood-preservation, 48-lot goal and family-lineage fixes below. Read [the milestone inventory](docs/BORE1_MILESTONE_INVENTORY.md) before selecting another baseline.

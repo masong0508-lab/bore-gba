@@ -1,0 +1,110 @@
+name: BORE 1 SNES M54 expanded native jukebox
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'snes/bore1/milestone54/**'
+      - '.github/workflows/bore1-m54.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tracks:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [aim_and_shoot, amiga_music, emergency_hitech]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y libgme0 build-essential
+      - run: python -m pip install numpy==2.4.6 scipy==1.17.1 soundfile==0.14.0
+      - run: python snes/bore1/milestone53/convert_tracks.py --track ${{ matrix.track }} --out-dir build/audio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m54-track-${{ matrix.track }}
+          path: build/audio/
+  candidate:
+    needs: tracks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow numpy scipy
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: m54-track-*
+          merge-multiple: true
+          path: build/audio
+      - run: python -c 'import sys;sys.path.insert(0,"tools");import build_bore1_release as b;assert b.verify_sources()==401'
+      - run: python snes/bore1/milestone54/test_milestone54.py --tracks build/audio --out-dir build/m54-model
+      - run: |
+          python snes/bore1/milestone54/build_milestone54.py --tracks build/audio --out-dir build/m54
+          python snes/bore1/milestone54/build_milestone54.py --tracks build/audio --out-dir build/m54-fast --fast
+          (cd build/m54 && sha256sum *.sfc > SHA256SUMS.txt)
+          (cd build/m54-fast && sha256sum *.sfc > SHA256SUMS.txt)
+          git rev-parse HEAD > build/m54/SOURCE_COMMIT.txt
+          cp snes/bore1/milestone54/README.md build/m54/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m54-standard
+          path: build/m54/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m54-fast-experimental
+          path: build/m54-fast/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m54-model-report
+          path: build/m54-model/
+  system:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mapper: stock
+            region: ntsc
+          - mapper: stock
+            region: pal
+          - mapper: sa1
+            region: ntsc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: m54-standard
+          path: build/m54
+      - uses: actions/download-artifact@v4
+        with:
+          name: m54-fast-experimental
+          path: build/m54-fast
+      - run: |
+          python -m pip install numpy Pillow
+          sudo apt-get update
+          sudo apt-get install -y build-essential zlib1g-dev
+          git clone --filter=blob:none --no-checkout https://github.com/snes9xgit/snes9x.git "$RUNNER_TEMP/snes9x"
+          git -C "$RUNNER_TEMP/snes9x" checkout --detach 204ea1c0b851f960cbf223075eb1c25641cb483c
+          make -C "$RUNNER_TEMP/snes9x/libretro" -j2
+      - run: |
+          (cd build/m54 && sha256sum --check SHA256SUMS.txt)
+          (cd build/m54-fast && sha256sum --check SHA256SUMS.txt)
+          for variant in m54 m54-fast; do
+            python snes/bore1/milestone54/smoke_jukebox.py --core "$RUNNER_TEMP/snes9x/libretro/snes9x_libretro.so" --rom build/$variant/bore1-m54-${{ matrix.mapper }}.sfc --output build/system/$variant --region ${{ matrix.region }}
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m54-system-${{ matrix.mapper }}-${{ matrix.region }}
+          path: build/system/

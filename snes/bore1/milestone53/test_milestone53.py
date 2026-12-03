@@ -11,6 +11,17 @@ import test_milestone52 as prior_tests
 from verify_m28 import Machine, FastSA1, A, START, DOWN, FLOW
 from test_m34_audio import apu, PAYLOADS
 
+def verify_rows(c):
+    n = c.mem[m.base.PAGE]
+    title, ids = m.base.PAGES[n]
+    assert c.text(1,8,30).strip() == f'{title}  {n+1}/8'
+    for row, item in enumerate(ids):
+        assert c.text(3,9+2*row,13).strip() == m.base.OPTIONS[item][0]
+    assert c.text(2,19,28).strip() == m.base.OPTIONS[ids[c.mem[0x121]]][3]
+    assert c.text(2,18,28).strip() == ''
+    assert c.text(2,26,28).strip() == 'L/R TAB   A SET   B BACK'
+    assert c.text(2,25,28).strip() == c.text(2,27,28).strip() == ''
+
 def check_audio(enhanced, model, fast):
     rom, labels = m.build(enhanced, fast)
     apu.PAYLOADS = PAYLOADS
@@ -39,6 +50,7 @@ def main():
     a=p.parse_args()
     a.output.mkdir(parents=True, exist_ok=True)
     prior_tests.m = m
+    prior_tests.verify_rows = verify_rows
     prior_tests.TARGETS = ((Machine, m.Stock), (FastSA1, m.Enhanced))
     prior_tests.OUT = a.output / 'model-previews'
     suite = unittest.TestSuite(prior_tests.Tests(name) for name in (
