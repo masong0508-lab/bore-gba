@@ -1,5 +1,9 @@
 # BORE 1 current build and continuation
 
+## M55 development checkpoint
+
+M54 4b49049 passed all four hosted workflows, with both native upload variants and all three real-emulator target configurations. M55 at `snes/bore1/milestone55/` is an unverified candidate for instrument-aware AIM AND SHOOT fidelity, three more native Toukebox tracks, and further menu cleanup. Its builder verifies the four exact M54 ROM hashes and preserves the old AIM payload. See the new README and workflow; do not promote before the fidelity, model, system and inherited gates are green.
+
 ## Latest development checkpoint: M54
 
 M52's three hosted workflows passed; it is the verified rollback baseline. M53's save/reset test and three standalone song conversions passed, but its old-heading assertion failed; the M53 adapter now checks the intentional new layout. M54 is a separate unverified integration candidate at `snes/bore1/milestone54/`: nine native songs plus original voice mode, with exact payload hashes and guarded additive ROM patches. See its README and `.github/workflows/bore1-m54.yml`. Do not promote or deliver as verified until its model, emulator and inherited gates pass.
