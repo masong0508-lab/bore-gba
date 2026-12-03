@@ -12,6 +12,7 @@ static const AcG acG[]={
     {"SNACK CATCH","LEFT RIGHT MOVES THE BASKET","CATCH SNACKS  DODGE ROCKS",1},
     {"WHACK-A-BORE","D-PAD PICKS A HOLE","A WHACKS THE BORE",1},
     {"HIGH STRIKER","PRESS A TO STOP THE METER","AIM FOR THE BELL",1},
+    {"ORBIT SIGNAL","LEFT RIGHT CHANGE LANES","COLLECT SIGNALS  AVOID DEBRIS",2},
 };
 #define NACG ((int)(sizeof(acG)/sizeof(acG[0])))
 static int arcSel, acPts;   // the game picked in the menu; the score a game leaves behind
@@ -157,6 +158,38 @@ static int acStriker(void){
     acPts=total; (void)done;
     return total/45;
 }
+// ---- ORBIT SIGNAL ----
+// Three lanes, 30 seconds, escalating speed. The next object is never
+// hidden above the screen: all lane changes and collisions are readable.
+static int acOrbit(void){
+    int lane=1, lives=3, pts=0, obj=-1, kind=0, y=16, inv=0;
+    u16 prev=keyNow();
+    for(int t=0;t<900&&lives>0;t++){
+        u16 k=keyNow(),pr=k&~prev; prev=k;
+        if(pr&(K_START|K_B)) break;
+        if((pr&K_LEFT)&&lane>0) lane--;
+        if((pr&K_RIGHT)&&lane<2) lane++;
+        if(inv) inv--;
+        if(obj<0){ obj=rnd8()%3; kind=(rnd8()&3)==0; y=18; }
+        int old=y; y+=2+t/300;
+        if(old<127&&y>=127&&obj==lane){
+            if(kind){ if(!inv){ lives--; inv=20; sfxPlay(SFX_BONK); } }
+            else { pts++; sfxPlay(SFX_STICK); }
+            obj=-1;
+        } else if(y>SH) obj=-1;
+        acBg("ORBIT SIGNAL"); acHud("SIGNALS",pts,"LIVES",lives);
+        { char b[16]; char*e=simCat(b,"TIME "); simCatN(e,(900-t+29)/30); text((SW-tw(b,1))/2,14,b,RGB(20,26,31),1); }
+        for(int j=0;j<3;j++){ int x=52+j*68; rect(x-28,28,56,121,RGB(3,7,15)); rect(x-28,28,1,121,RGB(6,14,23)); rect(x+27,28,1,121,RGB(6,14,23));
+            for(int q=0;q<4;q++) rect(x,34+((q*30+t*2)%112),1,3,RGB(10,19,29)); }
+        if(obj>=0){ int x=52+obj*68; if(kind){ disc(x,y,7,RGB(13,10,12)); rect(x-2,y-4,5,7,RGB(23,12,5)); }
+            else { disc(x,y,5,RGB(8,29,23)); rect(x-7,y,15,1,WHITE); rect(x,y-7,1,15,WHITE); } }
+        int x=52+lane*68;
+        if(!inv||(inv&2)){ rect(x-8,137,16,8,RGB(12,25,31)); rect(x-4,131,8,10,WHITE); rect(x-2,133,4,4,RGB(4,12,23)); rect(x-6,145,12,3,RGB(31,18,4)); }
+        vsync(); present();
+    }
+    acPts=pts;
+    return pts/2+(lives>0&&pts>=12?3:0);
+}
 // ---- the menu, and the takeover ----
 static void arcadeGames(void){   // the arcade menu's MINI GAMES: pays the price, then asks the life loop to run the game (exTake)
     for(;;){
@@ -174,7 +207,7 @@ static void arcGameRun(void){   // expand.h exTakeRun: the screen is ours (bitma
     int g=arcSel; if(g<0||g>=NACG) g=0;
     int tix=0; acPts=0; clipAll();
     if(!acIntro(g)){ simMoneyAdd(acG[g].price); return; }
-    switch(g){ case 0: tix=acBreaker(); break; case 1: tix=acCatch(); break; case 2: tix=acWhack(); break; default: tix=acStriker(); break; }
+    switch(g){ case 0: tix=acBreaker(); break; case 1: tix=acCatch(); break; case 2: tix=acWhack(); break; case 3: tix=acStriker(); break; case 4: tix=acOrbit(); break; default: break; }
     if(tix<0) tix=0;
     acResult(g,acPts,tix);
     vTix=(u16)(vTix+tix>9999?9999:vTix+tix); tkSave(); sgDirty=1;

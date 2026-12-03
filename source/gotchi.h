@@ -22,7 +22,9 @@ static u8 goSum(volatile const u8*m){ u8 s=0x47; for(int i=2;i<GO_LEN-1;i++) s=(
 static void goPack(volatile u8*m){ m[0]='G'; m[1]='O'; m[2]=go.stage; m[3]=go.form; m[4]=(u8)go.age; m[5]=(u8)(go.age>>8); m[6]=go.hun; m[7]=go.hap; m[8]=go.disc; m[9]=go.wt;
     m[10]=go.poop; m[11]=go.fl; m[12]=go.miss; m[13]=go.needT; m[14]=go.snk; m[15]=go.meal; m[16]=go.nm; m[17]=go.sub; m[18]=0; m[19]=goSum(m); }
 static int goUnpack(volatile const u8*m){ if(m[0]!='G'||m[1]!='O'||m[19]!=goSum(m)||m[2]>GS_ADULT) return 0;
-    go.stage=m[2]; go.form=m[3]; go.age=(u16)(m[4]|(m[5]<<8)); go.hun=m[6]; go.hap=m[7]; go.disc=m[8]; go.wt=m[9]; go.poop=m[10]; go.fl=m[11]; go.miss=m[12]; go.needT=m[13];
+    // The checksum alone cannot validate an imported form index. Keep the
+    // saved pet and clamp impossible forms rather than indexing outside art.
+    go.stage=m[2]; go.form=m[3]; if(go.form>(go.stage==GS_ADULT?2:go.stage==GS_TEEN?1:0)) go.form=0; go.age=(u16)(m[4]|(m[5]<<8)); go.hun=m[6]; go.hap=m[7]; go.disc=m[8]; go.wt=m[9]; go.poop=m[10]; go.fl=m[11]; go.miss=m[12]; go.needT=m[13];
     go.snk=m[14]; go.meal=m[15]; go.nm=m[16]&7; go.sub=m[17]; return 1; }
 static void goClear(void){ Gotchi z={0}; go=z; goStage=0; }
 static void goSave(void){ goPack(SRAM_BASE+GO_OFF); }
@@ -159,6 +161,34 @@ static int goPlay(void){   // WHICH WAY? it looks left or right: guess first. 5 
         for(int i=0;i<50;i++) vsync(); prev=keyNow(); }
     return won;
 }
+// Five memory rounds (2,3,4,5,6 turns): watch the blob, then repeat its
+// directions. No additional saved state, and the original guessing game stays.
+static int goMemory(void){
+    int won=0;
+    for(int r=0;r<5;r++){
+        int len=r+2; u8 pattern=rnd8(); u16 prev=keyNow();
+        for(int q=0;q<len;q++){
+            goScene(q,(pattern&(1u<<q))?1:-1); goLcd(0);
+            goMsg("COPY CAT  WATCH THE PATTERN",0); uiPresent();
+            for(int t=0;t<36;t++){ vsync(); u16 k=keyNow(),pr=k&~prev; prev=k; if(pr&(K_B|K_START)) return -1; }
+            goScene(q,0); goLcd(0); uiPresent();
+            for(int t=0;t<12;t++){ vsync(); u16 k=keyNow(),pr=k&~prev; prev=k; if(pr&(K_B|K_START)) return -1; }
+        }
+        int ok=1;
+        for(int q=0;q<len;q++){
+            goScene(0,0); goLcd(0);
+            { static char b[26]; char*e=slCat(b,"TURN "); e=slNum(e,q+1); e=slCat(e," OF "); slNum(e,len); goMsg("LEFT OR RIGHT  REPEAT IT",b); }
+            uiPresent();
+            for(;;){ vsync(); u16 k=keyNow(),pr=k&~prev; prev=k; if(pr&(K_B|K_START)) return -1;
+                int dir=(pr&K_LEFT)?-1:(pr&K_RIGHT)?1:0;
+                if(dir){ if(dir!=((pattern&(1u<<q))?1:-1)) ok=0; goScene(0,dir); goLcd(0); uiPresent(); break; } }
+        }
+        won+=ok; goMsg(ok?"PATTERN PERFECT":"PATTERN MISSED",ok?"YOU REMEMBERED":"TRY THE NEXT ROUND");
+        uiPresent(); sfxPlay(ok?SFX_STICK:SFX_BONK);
+        for(int t=0;t<45;t++){ vsync(); u16 k=keyNow(),pr=k&~prev; prev=k; if(pr&(K_B|K_START)) return -1; }
+    }
+    return won;
+}
 static void goAct(int i){
     if(!(go.fl&GF_ON)) return;
     if(go.stage==GS_EGG&&i!=5){ goMsg("IT IS STILL AN EGG","GIVE IT A MINUTE"); return; }
@@ -170,7 +200,8 @@ static void goAct(int i){
         else { if(go.hap<4) go.hap++; if(go.wt<98) go.wt+=2; if(go.snk<250) go.snk++; goMsg("CRUNCH","A SNACK  IT LOOKS VERY RELAXED"); stQEvent(QE_GOTCHI,GA_SNACK); }
         sfxPlay(SFX_MUNCH); break; }
     case 1: go.fl^=GF_DARK; goMsg(go.fl&GF_DARK?"LIGHTS OUT":"LIGHTS ON",sl?"GOOD NIGHT":"IT IS NOT SLEEPY"); stQEvent(QE_GOTCHI,GA_LIGHT); break;
-    case 2: { int w=goPlay(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
+    case 2: { static const char* const games[2]={"WHICH WAY?","COPY CAT"}; int pick=menu("PLAY",games,2); goBody(); if(pick<0) return;
+        int w=pick==0?goPlay():goMemory(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
     case 3: if(!(go.fl&GF_SICK)){ goMsg("IT IS NOT SICK","IT SPITS IT OUT"); return; } go.fl&=(u8)~GF_SICK; goMsg("ALL BETTER",0); stQEvent(QE_GOTCHI,GA_MED); break;
     case 4: if(!go.poop){ goMsg("NOTHING TO CLEAN",0); return; } go.poop=0; goMsg("FLUSHED",0); sfxPlay(SFX_FLUSH); stQEvent(QE_GOTCHI,GA_CLEAN); break;
     case 5: goStats(); goBody(); break;

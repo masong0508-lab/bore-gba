@@ -1246,18 +1246,25 @@ static u16 nbThumbCol(const Town*t,int cx,int cy,int i){
 static void nbThumb(const Town*t,int x0,int y0,int w,int h){   // the whole town, iso, w x h pixels
     rect(x0,y0,w,h,RGB(4,6,12));
     // Keep scratch local: t can itself be nbScr.t. No writes to that union.
+    if(w<=0||h<=0) return;
     s8 owners[2][NB_WMAX]; int last=-1;
+    // Exact quotient/remainder scan: C signed division truncates toward zero.
+    // Compute the projection increments once instead of dividing at every pixel.
+    int span=4*(int)t->w, xstep=span/w, xrem=span%w, ystep=span/h, yrem=span%h;
+    int Y2=0, yf=0;
     for(int py=0;py<h;py++){
-        int Y2=py*t->w*4/h, sum=Y2/2;
+        int sum=Y2/2;
         if(sum!=last){ nbThumbOwners(t,sum,owners); last=sum; }
+        int xf=0, xx=-2*(int)t->w;
         for(int px_=0;px_<w;px_++){
-            int X2=(2*px_-w)*t->w*2/w;
+            int X2=xx+(xx<0&&xf!=0);
+            xx+=xstep; xf+=xrem; if(xf>=w){ xf-=w; xx++; }
             int cx=(X2+Y2)/4, cy=(Y2-X2)/4; if(X2+Y2<0||Y2-X2<0||cx>=t->w||cy>=t->h) continue;
             // floor(a/4)+floor(b/4) differs from floor((a+b)/4)
             // by at most one for nonnegative numerators a,b.
             px(x0+px_,y0+py,nbThumbCol(t,cx,cy,owners[sum-cx-cy][cx]));
         }
-    }
+        Y2+=ystep; yf+=yrem; if(yf>=h){ yf-=h; Y2++; }
 }
 static int nbSwitch(int s){   // make the town in slot s the one you live in (your lot there becomes the live room). 1 = done
     if(nbTS==s&&(nbT.NB_ACT&1)) return 1;

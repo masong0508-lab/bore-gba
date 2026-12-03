@@ -52,7 +52,8 @@ definitions = "\n".join((
 fixture = r'''
 static u8 SRAM_BASE[8192];
 static int installed, selectOnEntry, keyRead, doneBits = 1, reads, beforeFrame, bannerFrames;
-static int missingCard, patchName, storyMenu, journalCards;
+static int missingCard, patchName, storyMenu, journalCards, packInput, storyReads, activeToast;
+static void exTell(int p,int m,int outro){ assert(p==XP_KING && m==1); storyReads++; (void)outro; }
 static const char *expectedProgress;
 static XMs missions[3] = {{.nm="FIRST"}, {.nm="SECOND", .ar=2}, {.nm="SOON", .sc=XS_SOON}};
 static XPk xPk[XP_N] = {
@@ -66,6 +67,8 @@ static u16 keyNow(void){
     beforeFrame=reads;
     assert(keyRead<30);
     int call=keyRead++;
+    if(packInput==1&&call==1) return K_A;
+    if(packInput==2&&call==1) return K_SEL;
     if(selectOnEntry && call==1) return K_SEL;
     return call==20 ? K_B : 0;
 }
@@ -125,7 +128,7 @@ static const char *lnote;
 #define trvPlace(ct) 0
 #define trvGo(lot) 0
 #define sfxPlay(...) ((void)0)
-#define toast(...) ((void)0)
+static void toast(const char*s){ if(!strcmp(s,"MISSION ALREADY ACTIVE")) activeToast++; }
 #define exQuit() assert(0)
 #define hzSetup() 0
 #define hzUnlockedP(p) 1
@@ -202,6 +205,14 @@ static void packBanner(void){
     exPackScreen(XP_KING,0);
     assert(bannerFrames>1);
 }
+static void activePack(void){
+    installed=1; exP=XP_KING+1; exM=1; exTk=0x82; exCnt=7; exDay=42; exSave();
+    u8 saved[EX_LEN]; memcpy(saved,SRAM_BASE+EX_OFF,EX_LEN);
+    packInput=1; keyRead=0; exPackScreen(XP_KING,1);
+    assert(activeToast==1 && exTk==0x82 && exCnt==7 && !memcmp(saved,SRAM_BASE+EX_OFF,EX_LEN));
+    packInput=2; keyRead=0; exPackScreen(XP_KING,1);
+    assert(storyReads==1 && exTk==0x82 && exCnt==7 && !memcmp(saved,SRAM_BASE+EX_OFF,EX_LEN));
+}
 static void missionSecond(void){
     for(int frame=0; frame<60; frame++) exTick();
 }
@@ -234,6 +245,7 @@ static void homecoming(void){
 int main(int argc,char **argv){
     if(argc==2 && strcmp(argv[1],"journal")==0) savedMission();
     else if(argc==2 && strcmp(argv[1],"homecoming")==0) homecoming();
+    else if(argc==2 && strcmp(argv[1],"active")==0) activePack();
     else packBanner();
     return 0;
 }
@@ -244,6 +256,6 @@ with tempfile.TemporaryDirectory() as directory:
     source.write_text("\n".join((types, definitions, fixture, actual, cases)))
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2",
                     "-Werror=implicit-function-declaration", str(source), "-o", str(binary)], check=True)
-    for scenario in ("journal", "banner", "homecoming"):
+    for scenario in ("journal", "banner", "homecoming", "active"):
         subprocess.run([str(binary), scenario], check=True)
         print(f"GBA expansion {scenario} passed")

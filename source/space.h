@@ -58,19 +58,28 @@ XPF static int exSpacewalk(int real){
         for(int i=0;i<nsp;i++){ int dx=gx+5-spX[i], dy=gy+7-spY[i]; if(!fixd[i]&&dx*dx+dy*dy<14*14) near=i; }
         if(near>=0&&(k&K_A)){ if(++prog[near]>=50){ fixd[near]=1; done++; sfxPlay(SFX_STICK); hud=1; } else if((prog[near]&7)==0) sfxPlay(SFX_TICK); }
         if(done>=nsp) res=1; if(o2<=0) res=0;
-        // draw: the old astronaut away, the panels, the new astronaut, the readout
+        // Redraw the readout last whenever the astronaut's dirty area reaches
+        // it (including a jet or repair bar near the top tether). Otherwise
+        // swRestore can expose stars through the O2 and panel counters.
+        if(oy-8<10||gy-8<10) hud=1;
+        // Fixed panels are static. Repaint only a freshly fixed panel or one
+        // erased by the old astronaut's dirty rectangle; broken ones animate.
+        u8 panelDirty[3]={0,0,0};
         swRestore(ox-8,oy-8,ox+19,oy+22);
-        for(int i=0;i<nsp;i++){ int x=spX[i]-3, y=spY[i]-3; swRestore(x-2,y-2,x+9,y+9);
+        for(int i=0;i<nsp;i++){ int x=spX[i]-3, y=spY[i]-3;
+            int overlap=ox-8<x+6&&ox+19>x&&oy-8<y+6&&oy+22>y;
+            if(fixd[i]&&i!=near&&!overlap) continue;
+            panelDirty[i]=1; swRestore(x-2,y-2,x+9,y+9);
             if(fixd[i]) rect(x,y,6,6,RGB(8,28,10)); else { rect(x,y,6,6,((t>>3)&1)?RGB(31,6,4):RGB(18,3,2)); if((swHash(t,i)>>28)<5){ px(x+(int)(swHash(i,t)>>29),y-1,RGB(31,30,12)); px(x+6,y+(int)(swHash(t,i+7)>>29),RGB(31,30,12)); } } }
         if(thr){ int jx=fl?11:-1, jd=fl?1:-1; if(k&(K_LEFT|K_RIGHT)) for(int q=0;q<3+(int)(swHash(t,1)>>30);q++) px(gx+jx+jd*q,gy+7,q<1?RGB(31,31,22):q<2?RGB(31,24,6):RGB(31,12,4));
             if(k&(K_UP|K_DOWN)){ int dd=(k&K_UP)?1:-1, jy=(k&K_UP)?14:-1; for(int q=0;q<3+(int)(swHash(t,2)>>30);q++){ px(gx+4,gy+jy+dd*q,q<1?RGB(31,31,22):q<2?RGB(31,24,6):RGB(31,12,4)); px(gx+6,gy+jy+dd*q,q<1?RGB(31,31,22):q<2?RGB(31,24,6):RGB(31,12,4)); } } }
         swGuy(gx,gy,fl);
-        if(near>=0&&prog[near]){ rect(gx-2,gy-6,15,4,RGB(2,2,4)); rect(gx-1,gy-5,prog[near]*13/50,2,RGB(10,30,12)); }
+        if(near>=0&&prog[near]){ int by=gy>=16?gy-6:gy+14; rect(gx-2,by,15,4,RGB(2,2,4)); rect(gx-1,by+1,prog[near]*13/50,2,RGB(10,30,12)); }
         if(hud){ rect(0,0,SW,10,RGB(1,2,6)); char b[32]; char*e=slCat(b,"O2 "); e=slNum(e,o2>0?o2/10:0); slCat(e,"%"); text(4,2,b,o2<250?RGB(31,8,6):WHITE,1);
             e=slCat(b,"PANELS "); e=slNum(e,done); e=slCat(e," OF "); slNum(e,nsp); text(SW-4-tw(b,1),2,b,GOLD,1); text((SW-tw(real?"IN ORBIT":"SIMULATOR",1))/2,2,real?"IN ORBIT":"SIMULATOR",RGB(17,29,31),1); }
         vsync();
         { int x0=(ox<gx?ox:gx)-8, x1=(ox>gx?ox:gx)+19, y0=(oy<gy?oy:gy)-8, y1=(oy>gy?oy:gy)+22; swCopy(x0,y0,x1,y1); }
-        for(int i=0;i<nsp;i++) swCopy(spX[i]-5,spY[i]-6,spX[i]+6,spY[i]+6);
+        for(int i=0;i<nsp;i++) if(panelDirty[i]) swCopy(spX[i]-5,spY[i]-6,spX[i]+6,spY[i]+6);
         if(hud){ swCopy(0,0,SW,10); hud=0; }
         ox=gx; oy=gy;
     }

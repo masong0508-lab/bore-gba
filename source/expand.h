@@ -1366,6 +1366,7 @@ static const char* exBrT(const XMs*x){ static char b[244] EWRAM_BSS; char*e=slCa
 static int exOver(const XMs*x,int w){ return vsOver(exBrT(x),w,2); }   // does the brief need the scroll (more than two lines)?
 static void exBrief(int x,int y,int w,const XMs*m,u16 c){ vsDraw(x,y,w,2,c,exBrT(m),exMqT); }   // two lines show, the rest scrolls up
 #define EXR 8   // mission rows on a pack screen
+static void exTell(int p,int m,int outro);
 static void exPackScreen(int p,int ingame){
     if(!xpHave(p)){ exNotIn(p); return; }
     const XPk*P=&xPk[p]; int hasMode=P->mode!=XMODE_NONE, rows=P->n+hasMode, sel=0, top=0;
@@ -1374,12 +1375,17 @@ static void exPackScreen(int p,int ingame){
     char progress[24]; char*e=slNum(progress,exPackDone(p)); e=slCat(e," OF "); e=slNum(e,exPackPlay(p)); slCat(e," DONE");
     int hordeOpen=(p==XP_ZOMB||p==XP_WAR)&&hzUnlockedP(p), scrolls=0;
     for(int i=0;i<P->n;i++) if(exOpen(p,i)&&!exDone(p,i)){ sel=i+hasMode; break; }   // (the first open mission not done yet)
+    if(exP==p+1&&exM<P->n&&!exSoon(p,exM)) sel=exM+hasMode; // resume the real active mission, not the first unfinished one
     u16 prev=keyNow(); int dirty=1; u32 cnt=0;
     for(;;){
         u16 k=keyNow(), pr=k&~prev; prev=k; cnt++;
         if(pr&(K_B|K_START)) return;
         if(pr&K_DOWN){ sel=(sel+1)%rows; dirty=1; } if(pr&K_UP){ sel=(sel+rows-1)%rows; dirty=1; }
         if(pr&K_R){ sel=sel+EXR<rows?sel+EXR:rows-1; dirty=1; } if(pr&K_L){ sel=sel>EXR?sel-EXR:0; dirty=1; }
+        if((pr&K_SEL)&&sel>=hasMode){ int m=sel-hasMode;
+            if(!exSoon(p,m)&&exOpen(p,m)){ exTell(p,m,0); if(exDone(p,m)) exTell(p,m,1); }
+            else toast("FINISH THE PREVIOUS MISSION FIRST");
+            prev=keyNow(); dirty=1; continue; }
         if(pr&K_A){
             if(hasMode&&sel==0){
                 if(p==XP_ZOMB||p==XP_WAR){ if(!ingame) toast("PLAY YOUR LIFE  THEN PAUSE  STORY  PACKS"); else if(hzOn) toast(hzWar?"A BATTLE IS ALREADY RUNNING":"A HORDE IS ALREADY RUNNING"); else { hzWar=(u8)(p==XP_WAR); if(hzSetup()) return; } }
@@ -1389,6 +1395,7 @@ static void exPackScreen(int p,int ingame){
             if(exSoon(p,m)) toast("COMING SOON  A MISSION STILL BEING WRITTEN");
             else if(!exOpen(p,m)) toast("FINISH THE MISSION BEFORE IT FIRST");
             else if(!ingame) toast("PLAY YOUR LIFE  THEN PAUSE  STORY  PACKS");
+            else if(exP==p+1&&exM==m){ toast("MISSION ALREADY ACTIVE"); return; }
             else if(hzOn) toast(hzWar?"GIVE UP THE BATTLE FIRST":"GIVE UP THE HORDE FIRST");
             else if(P->adult&&stage<AG_ADULT) toast("THIS PACK IS FOR GROWN-UPS");
             else if(xPk[p].ms[m].sc==XS_SEEDS&&stage<AG_ADULT) toast("THIS MISSION IS FOR GROWN-UPS");
@@ -1419,7 +1426,9 @@ static void exPackScreen(int p,int ingame){
           else if(p==XP_WAR){ text(12,125,"After the ten missions, the Eastern Army again.",RGB(20,26,31),1); text(12,134,hordeOpen?"Waves of soldiers, ranks and a general.":"Finish all ten missions to open it.",RGB(17,29,31),1); }
           else { text(12,125,"A mode of its own. No life needed.",RGB(20,26,31),1); text(12,134,P->bl[2],RGB(17,29,31),1); } }
         else { const XMs*x=&P->ms[sel-hasMode]; exBrief(12,125,216,x,RGB(20,26,31)); }
-        s2pill(5,147,tw("A START",1)+10,"A START"); s2pill(9+tw("A START",1)+10,147,tw("B BACK",1)+10,"B BACK");
+        const char*act=sel>=hasMode&&exP==p+1&&exM==sel-hasMode?"A RESUME":"A START";
+        s2pill(5,147,tw(act,1)+10,act); s2pill(9+tw(act,1)+10,147,tw("B BACK",1)+10,"B BACK");
+        if(sel>=hasMode) s2pill(13+tw(act,1)+tw("B BACK",1)+20,147,tw("SEL STORY",1)+10,"SEL STORY");
         present();
     }
 }
