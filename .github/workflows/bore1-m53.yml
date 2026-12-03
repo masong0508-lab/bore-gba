@@ -1,0 +1,57 @@
+name: BORE 1 SNES M53 development candidate
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'snes/bore1/milestone53/**'
+      - '.github/workflows/bore1-m53.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ui-and-transfer-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow numpy scipy
+      - run: python -c 'import sys;sys.path.insert(0,"tools");import build_bore1_release as b;assert b.verify_sources()==401'
+      - run: python snes/bore1/milestone53/test_milestone53.py --output build/m53-model
+      - run: |
+          python snes/bore1/milestone53/build_milestone53.py --out-dir build/m53
+          python snes/bore1/milestone53/build_milestone53.py --out-dir build/m53-fast --fast
+          (cd build/m53 && sha256sum *.sfc > SHA256SUMS.txt)
+          (cd build/m53-fast && sha256sum *.sfc > SHA256SUMS.txt)
+          git rev-parse HEAD > build/m53/SOURCE_COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore1-snes-m53-model-candidate
+          path: |
+            build/m53/
+            build/m53-model/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore1-snes-m53-fast-experimental
+          path: build/m53-fast/
+  native-track-conversion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [aim_and_shoot, amiga_music, emergency_hitech]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y libgme0 build-essential
+      - run: python -m pip install numpy scipy soundfile
+      - run: python snes/bore1/milestone53/convert_tracks.py --track ${{ matrix.track }} --out-dir build/m53-audio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bore1-m53-spc-${{ matrix.track }}
+          path: build/m53-audio/
