@@ -38,6 +38,7 @@ enum { XH_NONE, XH_BORE, XH_SOLD, XH_CHAL, XH_SPRINT, XH_BRUTE, XH_BOSS, XH_SCRE
 #define XH_ALLY 99
 static u8 hzOn=1,hzWar,twOn[TW_N],twHas[TW_N],exHT[TW_N],exHDie[TW_N],exAlly[TW_N],exHPend[TW_N],exHS[TW_N],exHA[TW_N],exHW[TW_N],exIF;
 static u16 hzReq;
+static u32 hzScore; /* main.c owns this global in the cartridge */
 static int hhN, moodFun=100,lspec,lhp=100,lstun,lnoteT,fgG,fgCd,fgGT,fgPar,lsp,lgrind,sSoc=100,parries,pushes,ended=-1,heal,full;
 static s32 lfx,lfy;
 static const char*lnote;
