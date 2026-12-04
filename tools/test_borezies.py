@@ -168,6 +168,7 @@ static void saves(void){
     puts("legacy 21-byte horde record roundtrip, checksum failure and adjacent save bytes passed");
 }
 static void tank(void){
+    hzOn=0; /* Lab campaign objective is deliberately absent in Horde Mode. */
     random_byte=0;arTank();assert(arTankOn&&arTx==34&&arTy==34&&lifeMap[34][34]=='T'&&wallMap[34][34]==27);
     memset(lifeMap,0,sizeof lifeMap);allowFar=0;probe=0;arTank();assert(arTankOn&&probe<=600+2*34*34);
     exTk=1;probe=0;arTank();assert(!arTankOn&&!probe);
