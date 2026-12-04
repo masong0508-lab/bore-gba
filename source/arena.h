@@ -53,6 +53,11 @@ XPF static void arTank(void){   // THE LAB, chapter 4, tank not found yet: the w
     for(int t=0;t<600;t++){ int px=3+rnd8()%(MW-6), py=3+rnd8()%(MH-6);
         if(!arSpot(px,py,1)) continue;
         lifeMap[py][px]=AR_TANK_T; wallMap[py][px]=AR_TANK_LK; arTx=(u8)px; arTy=(u8)py; arTankOn=1; return; }
+    // An unlucky random sequence must not strand chapter four. Keep the
+    // same clearance rules and prefer far sites, then a safe nearer site.
+    for(int far=1;far>=0;far--) for(int y=3;y<=MH-4;y++) for(int x=3;x<=MW-4;x++){
+        if(!arSpot(x,y,far)) continue;
+        lifeMap[y][x]=AR_TANK_T; wallMap[y][x]=AR_TANK_LK; arTx=(u8)x; arTy=(u8)y; arTankOn=1; return; }
 }
 XPF static void arLoad(int id){   // 1..AR_N: that arena stands in for the lot (prison.h prTransfer)
     if(id<1||id>AR_N) return;

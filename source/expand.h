@@ -55,7 +55,7 @@ XP_HD(0) XP_HD(1) XP_HD(2) XP_HD(3) XP_HD(4) XP_HD(5) XP_HD2(6,XP_KING)
 static int xpHave(int p){   // is pack p in this ROM? (the base game's own missions always are)
     if(p==XP_BASE) return 1; if(p<0||p>=XP_N) return 0;
     static const u32 at[XP_N]={XP_AT0,XP_AT1,XP_AT2,XP_AT3,XP_AT4,XP_AT5,0,XP_AT6};   // (by pack number; the base game, 6, has no slot)
-    const volatile u32*h=(const volatile u32*)at[p]; return h[0]==XP_MAGIC&&h[1]==(u32)p; }
+    const volatile u32*h=(const volatile u32*)at[p]; return h[0]==XP_MAGIC&&h[1]==(u32)p&&h[2]==1&&h[3]==at[p]; }
 static const char* const xpFile[XP_N]={"BORE-EP1-BORE-OUT-MAN.BPS","BORE-EP2-BOREZIES.BPS","BORE-EP3-WORLD-WAR-BORE.BPS","BORE-EP4-BORTUA-FIGHTER.BPS","BORE-EP7-BOREAGOTCHI.BPS","BORE-EP8-BOREPILOGUE.BPS","","BORE-EP6-BOREFORE-TIME.BPS"};
 // task kinds the packs add to story.h's (QK_EV, QK_AT ... QK_FREE)
 enum { QK_PETS=QK_FREE+1, QK_PLOVE, QK_PTRICKS, QK_POTTY, QK_STAGE, QK_CNT, QK_DAYS, QK_SECURE, QK_HAPPY, QK_BFW, QK_BFCHAMP, QK_GOTCHI,
@@ -134,35 +134,40 @@ static const XMs xmSpace[]={
 static const char xz1In[]=
   "It started with the neighbor. He stood at your fence all morning, staring at nothing, groaning one word. Booooore.|"
   "Nobody is sure when the town got so bored it turned. The TV was on. The feed was refreshed. Somebody said: there is nothing to do.|"
-  "Now he is shuffling your way. Fists daze them. Fun cures them. Hold L when you hear the groan: that is the bite coming.";
+  "Now he is shuffling your way. Fists daze them. Fun cures them. Hold L when you hear the groan: that is the bite coming.|"
+  "A field note from the neighbour: face the groan, guard the bite, then try a joke or high five. A clean parry gives you a moment to act. The point is to bring them back, not just to knock them down.";
 static const char xz1Out[]=
   "He blinked. He said: wow, I was gone for a while there. Then he went home to watch a documentary. One down.|"
   "The rest of the street is still groaning. Your phone has fourteen messages that all say the same word.";
 static const char xz2In[]=
   "Dawn. Every house on the cul-de-sac has gone quiet and grey, except yours. They are coming out of their front doors in bathrobes.|"
   "The mail carrier survived by walking very fast. He says boredom spreads through eye contact and small talk. Do not say nice weather.|"
-  "Hold the block. They come from every road. There are barrels and cones lying about: they make good cover, and different ones every time.";
+  "Hold the block. They come from every road. There are barrels and cones lying about: they make good cover, and different ones every time.|"
+  "Keep the road behind you open. The quick ones arrive before the rest of the crowd. Let one come close, face it, and guard before trying to cheer it up. A high five is a surprisingly good emergency service.";
 static const char xz2Out[]=
   "The sun came up on a street full of people blinking in their bathrobes. Somebody asked what day it was. Nobody knew. It was a good sign.|"
   "The mail carrier is still walking very fast. He says he has to. It is his job.";
 static const char xz3In[]=
   "The plan is simple. Go to the Winchester. Have a nice cold pint. Wait for all of this to blow over.|"
   "The plan was not simple. The pub is full of regulars who went bored with a drink in their hand. The jukebox is stuck on one song.|"
-  "Tables are cover. Kegs are cover. The barman says nothing. He has heard worse. Mind the back door.";
+  "Tables are cover. Kegs are cover. The barman says nothing. He has heard worse. Mind the back door.|"
+  "The swollen yellow ones are trouble when they go down. Keep an escape route and do not stand inside a crowd. The heavy ones need several cheerful attempts. The barman would like his tables back in one piece.";
 static const char xz3Out[]=
   "Last orders was called, and nobody drifted off, for the first time in years. The jukebox skipped to a new song. Round of applause.|"
   "The barman said the pint was on the house. It was a very flat pint. You drank it anyway.";
 static const char xz4In[]=
   "A signal from a lab outside town: we know what cures boredom for good. It is in a white tank. Do not open the yellow ones.|"
   "The scientists went bored mid experiment. The lab is full of canisters, all labelled, none legibly. The white tank is the only one that matters.|"
-  "Walk up to the white tank and the lab will tell you warmer or colder. The cure is simple: puff puff pass. Be quick, they are still coming.";
+  "Walk up to the white tank and the lab will tell you warmer or colder. The cure is simple: puff puff pass. Be quick, they are still coming.|"
+  "The temperature clue is a distance hint, not a timer. Walk close to the white tank to collect the cure; your special meter fills. If you save and return, a tank you already found stays found. Keep moving while you search.";
 static const char xz4Out[]=
   "The cure works by reminding everyone that they are still alive and have the whole weekend off.|"
   "The scientists went back to their experiment. It turned out to be a sandwich. They had been staring at it for nine days.";
 static const char xz5In[]=
   "Patient Zero. The first of the bored. He stands in the arcade, staring at a screen that says: insert coin.|"
   "He has played the same level for nine days. He is the high score. He is also the last one left.|"
-  "He comes in with a crowd. Cure them, then go for Zero. He hits harder than the rest, and he blocks bad jokes.";
+  "He comes in with a crowd. Cure them, then go for Zero. He hits harder than the rest, and he blocks bad jokes.|"
+  "Patient Zero takes more than one cheerful gesture. Daze him, keep facing him, and work through his resistance. The last cure opens Horde Mode: a hundred waves or an endless night, with perks, survivors and six arenas.";
 static const char xz5Out[]=
   "Zero blinked. He looked at the score. He looked at you. He said: that was... fun? And the whole town woke up.|"
   "They came back the next night, all of them, wanting more. The town missed you. It is not over: it never is.";
@@ -885,7 +890,7 @@ static const u8  exHBite[XH_N]={0,10,0,0,6,16,22,4,12};             // fun a bit
 static const u8  exHNeed[XH_N]={0,1,1,1,1,2,4,2,3};
 static const u8  exHInf[XH_N]={0,6,0,0,4,10,15,5,9};   // HORDE MODE: how much of INFECTION (out of 100) a bite adds
 static u8 exHScr[TW_N];   // a SCREAMER's steps since it last called for more
-static void hzInfect(int kind); static void hzInfCure(void); static int hzSquadN(void);   // horde.h                // cheer-ups it takes to cure it
+static int hzInfect(int kind); static void hzBiteTaken(void); static void hzInfCure(void); static int hzSquadN(void);   // horde.h                // cheer-ups it takes to cure it
 #define EX_BITE 300    // how far (1/256 tiles) a Borezie can bite from; a jab reaches 304 (fight.h fgReach)
 #define EX_CLOSE 150   // how close it comes (straight at you, inside its own tile) once its path has brought it next to you
 #define XH_ALLY 9   // (only ever an exHPend value or a tint: a recruit of your squad instead of an enemy)
@@ -902,7 +907,7 @@ static int exHCap(void){   // how many hostile visitors may be on the lot at onc
     return 2;
 }
 static int exHFull(void){ int n=0; for(int k=0;k<TW_N;k++) if(exHT[k]&&twOn[k]&&!exHDie[k]&&!exAlly[k]) n++; return n>=exHCap(); }
-static int exHFullFor(int k){ return exHPend[k]==XH_ALLY?0:exHFull(); }   // (a recruit is never kept waiting by the enemy's crowd limit)
+static int exHFullFor(int k){ if(hzOn&&!exHPend[k]) return 1; return exHPend[k]==XH_ALLY?0:exHFull(); }   // (a recruit is never kept waiting by the enemy's crowd limit)
 static int exAllyM(int m){ int k=HH_MAX-1-m; return k>=0&&k<TW_N&&exAlly[k]; }
 static int exHTaken(int uid){ int k=uid-GU0; if(k<0||k>=TW_N||!exHT[k]) return 100; return exHAr[k]; }
 static int exHKind(void){ if(hzOn) return hzWar?XH_SOLD:1; const XMs*x=exMs(); int sc=x?x->sc:0; return sc==XS_ZOMB?1:sc==XS_WAR?2:sc==XS_ARENA?3:exSpar?3:0; }   // what the next visitor is (0: a normal neighbour)
@@ -938,7 +943,7 @@ static void exHGone(int k){   // it is over for this one: it leaves the lot at o
 }
 static int exMKind(void){   // the mission's mix: Borezies, with sprinters, brutes and PATIENT ZERO coming in as the missions go
     if(exP!=XP_ZOMB+1) return XH_BORE;
-    int r=rnd8(), m=exM; exHArr++;
+    int r=rnd8(), m=exM; if(exHArr<255) exHArr++;
     if(m==4&&exHArr==3) return XH_BOSS;
     if(m>=3&&r<100) return XH_SPRINT; if(m>=1&&m!=3&&r<70) return XH_SPRINT; if(m>=2&&r>=210) return XH_BRUTE; if(m>=1&&r>=170&&r<190) return XH_BLOAT;
     return XH_BORE;
@@ -998,8 +1003,8 @@ static void exBite(int k,HhSim*s){   // a Borezie gets to you: it is SO boring
     int bdx=(int)(s->fx-lfx), bdy=(int)(s->fy-lfy), fax, fay; wpAim(0,&fax,&fay);
     int blocking=fgG&&fgCd==0&&(bdx*fax+bdy*fay>=0);
     if(blocking&&fgGT<=FG_PARRY){ exHS[k]=60; exHA[k]=0; fgPar=50; exIF=25; sfxPlay(SFX_HIT); hhSay(s->uid,IC_BAIL,"WHOA"); lnote="PARRY"; lnoteT=50; specAdd(100); stQEvent(QE_PARRY,1); return; }
-    if(blocking){ moodFun=moodClamp(moodFun-(fun/4>0?fun/4:1)*MOOD_ONE); exIF=25; sfxPlay(SFX_HIT); lnote="BLOCKED"; lnoteT=40; hhSay(s->uid,IC_SAD,"BOOORE"); return; }
-    moodFun=moodClamp(moodFun-fun*MOOD_ONE); if(sSoc>4) sSoc-=4; lstun=10; lsp=0; lgrind=0; exIF=45; if(hzOn&&!hzWar) hzInfect(kind);
+    if(blocking){ hzBiteTaken(); moodFun=moodClamp(moodFun-(fun/4>0?fun/4:1)*MOOD_ONE); if(hzOn&&moodFun<=0){ hzFunOut(); return; } exIF=25; sfxPlay(SFX_HIT); lnote="BLOCKED"; lnoteT=40; hhSay(s->uid,IC_SAD,"BOOORE"); return; }
+    hzBiteTaken(); moodFun=moodClamp(moodFun-fun*MOOD_ONE); if(sSoc>4) sSoc-=4; lstun=10; lsp=0; lgrind=0; exIF=45; if(hzOn&&!hzWar&&hzInfect(kind)) return;
     exPush(s->fx,s->fy,kind==XH_BRUTE||kind==XH_BOSS?90:40);
     static const char* const moan[4]={"BOOORE","BRAAAINS ARE BORING","TELL ME ABOUT TAXES","LET ME SHOW YOU MY SPREADSHEET"};
     hhSay(s->uid,IC_SAD,"BOOORE"); exGroan(s->uid);
@@ -1094,7 +1099,7 @@ static int exHStay(int k,int*planned){   // a hostile visitor on the lot: chase 
     s->pn=s->pi=0; s->act=HA_IDLE; exFaceTo(s,tfx,tfy); exHR[k]=0;
     exHNudge(k,s,dx,dy);   // (still closing in to the edge of its tile while it winds up)
     if(kind==XH_SCREAM&&hzOn&&!hzWar&&++exHScr[k]>=200){ exHScr[k]=0; if(hzScreamCall()){ hhSay(s->uid,IC_SAD,"BOOOORE"); exGroan(s->uid); lnote="THE SCREAMER CALLS FOR MORE"; lnoteT=90; } }   // (it calls the horde: kill it first)
-    int lim=exHCdT[kind]; if(hzOn) lim=lim*100/(hzSpeedPct()<60?60:hzSpeedPct());
+    int lim=exHCdT[kind]; if(hzOn){ int speed=hzSpeedPct(); lim=lim*100/(speed<60?60:speed); }
     if(hzOn&&hzWar){ int v=exHVar[k]; lim=v==XH_SPRINT?lim*65/100:v==XH_BRUTE?lim*115/100:v==XH_BOSS?lim*80/100:lim; }   // (a scout swings quickly, a sergeant slowly)
     exHA[k]++;
     if(exBz(kind)&&exHA[k]==lim-16&&wallClear(s->fx,s->fy,tfx,tfy)){ hhSay(s->uid,IC_SAD,"BOOORE"); exGroan(s->uid); exHW[k]=1; }   // the wind-up: the groan is your cue

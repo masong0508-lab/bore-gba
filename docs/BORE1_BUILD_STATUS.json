@@ -12,15 +12,15 @@
     },
     "source_kit": 15774090225,
     "variants": {
-      "448": {
-        "artifact": 15773742056,
-        "stock": "39d66d01770b42dac85e487accd1ea69b9a19024d1ceeb85a023b74d3c32507d",
-        "sa1": "a25f0939453ec334827cc9d0d4bdb6bafb8b2c728398c64533ae4369c019899a"
-      },
       "128": {
         "artifact": 15773347483,
         "stock": "ffeeff3dd0f833421f0070e715e348e506fade394aca728e2a81878347a22a9e",
         "sa1": "bd17a0a93d28e73f21fc25937b2b21b3eb34ddeabad50d156f483f5ff98d7824"
+      },
+      "448": {
+        "artifact": 15773742056,
+        "stock": "39d66d01770b42dac85e487accd1ea69b9a19024d1ceeb85a023b74d3c32507d",
+        "sa1": "a25f0939453ec334827cc9d0d4bdb6bafb8b2c728398c64533ae4369c019899a"
       }
     },
     "bank_zero_free": {
@@ -62,9 +62,11 @@
     }
   },
   "verified_gba": {
-    "commit": "c9751fb40bb33208db7cdcc743e56ab0cd7a12e7",
-    "run": 47201745370,
-    "artifact": 15771348504
+    "commit": "47acfa45b864c3f98148f859f80c1b028bd77dd5",
+    "run": 47215657696,
+    "artifact": 15778852631,
+    "complete_set_artifact": 15780131941,
+    "jobs_passed": 4
   },
   "audio": {
     "visible_songs": 11,
@@ -127,15 +129,15 @@
     "run": 47198223825,
     "jobs_passed": 19,
     "variants": {
-      "448": {
-        "artifact": 15769754348,
-        "stock": "4036c6b6eac3d902bdae3060745ea3b0fe5d04747d3ee6cd0ab270f7f2ca92bb",
-        "sa1": "eb624018777ee82123433ab6937337a2d8614cc0a52d222962c3f0e0ffe0292d"
-      },
       "128": {
         "artifact": 15770994479,
         "stock": "f51ddeb48845b049814dd1ed0efcf938886e8fc2788138d000c4c07033eae145",
         "sa1": "609100ef0a8c53cbd77781f68adbb5eb3456348a2c91375159cffcba57cdf01c"
+      },
+      "448": {
+        "artifact": 15769754348,
+        "stock": "4036c6b6eac3d902bdae3060745ea3b0fe5d04747d3ee6cd0ab270f7f2ca92bb",
+        "sa1": "eb624018777ee82123433ab6937337a2d8614cc0a52d222962c3f0e0ffe0292d"
       }
     },
     "bank_zero_free_fast": {
@@ -151,5 +153,10 @@
       "gba": 47198223679,
       "native_snes": 47198223705
     }
+  },
+  "gba_expansion_candidate": {
+    "base_commit": "47acfa45b864c3f98148f859f80c1b028bd77dd5",
+    "scope": "BOREZIES plus shared pack functionality",
+    "verification": "pending exact pushed source revision"
   }
 }

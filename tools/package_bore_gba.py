@@ -2,7 +2,7 @@
 """Package exact tested GBA ROMs, matching seven patches and cover assets."""
 import argparse,hashlib,json,shutil,zipfile,zlib
 from pathlib import Path
-from make_packs import FILES,TITLES,SLOTS,ROM0,bps_apply
+from make_packs import FILES,TITLES,SLOTS,ROM0,PACK_IDS,bps_apply,check_pack_header
 ROOT=Path(__file__).resolve().parents[1]
 def digest(data):return hashlib.sha256(data).hexdigest()
 def main():
@@ -15,9 +15,13 @@ def main():
     patches=[(a.rom_dir/'packs'/name).read_bytes() for name in FILES]
     # Reapply individual and all patches from the exact build, not a different
     # ROM sharing the deliberately invariant CRC32.
-    for name,patch,(addr,size) in zip(FILES,patches,SLOTS):
+    individual=[]
+    for i,(name,patch,(addr,size)) in enumerate(zip(FILES,patches,SLOTS)):
         rebuilt=bps_apply(patch,base);lo=addr-ROM0;hi=lo+size
-        assert rebuilt[:lo]==base[:lo] and rebuilt[hi:]==base[hi:] and rebuilt[lo:hi]==full[lo:hi],name
+        assert base[lo:hi]==b'\xff'*size and rebuilt[:lo]==base[:lo] and rebuilt[hi:]==base[hi:] and rebuilt[lo:hi]==full[lo:hi],name
+        check_pack_header(full,i);check_pack_header(rebuilt,i)
+        assert bps_apply(patch,rebuilt)==rebuilt,name
+        individual.append({'filename':name,'title':TITLES[i],'pack_id':PACK_IDS[i],'slot':f'{addr:#010x}','sha256':digest(patch),'single_pack_rom_sha256':digest(rebuilt)})
     for order in (range(7),range(6,-1,-1)):
         r=base
         for i in order:r=bps_apply(patches[i],r)
@@ -37,8 +41,7 @@ def main():
         'Original game cover and EP1 scene proof are in Covers. Other six covers are concepts.\n'
         'Keep a backup of saves. Hardware performance has not been certified.\n').encode()
     files['SOURCE_COMMIT.txt']=(a.commit+'\n').encode()
-    manifest={'source_commit':a.commit,'base_crc32':f'{zlib.crc32(base):08x}','full_rom_bytes':len(full),'packs':[
-        {'filename':n,'title':t,'sha256':digest(b)} for n,t,b in zip(FILES,TITLES,patches)],'patch_roundtrip':'each separate plus all in forward and reverse order passed',
+    manifest={'source_commit':a.commit,'base_crc32':f'{zlib.crc32(base):08x}','full_rom_bytes':len(full),'packs':individual,'patch_roundtrip':'each separate, duplicate application of each, all forward and reverse, exact runtime headers passed',
         'files':{k:{'bytes':len(v),'sha256':digest(v)} for k,v in files.items()}}
     files['MANIFEST.json']=(json.dumps(manifest,indent=2)+'\n').encode()
     files['SHA256SUMS.txt']=''.join(f'{digest(v)}  {k}\n' for k,v in sorted(files.items())).encode()

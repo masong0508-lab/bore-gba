@@ -2,6 +2,8 @@
 
 ## Authoritative current status — December 3, 2026
 
+**Verified GBA baseline:** `47acfa45b864c3f98148f859f80c1b028bd77dd5`, [all four GBA jobs](https://github.com/masong0508-lab/bore-gba/actions/runs/47215657696) and native SNES regression passed; [complete GBA set](https://github.com/masong0508-lab/bore-gba/actions/runs/47215657696/artifacts/15780131941). New BOREZIES! / all-pack functionality candidate extends that exact source, not the older M61 GBA archive. It preserves SNES M61 and all expansion save IDs. See [EP2 plan](docs/superpowers/plans/2026-12-03-borezies-expansion-functionality.md). New verification pending.
+
 **Original GBA improvement candidate:** initial pass 21366216aa912863b959d61b02c13f3a852e97e8 added arcade/handheld activities, all-pack non-destructive story review/resume, native spacewalk dirty rendering and exact thumbnail projection. Initial CI 47214975870 stopped at the thumbnail brace check before build; repair restores the missing closing brace. Cover job preserves the original main cover and renders an EP1 game-action proof; complete-set job verifies exact patch roundtrips after GBA/mGBA gates. See [pass plan](docs/superpowers/plans/2026-12-03-bore-gba-final-pass.md). M61 SNES stays unchanged; new GBA verification pending until exact CI passes.
 
 The M61 builder extends the repaired M60 cartridge. Use the release record for verified revisions, cartridge hashes and downloads. [Release and downloads](docs/BORE1_CODEX_HANDOFF.md#m61-release) · [M61 controls and reproduction](snes/bore1/milestone61/README.md)

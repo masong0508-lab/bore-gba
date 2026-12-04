@@ -15,7 +15,7 @@ ANY ORDER   A BPS patch checks the CRC32 of the ROM it is given. So every slot's
             subset, and patching a pack twice changes nothing. `split` checks this: all 64 sets of packs, and the six in several orders.
 Run by the Makefile. Needs nothing but Python 3 (zlib).
 """
-import os, re, sys, zlib, itertools, random
+import os, re, sys, zlib, itertools, random, struct
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 ROM0 = 0x08000000
@@ -25,6 +25,13 @@ SLOTS = [(0x09800000, 0x040000), (0x09840000, 0x060000), (0x098A0000, 0x040000),
          (0x09AA0000, 0x0C0000)]   # slot 6: EP6, THE LAND BOREFORE TIME (768 KB; its slot is at the END so no shipped patch moves)
 SLOTS_END = 0x09B60000   # the ROM file ends here: the base game's ceiling (24.00 MB) plus the seven slots (3456 KB)
 NP = len(SLOTS)
+PACK_IDS = (0, 1, 2, 3, 4, 5, 7) # XP_BASE is 6; the EP6 kingdom is pack ID 7
+
+def check_pack_header(rom, p):
+    lo=SLOTS[p][0]-ROM0
+    actual=struct.unpack_from('<4I',rom,lo)
+    expected=(0x4b505842,PACK_IDS[p],1,SLOTS[p][0])
+    if actual!=expected: raise ValueError(f'{FILES[p]}: wrong pack header {actual!r}, expected {expected!r}')
 FILES = ['BORE-EP1-BORE-OUT-MAN.bps', 'BORE-EP2-BOREZIES.bps', 'BORE-EP3-WORLD-WAR-BORE.bps',
          'BORE-EP4-BORTUA-FIGHTER.bps', 'BORE-EP7-BOREAGOTCHI.bps', 'BORE-EP8-BOREPILOGUE.bps', 'BORE-EP6-BOREFORE-TIME.bps']
 TITLES = ['BORE-OUT MAN!', 'BOREZIES!', 'WORLD WAR BORE', 'BORTUA FIGHTER', 'BOREagotchi!', 'BOREpilogue', 'THE LAND BOREFORE TIME']
@@ -187,7 +194,7 @@ def split(elf, complete, base_out, packdir):
         lo = SLOTS[p][0] - ROM0; hi = lo + SLOTS[p][1]
         comp = sym['__xp%d_comp' % p] - ROM0
         assert lo < comp + 4 <= hi and full[comp:comp + 4] == b'\xff\xff\xff\xff', 'pack %d: its last word must still be blank' % p
-        if full[lo:lo + 4] != b'BXPK': raise SystemExit('make_packs: pack %d has no header in its slot' % p)
+        check_pack_header(full,p)
         delta = bytes(a ^ 0xFF for a in full[lo:hi])
         c = cancel(size, comp, lo, delta)
         for k in range(4): full[comp + k] ^= c[k]
@@ -218,7 +225,11 @@ def split(elf, complete, base_out, packdir):
         r = bytes(base)
         for q in o: r = bps_apply(patches[q], r)
         assert r == bytes(full), 'packs in the order %s give the wrong ROM' % o
-    r = bps_apply(patches[1], bps_apply(patches[1], bytes(base))); assert r == expect([1]), 'a pack patched twice changes the ROM'
+    for q in range(NP):
+        r=bps_apply(patches[q],bps_apply(patches[q],bytes(base)))
+        assert r==expect([q]), f'{FILES[q]} changes the ROM when applied twice'
+        check_pack_header(r,q)
+    print('make_packs: all seven exact installed headers and duplicate applications checked')
     print('make_packs: base %s (CRC32 %08X, the same with any packs); all %d sets and %d orders check out' % (os.path.basename(base_out), crc, 1 << NP, len(orders)))
 
 if __name__ == '__main__':
