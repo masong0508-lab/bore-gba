@@ -108,13 +108,13 @@ static const VAct vAct[]={
     {"ATTEND CLASS",10, 0,0,0,0,0, 0,NO,0,0,0,VS_CLASS,0},
     {"DRILL THE BAG",0, 0,0,0,0,0, 0,NO,0,0,0,VS_BAG,0},
     {"BELT AND SCHEDULE",0, 0,0,0,0,0, 0,NO,0,0,0,VS_BELT,0},
-    // SKATE SHOP (76)
+    // SKATE SHOP (79)
     {"A COMPLETE BOARD",120, 0,0,0,0,0, 0,NO,0,30,0,VS_BOARD,0},
     {"A PRO DECK",450, 0,0,0,0,0, 0,NO,0,30,0,VS_PRODECK,0},
     {"WATCH SKATE VIDEOS",0, 0,-2,0,5,0, M_COMBO,NO,0,120,0,VS_NONE,"THE NINETIES WERE A TIME"},
     {"GRIP TAPE ART",15, 0,-3,0,0,0, M_WANT,SK_CREAT,1,90,0,VS_NONE,"A MASTERPIECE  UNDERFOOT"},
     {"WORK THE REGISTER",0, 0,-10,0,0,5, 0,SK_CHARM,1,200,0,VS_WORK,"DUDE  NO WAY"},
-    // LUNRADO (the last rows: VA_LUN) and the spaceport's funding
+    // LUNRADO (84: VA_LUN) and the spaceport's funding
     {"LUNAR RATIONS",8, 45,0,0,0,0, M_EAT,NO,0,60,0,VS_NONE,"FREEZE DRIED  BUT ON THE MOON"},
     {"LOW GRAVITY BOUNCE",0, -4,-10,-8,0,0, M_COMBO,SK_BODY,2,150,0,VS_NONE,"YOU BOUNCE  FOREVER"},
     {"MOONBASE SHIFT",0, 0,-12,-6,0,6, 0,SK_LOGIC,1,200,0,VS_WORK,"MOON ROCKS ARE HEAVY ANYWAY"},
@@ -128,11 +128,21 @@ static const VAct vAct[]={
     {"FUEL GAUGE",0, 0,0,0,0,0, 0,NO,0,0,0,VS_GAUGE,0},
     {"REFUEL  10 TRIPS",0, 0,0,0,0,0, 0,NO,0,0,0,VS_REFUEL10,0},
     {"REFUEL  35 TRIPS",0, 0,0,0,0,0, 0,NO,0,0,0,VS_REFUEL35,0},
+    // COMMUNITY ACTIVITIES (97): append only; existing mission action IDs stay fixed.
+    {"COOKING WORKSHOP",12, 20,-6,-4,0,10, M_WANT,SK_COOK,2,180,0,VS_NONE,"YOU MADE TOO MANY TACOS"},
+    {"STRETCH AND RECOVER",4, 0,8,0,18,4, M_SOFA,SK_BODY,1,100,0,VS_NONE,"YOUR MUSCLES SAY THANKS"},
+    {"SKETCHBOOK CIRCLE",5, 0,-4,0,5,15, M_WANT,SK_CREAT,2,150,0,VS_NONE,"EVERYONE DREW THE SAME MUG"},
+    {"TRIVIA NIGHT",3, 0,-6,0,0,18, M_COMBO,SK_LOGIC,2,150,VF_NIGHT,VS_NONE,"YOUR TEAM KNEW THAT ONE"},
+    {"STUDY GROUP",0, -3,-10,0,0,15, M_WANT,SK_LOGIC,2,180,0,VS_NONE,"YOU FIGURED IT OUT TOGETHER"},
+    {"FILM DISCUSSION",2, 0,-3,0,10,12, M_SOFA,SK_CHARM,1,120,0,VS_NONE,"THE ENDING WAS A METAPHOR"},
+    {"AQUA AEROBICS",4, -4,-8,12,6,8, M_WANT,SK_BODY,2,150,0,VS_NONE,"FITNESS WITH LESS GRAVITY"},
+    {"BOARD ART WORKSHOP",8, 0,-6,0,0,10, M_WANT,SK_CREAT,2,180,0,VS_NONE,"YOUR DECK TELLS A STORY"},
 };
-#define VA_LUN ((int)(sizeof(vAct)/sizeof(vAct[0]))-13)   // the nine moonbase rows (four, the tourist three, the two jobs), then the Earth counter's FUND, FUEL GAUGE, REFUEL 10 and REFUEL 35 (VA_LUN+9 to +12)
+#define VA_LUN 84   // fixed action IDs: nine moonbase rows, then Earth FUND, FUEL GAUGE, REFUEL 10 and REFUEL 35 (VA_LUN+9 to +12)
 // the rows the packs' missions name (expand.h TD): keep them in step with the table above
 enum { VA_FOURTH=5, VA_LIFT=7, VA_SPIN=8, VA_SHAKE=9, VA_CABINET=12, VA_BORTUA=15, VA_GROCER=21, VA_CHECKUP=30, VA_LATTE=34, VA_KARAOKE=39, VA_BARSNACK=41,
        VA_TOY=48, VA_GROOM=49, VA_STUDY=50, VA_NOVEL=51, VA_MOVIE=58, VA_SWIM=62, VA_CANNON=63, VA_CENTRI=67, VA_SPACEWALK=69, VA_SEAT=70, VA_KATA=72, VA_SPAR=74 };
+enum { VA_COOKCLASS=97, VA_STRETCH, VA_SKETCH, VA_TRIVIA, VA_STUDYGROUP, VA_FILMCHAT, VA_AQUA, VA_BOARDART };
 #undef NO
 typedef struct { u8 ct, wp, fl; u16 a, b; const char*props; u8 a0, an; const char*hint; } Venue;   // a, b: the counter's and the town icon's two colours
 static const Venue venues[]={
@@ -708,14 +718,24 @@ static void venueDo(const VAct*a){
     stQEvent(QE_VACT,(int)(a-vAct));   // (the packs' missions: expand.h TD)
     simsSave();
 }
+static int venueExtra(int ct){   // one appended activity at these counters; old rows and menu order stay put
+    switch(ct){
+        case CT_TACO: return VA_COOKCLASS; case CT_GYM: return VA_STRETCH;
+        case CT_CAFE: return VA_SKETCH; case CT_BAR: return VA_TRIVIA;
+        case CT_LIBRARY: return VA_STUDYGROUP; case CT_CINEMA: return VA_FILMCHAT;
+        case CT_POOL: return VA_AQUA; case CT_SKSHOP: return VA_BOARDART;
+        default: return -1;
+    }
+}
 static int venueUse(void){   // R next to a venue's counter. 1 = handled
     const Venue*v=venueHere(); if(!v||!vNear()) return 0;
     char tt[40]; const char* it[10]; char lb[10][32]; int id[10], n=0;
     { char*e=simCat(tt,ctNm[v->ct]); e=simCat(e,"  \xC2\xA7"); simCatMoney(e,simMoney,1); }
     int a0=v->a0, an=v->an; if(v->ct==CT_SPACE&&lnrHere()){ a0=VA_LUN; an=9; }
-    for(int i=0;i<an&&n<10;i++){ const VAct*a=&vAct[a0+i]; char*e=simCat(lb[n],a->nm);
+    int extra=venueExtra(v->ct);
+    for(int i=0;i<an+(extra>=0)&&n<10;i++){ int row=i<an?a0+i:extra; const VAct*a=&vAct[row]; char*e=simCat(lb[n],a->nm);
         if(a->price>0){ e=simCat(e,"  \xC2\xA7"); simCatN(e,a->price); } else if(a->price<0){ e=simCat(e,"  +\xC2\xA7"); simCatN(e,-a->price); }
-        it[n]=lb[n]; id[n++]=a0+i; }
+        it[n]=lb[n]; id[n++]=row; }
     if(v->ct==CT_SPACE&&!lnrHere()&&lnrShut()&&n<10){ it[n]="FUND THE SPACEPORT  \xC2\xA7" "300000"; id[n++]=VA_LUN+9; }
     if(v->ct==CT_SPACE&&!lnrHere()){   // the rocket's tank: the gauge, and the two ways to fill it
         if(n<10){ int f=lnrFuel(); char*e=simCat(lb[n],"FUEL GAUGE  "); e=simCatN(e,f); simCat(e,f==1?" TRIP":" TRIPS"); it[n]=lb[n]; id[n++]=VA_LUN+10; }

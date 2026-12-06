@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make_packs.py - the six EXPANSION PACKS as BPS patches that go on in any order, alone or together.
+"""make_packs.py - the seven EXPANSION PACKS as BPS patches that go on in any order, alone or together.
 
 THE LAYOUT  Each pack owns a fixed slot at the top of the ROM (SLOTS below; source/packslots.h tells the game). The link (tools/bore.ld INCLUDEs
             tools/packs.ld, written by `make_packs.py ld`) puts the pack's header first in its slot (expand.h XP_HD), then the code and the
@@ -12,7 +12,7 @@ THE SPLIT   `make_packs.py split bore.elf bore.gba bore-base.gba packs/` takes t
 ANY ORDER   A BPS patch checks the CRC32 of the ROM it is given. So every slot's last word is chosen to cancel the slot out of the CRC32: the
             ROM's CRC32 is the same with any set of packs in it. Each patch then sees exactly the checksum it expects whichever packs are
             already there, and writes only its own slot (SourceRead outside it, its own bytes inside), so the packs commute: any order, any
-            subset, and patching a pack twice changes nothing. `split` checks this: all 64 sets of packs, and the six in several orders.
+            subset, and patching a pack twice changes nothing. `split` checks this: all 128 sets of packs, and the seven in several orders.
 Run by the Makefile. Needs nothing but Python 3 (zlib).
 """
 import os, re, sys, zlib, itertools, random, struct
@@ -211,7 +211,7 @@ def split(elf, complete, base_out, packdir):
         open(os.path.join(packdir, FILES[p]), 'wb').write(bp); patches.append(bp)
         print('make_packs: %-30s %7d B (pack %d uses %d of %d KB of its slot)' % (FILES[p], len(bp), p, (used - lo + 1023) // 1024, SLOTS[p][1] // 1024))
     open(base_out, 'wb').write(base); open(complete, 'wb').write(full)
-    # the self-test: every set of packs in ascending order, then all six in a few other orders, against what it should be
+    # the self-test: every set of packs in ascending order, then all seven in a few other orders, against what it should be
     def expect(ps):
         t = bytearray(base)
         for q in ps: lo, hi = slots[q]; t[lo:hi] = full[lo:hi]

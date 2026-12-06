@@ -137,12 +137,45 @@ static void hzLoad(void){
     hzMode=m[18]&1; hzMap=m[19]<=AR_N?m[19]:0;
 }
 // ---- the HUD text and the score ----
-static const char* hzHudText(void){   // the top bar's right end: "W12 L3 7" (wave, lives, how many are left), "W12 READY", "W12 CLEAR"; a combo of three or more tags on if it fits
-    static char b[28]; char*e=b; *e++='W'; e=simCatN(e,hzWave); *e++=' ';
-    if(hzPhase==0){ e=simCat(e,"READY"); }
-    else if(hzPhase==2){ e=simCat(e,"CLEAR"); }
-    else { if(hzLives!=255){ *e++='L'; e=simCatN(e,hzLives); *e++=' '; } e=simCatN(e,hzLeft()); if(hzInf&&!hzWar){ *e++=' '; *e++='I'; e=simCatN(e,hzInf); } if(hzSquadN()){ *e++=' '; *e++='S'; e=simCatN(e,hzAllies()); *e++="FHC"[hzOrder<3?hzOrder:0]; } if(hzCombo>=3&&e-b<10){ *e++=' '; *e++='X'; e=simCatN(e,hzCombo); } }
-    *e=0; return b;
+static const char* hzHudText(void){   // 54 px inside the clock cell: wave, lives (* = endless), enemies; extra counters only when they fit
+    static char b[28] EWRAM_BSS; char*e=simCatN(simCat(b,"W"),hzWave); char*phase=e;
+    if(hzPhase==0||hzPhase==2){
+        simCat(e,hzPhase==0?" READY":" CLEAR");
+        if(tw(b,1)>54) simCat(phase,hzPhase==0?" RDY":" CLR");
+        return b;
+    }
+    int left=hzLeft(); e=simCat(e," L");
+    if(hzLives==255) e=simCat(e,"*"); else e=simCatN(e,hzLives);
+    e=simCatN(simCat(e," "),left);
+    if(tw(b,1)>54){   // only oversized transient counters need this compact wave/lives/enemies form; '+' means the counter exceeds its cell
+        e=simCatN(simCat(b,"W"),hzWave); *e++='/';
+        if(hzLives==255) e=simCat(e,"*"); else if(hzLives>9) e=simCat(e,"+"); else e=simCatN(e,hzLives);
+        *e++='/'; if(left>99) e=simCat(e,"+"); else e=simCatN(e,left);
+    }
+    if(hzInf&&!hzWar){ char*old=e; e=simCatN(simCat(e," I"),hzInf); if(tw(b,1)>54){ e=old; *e=0; } }
+    if(hzSquadN()){ char*old=e; e=simCatN(simCat(e," S"),hzAllies()); *e++="FHC"[hzOrder<3?hzOrder:0]; *e=0; if(tw(b,1)>54){ e=old; *e=0; } }
+    if(hzCombo>=3){ char*old=e; e=simCatN(simCat(e," X"),hzCombo); if(tw(b,1)>54){ e=old; *e=0; } }
+    return b;
+}
+static const char* hzHudGoal(int maxw,unsigned*key){   // idle middle: completed waves and cures; a narrow cell prioritizes an unmet cure goal
+    *key=0; if(!hzOn||hzWar||hzContract<1||hzContract>HZC_N) return 0;
+    const HzContract*c=&hzContracts[hzContract-1];
+    int waves=hzLastCleared<c->waves?hzLastCleared:c->waves, cures=hzCures<c->cures?hzCures:c->cures;
+    *key=(unsigned)hzContract+(unsigned)waves*16u+(unsigned)cures*4096u;
+    static char b[28] EWRAM_BSS; char*e;
+    if(c->cures){
+        e=simCatN(simCat(b,"W"),waves); *e++='/'; e=simCatN(e,c->waves);
+        e=simCatN(simCat(e," C"),cures); *e++='/'; simCatN(e,c->cures);
+        if(tw(b,1)<=maxw) return b;
+        if(cures<c->cures){
+            e=simCatN(simCat(b,"CURE "),cures); *e++='/'; simCatN(e,c->cures);
+            if(tw(b,1)>maxw){ e=simCatN(simCat(b,"C"),cures); *e++='/'; simCatN(e,c->cures); }
+            return tw(b,1)<=maxw?b:0;
+        }
+    }
+    e=simCatN(simCat(b,"WAVES "),waves); *e++='/'; simCatN(e,c->waves);
+    if(tw(b,1)>maxw){ e=simCatN(simCat(b,"W"),waves); *e++='/'; simCatN(e,c->waves); }
+    return tw(b,1)<=maxw?b:0;
 }
 // Keep long endless runs inside the existing score/record representations.
 static void hzAddScore(u32 points){ hzScore=points>2147483647u-hzScore?2147483647u:hzScore+points; }

@@ -2923,6 +2923,14 @@ static int flPlaneAt(int f,int pl,int i){   // cell i of plane pl of floor f as 
 #define LEG_X 13                // an old save is copied into the plaza at (13,22)
 #define LEG_Y 22
 #include "jukebox.h"   // which songs may play (the check boxes, saved in SRAM at JB_OFF = 5056) and picking one at random
+// Playback references use visible rows. Keep them together so jbSetup can
+// preserve the actual songs when an unlock inserts rows into the list.
+static int jbLast=-1;   // the last song picked or started: the next random pick avoids it
+static int gmCur=-1;    // visible number of the gameplay song
+static int jbCur=-1;    // visible number of the jukebox song (or the one played last)
+static u8 jbHist[8]; static int jbHN;   // the songs played before this one (L goes back through them)
+static int jbRaw(int v){ return v>=0&&v<jbN?(int)jbMap[v]:-1; }
+static int jbVisible(int raw){ for(int v=0;v<jbN;v++) if(jbMap[v]==raw) return v; return -1; }
 // The SECRET songs: hidden from the jukebox, the menu music and the game music until the title-screen code (UP UP DOWN DOWN LEFT LEFT RIGHT B A START, dbgOn).
 // They are picked by NAME, so a new one needs no change here: the old version of a reworked song is named "... (ORIGINAL)" in songs.h, the test tunes "PLACEHOLDER ...".
 static int isDbgSong(int i){
@@ -2956,9 +2964,13 @@ static void jbEarnedOld(void){   // a save that finished TV SHOW & TELL (chapter
     if((m[2+(54>>3)]>>(54&7))&1) if(!(jbUl&UL_HERETODAY)){ jbUl|=UL_HERETODAY; jbUlSave(); }
 }
 static void jbSetup(void){   // build the list of songs the jukebox shows (no secret and no locked ones), then load the on/off flags
+    int last=jbRaw(jbLast), game=jbRaw(gmCur), cur=jbRaw(jbCur), hist[8];
+    for(int i=0;i<jbHN;i++) hist[i]=jbRaw(jbHist[i]);
     jbUlLoad(); jbEarnedOld(); jbModeLoad();
     int n=0; for(int i=0;i<NSONGS&&n<JB_MAX;i++) if(songs[i].xm!=&xm_the_dipper_man&&(dbgOn||(!isDbgSong(i)&&!isLockedSong(i)))) jbMap[n++]=(u8)i;   // THE DIPPER MAN is the title music only: never listed
     jbInit(NSONGS,n,jbNameHash);
+    jbLast=jbVisible(last); gmCur=jbVisible(game); jbCur=jbVisible(cur);
+    int kept=0; for(int i=0;i<jbHN;i++){ int v=jbVisible(hist[i]); if(v>=0) jbHist[kept++]=(u8)v; } jbHN=kept;
 }
 static int jbUnlock(int bit){   // 1 when the song was locked and is now free (saved for good; the list is rebuilt so it shows up at once)
     if(jbUl&bit) return 0;
@@ -3449,7 +3461,6 @@ static void itemSpanInit(void);
 #define R_TM2CNT (*(volatile u16*)0x0400010A)
 static int prFence(int x,int y); static void homeUse(int k); static void homeTick(void); static void homeMusic(void); static void skillsScreen(void); static void tricksScreen(void); static void skLoad(void);   // skills.h: skills and the home pack items
 static void radioTune(int sys);   // (the radio and sound system items: defined with the game music, below)
-static int jbLast=-1;   // the last song picked at random anywhere (menus, jukebox, game music): the next pick avoids it
 static u32 uiTicks;     // counts frames in the menus: how long you sat there stirs the random numbers
 static int pickSong(void){   // ONE random checked song (never the one picked last): visible song number, or -1 when there are no songs
     lrng^=((u32)R_TM2D<<8^uiTicks)*2654435761u; int v=jbPick(jbLast); if(v>=0) jbLast=v; return v;
@@ -4792,7 +4803,6 @@ static void phoneEnsure(void){   // a house must have a phone (careers, food and
 }
 
 // ---- game music: the jukebox songs in their shuffled order while you play (OPTIONS > AUDIO > GAME MUSIC) ----
-static int gmCur;   // visible number of the song that plays
 static u8 radioSt EWRAM_BSS;   // 0 = off, else the tuned station + 1
 static int menuOn, creOn, musCtx;   // who owns the music: the main menus' song, the creator's chiptune loop (musCtx = the screen the game was started from: 0 menu, 1 creator)
 static void creatorMusStart(void); static void menuMusStart(void);
@@ -6055,9 +6065,8 @@ static void creatureEditor(void){ if(sUnlock&&sClassic) creatorMusStart(); else 
 #define JB_TXT   RGB(20,24,29)   // list text: bright enough to read on the small screen
 #define JB_DIM   RGB(14,17,22)   // a song that is switched off, labels
 #define JB_BAR   RGB(11,24,31)   // volume dashes and progress, like the blue of the original
-static int jbPlaying, jbCur=-1, jbMsgT;   // jbCur = visible number of the song that plays (or played last)
+static int jbPlaying, jbMsgT;
 static const char*jbMsg; static u8 jbEq4[14], jbPk4[14], jbPkT[14]; static u8 jbBeat;   // the visualizer: bar heights and hold-caps in quarter levels, and a beat flash
-static u8 jbHist[8]; static int jbHN;      // the songs played before this one (L goes back through them)
 static u16 jbLenC[JB_MAX] EWRAM_BSS;                 // length of each songs[] entry in seconds + 1 (0 = not worked out yet)
 static const char* const jbModeName[3]={"SHUFFLE","IN ORDER","REPEAT"};
 static const char* const jbModeInfo[3]={"RANDOM CHECKED SONGS","CHECKED SONGS DOWN THE LIST","THE SAME SONG AGAIN AND AGAIN"};
@@ -6086,6 +6095,7 @@ static int jbTimeR(int xr,int y,int s,u16 c){ char b[8]; jbTimeStr(b,s); text(xr
 // ---- playing ----
 static void jbStart(int v,int fade){   // play visible song v. fade=1 (only when the jukebox opens): crossfade from the menu music. fade=0: the song starts at once, nothing is crossfaded
     jbCur=v; if(!sSnd||v<0){ jbPlaying=0; return; }
+    jbLast=v;   // manual A and L-history choices must also be avoided by the next shuffle
     menuOn=0; creOn=0; const Song*sg=&songs[jbMap[v]];
     if(fade) musFadeTo(sg->adp?1:0,sg->adp,sg->xm,XF_SONG); else musBegin(sg->adp?1:0,sg->adp,sg->xm);
     jbPlaying=1;

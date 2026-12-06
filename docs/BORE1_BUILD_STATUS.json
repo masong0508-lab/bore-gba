@@ -62,10 +62,10 @@
     }
   },
   "verified_gba": {
-    "commit": "0b7156397001c90c2af579ae3663df3c204926ca",
-    "run": 47258193656,
-    "artifact": 15804868069,
-    "complete_set_artifact": 15805759064,
+    "commit": "586f5e07adfcd5342e8da233f7adcf1b7dfc79ac",
+    "run": 47706659274,
+    "artifact": 16011667281,
+    "complete_set_artifact": 16012265516,
     "jobs_passed": 4
   },
   "audio": {
@@ -155,8 +155,8 @@
     }
   },
   "gba_expansion_candidate": {
-    "base_commit": "0b7156397001c90c2af579ae3663df3c204926ca",
-    "scope": "EP2 six finite horde contracts and shared installed-pack activity guards",
+    "base_commit": "586f5e07adfcd5342e8da233f7adcf1b7dfc79ac",
+    "scope": "Eight base-game venue activities, song identity and shuffle fixes, bounded Horde/Front Line HUD and live contract progress",
     "verification": "pending exact pushed revision"
   }
 }

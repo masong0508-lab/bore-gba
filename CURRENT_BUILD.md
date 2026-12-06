@@ -2,6 +2,46 @@
 
 ## Authoritative current status — December 6, 2026
 
+**Current GBA content, music and HUD pass:** root `source/` continues verified
+`586f5e07adfcd5342e8da233f7adcf1b7dfc79ac`, whose [four GBA jobs passed](https://github.com/masong0508-lab/bore-gba/actions/runs/47706659274)
+and [complete set was produced](https://github.com/masong0508-lab/bore-gba/actions/runs/47706659274/artifacts/16012265516).
+The source was freshly fetched from `main`; no open PRs required reconciliation.
+See [player-facing release notes](docs/GBA_CONTENT_PASS_2026-12-06.md).
+
+- `source/venues.h`: eight repeatable base-game activities at existing counters;
+  all 97 older action rows and their mission IDs are preserved. `VA_LUN` stays
+  fixed at 84 as appended rows are added.
+- `source/main.c` and `source/story.h`: preserve song identity across unlock-list
+  rebuilds, avoid immediate shuffle repeats after manual/history playback, and
+  limit the three HERE TODAY versions notice to the TV Show & Tell finale.
+- `source/horde.h` and `source/hud.h`: bounded Horde/Front Line status, live
+  contract objectives in the idle center, and one status-formatting pass per HUD
+  update. Prompt, notification, combo and floor/switch priorities are preserved.
+- `.github/workflows/build.yml`: run the new production-source host suites
+  `test_venue_activities.py`, `test_music_selection.py`, and `test_horde_hud.py`
+  alongside the existing regression and release gates. The complete set now
+  includes the player release notes and six-contract guide.
+
+**Validation checkpoint:** local venue, music, Horde HUD, expansion-menu, BOREZIES,
+pack-presence/suspended-save, neighborhood, story, personality, life pacing,
+flash, skating and lineage checks passed. The exact pushed revision must pass
+the four-job GBA workflow before its complete-set artifact is shared. That
+workflow rebuilds full/base/creator and all seven patches together, verifies all
+128 patch subsets, ordering, duplicate application, runtime headers and 54
+original voices, and runs the mGBA hospital/awakening checks. The downloadable
+set records its exact source in `SOURCE_COMMIT.txt` and its file hashes in
+`MANIFEST.json` and `SHA256SUMS.txt`.
+
+**Limits and continuation:** no new save fields; all seven pack IDs and the
+preceding six Horde Contracts remain intact. The new activities and HUD are
+covered by host fixtures, not a complete controller playthrough of every
+expansion. Real-hardware performance remains unmeasured. SNES M61 and all
+historical source, audio and ROM archives are unchanged. Next: check the exact
+commit's workflow and deliver its matching complete set before further feature
+work.
+
+### Previous GBA checkpoints (historical)
+
 **Verified BOREZIES! GBA baseline:** `0b7156397001c90c2af579ae3663df3c204926ca`, [all four GBA jobs passed](https://github.com/masong0508-lab/bore-gba/actions/runs/47258193656), [complete set](https://github.com/masong0508-lab/bore-gba/actions/runs/47258193656/artifacts/15805759064). The December 6 candidate adds six finite Horde Contracts, saved medals, mission-abandon confirmation and pre-payment pack gates / pet suspension. See [EP2 Horde Contracts](docs/EP2_HORDE_CONTRACTS.md); verify exact new CI before promotion. SNES M61 untouched.
 
 **Verified GBA baseline:** `47acfa45b864c3f98148f859f80c1b028bd77dd5`, [all four GBA jobs](https://github.com/masong0508-lab/bore-gba/actions/runs/47215657696) and native SNES regression passed; [complete GBA set](https://github.com/masong0508-lab/bore-gba/actions/runs/47215657696/artifacts/15780131941). New BOREZIES! / all-pack functionality candidate extends that exact source, not the older M61 GBA archive. It preserves SNES M61 and all expansion save IDs. See [EP2 plan](docs/superpowers/plans/2026-12-03-borezies-expansion-functionality.md). New verification pending.

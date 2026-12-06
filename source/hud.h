@@ -25,6 +25,7 @@ typedef struct { short x0,y0,x1,y1; } Rc;
 // The panels are drawn in pieces: each piece remembers what it last showed (hudKeys) and is redrawn, and handed to the screen copy (hudRc), only
 // when that changed. The first draw after anything covered the screen (all=1) draws every piece.
 static int fxWxHud(void); static void fxWxIcon(int x,int y);   // fx.h
+static const char* hzHudGoal(int maxw,unsigned*key);   // horde.h is included after the HUD
 enum { HK_SCORE, HK_CASH, HK_MSG, HK_CLOCK, HK_NEED, HK_PORT=HK_NEED+8, HK_HEAD, HK_ASP, HK_W0, HK_W1, HK_HP, HK_SPEC, HK_SKT, HK_N };
 static unsigned hudKeys[HK_N] EWRAM_BSS;
 #define HUD_NR 24
@@ -94,8 +95,11 @@ static void hudTopUpdate(int all){
     }
     if(hudChg(all,HK_CASH,(unsigned)simMoney^((unsigned)(simMoney>>32)*2654435761u))){ hudClear(62,0,40,HUD_TOPH-2);
         rect(63,3,5,5,HC_GOLD); rect(64,4,3,3,RGB(24,19,3)); rect(64,3,3,1,RGB(31,30,16)); { char cb[12]; simCatShort(cb,simMoney); text(71,1,cb,HC_GOLD,1); } hudMark(62,0,40,HUD_TOPH-2); }
-    // the middle: prompt > note > combo > hint
+    // the middle: prompt > note > combo > contract progress > hint
     const char*t; u16 c; int pts; int has=hudMsg(&t,&c,&pts); char b[24]; int cn=0; int n2=0;
+    int sw=lsw&&lskate;   // STANCE BADGE: "SW" at the right end of the middle while you ride switch
+    int flOn=curFl>0||pkHome>=0; char flT[3]={'F',(char)('1'+curFl),0}; int flW=tw(flT,1)+5, flX=(sw?164:180)-flW, flR=flOn?flX-2:(sw?164:180);   // floors render 1: FLOOR BADGE
+    unsigned goalKey=0; const char*goal=!has&&!lcamF&&lcN<=0&&lcBankT<=0&&!lspecOn&&hzOn?hzHudGoal(flR-104,&goalKey):0;
     unsigned mk;
     if(has) mk=hudHash(t)*7u+(unsigned)pts;   // (hash of the text: a trick name reuses one buffer)
     else if(lcamF>0) mk=1;
@@ -103,12 +107,11 @@ static void hudTopUpdate(int all){
     else if(lcN>0) mk=2u+(unsigned)(lcN*1000+lcPts*lcN)*4u;
     else if(lcBankT>0) mk=3u+(unsigned)lcBank*4u;
     else if(lspecOn) mk=6u;
+    else if(goal) mk=hudHash(goal)*13u+goalKey*2654435761u;
     else if(sHud==0) mk=5u+(unsigned)(lskate*2+lhave)*8u;
     else mk=0;
     if(lspecOn) mk^=0x5A5A5A5Au;
-    int sw=lsw&&lskate;   // STANCE BADGE: "SW" at the right end of the middle while you ride switch
     if(sw) mk^=0x2F1D35u;
-    int flOn=curFl>0||pkHome>=0; char flT[3]={'F',(char)('1'+curFl),0}; int flW=tw(flT,1)+5, flX=(sw?164:180)-flW, flR=flOn?flX-2:(sw?164:180);   // floors render 1: FLOOR BADGE
     if(flOn) mk^=0x1B7A91u*(unsigned)(1+curFl+(pkHome>=0?4:0));
     int mqOff=0;   // MARQUEE: a note longer than the slot holds still a moment, then slides left until its end shows
     { static unsigned mqH; static int mqT;
@@ -122,6 +125,7 @@ static void hudTopUpdate(int all){
             else if(lcN>0){ const char*p=lspecOn?"SPECIAL X":"COMBO X"; while(*p) b[cn++]=*p++; int n=lcN; if(n>=10) b[cn++]=(char)('0'+n/10%10); b[cn++]=(char)('0'+n%10); b[cn]=0; t=b; c=GOLD; has=1; n2=lcPts*lcN; }
             else if(lcBankT>0){ t="COMBO"; c=GOLD; has=1; n2=lcBank; }
             else if(lspecOn){ t="SPECIAL"; c=GOLD; has=1; }
+            else if(goal){ t=goal; c=HC_GOLD; has=1; }
             else if(sHud==0){ t=lskate?"A PUSH  B OLLIE  L WALK":(lhave?"B RUN  A HOP  L SKATE":"B RUN  A HOP"); c=HC_DIM; has=1; }
         }
         if(has&&t){ int x=text(104-mqOff,1,t,c,1); if(pts) numText(text(x+3,1,"+",GOLD,1)+1,1,pts,GOLD); else if(n2) numText(x+3,1,n2,WHITE); }
@@ -130,9 +134,10 @@ static void hudTopUpdate(int all){
         if(flOn){ u16 bc=pkHome>=0?RGB(14,24,31):HC_GOLD; rect(flX,1,flW,HUD_TOPH-4,bc); rect(flX+1,2,flW-2,HUD_TOPH-6,HC_BG0); text(flX+3,1,flT,bc,1); }
         hudMark(102,0,78,HUD_TOPH-1);
     }
-    if(hudChg(all,HK_CLOCK,hzOn?0x20000000u+hudHash(hzHudText()):trnOn?0x40000000u+(unsigned)(trnLeft<600?trnLeft/15:1000+trnLeft/60):(unsigned)simMin*8u+(unsigned)simInShift()*4u+(unsigned)xo[XO_CLOCK]+(unsigned)(simIsNight()?64:0)*100000u+(unsigned)fxWxHud()*10000000u)){
+    const char*hzText=hzOn?hzHudText():0;   // format once: key and drawing share the same visitor counts
+    if(hudChg(all,HK_CLOCK,hzText?0x20000000u+hudHash(hzText):trnOn?0x40000000u+(unsigned)(trnLeft<600?trnLeft/15:1000+trnLeft/60):(unsigned)simMin*8u+(unsigned)simInShift()*4u+(unsigned)xo[XO_CLOCK]+(unsigned)(simIsNight()?64:0)*100000u+(unsigned)fxWxHud()*10000000u)){
         hudClear(182,0,56,HUD_TOPH-1);
-        if(hzOn){ const char*ht=hzHudText(); text(SW-4-tw(ht,1),1,ht,HC_GOLD,1); }   // HORDE MODE: the wave, the lives and how many are left replace the clock
+        if(hzText){ text(SW-4-tw(hzText,1),1,hzText,HC_GOLD,1); }   // HORDE MODE: the wave, the lives and how many are left replace the clock
         else if(trnOn){   // TIMED RUN: the countdown replaces the clock (red and blinking in the last 10 seconds)
             char tb[8]; int ts=(trnLeft+59)/60; tb[0]=(char)('0'+ts/60); tb[1]=':'; tb[2]=(char)('0'+ts%60/10); tb[3]=(char)('0'+ts%10); tb[4]=0;
             u16 tc=trnLeft<600?(((trnLeft/15)&1)?RGB(31,8,6):WHITE):HC_GOLD;
