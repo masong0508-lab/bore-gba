@@ -601,6 +601,13 @@ static Vil vil[VIL_N]; static int nVilOn;
 static u32 kdEp=1; /* kingdom answer cache epoch: bumped by everything a kingdom answer reads (villages, kingdoms) */
 #define KD_DIRTY() (kdEp++)
 static u8 vilK[VIL_N]; static s8 vilL[VIL_N];      // a village's kingdom (+1) and its loyalty to it
+// Only the hospital proposal needs a funding identity across a held touch.
+static struct {
+    int x,y,city,bound,retired,status;
+    coord_t cityX,cityY;
+    u8 race,nm1,nm2,kingdom,kingOn,kingRace,kingNm1,kingNm2,kingLang;
+    u16 kingBorn;
+} wardProposal;
 static u8 vilSick[VIL_N];      // the plagued folk around the village at its last look (the priests of a temple cure half of them)
 static u8 vilBf[VIL_N];        // bit 0: the village has a temple, bit 1: a statue, bit 2: a library (worked out from the map, so a loaded game goes on as it was)
 static u8 warM[8][8];   // [a][b]: the people of a are fighting the people of b
@@ -646,6 +653,7 @@ static int vilNear(int race,int x,int y,int r){ int best=-1,bd=r*r+1;
     for(int q=vilRaceOff[race];q<vilRaceOff[race+1];q++){ int v=vilByRace[q]; int dx=vil[v].x-x, dy=vil[v].y-y, d=dx*dx+dy*dy; if(d<bd){ bd=d; best=v; } }
     return best; }
 static int vilAny(int x,int y,int r){ int best=-1,bd=r*r+1; for(int v=0;v<VIL_N;v++){ if(!vil[v].on) continue; int dx=vil[v].x-x, dy=vil[v].y-y, d=dx*dx+dy*dy; if(d<bd){ bd=d; best=v; } } return best; }
+#include "settlement_care.h"
 static int buildable(int x,int y){ if(x<2||y<2||x>=WW-2||y>=WH-2||bld[y][x]) return 0; u8 t=world[y][x]; return t==T_GRASS||t==T_DIRT||t==T_FOREST; }
 static void putBld(int v,int x,int y,int type){ if(world[y][x]==T_FOREST&&!ggBuildingIsPaving(type)) setCell(x,y,T_GRASS); bld[y][x]=(u8)type; bldv[y][x]=(u8)(v+1); if(ggBuildingStopsPawn(type)||ggBuildingIsGate(type))ggFortificationsPresent=1; if(x>=winX-1&&x<winX+34&&y>=winY-1&&y<winY+26) putCell(x,y); }
 static int ggFortProtectedPlot(int x,int y){
@@ -735,7 +743,9 @@ static int vilFound(int race,int x,int y){
 static const char* vilWhyNot(int x,int y){      // the reason vilFound said no (for the message under a SETTLE touch)
     if(x<2||y<2||x>=WW-2||y>=WH-2) return "TOO NEAR THE MAP EDGE"; if(bld[y][x]) return "SOMETHING IS BUILT HERE"; if(ggFortProtectedPlot(x,y)) return "KEEP THE GATE APPROACH CLEAR"; { u8 t=world[y][x]; if(t!=T_GRASS&&t!=T_DIRT&&t!=T_FOREST) return "NEEDS GRASS, DIRT OR FOREST"; }
     if(vilAny(x,y,9)>=0) return "TOO NEAR ANOTHER VILLAGE"; return "TOO MANY VILLAGES"; }
-static void vilRaze(int v,int ruins){ Vil*V=&vil[v]; if(!V->on) return; KD_DIRTY(); for(int y=0;y<WH;y++) for(int x=0;x<WW;x++) if(bldv[y][x]==v+1){ bld[y][x]=ruins&&(rnd()&1)?B_RUIN:B_NONE; if(!bld[y][x]) bldv[y][x]=0; else bldv[y][x]=0; if(x>=winX-1&&x<winX+34&&y>=winY-1&&y<winY+26) putCell(x,y); }
+static void vilRaze(int v,int ruins){ Vil*V=&vil[v]; if(!V->on) return;
+    if(wardProposal.bound&&wardProposal.city==v)wardProposal.retired=1;
+    KD_DIRTY(); for(int y=0;y<WH;y++) for(int x=0;x<WW;x++) if(bldv[y][x]==v+1){ bld[y][x]=ruins&&(rnd()&1)?B_RUIN:B_NONE; if(!bld[y][x]) bldv[y][x]=0; else bldv[y][x]=0; if(x>=winX-1&&x<winX+34&&y>=winY-1&&y<winY+26) putCell(x,y); }
     for(int u=0;u<VIL_N;u++) if(vil[u].on&&vil[u].foe==v+1) vil[u].foe=0; V->on=0; nVilOn--; vilBf[v]=0; vilSick[v]=0; joyInvalidate(); vilIndexInvalidate(); }
 // ---- the atmosphere (after SimEarth and its Gaia model): oxygen, carbon dioxide, dust and the world's warmth, all in 1/16 units. Forests and grass breathe CO2 in and O2 out; crowds, cities, fires, lava
 // and bombs do the opposite; CO2 warms (the greenhouse), dust and snow cool. Too hot melts the ice and dries the land, too cold freezes it, thin air suffocates, rich air feeds fires.
@@ -956,10 +966,13 @@ static void kdDeclareX(int a,int b,int spite){
     if(kd[a].rlg!=kd[b].rlg&&((kd[a].ctr>>5&1)||kd[a].rlg==0||(kx[a].ctr2&(1u<<12)))) siprintf(s,"%s DECLARES HOLY WAR ON %s",x,y); else siprintf(s,"%s DECLARES WAR ON %s",x,y); logEv(s);
     for(int c=0;c<KN_N;c++) if(c!=a&&c!=b&&kd[c].on&&(kd[a].allies>>c&1)&&!(kd[b].allies>>c&1)&&kd[c].rel[b]<20&&!(kd[c].war>>b&1)){ kdWar(c,b,1); char z[24]; kdName(c,z); siprintf(s,"%s JOINS THE WAR",z); logEv(s); } }
 static void kdDeclare(int a,int b){ kdDeclareX(a,b,0); }
-static void kdDie(int k){ KD_DIRTY(); char n[24], s[72]; kdName(k,n); siprintf(s,"THE KINGDOM OF %s FALLS",n); logEv(s); for(int o=0;o<KN_N;o++){ kd[o].allies&=(u16)~(1<<k); kd[o].war&=(u16)~(1<<k); if(kd[o].lord==k+1) kd[o].lord=0; kd[o].rel[k]=0; } memset(&kd[k],0,sizeof kd[k]); memset(&kx[k],0,sizeof kx[k]); memset(hall[k],0,sizeof hall[k]); whisT[k]=disT[k]=spiT[k]=0; for(int o=0;o<KN_N;o++) if(whisT[o]==k+1) whisT[o]=0; }
+static void kdDie(int k){
+    if(wardProposal.bound&&wardProposal.kingdom==k+1)wardProposal.retired=1;
+    KD_DIRTY(); char n[24], s[72]; kdName(k,n); siprintf(s,"THE KINGDOM OF %s FALLS",n); logEv(s); for(int o=0;o<KN_N;o++){ kd[o].allies&=(u16)~(1<<k); kd[o].war&=(u16)~(1<<k); if(kd[o].lord==k+1) kd[o].lord=0; kd[o].rel[k]=0; } memset(&kd[k],0,sizeof kd[k]); memset(&kx[k],0,sizeof kx[k]); memset(hall[k],0,sizeof hall[k]); whisT[k]=disT[k]=spiT[k]=0; for(int o=0;o<KN_N;o++) if(whisT[o]==k+1) whisT[o]=0; }
 static int vilConquer(int fv,int byV){   // a village taken in war changes kingdom instead of dying
     KD_DIRTY();
     int a=vilK[byV]-1, b=vilK[fv]-1; if(a<0||b<0||a==b||!(kd[a].war>>b&1)) return 0;
+    if(wardProposal.bound&&wardProposal.city==fv)wardProposal.retired=1;
     /* Ethnocentric / xenophobic attackers raze a city of another people; other cultures capture it. */
     if(vil[fv].race!=kd[a].race&&((kd[a].ctr&1)||(kx[a].ctr2&(1u<<3)))){ char n[24], x[24], msg[72]; vilName(fv,n); kdName(a,x); siprintf(msg,"%.18s DESTROYS %.20s",x,n); logEv(msg); vilRaze(fv,1); renown(a,1); return 1; }
     int wasCap=kd[b].cap==fv+1; vilK[fv]=(u8)(a+1); vilL[fv]=-20; stCapt++; vil[fv].foe=0; vil[fv].stock/=2; renown(a,3);
@@ -1496,7 +1509,18 @@ static void simulate(void){
     // the ground heals: dirt turns back to grass beside grass, lava cools
     for(int k=0;k<12;k++){ int x=rnd()%WW, y=rnd()%WH; u8 t=world[y][x]; if(t==T_DIRT){ int d=rnd()&3; int nx=x+dxs[d], ny=y+dys[d]; if(nx>=0&&ny>=0&&nx<WW&&ny<WH&&(world[ny][nx]==T_GRASS||world[ny][nx]==T_FOREST)) setCell(x,y,T_GRASS); }
         else if(t==T_GRASS&&LAWON(LW_TREES)&&(rnd()&63)==0){ int d=rnd()&3; int nx=x+dxs[d], ny=y+dys[d]; if(nx>=0&&ny>=0&&nx<WW&&ny<WH&&world[ny][nx]==T_FOREST&&(rnd()&7)==0) setCell(x,y,T_FOREST); } }
-    if((tick&15)==0){ int steps=(tick>>4)*VIL_N/40-((tick>>4)-1)*VIL_N/40; for(int s_=0;s_<steps;s_++){ vilCur=(vilCur+1)%VIL_N; if(LAWON(LW_GROWTH)) vilTick(vilCur); if(vilCur==0) warMatrix(); } } /* every village is looked at once in 640 ticks, however many slots the build has (40 slots: one a step, as before) */ if((tick&127)==64) kingdomTick(); if((tick&63)==33) achCheck();
+    if((tick&15)==0){
+        // Every village is visited once in 640 ticks in each build.
+        int steps=(tick>>4)*VIL_N/40-((tick>>4)-1)*VIL_N/40;
+        for(int step=0;step<steps;step++){
+            vilCur=(vilCur+1)%VIL_N;
+            ggWardCareTick(vilCur);
+            if(LAWON(LW_GROWTH))vilTick(vilCur);
+            if(vilCur==0)warMatrix();
+        }
+    }
+    if((tick&127)==64)kingdomTick();
+    if((tick&63)==33)achCheck();
     GG_FRAME_BEGIN(disasters);
     weatherTick(); volcanoTick(); eventTick(); calamityTick();
     GG_FRAME_END(disasters);
@@ -1770,25 +1794,10 @@ static int fieldRations(int v,char *message){
     return helped;
 }
 #ifndef PCTEST
-static int fieldHasResidents(int v){
-    const Vil*V=&vil[v];
-    // Survey pauses the simulation, so the last village population count may be stale.
-    for(int dy=-10;dy<=10;dy++){
-        int y=V->y+dy, half=ggCircleHalfWidth10(dy);
-        if((unsigned)y>=WH) continue;
-        for(int dx=-half;dx<=half;dx++){
-            int x=V->x+dx;
-            if((unsigned)x>=WW||!occ[y][x]) continue;
-            const Cr*c=&cr[occ[y][x]-1];
-            if(c->alive&&sp[c->sp].a==V->race&&vilNear(V->race,x,y,10)==v) return 1;
-        }
-    }
-    return 0;
-}
 static int fieldRelief(int v,char *message){
     if(!LAWON(LW_RELIEF)){ strcpy(message,"RELIEF ROUTES ARE OFF"); return 0; }
     if(vil[v].stock>=64){ strcpy(message,"CITY HAS ENOUGH FOOD"); return 0; }
-    if(!fieldHasResidents(v)){ strcpy(message,"CITY HAS NO LIVING RESIDENTS"); return 0; }
+    if(!ggCityHasResident(v)){ strcpy(message,"CITY HAS NO LIVING RESIDENTS"); return 0; }
     int amount=villageRelief(v);
     if(!amount){ strcpy(message,"NO NEARBY DONOR WITH SURPLUS"); return 0; }
     siprintf(message,"RELIEF DELIVERED %d FOOD",amount);
@@ -1808,12 +1817,7 @@ static int fieldRestore(int x,int y){
 static int fieldClinic(int x,int y){
     int i=occ[y][x]-1;
     if(i<0||!cr[i].alive) return 0;
-    Cr*c=&cr[i];
-    u8 before=c->sick;
-    if(DISEASE(c)==1) SET_DISEASE(c,2);
-    else if(DISEASE(c)==3) SET_DISEASE(c,0);
-    c->sick&=(u8)~(ST_ASH_FEVER|ST_COUGH);
-    return before!=c->sick;
+    return ggCureConditions(&cr[i]);
 }
 static void fieldApply(int x,int y){
     if((unsigned)x>=WW||(unsigned)y>=WH) return;
@@ -1843,9 +1847,9 @@ static void fieldApply(int x,int y){
 }
 static const u8 constructionTypes[]={B_HOUSE,B_MANOR,B_WORKSHOP,B_INN,B_MARKET,
     B_BARRACKS,B_WALL,B_GATE_NS,B_GATE_EW,B_KEEP,
-    GG_MARKET_SQUARE,GG_GUILD_YARD,GG_GARDEN_COURT,B_PAVING,B_WELL};
+    GG_MARKET_SQUARE,GG_GUILD_YARD,GG_GARDEN_COURT,B_PAVING,B_WELL,GG_FIELD_HOSPITAL};
 enum { GG_CONSTRUCTION_N=sizeof constructionTypes/sizeof *constructionTypes };
-static int constructionMode,constructionTurn=-1;
+static int constructionMode,constructionTurn=-1,constructionAimPending;
 static const char *constructionName(int mode){
     int kind=constructionTypes[mode];
     if(kind==B_KEEP)return "CASTLE COMPOUND";
@@ -1854,6 +1858,7 @@ static const char *constructionName(int mode){
     if(kind==GG_MARKET_SQUARE)return "MARKET SQUARE";
     if(kind==GG_GUILD_YARD)return "GUILD YARD";
     if(kind==GG_GARDEN_COURT)return "GARDEN COURT";
+    if(kind==GG_FIELD_HOSPITAL)return ggBuildingName(B_WARD);
     return ggBuildingName(kind);
 }
 static int constructionTurns(int kind){
@@ -1866,8 +1871,92 @@ static const char *constructionFacing(int kind){
     if(kind>=B_N)return entrance[constructionTurn];
     return constructionTurn==0?"E-W":"N-S";
 }
+
+#ifndef PCTEST
+static int constructionFootprintVisible(const GgBuildPlan *plan,int x,int y);
+#endif
+
+static void wardProposalBind(int x,int y){
+    if(constructionAimPending&&wardProposal.bound&&wardProposal.x==x&&wardProposal.y==y)return;
+    wardProposal.bound=1;
+    wardProposal.retired=0;
+    wardProposal.x=x;
+    wardProposal.y=y;
+    int v=wardProposal.city=vilAny(x,y,GG_CITY_REACH);
+    wardProposal.kingdom=0;
+    if(v<0)return;
+    const Vil *V=&vil[v];
+    wardProposal.cityX=V->x;
+    wardProposal.cityY=V->y;
+    wardProposal.race=V->race;
+    wardProposal.nm1=V->nm1;
+    wardProposal.nm2=V->nm2;
+    int k=vilK[v]-1;
+    wardProposal.kingdom=vilK[v];
+    if((unsigned)k<KN_N){
+        const Kd *K=&kd[k];
+        wardProposal.kingOn=K->on;
+        wardProposal.kingRace=K->race;
+        wardProposal.kingNm1=K->n1;
+        wardProposal.kingNm2=K->n2;
+        wardProposal.kingLang=K->nlang;
+        wardProposal.kingBorn=K->born;
+    }
+}
+
+static int wardProposalFunds(int x,int y){
+    if(!wardProposal.bound||wardProposal.retired||wardProposal.x!=x||wardProposal.y!=y)
+        return GG_SITE_CHANGED;
+    int v=wardProposal.city;
+    if(v!=vilAny(x,y,GG_CITY_REACH))return GG_SITE_CHANGED;
+    if(!ggCareCityLive(v))return GG_SITE_CITY;
+    const Vil *V=&vil[v];
+    if(V->x!=wardProposal.cityX||V->y!=wardProposal.cityY||V->race!=wardProposal.race||
+       V->nm1!=wardProposal.nm1||V->nm2!=wardProposal.nm2||vilK[v]!=wardProposal.kingdom)
+        return GG_SITE_CHANGED;
+    int k=vilK[v]-1;
+    if((unsigned)k<KN_N){
+        const Kd *K=&kd[k];
+        if(K->on!=wardProposal.kingOn||K->race!=wardProposal.kingRace||K->n1!=wardProposal.kingNm1||
+           K->n2!=wardProposal.kingNm2||K->nlang!=wardProposal.kingLang||K->born!=wardProposal.kingBorn)
+            return GG_SITE_CHANGED;
+    }
+    if(!ggCityHasResident(v))return GG_SITE_RESIDENTS;
+    if(V->stock<GG_WARD_BUILD_COST+GG_WARD_RESERVE)return GG_SITE_STOCK;
+    return GG_SITE_CLEAR;
+}
+
+static int wardProposalSite(const GgBuildPlan *plan,int x,int y){
+    for(int i=0;i<plan->count;i++){
+        int wx=x+plan->cell[i].dx,wy=y+plan->cell[i].dy;
+        if(wx<2||wy<2||wx>=WW-2||wy>=WH-2)return GG_SITE_EDGE;
+        int owner=bldv[wy][wx];
+        if(owner&&owner!=wardProposal.city+1)return GG_SITE_FOREIGN;
+    }
+    int status=ggPlanCheck(plan,x,y);
+#ifndef PCTEST
+    if(status==GG_SITE_CLEAR&&!constructionFootprintVisible(plan,x,y))return GG_SITE_VIEW;
+#endif
+    return status;
+}
+
 static int constructionPlan(GgBuildPlan *plan,int x,int y){
     int kind=constructionTypes[constructionMode],turn=constructionTurn;
+    if(kind==GG_FIELD_HOSPITAL){
+        wardProposalBind(x,y);
+        int funds=wardProposalFunds(x,y);
+        int first=turn<0?0:turn,last=turn<0?3:turn;
+        int initial=GG_SITE_CLEAR;
+        for(int i=first;i<=last;i++){
+            ggCompoundPlan(plan,kind,i);
+            if(funds!=GG_SITE_CLEAR)return wardProposal.status=funds;
+            int status=wardProposalSite(plan,x,y);
+            if(status==GG_SITE_CLEAR)return wardProposal.status=status;
+            if(i==first)initial=status;
+        }
+        ggCompoundPlan(plan,kind,first);
+        return wardProposal.status=initial;
+    }
     if(kind>=B_N){
         int count=turn<0?4:1;
         for(int i=0;i<count;i++){
@@ -1901,20 +1990,37 @@ static int constructionPlan(GgBuildPlan *plan,int x,int y){
 static const char *constructionIssue(int status){
     static const char *const issue[]={"LIFT TO BUILD","MOVE AWAY FROM MAP EDGE",
         "NEEDS CLEAR GRASS, DIRT OR FOREST","A PLOT IS OCCUPIED",
-        "ENTRANCE NEEDS A WALKABLE LANDING","KEEP THE CASTLE APPROACH CLEAR"};
+        "ENTRANCE NEEDS A WALKABLE LANDING","KEEP THE CASTLE APPROACH CLEAR",
+        "BUILD NEAR A LIVE CITY","CITY HAS NO LIVING RESIDENTS",
+        "NEED 88 STOCK (KEEP 40)","ANOTHER CITY OWNS A PLOT",
+        "CITY CHANGED. AIM AGAIN","FRAME THE WHOLE SITE"};
     return issue[status];
 }
 
 static void constructionFinish(const GgBuildPlan *plan,int x,int y){
-    int status=ggPlanCheck(plan,x,y);
+    int kind=constructionTypes[constructionMode],owner;
+    int status;
+    if(kind==GG_FIELD_HOSPITAL){
+        status=wardProposalFunds(x,y);
+        if(status==GG_SITE_CLEAR)status=wardProposalSite(plan,x,y);
+        if(status==GG_SITE_CLEAR)status=wardProposal.status;
+        owner=wardProposal.city;
+    }else{
+        status=ggPlanCheck(plan,x,y);
+        owner=status==GG_SITE_CLEAR?vilAny(x,y,kind>=B_N?10:12):-1;
+    }
     if(status!=GG_SITE_CLEAR){ siprintf(info,"%s",constructionIssue(status));return; }
-    int radius=constructionTypes[constructionMode]>=B_N?10:12;
-    ggPlanCommit(plan,vilAny(x,y,radius),x,y);
+    ggPlanCommit(plan,owner,x,y);
+    if(kind==GG_FIELD_HOSPITAL)vil[owner].stock-=GG_WARD_BUILD_COST;
     siprintf(info,"BUILT %s",constructionName(constructionMode));
     stUse++;
     fxReq(FX_BLESS);
 }
 static void constructionApply(int x,int y){
+    if(constructionTypes[constructionMode]==GG_FIELD_HOSPITAL){
+        siprintf(info,"HOLD TO PREVIEW THE WHOLE SITE");
+        return;
+    }
     GgBuildPlan plan;
     constructionPlan(&plan,x,y);
     constructionFinish(&plan,x,y);
@@ -2021,6 +2127,7 @@ static void (*loadHook)(const char*,int);
 #define LOADING(m,p) do{ if(loadHook) loadHook(m,p); }while(0)
 #include "march_landmarks.h"
 static void newWorld(void){
+    wardProposal.bound=0;
     mapPinMask=0;
     ggFortificationsPresent=0;
     dlgPend=-1; joyInvalidate(); vilIndexInvalidate();
@@ -2149,6 +2256,7 @@ static int loadGameRaw(const char*path){ KD_DIRTY(); joyInvalidate(); vilIndexIn
     bioCount(); bioRescan();
     svClose(f);
     if(!ok){ return 0; }
+    wardProposal.bound=0;
     ggFortificationsPresent=0;
     for(int y=0;y<WH&&!ggFortificationsPresent;y++)for(int x=0;x<WW;x++)
         if(ggBuildingStopsPawn(bld[y][x])||ggBuildingIsGate(bld[y][x])){
@@ -2519,7 +2627,7 @@ typedef struct { u32 xy; u32 sig; u8 px[64]; } ZArt; static ZArt zart[512];     
 // roof shades, biomes and the toolbar, so zoom never recolors a building.
 #define Z_FAM_PAL0 200
 #ifdef GG_ZOOM_TEST
-static int zArtLookups;
+static int zArtLookups, zTerrainExpansions;
 #endif
 static inline int zFamPal(int fam){ return Z_FAM_PAL0+(fam&15)*3; }
 static int zCol(int fam,int k){ return zFamPal(fam)+k; }
@@ -2581,13 +2689,28 @@ static void zCrit(int i,int px,int py,int S){   // one creature, its tile's top 
 static int bZoomCol(int b,int race){
     if(b==B_PAVING)return SH(T_MOUNT,4);
     if(b==B_WELL)return SH(T_MOUNT,7);
+    if(b==B_WARD)return 143;
     return (b==B_HALL||b==B_TOWER||b==B_TEMPLE||b==B_STATUE)?139:b==B_FARM?140:b==B_DOCK?137:128+race;
 }
 static GgBuildPlan constructionGhost;
 static int constructionGhostX,constructionGhostY,constructionGhostValid,constructionGhostShown;
-static int constructionAimPending;
 static void constructionCancelAim(void){
-    constructionAimPending=constructionGhostShown=0;
+    constructionAimPending=constructionGhostShown=wardProposal.bound=0;
+}
+
+static int constructionFootprintVisible(const GgBuildPlan *plan,int x,int y){
+    int size=8,ox=camX,oy=camY,bottom=TB_Y;
+    if(zBmp){
+        ox=zOx(); oy=zOy();
+        if(zK_>1)return 0; // Multiple tiles share a pixel in this view.
+        size=zS_;
+        if(bottom>ZH)bottom=ZH;
+    }
+    for(int i=0;i<plan->count;i++){
+        int px=(x+plan->cell[i].dx)*size-ox,py=(y+plan->cell[i].dy)*size-oy;
+        if(px<0||py<0||px+size>256||py+size>bottom)return 0;
+    }
+    return 1;
 }
 
 static void zConstructionPreview(int S,int K,int ox,int oy){
@@ -2640,7 +2763,10 @@ static int zDraw(void){
             for(int tx=tx0;tx<=tx1;tx++) rowArt[tx-tx0]=(tx>=0&&tx<WW)?zArtOf(tx,ty):0;
             int sy0=(ty<<sh)-oy;
             int syBeg=sy0<0?0:sy0, syEnd=sy0+S>ZH?ZH:sy0+S;
-            for(int sy=syBeg;sy<syEnd;sy++){
+            for(int sy=syBeg;sy<syEnd;){
+#ifdef GG_ZOOM_TEST
+                zTerrainExpansions++;
+#endif
                 const int ry=(sy-sy0)>>r8; u8*d=gbuf+sy*256;
                 for(int tx=tx0;tx<=tx1;tx++){
                     const u8*art=rowArt[tx-tx0]; if(!art) continue;
@@ -2651,6 +2777,11 @@ static int zDraw(void){
                         for(int xx=left;xx<right;xx++) d[xx]=a[i];
                     }
                 }
+                // The remaining rows in this source-art group are identical.
+                // Copy the completed row, including the cleared map margins.
+                int next=sy0+((ry+1)<<r8);
+                if(next>syEnd) next=syEnd;
+                for(sy++;sy<next;sy++) memcpy(gbuf+sy*256,d,256);
             }
         } }
     else { for(int ty=ty0;ty<=ty1;ty++){ if(ty<0||ty>=WH) continue; int sy0=(ty<<sh)-oy;
@@ -3421,7 +3552,11 @@ static void uiStatus(void){
     else { int o; int tot=itCount(&o); uiText(143,108,"FREE PLAY",U_GOLD,1); siprintf(b,"ITEMS %d/%d",o,tot); uiText(143,120,b,U_WHITE,1); siprintf(b,"MET %d/%d",seenN,MON_N); uiText(143,132,b,U_DIM,1); }
     }
     uiFrame(2,150,252,28,U_PANEL,U_BHI,U_BLO); uiRect(5,153,14,14,U_SHADOW); uiPowerIcon(power,7,155);
-    { const char*hint=starterHint(); char nm[40]; if(pw[power].kind==PK_SPAWN){ spName(spSel,nm); siprintf(b,"%s",nm); } else if(pw[power].kind==PK_GIFT){ itSay(nm,itSel); siprintf(b,"%.28s",nm); } else if(pw[power].kind==PK_MUTATE) siprintf(b,"TRAIT: %s",trSel?trNm[trSel]:"CLEAR"); else if(pw[power].kind==PK_STATUS) siprintf(b,"STATUS: %.20s",statusName[statusSel]); else if(pw[power].kind==PK_FIELD){ if(fieldMode>=FIELD_CLINIC) siprintf(b,"%s  R%d",fieldName[fieldMode],fieldRadius); else siprintf(b,"%s",fieldName[fieldMode]); } else if(pw[power].kind==PK_BUILD) siprintf(b,"%s %s",constructionName(constructionMode),constructionFacing(constructionTypes[constructionMode])); else siprintf(b,"BRUSH %d",brush);
+    { const char*hint=starterHint(); char nm[40]; if(pw[power].kind==PK_SPAWN){ spName(spSel,nm); siprintf(b,"%s",nm); } else if(pw[power].kind==PK_GIFT){ itSay(nm,itSel); siprintf(b,"%.28s",nm); } else if(pw[power].kind==PK_MUTATE) siprintf(b,"TRAIT: %s",trSel?trNm[trSel]:"CLEAR"); else if(pw[power].kind==PK_STATUS) siprintf(b,"STATUS: %.20s",statusName[statusSel]); else if(pw[power].kind==PK_FIELD){ if(fieldMode>=FIELD_CLINIC) siprintf(b,"%s  R%d",fieldName[fieldMode],fieldRadius); else siprintf(b,"%s",fieldName[fieldMode]); } else if(pw[power].kind==PK_BUILD){
+          int kind=constructionTypes[constructionMode];
+          siprintf(b,"%s %s",constructionName(constructionMode),constructionFacing(kind));
+          if(kind==GG_FIELD_HOSPITAL)hint="COST 48 STOCK. KEEP 40 IN STORE";
+      } else siprintf(b,"BRUSH %d",brush);
       uiText(24,154,pw[power].nm,U_GOLD,1); uiText(24+uiTextW(pw[power].nm,1)+6,154,b,U_WHITE,1);
       if(storyGoalT>0&&storyOn&&chapter<CHAP_N) uiText(24,166,chap[chapter].goal,U_GOLD,1);
       else if(toastT>0&&info[0]) uiText(24,166,info,U_YELLOW,1); else uiText(24,166,hint?hint:pw[power].kind==PK_FIELD?fieldDesc[fieldMode]:pwDesc[power],U_DIM,1); }

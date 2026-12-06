@@ -1,9 +1,10 @@
 #ifndef GG_CONSTRUCTION_PLANS_H
 #define GG_CONSTRUCTION_PLANS_H
 
-enum { GG_MARKET_SQUARE=B_N, GG_GUILD_YARD, GG_GARDEN_COURT };
+enum { GG_MARKET_SQUARE=B_N, GG_GUILD_YARD, GG_GARDEN_COURT, GG_FIELD_HOSPITAL };
 enum { GG_SITE_CLEAR, GG_SITE_EDGE, GG_SITE_LAND, GG_SITE_BUSY,
-       GG_SITE_ACCESS, GG_SITE_FORT };
+       GG_SITE_ACCESS, GG_SITE_FORT, GG_SITE_CITY, GG_SITE_RESIDENTS,
+       GG_SITE_STOCK, GG_SITE_FOREIGN, GG_SITE_CHANGED, GG_SITE_VIEW };
 typedef struct { s8 dx,dy; u8 kind; } GgPlanCell;
 typedef struct { u8 count; GgPlanCell cell[32]; } GgBuildPlan;
 _Static_assert(sizeof(((GgBuildPlan*)0)->cell)/sizeof(GgPlanCell)>=5*5+2,
@@ -21,14 +22,15 @@ static void ggPlanAdd(GgBuildPlan *plan,int dx,int dy,int kind,int turns){
 static void ggCompoundPlan(GgBuildPlan *plan,int kind,int turns){
     // Each site has an irregular footprint and an entrance into a
     // walkable court. Dot cells remain available to the surrounding town.
-    static const char blocks[3][5][6]={
+    static const char blocks[][5][6]={
         {".M.I.","=====",".=O=.",".===W","..=.."},
         {".W.L.",".===.","B=O=.",".==..",".=..."},
-        {"..T..",".===.","F=O=F",".===.","..=.."}
+        {"..T..",".===.","F=O=F",".===.","..=.."},
+        {"..=..",".===.","O=H=F",".===.","..=.."}
     };
     static const u8 parts[256]={['=']=B_PAVING,['O']=B_WELL,['M']=B_MARKET,
         ['I']=B_INN,['W']=B_WORKSHOP,['L']=B_LIBRARY,['B']=B_BARRACKS,
-        ['T']=B_TEMPLE,['F']=B_FARM};
+        ['T']=B_TEMPLE,['F']=B_FARM,['H']=B_WARD};
     int style=kind-GG_MARKET_SQUARE;
     plan->count=0;
     for(int row=0;row<5;row++)for(int col=0;col<5;col++){
@@ -47,7 +49,7 @@ static int ggPlanCheck(const GgBuildPlan *plan,int x,int y){
         int terrain=world[wy][wx],old=bld[wy][wx];
         int paving=ggBuildingIsPaving(cell->kind);
         if(!cell->kind||(paving&&ggBuildingIsPaving(old))){
-            if((old&&!ggBuildingIsPaving(old))||!((M_LAND>>terrain)&1)||
+            if((old&&!ggBuildingIsPaving(old))||terrain>=T_N||!((M_LAND>>terrain)&1)||
                abs(ggExpGround(terrain)-ggExpGround(T_DIRT))>GG_WORLD_WALK_RISE)
                 return GG_SITE_ACCESS;
             if(!old&&occ[wy][wx])return GG_SITE_BUSY;

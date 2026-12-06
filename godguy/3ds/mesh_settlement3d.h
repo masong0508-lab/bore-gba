@@ -10,7 +10,8 @@ enum {
     GG_SETTLE_PLASTER, GG_SETTLE_CREAM, GG_SETTLE_CLAY, GG_SETTLE_GREEN,
     GG_SETTLE_OAK, GG_SETTLE_DARK_OAK, GG_SETTLE_CEDAR, GG_SETTLE_DOOR,
     GG_SETTLE_TERRA, GG_SETTLE_SLATE, GG_SETTLE_THATCH, GG_SETTLE_SHINGLE,
-    GG_SETTLE_INDIGO, GG_SETTLE_LINEN, GG_SETTLE_MADDER, GG_SETTLE_BRASS
+    GG_SETTLE_INDIGO, GG_SETTLE_LINEN, GG_SETTLE_MADDER, GG_SETTLE_BRASS,
+    GG_SETTLE_WARD_WALL, GG_SETTLE_WARD_CLOTH, GG_SETTLE_WARD_SIGN
 };
 static const unsigned char ggSettlementColors[][4]={
     {117,108,92,GG_MAT_STONE}, {198,182,153,GG_MAT_STONE},
@@ -22,7 +23,8 @@ static const unsigned char ggSettlementColors[][4]={
     {80,101,120,GG_MAT_ROOF}, {162,131,76,GG_MAT_ROOF},
     {94,119,100,GG_MAT_ROOF}, {82,117,150,GG_MAT_FABRIC},
     {221,197,145,GG_MAT_FABRIC}, {163,76,62,GG_MAT_FABRIC},
-    {200,162,85,GG_MAT_NONE}
+    {200,162,85,GG_MAT_NONE}, {234,235,215,GG_MAT_STONE},
+    {55,134,99,GG_MAT_FABRIC}, {36,146,78,GG_MAT_NONE}
 };
 typedef struct {
     short x0,y0,x1,y1,z0,z1,ridge;
@@ -37,7 +39,8 @@ typedef struct {
 
 static inline int ggMeshSettlementHandles(int build){
     return build==B_HUT||build==B_HOUSE||build==B_MANOR||
-           build==B_WORKSHOP||build==B_INN||build==B_BARRACKS||build==B_MARKET;
+           build==B_WORKSHOP||build==B_INN||build==B_BARRACKS||build==B_MARKET||
+           build==B_WARD;
 }
 static inline int ggMeshSettlementVariant(int tx,int ty,int build){
     return (int)(ggFilmScenicHash(tx,ty,71+build*9)%3u);
@@ -218,12 +221,25 @@ static void ggSettlementPublic(GgSettlementPlan*p,int build){
         ggSettlementBox(p,36,100,53,156,g+20,g+24,GG_SETTLE_DARK_OAK);
     }
 }
+static void ggSettlementWard(GgSettlementPlan *p){
+    int g=p->ground;
+    ggSettlementHouseShell(p,68,22,230,234,g+35,GG_SETTLE_WARD_WALL);
+    ggSettlementRoof(p,52,12,246,244,p->eave-1,g+ggExpBuilding(B_WARD),0,128,0,GG_SETTLE_SLATE,0);
+    ggSettlementCanopy(p,19,77,66,179,g+20,g+24,GG_SETTLE_WARD_CLOTH);
+    ggSettlementFoot(p,26,79,66,177,g+1,GG_SETTLE_FOUNDATION);
+    // A raised sign on the front face reads above the entry canopy.
+    ggSettlementBox(p,53,102,57,154,g+25,g+34,GG_SETTLE_LIMESTONE);
+    ggSettlementBox(p,52,123,54,133,g+26,g+33,GG_SETTLE_WARD_SIGN);
+    ggSettlementBox(p,51,112,54,144,g+28,g+31,GG_SETTLE_WARD_SIGN);
+}
+
 static void ggMeshSettlementPlan(GgSettlementPlan*p,int tx,int ty,int build,int ground){
     p->count=0;p->ox=tx*256;p->oy=ty*256;p->ground=ground;
     p->variant=ggMeshSettlementVariant(tx,ty,build);
     // Facade width can grow while the human-scale opening stays the same.
     p->doorBayHalf=build==B_MARKET?0:build==B_HUT?70:100;p->upper=0;
-    if(build==B_HUT||build==B_HOUSE)ggSettlementDwelling(p,build);
+    if(build==B_WARD)ggSettlementWard(p);
+    else if(build==B_HUT||build==B_HOUSE)ggSettlementDwelling(p,build);
     else ggSettlementPublic(p,build);
 }
 static inline int ggSettlementFootingBottom(const GgSettlementPlan *p){

@@ -302,6 +302,19 @@ jobs:
           gcc -O2 -DNDSSHIM -Icompat -Isource -w -include unistd.h pc_lawmenu.c -lm -o /tmp/godguy-lawmenu
           /tmp/godguy-lawmenu
 
+      - name: Verify funded Field Hospitals, patient care and live city health
+        working-directory: godguy
+        run: |
+          for cfg in ds dsi16 3ds; do
+            flags="-DGG_MAXC_TEST=12000 -DGG_PORTABLE_GLOBE_TEST"
+            case "$cfg" in dsi16) flags="-DGG_DSI16 -DGG_PORTABLE_GLOBE_TEST";; 3ds) flags="-D__3DS__ -DGG_NEW3DS_ONLY";; esac
+            gcc -O1 -g -std=c11 -D_POSIX_C_SOURCE=200809L -DNDSSHIM $flags -fsanitize=undefined,bounds -fno-sanitize-recover=all -Icompat -Isource -w -include unistd.h pc_hospital.c -lm -o "/tmp/godguy-hospital-$cfg"
+            captures="$PWD/artifacts/hospital-$cfg"
+            mkdir -p "$captures"
+            scratch=$(mktemp -d)
+            (cd "$scratch" && "/tmp/godguy-hospital-$cfg" "$captures")
+          done
+
       # SDK-free 3DS perspective regression: exercises real scene geometry
       # before the complete cinematic playback and ROM packaging checks.
       - name: Verify 3DS world-space film geometry and animated sets

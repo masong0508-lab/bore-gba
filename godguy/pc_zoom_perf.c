@@ -27,14 +27,15 @@ __attribute__((no_instrument_function))
 void __cyg_profile_func_exit(void *fn,void *caller){ (void)fn; (void)caller; }
 #endif
 
-static void legacyTerrain(void){
+static int legacyTerrain(void){
     zScale(); int S=zS_, sh=zSh_, ox=zOx(), oy=zOy();
     int tx0=ox>>sh,tx1=(ox+255)>>sh;
     memset(gbuf,0,256*ZH);
-    int r8=sh-3;
+    int r8=sh-3, expansions=0;
     for(int sy=0;sy<ZH;sy++){
         int v=oy+sy, ty=v>>sh;
         if(ty<0||ty>=WH) continue;
+        expansions++;
         int ry=(v&(S-1))>>r8;
         u8*d=gbuf+sy*256;
         for(int tx=tx0;tx<=tx1;tx++){
@@ -42,7 +43,7 @@ static void legacyTerrain(void){
             const u8*a=zArtOf(tx,ty)+ry*8;
             int sx=(tx<<sh)-ox;
             for(int i=0;i<8;i++){
-                u8 c=a[i], dummy=c; (void)dummy;
+                u8 c=a[i];
                 int x0=sx+(i<<r8);
                 for(int q=0;q<(1<<r8);q++){
                     int xx=x0+q;
@@ -51,6 +52,7 @@ static void legacyTerrain(void){
             }
         }
     }
+    return expansions;
 }
 static void checkTiles(void){
     const u8*tiles=(const u8*)BG_TILE_RAM(1);
@@ -113,12 +115,17 @@ static void testLegacyGlobeSave(void){
     remove(path);
 }
 static void testNear(int level){
-    zSet(level); tick=200; zForce=1; zArtLookups=0;
+    zSet(level); tick=200; zForce=1; zArtLookups=zTerrainExpansions=0;
     CK(zDraw()==1,"initial zoom draw missing");
-    int lookups=zArtLookups;
+    int lookups=zArtLookups, expansions=zTerrainExpansions;
     CK(lookups<=240,"art resolved once per tile row (rather than once per scanline)");
     memcpy(zoomSaved,gbuf,sizeof zoomSaved);
-    legacyTerrain();
+    int legacyExpansions=legacyTerrain(), want=level==Z_CLOSE?84:42;
+    CK(legacyExpansions==168,"old terrain renderer expands all 168 in-map rows");
+    if(expansions!=want){
+        fprintf(stderr,"ZOOM FAIL: %s expands %d rows, expected %d\n",zNm[level],expansions,want);
+        errors++;
+    }
     CK(!memcmp(zoomSaved,gbuf,sizeof zoomSaved),"CLOSE/MICRO terrain differs from original pixel output");
     memcpy(gbuf,zoomSaved,sizeof zoomSaved);
     // Reinitializing the tile signatures models re-entering bitmap mode:
@@ -137,6 +144,7 @@ static void testNear(int level){
     zForce=1; CK(zDraw()==1,"forced edit must repaint immediately");
     zFlush();checkTiles();
     printf("zoom %s: %d art lookups, first upload 672, unchanged upload 0\n",zNm[level],lookups);
+    printf("zoom %s terrain expansions: %d -> %d\n",zNm[level],legacyExpansions,expansions);
 }
 static void testCitizenBounds(void){
     // Exercise the complete clipping/color path, not just the pixel helper:
@@ -196,6 +204,94 @@ static void legacyCreature(int i,int px,int py,int S){
     if((c->rk||(crFl[i]&FL_EVOLVED))&&S>=16){ int cc=c->rk==2?UIP(U_RED):c->rk?UIP(U_GOLD):UIP(U_CYAN); zRect(px+S/2-S/8,py-S/8,S/4,S/8,cc); zRect(px+S/2-S/4,py-S/4+1,S/8,S/8,cc); zRect(px+S/2+S/8,py-S/4+1,S/8,S/8,cc); }
     if((DISEASE(&cr[i])==1||DISEASE(&cr[i])==3)&&S>=16&&((tick>>2)&1)) zRect(px+S*5/8,py-S/8,S/4,S/4,UIP(DISEASE(&cr[i])==3?U_PURPLE:U_GREEN));
     if(S>=16&&c->wep){ zRect(px+(flip?0:S-S/8),py+S/4,S/8,S/2,UIP(U_LGREY)); }
+}
+
+static void legacyDetailedFrame(void){
+    legacyTerrain();
+    int S=zS_, ox=zOx(), oy=zOy();
+    for(int b=0;b<8;b++) if(boat[b].on){
+        int x=boat[b].x*S-ox, y=boat[b].y*S-oy;
+        zRect(x,y,S,S,137);
+        zRect(x+S/4,y+S/8,S/2,S/2,UIP(U_WHITE));
+    }
+    for(int i=0;i<nCr;i++) if(cr[i].alive)
+        legacyCreature(i,cr[i].x*S-ox,cr[i].y*S-oy,S);
+    if(constructionGhostShown) zConstructionPreview(S,1,ox,oy);
+}
+
+static void setDetailedScene(int x,int y){
+    memset(occ,0,sizeof occ);
+    memset(boat,0,sizeof boat);
+    bld[y][x-1]=B_HALL;
+    bld[y][x]=B_WARD;
+    bld[y][x+1]=B_WELL;
+    bldv[y][x-1]=bldv[y][x]=bldv[y][x+1]=1;
+    vil[0].race=(x+y)&7;
+    world[y+1][x]=T_WATER;
+    boat[0]=(Boat){.on=1,.x=x,.y=y+1};
+    nCr=2;
+    cr[0]=(Cr){.alive=1,.sp=8+(10-8)*16+5,.x=x+1,.y=y,.ox=1,.oy=-1};
+    cr[1]=(Cr){.alive=1,.sp=0,.x=x,.y=y+1,.ox=-1,.oy=1,.rk=2,.sick=3,.wep=1};
+    crId[0]=17; crId[1]=18;
+    crFl[0]=crFl[1]=0;
+    occ[y][x+1]=1;
+    occ[y+1][x]=2;
+    constructionGhost=(GgBuildPlan){.count=3,.cell={{0,0,B_WARD},{0,1,B_PAVING},{-1,1,B_NONE}}};
+    constructionGhostShown=1;
+    constructionGhostX=x; constructionGhostY=y;
+}
+
+static void checkDetailedFrame(int level,const char *position){
+    memset(gbuf,173,sizeof gbuf);
+    legacyDetailedFrame();
+    memcpy(zoomExpected,gbuf,sizeof gbuf);
+    zForce=1;
+    CK(zDraw()==1,"forced detailed fixture must repaint");
+    if(memcmp(zoomExpected,gbuf,sizeof gbuf)){
+        size_t p=0;
+        while(zoomExpected[p]==gbuf[p]) p++;
+        fprintf(stderr,"ZOOM FAIL: %s %s camera (%d,%d), pixel (%zu,%zu) is %u, expected %u\n",
+                zNm[level],position,zcx,zcy,p%256,p/256,gbuf[p],zoomExpected[p]);
+        errors++;
+    }
+}
+
+static void testDetailedFrames(void){
+    unsigned frames=0;
+    for(int level=Z_CLOSE;level<=Z_MICRO;level++){
+        zSet(level);
+        for(int row=0;row<3;row++) for(int col=0;col<3;col++){
+            const int cx=col*WW*4, cy=row*WH*4;
+            const int x=col==0?1:col==1?WW/2:WW-2;
+            const int y=row==0?1:row==1?WH/2:WH-2;
+            setDetailedScene(x,y);
+            for(int dy=0;dy<8;dy++) for(int dx=0;dx<8;dx++){
+                tick=(int)frames;
+                constructionGhostValid=(dx+dy)&1;
+                zcx=cx+dx; zcy=cy+dy; zClamp();
+                checkDetailedFrame(level,"clamped");
+                frames++;
+                if(row!=1||col!=1){
+                    // Leave partial rows/columns of tiles outside the map.
+                    zcx=cx+dx; zcy=cy+dy;
+                    checkDetailedFrame(level,"clipped");
+                    frames++;
+                }
+            }
+        }
+        int hx=128/(zS_/8), hy=(ZH/2)/(zS_/8);
+        // Only one source-art row or column is visible, then none.
+        const int clipped[][2]={
+            {-hx+1,WH*4},{WW*8+hx-1,WH*4}, {WW*4,-hy+1},{WW*4,WH*8+hy-1},
+            {-hx,WH*4},{WW*8+hx,WH*4},{WW*4,-hy},{WW*4,WH*8+hy}
+        };
+        for(unsigned i=0;i<sizeof clipped/sizeof *clipped;i++){
+            zcx=clipped[i][0]; zcy=clipped[i][1];
+            checkDetailedFrame(level,"outer edge");
+            frames++;
+        }
+    }
+    printf("zoom detailed frames: %u full framebuffer comparisons\n",frames);
 }
 
 static void creatureBackground(void){
@@ -273,7 +369,8 @@ static void testCreatureRendering(void){
 int main(void){
     mapPtr=(u16*)bgGetMapPtr(0);
     mapPtr1=(u16*)bgGetMapPtr(bgInit(1,BgType_Text8bpp,BgSize_T_256x256,4,1));
-    planetSize=192; rs=43897; makeSpecies(); makeItems(); newWorld();
+    planetSize=MAXD>256?384:192; // Exercise coordinates above 255 in wide layouts.
+    rs=43897; makeSpecies(); makeItems(); newWorld();
     // Isolate terrain so exact image equivalence is testable; sprite overlays
     // are tested via the complete VRAM-vs-framebuffer check below.
     nCr=0; memset(occ,0,sizeof occ); for(int b=0;b<8;b++) boat[b].on=0;
@@ -292,6 +389,7 @@ int main(void){
     testLegacyGlobeSave();
     testCitizenBounds();
     testCreatureRendering();
+    testDetailedFrames();
     printf(errors?"ZOOM PERF FAIL (%d errors)\n":"ZOOM PERF OK\n",errors);
     return errors?1:0;
 }

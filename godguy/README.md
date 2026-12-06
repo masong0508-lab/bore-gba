@@ -1,5 +1,20 @@
 # BORE: GODGUY (Nintendo DS)
 
+**Field Hospitals and detailed-view optimization (6 December 2026).**
+The **Build** power now includes **Field Hospital**, a ward with a well,
+farm and paved access. Choose it with X/Y, use B+X/Y to rotate, then hold
+the stylus to preview and lift to build near a populated town. Construction
+uses 48 of that town's supplies and keeps a reserve of 40, so the town
+needs at least 88. Each town turn, its hospitals can treat up to three
+nearby residents for two supplies each: cure plague, zombie disease,
+Ash Fever or Cough, and restore up to 12 health. Care continues with City
+Growth off and stops while the world is paused or supplies reach the reserve.
+The city ledger shows current plague cases and its intact hospital count.
+The original free Clinic remains available. Close and Micro views reuse
+identical terrain rows before drawing moving objects, preserving the image
+while reducing repeated terrain expansion. Existing saves still load; a
+world saved with hospitals needs this version or newer to load those buildings.
+
 **Connected civic ledger and rendering pass (29 November 2026).** Survey a
 city or open **World → Cities** to inspect its kingdom, issue food from its
 store, or request a nearby relief shipment. **World → Kings** links to the

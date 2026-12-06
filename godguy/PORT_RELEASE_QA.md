@@ -73,6 +73,17 @@ corrupt synthetic fixtures before the large console builds finish.
 
 The source tests exercise failures as well as normal play:
 
+- `pc_hospital.c`: funded Field Hospital previews and release-time
+  revalidation, owner changes, protected or occupied sites, supply reserves,
+  bounded treatment with Growth off, real city-health text, save/reload and
+  shared/native ward art. The host layouts cover the shipping 12,000-creature
+  DS, DSi16 and New 3DS. Building IDs are appended; v14 record layouts and
+  v11–14 loading remain. Old game versions cannot load the new ward ID.
+- `pc_zoom_perf.c`: full framebuffer comparisons against the previous
+  terrain loop across camera offsets, edges, clipping and overlays. Close
+  and Micro expand 84 and 42 source rows respectively for 168 in-map display
+  rows; copied rows precede moving objects and construction previews.
+  Citizen sampling, terrain-cache and VRAM-upload guards remain covered.
 - `pc_3ds_interaction.c`: exact terrain targets, building/inhabitant
   protection, all 256 headings at tile corners, interpolated hillside
   occlusion, honest status messages, native-depth preview and no camera

@@ -86,6 +86,7 @@ static int ggExpBuilding(int b){
     case B_ESTATE:return 37;
     case B_WING_E:case B_WING_S:case B_WING_SE:return 23;
     case B_WELL:return GG_WORLD_WELL_RIM;
+    case B_WARD:return 45;
     default:return 0;
     }
 }

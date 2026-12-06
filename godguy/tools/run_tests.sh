@@ -144,8 +144,12 @@ for layout in ds dsi16 new3ds; do
     "/tmp/gg_civic_$layout"
     field_flags="-DGG_PORTABLE_GLOBE_TEST"
     if [ "$layout" = ds ]; then field_flags="$field_flags -DGG_MAXC_TEST=12000"; fi
-    gcc -O1 -g -std=c11 -DNDSSHIM $flags $field_flags -fsanitize=undefined,bounds -fno-sanitize-recover=all -Icompat -Isource -w -include unistd.h \
-        pc_field.c -lm -o "/tmp/gg_field_$layout"
-    field_scratch=$(mktemp -d)
-    (cd "$field_scratch" && "/tmp/gg_field_$layout")
+    for test in field hospital; do
+        hospital_flags=""
+        if [ "$test" = hospital ] && [ "$layout" = new3ds ]; then hospital_flags="-DGG_NEW3DS_ONLY"; fi
+        gcc -O1 -g -std=c11 -D_POSIX_C_SOURCE=200809L -DNDSSHIM $flags $field_flags $hospital_flags -fsanitize=undefined,bounds -fno-sanitize-recover=all -Icompat -Isource -w -include unistd.h \
+            "pc_$test.c" -lm -o "/tmp/gg_${test}_$layout"
+        field_scratch=$(mktemp -d)
+        (cd "$field_scratch" && "/tmp/gg_${test}_$layout")
+    done
 done

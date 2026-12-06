@@ -82,6 +82,90 @@ static void meshResidenceFootprint(unsigned char *pixels){
     bld[y][x]=bld[y+1][x]=bld[y+1][x+1]=B_NONE;
     ggExplore=previous;
 }
+static void meshWardCapture(const unsigned char *pixels,const char *name){
+    const char *dir=getenv("GG_WARD_CAPTURE_DIR");
+    if(!dir)return;
+    char path[512];
+    meshRequire(snprintf(path,sizeof path,"%s/%s.ppm",dir,name)<(int)sizeof path,
+                "ward capture path must fit");
+    FILE *f=fopen(path,"wb");
+    meshRequire(f!=NULL,"open ward capture");
+    fprintf(f,"P6\n400 240\n255\n");
+    meshRequire(fwrite(pixels,1,400*240*3,f)==400*240*3&&!fclose(f),
+                "write ward capture");
+}
+
+static void meshFieldHospital(unsigned char *pixels){
+    int build=B_WARD,tx=54,ty=45,ground=ggExpGround(T_GRASS);
+    int x=tx*256+128,y=ty*256+128;
+    meshRequire(ggMeshSettlementHandles(build),"the ward lacks a dedicated settlement mesh");
+
+    GgSettlementPlan plan;
+    bld[ty][tx]=(u8)build;
+    ggMeshSettlementPlan(&plan,tx,ty,build,ground);
+    meshRequire(plan.count>0&&plan.count<=GG_SETTLE_PART_LIMIT,
+                "the ward plan must fit the existing fixed part budget");
+    int foot=0,roof=0,door=0,mark=0,peak=ground;
+    for(int i=0;i<plan.count;i++){
+        const GgSettlementPart *b=&plan.part[i];
+        foot+=b->type==GG_SETTLE_FOOT&&b->z0<=ground;
+        roof+=b->type==GG_SETTLE_ROOF;
+        door+=b->color==GG_SETTLE_DOOR;
+        mark+=b->color==GG_SETTLE_WARD_SIGN;
+        if(b->z1>peak)peak=b->z1;
+        meshRequire(b->x0>=0&&b->y0>=0&&b->x1<256&&b->y1<256,
+                    "ward parts stay inside the claimed tile");
+    }
+    meshRequire(foot&&roof&&door&&mark==2&&peak==ground+ggExpBuilding(build),
+                "the grounded ward has a roof, doorway, medical cross and matching height");
+    meshRequire(ggChronBuildingAt(x,y,ground+12,0)&&
+                ggChronBuildingAt(x,y,peak,0)&&
+                !ggChronBuildingAt(x,y,peak+1,0)&&
+                !ggChronBuildingAt(tx*256+1,ty*256+1,ground+12,0),
+                "3D ward collision matches its structure and leaves the outer court clear");
+
+    GgMeshContext *m=&ggMeshContext;
+    for(int lod=0;lod<2;lod++){
+        ggMeshBegin(m,pixels,2,x-(lod?384:1280),y,ground+GG_WORLD_EYE_HEIGHT,4096,0,42,65,89);
+        m->fogMax=0;
+        ggMeshBuilding(m,tx,ty,build,ground,lod);
+        int green=0;
+        for(int i=0;i<400*240;i++)if(m->depth[i]){
+            const unsigned char *c=pixels+i*3;
+            green+=c[1]>c[0]+18&&c[1]>c[2]+18;
+        }
+        meshRequire(m->triangles>12&&m->fragments>150&&green>3,
+                    "near and medium ward rendering retain the green sign and solid geometry");
+    }
+
+    GgExplore3D previous=ggExplore;
+    int previousScenery=ggExpSceneryEnabled;
+    static const char court[6][6]={"..=..",".===.","O=H=F",".===.","..=..","..=.."};
+    static const int types[256]={['=']=B_PAVING,['O']=B_WELL,['F']=B_FARM};
+    u8 previousGround[6][5];
+    for(int row=0;row<6;row++)for(int col=0;col<5;col++){
+        int wx=tx+col-2,wy=ty+row-2,kind=court[row][col]=='H'?build:types[(unsigned char)court[row][col]];
+        previousGround[row][col]=world[wy][wx];
+        if(kind)bld[wy][wx]=(u8)kind;
+        if(kind==B_WELL||kind==B_PAVING)world[wy][wx]=T_DIRT;
+    }
+    ggExpSceneryEnabled=0;
+    ggExplore.px=x-440; ggExplore.py=y-400; ggExplore.angle=30;
+    ggExpRenderMode(pixels,1);
+    meshRequire(ggExpMeshActive&&ggMeshBuildingsDrawn>=2,"the live 3D renderer draws the ward and its courtyard");
+    meshWardCapture(pixels,"ward-3ds-near");
+    ggExplore.px=x-1720; ggExplore.py=y-820; ggExplore.angle=18;
+    ggExpRenderMode(pixels,1);
+    meshWardCapture(pixels,"ward-3ds-medium");
+    for(int row=0;row<6;row++)for(int col=0;col<5;col++){
+        int wx=tx+col-2,wy=ty+row-2;
+        bld[wy][wx]=B_NONE;
+        world[wy][wx]=previousGround[row][col];
+    }
+    ggExplore=previous;
+    ggExpSceneryEnabled=previousScenery;
+}
+
 static int meshFaceAspect(const GgMeshContext *m,int span,int height){
     // At equal depth, these are the same horizontal and vertical scales
     // used by the native 3D camera.
@@ -662,6 +746,7 @@ int main(void){
     meshHumanPerspective(pixels);
     meshResidenceFootprint(pixels);
     meshBuildingFrontage(pixels);
+    meshFieldHospital(pixels);
     meshPavedWalk(pixels);
     meshWellCover(pixels);
     meshEntrances(pixels);

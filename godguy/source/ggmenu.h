@@ -205,7 +205,16 @@ static void uiWorld(void){
         if(adj){ uiBtn(120,y,50,12,KEY_LEFT,0,&wSel,i); uiBtn(176,y,54,12,KEY_RIGHT,0,&wSel,i); if(sel){ uiIcon8(122,y+2,IC8_LEFT); uiIcon8(216,y+2,IC8_RIGHT); } uiTextC(170,y+2,wVal[i],sel?U_GOLD:U_DIM,1); }
         else uiTextR(224,y+2,wVal[i],sel?U_GOLD:U_DIM); }
     int y=31+wn*12+4; char b[64];
-    if(wTab==2){ const Vil*V=&vil[wCity]; int k=cityKingdom(wCity); siprintf(b,"POP %d HOMES %d FARMS %d TOWERS %d",V->pop,V->houses,V->farms,V->towers); uiText(8,y,b,U_WHITE,1); if(k>=0){ char kn[24]; kdName(k,kn); siprintf(b,"%s LOYALTY %d",kn,vilL[wCity]); uiText(8,y+10,b,U_DIM,1); } siprintf(b,"FOOD %d  SICK %d",V->stock,vilSick[wCity]); uiText(8,y+20,b,U_DIM,1); }
+    if(wTab==2){
+        const Vil *V=&vil[wCity];
+        int k=cityKingdom(wCity),sick,wards;
+        siprintf(b,"POP %d HOMES %d FARMS %d TOWERS %d",V->pop,V->houses,V->farms,V->towers);
+        uiText(8,y,b,U_WHITE,1);
+        if(k>=0){ char kn[24]; kdName(k,kn); siprintf(b,"%s LOYALTY %d",kn,vilL[wCity]); uiText(8,y+10,b,U_DIM,1); }
+        ggCityHealth(wCity,&sick,&wards);
+        siprintf(b,"FOOD %d  SICK %d  WARDS %d",V->stock,sick,wards);
+        uiText(8,y+20,b,U_DIM,1);
+    }
     else if(wTab==3){ int c,p,w; kdStats(wKing,&c,&p,&w); siprintf(b,"%s  %d CITIES %d PEOPLE POWER %d",kd[wKing].empire?"EMPIRE":kd[wKing].lord?"VASSAL":"KINGDOM",c,p,w); uiText(8,y,b,U_WHITE,1); siprintf(b,"GOLD %d  %s",kd[wKing].gold,kd[wKing].war?"AT WAR":"AT PEACE"); uiText(8,y+10,b,kd[wKing].war?U_RED:U_GREEN,1); }
     else if(wTab==1){ siprintf(b,"%d ALIVE",raceCnt(wPeo)); uiText(8,y,b,U_WHITE,1); }
     else if(wTab==4&&wn<=8){ siprintf(b,"TORNADOES %d  BLACK HOLES %d",hzCount(HZ_TORNADO),hzCount(HZ_HOLE)); uiText(8,y,b,U_WHITE,1); siprintf(b,"PLAGUED %d  IMMUNE %d",plagueCount(1),plagueCount(2)); uiText(8,y+10,b,plagueCount(1)?U_GREEN:U_DIM,1); }
