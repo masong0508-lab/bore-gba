@@ -65,6 +65,14 @@
 **Files:** Root owns `.github/workflows/godguy-nds.yml`, `godguy/tools/run_tests.sh`, `godguy/README.md`, `godguy/PORT_RELEASE_QA.md`, and `docs/GODGUY_CONTINUATION_2026-12-06.md`, plus plan status.
 
 - [x] **Step 1: Wire the new hospital regression into shared host/native CI.** Match existing shipping DS, DSi16 and New 3DS flags and generated assets; keep original required tests intact.
-- [ ] **Step 2: Complete independent task and final combined reviews.** Resolve material findings, inspect actual art captures, verify old content/media/index/layout preservation and run the remaining relevant integrated gates once.
-- [ ] **Step 3: Publish the reviewed source to the freshest main.** Fetch/reconcile unrelated concurrent changes, use a non-forced expected-head update, verify exact tree/source identities and retain previous release evidence.
-- [ ] **Step 4: Build and deliver.** Verify exact-source native and cinematic workflows, ROM formats/checksums and packaging. Where emulator setup is available, exercise the actual released DS binary and an old cartridge save. Deliver all candidates with correct platform/experimental labels; record exact results and unverified limits in continuation docs, then push that completion record to main.
+- [x] **Step 2: Complete independent task and final combined reviews.** Resolve material findings, inspect actual art captures, verify old content/media/index/layout preservation and run the remaining relevant integrated gates once.
+- [x] **Step 3: Publish the reviewed source to the freshest main.** Fetch/reconcile unrelated concurrent changes, use a non-forced expected-head update, verify exact tree/source identities and retain previous release evidence.
+- [x] **Step 4: Build and deliver.** Verify exact-source native and cinematic workflows, ROM formats/checksums and packaging. Where emulator setup is available, exercise the actual released DS binary and an old cartridge save. Deliver all candidates with correct platform/experimental labels; record exact results and unverified limits in continuation docs, then push that completion record to main.
+
+Completed source: `4dae7e0c2a469bddae5cdef5adca5bf304abfd77`. Native packaging
+run `47712869246` and standalone cinematic run `47712869281` passed. All ten
+candidate images were verified; the actual released DS ROM passed fresh
+save/cold Continue, a previous-release cartridge-save upgrade, two 6,000-frame
+soaks and detailed-view/panning replay. The combined download and its exact
+checksum are recorded in `docs/GODGUY_CONTINUATION_2026-12-06.md`. Completion
+changes documentation only; game code and native workflow inputs are unchanged.
