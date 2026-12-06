@@ -56,6 +56,21 @@ static int xpHave(int p){   // is pack p in this ROM? (the base game's own missi
     if(p==XP_BASE) return 1; if(p<0||p>=XP_N) return 0;
     static const u32 at[XP_N]={XP_AT0,XP_AT1,XP_AT2,XP_AT3,XP_AT4,XP_AT5,0,XP_AT6};   // (by pack number; the base game, 6, has no slot)
     const volatile u32*h=(const volatile u32*)at[p]; return h[0]==XP_MAGIC&&h[1]==(u32)p&&h[2]==1&&h[3]==at[p]; }
+// Shared venue counters exist even in base-only builds. Check the pack
+// before taking payment or applying the action. RETURN TO EARTH remains
+// available so a save made on Lunrado is never trapped after EP1 removal.
+static int exVenuePack(int sp){
+    switch(sp){
+    case VS_LAUNCH: case VS_SPACEWALK: case VS_SYSJOB: case VS_SATJOB:
+    case VS_FUND: case VS_GAUGE: case VS_REFUEL10: case VS_REFUEL35: return XP_SPACE;
+    case VS_FIGHTER: return XP_FIGHT;
+    default: return XP_BASE;
+    }
+}
+static int exVenuePackReady(int sp){
+    int p=exVenuePack(sp); if(xpHave(p)) return 1;
+    lnote=p==XP_SPACE?"INSTALL BORE-OUT MAN FIRST":"INSTALL BORTUA FIGHTER FIRST"; lnoteT=100; voxPlay(V_nah); return 0;
+}
 static const char* const xpFile[XP_N]={"BORE-EP1-BORE-OUT-MAN.BPS","BORE-EP2-BOREZIES.BPS","BORE-EP3-WORLD-WAR-BORE.BPS","BORE-EP4-BORTUA-FIGHTER.BPS","BORE-EP7-BOREAGOTCHI.BPS","BORE-EP8-BOREPILOGUE.BPS","","BORE-EP6-BOREFORE-TIME.BPS"};
 // task kinds the packs add to story.h's (QK_EV, QK_AT ... QK_FREE)
 enum { QK_PETS=QK_FREE+1, QK_PLOVE, QK_PTRICKS, QK_POTTY, QK_STAGE, QK_CNT, QK_DAYS, QK_SECURE, QK_HAPPY, QK_BFW, QK_BFCHAMP, QK_GOTCHI,
@@ -1427,7 +1442,7 @@ static void exPackScreen(int p,int ingame){
             if(!rt){ char*e=slCat(pb,"+"); e=slNum(e,xPk[p].ms[m].pay*100); rt=pb; }
             text(229-tw(rt,1),y,rt,cur?GOLD:soon||!open?RGB(12,16,22):RGB(14,24,16),1); }
         rect(8,121,224,1,RGB(14,26,31));
-        if(hasMode&&sel==0){ if(p==XP_ZOMB){ text(12,125,"After the five missions, a horde of your own.",RGB(20,26,31),1); text(12,134,hordeOpen?"100 waves or endless, with 14 mutators.":"Finish all five missions to open it.",RGB(17,29,31),1); }
+        if(hasMode&&sel==0){ if(p==XP_ZOMB){ text(12,125,"After the five missions, a horde of your own.",RGB(20,26,31),1); text(12,134,hordeOpen?"100 waves, endless, or six R contracts.":"Finish all five missions to open it.",RGB(17,29,31),1); }
           else if(p==XP_WAR){ text(12,125,"After the ten missions, the Eastern Army again.",RGB(20,26,31),1); text(12,134,hordeOpen?"Waves of soldiers, ranks and a general.":"Finish all ten missions to open it.",RGB(17,29,31),1); }
           else { text(12,125,"A mode of its own. No life needed.",RGB(20,26,31),1); text(12,134,P->bl[2],RGB(17,29,31),1); } }
         else { const XMs*x=&P->ms[sel-hasMode]; exBrief(12,125,216,x,RGB(20,26,31)); }

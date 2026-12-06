@@ -1,6 +1,8 @@
 # BORE 1 current build and continuation
 
-## Authoritative current status — December 3, 2026
+## Authoritative current status — December 6, 2026
+
+**Verified BOREZIES! GBA baseline:** `0b7156397001c90c2af579ae3663df3c204926ca`, [all four GBA jobs passed](https://github.com/masong0508-lab/bore-gba/actions/runs/47258193656), [complete set](https://github.com/masong0508-lab/bore-gba/actions/runs/47258193656/artifacts/15805759064). The December 6 candidate adds six finite Horde Contracts, saved medals, mission-abandon confirmation and pre-payment pack gates / pet suspension. See [EP2 Horde Contracts](docs/EP2_HORDE_CONTRACTS.md); verify exact new CI before promotion. SNES M61 untouched.
 
 **Verified GBA baseline:** `47acfa45b864c3f98148f859f80c1b028bd77dd5`, [all four GBA jobs](https://github.com/masong0508-lab/bore-gba/actions/runs/47215657696) and native SNES regression passed; [complete GBA set](https://github.com/masong0508-lab/bore-gba/actions/runs/47215657696/artifacts/15780131941). New BOREZIES! / all-pack functionality candidate extends that exact source, not the older M61 GBA archive. It preserves SNES M61 and all expansion save IDs. See [EP2 plan](docs/superpowers/plans/2026-12-03-borezies-expansion-functionality.md). New verification pending.
 

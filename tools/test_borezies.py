@@ -91,7 +91,7 @@ static int arSpot(int x,int y,int far){probe++;return x==34&&y==34&&(!far||allow
 '''
 arena+=fn(A,'arTank')
 cases=r'''
-static void defaults(void){memcpy(hzOpt,hzoDef,sizeof hzOpt);hzWar=0;hzOn=1;hzSquadLimit=TW_N;hhN=0;hzPerks=0;}
+static void defaults(void){hzContractRestore();memcpy(hzOpt,hzoDef,sizeof hzOpt);hzWar=0;hzOn=1;hzSquadLimit=TW_N;hhN=0;hzPerks=0;}
 static void settings(void){
     int checks=0;
     for(int mode=0;mode<2;mode++)for(int value=0;value<256;value++){
@@ -167,6 +167,31 @@ static void saves(void){
     SRAM_BASE[HZ_OFF+20]^=1;hzLoad();assert(!hzFlags&&hzOpt[HZO_NEEDS]==0);
     puts("legacy 21-byte horde record roundtrip, checksum failure and adjacent save bytes passed");
 }
+static void contracts(void){
+    defaults(); hzOn=0; hzMode=1; hzMap=2; hzOpt[HZO_SPEED]=3; hzOpt[HZO_LIVES]=2;
+    hzFlags=3; hzBestW[0]=100; hzBestW[1]=250; hzBestS[0]=123456; hzBestS[1]=654321;
+    hzSave(); u8 old[HZ_LEN]; memcpy(old,SRAM_BASE+HZ_OFF,HZ_LEN);
+    assert(!hzContractApply(0)&&!hzContractApply(HZC_N+1)); hzWar=1;assert(!hzContractApply(1));hzWar=0;
+    const int waves[6]={5,6,8,10,7,12}, cures[6]={12,0,20,0,10,0};
+    for(int id=1;id<=HZC_N;id++){
+        assert(hzContractApply(id)); assert(hzContract==id&&hzMode==0&&hzMap==id&&hzOpt[HZO_START]==0);
+        assert(!hzContractApply(id)); assert(hzContracts[id-1].waves==waves[id-1]&&hzContracts[id-1].cures==cures[id-1]);
+        for(int o=0;o<HZO_N;o++) assert(hzOpt[o]<hzNOf(o));
+        hzSave(); assert(!memcmp(old+4,SRAM_BASE+HZ_OFF+4,HZ_LEN-5));
+        hzLastCleared=waves[id-1]-1; hzCures=cures[id-1]; hzRNew=0;
+        assert(!hzContractDue()&&hzContractFinish(1)==5&&!hzContractMedal(id));
+        hzLastCleared=waves[id-1]; assert(hzContractDue());
+        if(cures[id-1]){ hzCures--;assert(hzContractFinish(1)==5&&!hzContractMedal(id));hzCures++; }
+        assert(hzContractFinish(3)==3&&!hzContractMedal(id));
+        assert(hzContractFinish(1)==1&&hzContractMedal(id)&&(hzRNew&4));
+        hzRNew=0;assert(hzContractFinish(1)==1&&hzRNew==0);
+        hzSave(); assert(!memcmp(old+4,SRAM_BASE+HZ_OFF+4,HZ_LEN-5));
+        hzContractRestore();assert(!hzContract&&hzMode==1&&hzMap==2&&hzOpt[HZO_SPEED]==3&&hzOpt[HZO_LIVES]==2);
+    }
+    assert(hzFlags==255); hzLoad(); assert(hzFlags==255&&hzMode==1&&hzMap==2);
+    for(int id=1;id<=HZC_N;id++) assert(hzContractMedal(id));
+    puts("six contract rules, objective failures, separate medals, restored settings and old record roundtrip passed");
+}
 static void tank(void){
     hzOn=0; /* Lab campaign objective is deliberately absent in Horde Mode. */
     random_byte=0;arTank();assert(arTankOn&&arTx==34&&arTy==34&&lifeMap[34][34]=='T'&&wallMap[34][34]==27);
@@ -174,7 +199,7 @@ static void tank(void){
     exTk=1;probe=0;arTank();assert(!arTankOn&&!probe);
     puts("white tank bounded fallback and already-completed objective passed");
 }
-int main(void){settings();waves();perks_and_bites();saves();tank();return 0;}
+int main(void){settings();waves();perks_and_bites();saves();contracts();tank();return 0;}
 '''
 # A macro for the otherwise unused static time/character constants is not
 # needed: compile with unused warnings disabled, all actual routines intact.

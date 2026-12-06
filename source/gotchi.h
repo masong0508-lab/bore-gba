@@ -29,7 +29,7 @@ static int goUnpack(volatile const u8*m){ if(m[0]!='G'||m[1]!='O'||m[19]!=goSum(
 static void goClear(void){ Gotchi z={0}; go=z; goStage=0; }
 static void goSave(void){ goPack(SRAM_BASE+GO_OFF); }
 static void goLoad(void){ goClear(); if(!goUnpack(SRAM_BASE+GO_OFF)) goClear(); goStage=(go.fl&GF_ON)?go.stage:0; }
-static int goHas(void){ return (go.fl&GF_ON)&&go.stage>GS_EGG; }   // (self.h: CHECK THE BOREAGOTCHI)
+static int goHas(void){ return xpHave(XP_GOTCHI)&&(go.fl&GF_ON)&&go.stage>GS_EGG; }   // (self.h: CHECK THE BOREAGOTCHI)
 static void goNew(void){ goClear(); go.fl=GF_ON; go.hun=4; go.hap=4; go.wt=5; go.nm=(u8)(rnd8()&7); goStage=0; }
 static int goNeeds(void){ return go.stage>GS_EGG&&(go.hun==0||go.hap==0||go.poop||(go.fl&GF_SICK)||((go.fl&GF_SLEEP)&&!(go.fl&GF_DARK))||(go.fl&GF_FAKE)); }
 // ---- one tick of its life (a game minute, or half a second in your hand) ----
@@ -59,7 +59,7 @@ static void goTick(void){
 }
 static u8 goBeepT;
 static void goMinute(void){   // sims.h simMinute: it lives on while you play, and beeps when it needs you
-    if(!(go.fl&GF_ON)) return;
+    if(!xpHave(XP_GOTCHI)||!(go.fl&GF_ON)) return; /* suspend, not erase, a removed pack's pet */
     goTick(); goSave();
     if(goNeeds()&&go.stage>GS_EGG&&++goBeepT>=45){ goBeepT=0; lnote="YOUR BOREAGOTCHI IS BEEPING"; lnoteT=120; sfxPlay(SFX_TICK); }
 }

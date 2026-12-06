@@ -625,7 +625,7 @@ static void vAdd(int*v,int d){ *v+=d; if(*v>100) *v=100; if(*v<0) *v=0; }
 static u32 vWorkAt EWRAM_BSS;   // a shift: one every two game hours
 static int lnrCanDo(int sp); static void lnrDo(int sp); static int lnrHere(void); static int lnrShut(void); static int lnrFuel(void);   // lunrado.h
 static int djCanDo(int sp); static void djDo(int sp);   // dojo.h
-static int exSeatFree(void); static void exSparCall(void);   // expand.h
+static int exSeatFree(void); static void exSparCall(void); static int exVenuePackReady(int sp);   // expand.h
 // ARCADE TICKETS: the cabinets, the ticket game and the dance machine pay out tickets; the PRIZE COUNTER spends them. (Saved: the TK_OFF block below, and the player save's chunk 'I'.)
 static u16 vTix EWRAM_BSS;
 #define TK_OFF 7545   // SRAM: 'T' 'K', tickets (2 bytes), checksum. The free end of the handheld's block (after the HORDE record, before the board: horde.h checks it)
@@ -666,6 +666,7 @@ static void arcadePrizes(void){
 }
 #include "arcgames.h"   // the arcade's MINI GAMES (arcadeGames, arcGameRun)
 static void venueDo(const VAct*a){
+    if(!exVenuePackReady(a->sp)) return; /* before any cash, needs, skill or mission mutation */
     int price=a->price; if(a->sp==VS_LAUNCH&&exSeatFree()) price=0;   // (BORE-OUT MAN!: the mission booked your seat)
     if(a->fl&VF_ADULT&&stage<AG_ADULT){ lnote="GROWN-UPS ONLY"; lnoteT=60; voxPlay(V_nah); return; }
     if(a->fl&VF_NIGHT&&simMin<18*60&&simMin>=4*60){ lnote="COME BACK AFTER 6 PM"; lnoteT=70; return; }

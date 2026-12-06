@@ -11,6 +11,8 @@ The view is isometric and pseudo-3D. The CPU draws every pixel and no libraries 
 
 ## Get the game
 
+**New BOREZIES! Horde Contracts (candidate):** after unlocking Horde Mode, press R in setup for six shorter arena challenges, each with distinct rules and its own earned medal. Normal 100-wave and endless records remain separate. Uninstalled pack activities now reject before charging cash; a removed Boreagotchi pack pauses its saved pet. [Contract details](docs/EP2_HORDE_CONTRACTS.md). Previous verified [complete GBA set](https://github.com/masong0508-lab/bore-gba/actions/runs/47258193656/artifacts/15805759064) remains fallback until this revision passes.
+
 **BOREZIES! development pass:** adds four themed mixed horde waves, five tactical story pages, repaired perk/infection/arrival handling, bounded reinforcement calls and improved pack installation/save checks. See [EP2 plan](docs/superpowers/plans/2026-12-03-borezies-expansion-functionality.md). Keep the last verified GBA complete set until the new workflow passes. All future GBA packages must include seven matching patches, verified independently and together.
 
 The December 3 GBA improvement candidate adds ORBIT SIGNAL (arcade), COPY CAT (BOREagotchi handheld), non-destructive mission resume and SELECT story review across all packs, and exact thumbnail / spacewalk rendering improvements. Its complete package is produced by the Build GBA ROM workflow only after the build, mGBA smoke and cover jobs pass. Read [the pass notes](docs/superpowers/plans/2026-12-03-bore-gba-final-pass.md) and inspect the exact CI revision; do not treat a pending candidate as verified. M61 SNES is unchanged.

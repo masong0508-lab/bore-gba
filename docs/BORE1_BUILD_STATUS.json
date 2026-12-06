@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-03",
+  "as_of": "2026-12-06",
   "repository": "masong0508-lab/bore-gba",
   "verified_snes": {
     "milestone": 61,
@@ -62,10 +62,10 @@
     }
   },
   "verified_gba": {
-    "commit": "47acfa45b864c3f98148f859f80c1b028bd77dd5",
-    "run": 47215657696,
-    "artifact": 15778852631,
-    "complete_set_artifact": 15780131941,
+    "commit": "0b7156397001c90c2af579ae3663df3c204926ca",
+    "run": 47258193656,
+    "artifact": 15804868069,
+    "complete_set_artifact": 15805759064,
     "jobs_passed": 4
   },
   "audio": {
@@ -155,8 +155,8 @@
     }
   },
   "gba_expansion_candidate": {
-    "base_commit": "47acfa45b864c3f98148f859f80c1b028bd77dd5",
-    "scope": "BOREZIES plus shared pack functionality",
-    "verification": "pending exact pushed source revision"
+    "base_commit": "0b7156397001c90c2af579ae3663df3c204926ca",
+    "scope": "EP2 six finite horde contracts and shared installed-pack activity guards",
+    "verification": "pending exact pushed revision"
   }
 }
