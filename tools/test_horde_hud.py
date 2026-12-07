@@ -199,7 +199,7 @@ with tempfile.TemporaryDirectory() as directory:
     source = Path(directory) / 'horde_hud.c'
     executable = Path(directory) / 'horde_hud'
     source.write_text(prefix + font + strings + draw + defs + body + top + cases)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O1',
+    subprocess.run([os.environ.get('CC', 'cc'), *os.environ.get('BORE_HOST_SANITIZER_FLAGS', '').split(), '-std=c11', '-O1',
                     '-Werror=implicit-function-declaration', '-fsanitize=address,undefined',
                     '-fno-sanitize-recover=undefined', '-I', str(ROOT / 'source'),
                     str(source), '-o', str(executable)], check=True)

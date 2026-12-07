@@ -69,6 +69,10 @@ typedef long long money_t;    // the purse is 64 bit: it holds up to MONEY_CAP
 #define UL_CLOSER      2      // unlock bit: the song CLOSER TO THE END comes once half of all the story missions are done (jbStoryDone, story.h)
 #define UL_TREE        4      // unlock bit: the song TREE-AGE IN ACTION comes with the same half of the story missions (jbStoryDone, story.h)
 #define UL_HERETODAY   8      // unlock bit: every HERE TODAY version (unlocks.h), earned by finishing TV SHOW & TELL chapter 5 (story.h)
+#define UL_BOREZIES   16      // all five EP2 story missions: STAGED THE FULL PERFORMANCE
+#define UL_GOTCHI     32      // all fifteen EP7 missions: OHIO HOE
+#define UL_KING       64      // all sixteen EP6 missions: HOT DAMN
+#define UL_EPILOGUE  128      // all twenty EP8 missions: the three finale songs
 static int jbDreamMet(int asp,int ltw);   // (main.c) records a met dream (it unlocks nothing now: the songs come with the story missions)
 static int jbUnlock(int bit);   // (main.c) sets an unlock bit for good and rebuilds the jukebox list; 1 = it was locked before
 #define SIM_GOOD_SLEEP 300    // steps of sleep (5 game hours: sleep runs the clock fast) that count as a real night: wants reroll on waking

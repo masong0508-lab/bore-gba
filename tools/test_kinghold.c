@@ -84,13 +84,15 @@ int main(void){
     { fresh(1,48); patch(); R.giant=0; ksGift(&S,G_WOOD,10); put(KB_STORE,mid+2,mid+2,1,0); int h1=put(KB_HUT,mid+6,mid+2,1,3), h2=put(KB_HUT,mid+10,mid+2,1,4), h3=put(KB_HUT,mid+14,mid+2,1,0), site=put(KB_WOODCUT,mid+18,mid+2,0,0);
       int w1=put(KB_WOODCUT,mid+2,mid+8,1,1), w2=put(KB_QUARRY,mid+6,mid+8,1,0), sm=put(KB_SAWMILL,mid+10,mid+8,1,0); (void)sm; (void)site;
       CHECK(S.pop==KS_PARTY+7&&S.emp==1,"scene: pop %d emp %d",S.pop,S.emp);
-      CHECK(ACT(KHM_NUBBIN,mid+5,mid+5)==KHR_NOTHING,"nobody on grass"); CHECK(ACT(KHM_NUBBIN,mid+14,mid+2)==KHR_NOBODY,"an empty home has nobody"); CHECK(ACT(KHM_NUBBIN,mid+6,mid+8)==KHR_NOBODY,"an unstaffed workplace has nobody"); CHECK(ACT(KHM_NUBBIN,mid+18,mid+2)==KHR_NOTYET,"a site has nobody"); CHECK(ACT(KHM_NUBBIN,mid+2,mid+2)==KHR_NOBODY,"the storehouse has nobody");
+      CHECK(ACT(KHM_NUBBIN,mid+5,mid+5)==KHR_NOTHING,"nobody on grass"); CHECK(ACT(KHM_NUBBIN,mid+14,mid+2)==KHR_NOBODY,"an empty home has nobody"); CHECK(ACT(KHM_NUBBIN,mid+6,mid+8)==KHR_ASSIGN&&S.B[w2].work==1,"an unstaffed workplace hires a free Nubbin"); S.B[w2].work=0; ksCensus(&S);   // restore the original transfer fixture
+      CHECK(ACT(KHM_NUBBIN,mid+18,mid+2)==KHR_NOTYET,"a site has nobody"); CHECK(ACT(KHM_NUBBIN,mid+2,mid+2)==KHR_NOBODY,"the storehouse has nobody");
       CHECK(ACT(KHM_NUBBIN,mid+6,mid+2)==KHR_HEAD&&S.hd.k==KHD_NUB&&S.hd.bt==1&&S.B[h1].work==2&&S.pop==KS_PARTY+6,"a resident is lifted: home 3 -> 2, pop -1");
       CHECK(ACT(KHM_NUBBIN,mid+10,mid+2)==KHR_HOMEFULL,"a full home (4 of 4) does not take him"); CHECK(ACT(KHM_NUBBIN,mid+2,mid+8)==KHR_NOWORK,"a resident is no worker"); CHECK(ACT(KHM_NUBBIN,mid+18,mid+2)==KHR_NOTYET,"nor a site's");
       CHECK(ACT(KHM_NUBBIN,mid+14,mid+2)==KHR_SETTLE&&S.B[h3].work==1&&S.hd.k==KHD_NONE&&S.pop==KS_PARTY+7,"he moves into the empty hut"); (void)h2;
       CHECK(ACT(KHM_NUBBIN,mid+2,mid+8)==KHR_HEAD&&S.hd.bt==0&&S.B[w1].work==0&&S.emp==0,"the woodcutter's worker is lifted"); CHECK(S.pop==KS_PARTY+7,"a worker is still a resident");
       CHECK(ACT(KHM_NUBBIN,mid+6,mid+2)==KHR_NOWORK,"a worker does not live in a home"); CHECK(ACT(KHM_NUBBIN,mid+6,mid+8)==KHR_SETTLE&&S.B[w2].work==1&&S.emp==1&&S.hd.k==KHD_NONE,"he staffs the quarry");
-      CHECK(ACT(KHM_NUBBIN,mid+2,mid+8)==KHR_NOBODY,"the woodcutter has nobody now"); CHECK(ACT(KHM_NUBBIN,mid+6,mid+8)==KHR_HEAD&&S.emp==0,"the quarry's worker is lifted"); CHECK(ACT(KHM_NUBBIN,mid+10,mid+8)==KHR_SETTLE&&S.B[sm].work==1,"he staffs the sawmill instead");
+      CHECK(ACT(KHM_NUBBIN,mid+2,mid+8)==KHR_ASSIGN&&S.B[w1].work==1,"the vacated woodcutter can hire a replacement"); S.B[w1].work=0; ksCensus(&S);   // continue the original worker-transfer route
+      CHECK(ACT(KHM_NUBBIN,mid+6,mid+8)==KHR_HEAD&&S.emp==0,"the quarry's worker is lifted"); CHECK(ACT(KHM_NUBBIN,mid+10,mid+8)==KHR_SETTLE&&S.B[sm].work==1,"he staffs the sawmill instead");
       S.B[w1].work=1; ksCensus(&S); CHECK(ACT(KHM_NUBBIN,mid+10,mid+8)==KHR_HEAD,"lift him again"); CHECK(ACT(KHM_NUBBIN,mid+2,mid+8)==KHR_STAFFED&&S.hd.k==KHD_NUB,"the woodcutter already has a worker: refused, he stays in the hand");
       CHECK(ACT(KHM_NUBBIN,mid+6,mid+8)==KHR_SETTLE&&S.B[w2].work==1&&S.emp==2,"he staffs the quarry again"); CHECK(ksCheck(&S)==0,"books (%d)",ksCheck(&S)); }
     // the last free Nubbin: a realm of 4 (the party) and one hut of 1: staffing 3 of the 4 is the most the rule allows

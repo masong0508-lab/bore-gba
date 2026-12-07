@@ -67,6 +67,10 @@ static inline int ksWant(const KSim*S,int i,int*g){   // how many more of which 
 }
 static inline int ksMatch(KSim*S){
     KRealm*R=S->R; int jobs=0; if(R->nB<=0) return 0;
+    // Busy carriers finish in ksWalk below. Until one is free, source scans and
+    // route lookups cannot dispatch a job; avoid repeating them every frame.
+    int active=0; for(int w=0;w<KS_MAXW;w++) active+=S->wk[w].st!=0;
+    if(active>=S->nWt||active>=KS_MAXW) return 0;
     for(int s=0;s<KS_SCAN&&jobs<KS_JOBS;s++){
         if(S->mrr>=(1u<<30)) S->mrr=0; int i=(int)(S->mrr++%(u32)R->nB); S->opMatch++; int g=0;
         int want=ksWant(S,i,&g), started=0;
@@ -90,7 +94,10 @@ static inline int ksMatch(KSim*S){
             const KBld*b=&S->B[i]; const KsType*T=ksT(b->type); int best=-1, bd=1<<20, bslot=-1, bcell=-1;
             for(int j=0;j<R->nB;j++){ S->opMatch++; if(!R->nB||!S->B[j].lvl||ksT(S->B[j].type)->kind!=KK_STORE) continue; int dd=ksDist(S,i,j); if(dd>=bd) continue;
                 int slot=ksMapFor(S,j); if(slot<0||!S->mapReady[slot]) continue;
-                int c=ksDoor(S,i,slot); if(c>=0){ best=j; bd=dd; bslot=slot; bcell=c; } }
+                int c=ksDoor(S,i,slot); if(c>=0){
+                    if(bslot>=0) S->mapRef[bslot]--;
+                    best=j; bd=dd; bslot=slot; bcell=c; S->mapRef[slot]++; } }   // pin this candidate while a closer store asks for a map: it must not evict the route we will dispatch on
+            if(bslot>=0) S->mapRef[bslot]--;   // ksStart takes the carrier's real reference; a failed start leaves no claim
             if(best>=0&&ksStart(S,i,0,best,bslot,T->outG,bcell)) jobs++;
         }
     }

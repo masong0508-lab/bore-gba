@@ -34,13 +34,17 @@ def main():
     assert 'Covers/BORE-EP1-BORE-OUT-MAN-scene-proof.png' in files
     files['Covers/expansion-cover-plan.md']=(ROOT/'docs/expansion-covers/README.md').read_bytes()
     files['Covers/front-layout.pdf']=(ROOT/'docs/expansion-covers/front-layout.pdf').read_bytes()
-    files['RELEASE-NOTES.md']=(ROOT/'docs/GBA_CONTENT_PASS_2026-12-06.md').read_bytes()
+    files['RELEASE-NOTES.md']=(ROOT/'docs/GBA_EXPANSION_PASS_2026-12-06.md').read_bytes()
+    files['PREVIOUS-CONTENT-PASS.md']=(ROOT/'docs/GBA_CONTENT_PASS_2026-12-06.md').read_bytes()
+    files['EXPANSION-SONGS.md']=(ROOT/'docs/EXPANSION_SONG_REWARDS.md').read_bytes()
     files['HORDE-CONTRACTS.md']=(ROOT/'docs/EP2_HORDE_CONTRACTS.md').read_bytes()
     files['README.txt']=('BORE ORIGINAL GBA COMPLETE SET\nSource '+a.commit+'\n\n'
         'Play GBA/bore.gba for all seven expansions, or patch only the wanted packs onto bore-base.gba.\n'
         'Do NOT patch a different release or use older mismatched BPS files.\n'
         'The full ROM already includes every expansion. Creator is a separate demo.\n'
-        'RELEASE-NOTES.md lists the new town activities, music fixes and contract HUD improvements.\n'
+        'RELEASE-NOTES.md lists the expansion side-game, performance and completion-music changes.\n'
+        'EXPANSION-SONGS.md lists each pack, its song rewards and the exact completion requirements.\n'
+        'PREVIOUS-CONTENT-PASS.md retains the preceding activity, music and HUD notes.\n'
         'HORDE-CONTRACTS.md lists all six finite Horde Contracts and how to enter them.\n'
         'Original game cover and EP1 scene proof are in Covers. Other six covers are concepts.\n'
         'Keep a backup of saves. Hardware performance has not been certified.\n').encode()

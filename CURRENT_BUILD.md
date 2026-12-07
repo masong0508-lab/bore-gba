@@ -2,7 +2,58 @@
 
 ## Authoritative current status — December 6, 2026
 
-**Current GBA content, music and HUD pass:** root `source/` continues verified
+**Current GBA expansion-only pass:** root `source/` starts from freshly fetched
+`af9474d7dcc9df4f5776911d7e4c16d943fd551e`. Its two GodGuy commits are preserved;
+no open pull requests needed reconciliation. This pass focuses on BOREagotchi,
+THE LAND BOREFORE TIME and BOREZIES, and implements the user's earlier named
+expansion song rewards. See [release notes](docs/GBA_EXPANSION_PASS_2026-12-06.md)
+and the [exact seven-pack song table](docs/EXPANSION_SONG_REWARDS.md).
+
+**Last delivered GBA set:** `5e3b4bb772ce0aa9032f52380452ede0377579e1`,
+[all four GBA jobs passed](https://github.com/masong0508-lab/bore-gba/actions/runs/47709086800),
+[complete set](https://github.com/masong0508-lab/bore-gba/actions/runs/47709086800/artifacts/16013331892).
+The subsequent af9474d7 run stopped in the unchanged venue host sanitizer
+fixture before ROM compilation. It is not a newer verified GBA release.
+
+- `source/gotchi.h`: HEARTBEAT, consistent game cancellation, corrected adult
+  sprite and replacement egg, packed/differential LCD rendering. The 20-byte
+  pet save and missing-pack time suspension are preserved.
+- `source/king*.h`: direct free-worker assignment, carried-worker reservations,
+  advisor footprint/quota corrections, saturated-hauler early exit and a
+  storehouse route-cache ownership fix. No realm format or memory layout change.
+- `source/expand.h` and `source/horde.h`: survivor cure assistance, friendly
+  recruit scoring/loss guards, and an exact attack-delay cache using an existing
+  per-visitor byte. All six contract medals and the HZ record remain intact.
+- `source/unlocks.h`, `source/sims.h`, `source/main.c`, `source/expand.h`:
+  the four remaining bits of the existing Jukebox unlock byte implement EP2,
+  EP6, EP7 and EP8 rewards. Valid old completed saves are reconciled even with
+  packs removed; original arrangements and TV's alternate Missy reward remain.
+- `source/expcredits.h`: EP8's full-song CORPORATIONS / WORTHLESS CLOUDS closing
+  rolls, B/START exit, completed-pack replay entry and music-owner restoration.
+- New focused suites: `test_gotchi_games.py`, `test_horde_survivors.py`,
+  `test_kingwork.sh`, `test_expansion_music.py`. The existing music suite now
+  checks all 256 unlock-byte combinations. CI runs all 23 kingdom runtime
+  suites alongside the inherited GBA, pack, save and voice gates.
+
+**Validation and limits:** the release workflow must pass on the exact pushed
+revision before its artifact is delivered. It rebuilds full/base/creator and
+all seven BPS files together, checks all 128 subsets/order/repeat application,
+pack headers, original 54 voices and inherited mGBA hospital/awakening routes.
+Host side-game fixtures check state, pixels and operation counts; they do not
+certify a complete expansion controller playthrough or physical-console FPS.
+The last linked baseline had 640 bytes of IWRAM and 2,584 bytes of EWRAM free
+after the reserved stack allowance; remeasure the new ARM build before release.
+No SRAM record expands. All seven IDs, original mission counts, saved forms,
+realm schemas, cover assets and prior archives remain. SNES and other projects
+are outside this pass. Next: verify exact CI, deliver its matching set, and keep
+subsequent work focused on the expansions until the user changes scope.
+
+### Previous content, music and HUD pass — completed
+
+This pass was delivered at `5e3b4bb772ce0aa9032f52380452ede0377579e1`; its
+original pre-build checkpoint below is retained as history.
+
+**Previous GBA content, music and HUD pass:** root `source/` continues verified
 `586f5e07adfcd5342e8da233f7adcf1b7dfc79ac`, whose [four GBA jobs passed](https://github.com/masong0508-lab/bore-gba/actions/runs/47706659274)
 and [complete set was produced](https://github.com/masong0508-lab/bore-gba/actions/runs/47706659274/artifacts/16012265516).
 The source was freshly fetched from `main`; no open PRs required reconciliation.

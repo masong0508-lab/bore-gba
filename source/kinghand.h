@@ -8,14 +8,14 @@ enum { KHM_HAND, KHM_ROAD, KHM_HUT, KHM_HOUSE, KHM_WOODCUT, KHM_QUARRY, KHM_SAWM
 enum { KHR_NONE, KHR_ROAD, KHR_UNROAD, KHR_SITE, KHR_RAZED, KHR_GOT, KHR_NOTHING, KHR_SPOT, KHR_FULL, KHR_ARG, KHR_NOGATHER,
              KHR_TAKE, KHR_GIVE, KHR_BACK, KHR_NOLOAD, KHR_NOWANT, KHR_REFUSE, KHR_ENOUGH, KHR_BUSY,                       // step 4h, goods: load taken, delivered, put back; nothing to carry; no one asks; not wanted here; has enough; hands full
              KHR_LIFT, KHR_SET,                                                                                              // a building lifted, put down (the map changed, redraw it: khRedraw)
-             KHR_HEAD, KHR_SETTLE, KHR_NOBODY, KHR_HOMEFULL, KHR_STAFFED, KHR_LASTHAND, KHR_NOTYET, KHR_NOWORK, KHR_KEEP, KHR_NOCUT, KHR_N };   // Nubbins: picked up, put down, none here, home full, already staffed, nobody left to carry, not built yet, no work for him there
+             KHR_HEAD, KHR_SETTLE, KHR_NOBODY, KHR_HOMEFULL, KHR_STAFFED, KHR_LASTHAND, KHR_NOTYET, KHR_NOWORK, KHR_KEEP, KHR_NOCUT, KHR_ASSIGN, KHR_N };   // new results append: a free Nubbin hired directly at an empty workplace
 // (KHR_ROAD to KHR_RAZED, KHR_LIFT and KHR_SET: the map changed, redraw it. See khRedraw.)   // what an A press did
 typedef struct { int mode; } KHand;
 static const char* const khName[KHM_N]={ "HAND", "ROAD", "HUT", "HOUSE", "WOODCUTTER", "QUARRY", "SAWMILL", "MASON", "STOREHOUSE", "SHEEP PEN", "MINE", "WEAVER", "CUTTER", "CASTLE", "WELL", "TAVERN", "DEMOLISH", "MOVE", "NUBBIN" };
 static const char* const khMsg[KHR_N]={ "", "ROAD LAID", "ROAD LIFTED", "SITE PLACED", "DEMOLISHED", "GATHERED", "NOTHING HERE", "CANNOT BUILD HERE", "NO ROOM FOR MORE", "OUT OF THE REALM", "NOTHING TO GATHER",
     "LOAD TAKEN", "LOAD DELIVERED", "LOAD PUT BACK", "NOTHING TO CARRY HERE", "NOBODY HERE WANTS GOODS", "NOT WANTED HERE", "ALREADY HAS ENOUGH", "YOUR HANDS ARE FULL",
     "BUILDING LIFTED", "BUILDING PUT DOWN",
-    "NUBBIN PICKED UP", "NUBBIN PUT DOWN", "NO NUBBIN HERE", "THAT HOME IS FULL", "ALREADY HAS ENOUGH WORKERS", "EVERY NUBBIN IS BUSY", "IT IS NOT BUILT YET", "NO JOB FOR A NUBBIN THERE", "THE CASTLE STAYS PUT", "A BRIDGE NEEDS CUT STONE" };
+    "NUBBIN PICKED UP", "NUBBIN PUT DOWN", "NO NUBBIN HERE", "THAT HOME IS FULL", "ALREADY HAS ENOUGH WORKERS", "EVERY NUBBIN IS BUSY", "IT IS NOT BUILT YET", "NO JOB FOR A NUBBIN THERE", "THE CASTLE STAYS PUT", "A BRIDGE NEEDS CUT STONE", "FREE NUBBIN ASSIGNED" };
 static inline void khInit(KHand*B){ B->mode=KHM_HAND; }
 static inline void khCycle(KHand*B,int dir){ B->mode=(B->mode+(dir>0?1:KHM_N-1))%KHM_N; }
 // the cell under the middle of the screen, from the camera in pixels (the screen is 240 x 160: its middle is 120, 80)
@@ -122,7 +122,7 @@ static inline void khCost(char*out,const KSim*S,int mode){   // out: at least 48
     char*e=khCat(out,khName[mode]);
     if(mode==KHM_HAND){ khCat(e,"  GATHER AND CARRY GOODS"); return; }
     if(mode==KHM_MOVE){ khCat(e,"  LIFT AND PUT DOWN  FREE"); return; }
-    if(mode==KHM_NUBBIN){ khCat(e,"  MOVE A RESIDENT OR WORKER"); return; }
+    if(mode==KHM_NUBBIN){ khCat(e,"  MOVE OR HIRE AT AN EMPTY JOB"); return; }
     if(mode==KHM_ROAD){ khCat(e,"  FREE"); return; }
     if(mode==KHM_DEMO){ khCat(e,"  GOODS COME BACK"); return; }
     int g=0, n=0; ksCostType(S,mode-KHM_HUT,0,&g,&n); if(g>7) g=0; long have=S->R->goods[g];

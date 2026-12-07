@@ -75,6 +75,8 @@ static void musFadeTo(int kind,const u8 *adp,const XmSong *xm,int fade){
     assert(fade==XF_SONG); fade_calls++; musBegin(kind,adp,xm);
 }
 #include "source/jukebox.h"
+/* Expansion ledger reconciliation has its own production-C suite. */
+static int exSongEarned(void){ return 0; }
 '''
 
 MUSIC_CASES = r'''
@@ -104,8 +106,8 @@ static void check_catalog(void){
 }
 static void unlock_rebuilds(void){
     int checks=0;
-    const int bits[]={UL_CLOUDS,UL_CLOSER,UL_TREE,UL_HERETODAY};
-    for(int mask=0;mask<16;mask++) for(int b=0;b<4;b++) if(!(mask&bits[b])){
+    const int bits[]={UL_CLOUDS,UL_CLOSER,UL_TREE,UL_HERETODAY,UL_BOREZIES,UL_GOTCHI,UL_KING,UL_EPILOGUE};
+    for(int mask=0;mask<256;mask++) for(int b=0;b<8;b++) if(!(mask&bits[b])){
         reset_music(mask); int old_n=jbN;
         for(int at=0;at<old_n;at++){
             reset_music(mask);
@@ -255,7 +257,7 @@ static void story_notices(void){
             assert(!strcmp(notice,"NEW SONGS  3 HERE TODAY VERSIONS"));
             assert(film_count==2&&films[0]==11&&films[1]==5);
             int unlocked=0;
-            for(const UnlockRow *row=unlockRows;row->song;row++) if(row->bit==UL_HERETODAY){
+            for(const UnlockRow *row=unlockRows;row->song;row++) if(row->bit&UL_HERETODAY){
                 assert(jbVisible(raw_named(row->song))>=0); unlocked++;
             }
             assert(unlocked==3);
@@ -271,7 +273,7 @@ int main(void){ unlock_rebuilds(); rebuilt_visibility(); legacy_story_unlock(); 
 
 def program():
     constants = "\n".join(pick(r"^#define " + name + r" .*", SIMS) for name in (
-        "UL_CLOUDS", "UL_CLOSER", "UL_TREE", "UL_HERETODAY",
+        "UL_CLOUDS", "UL_CLOSER", "UL_TREE", "UL_HERETODAY", "UL_BOREZIES", "UL_GOTCHI", "UL_KING", "UL_EPILOGUE",
     ))
     references = MAIN[MAIN.index("// Playback references use visible rows."):MAIN.index("// The SECRET songs:")]
     unlock_rows = MAIN[MAIN.index("typedef struct { const char*song; u8 bit; } UnlockRow;"):MAIN.index("#undef UNLOCK") + len("#undef UNLOCK")]

@@ -62,10 +62,10 @@
     }
   },
   "verified_gba": {
-    "commit": "586f5e07adfcd5342e8da233f7adcf1b7dfc79ac",
-    "run": 47706659274,
-    "artifact": 16011667281,
-    "complete_set_artifact": 16012265516,
+    "commit": "5e3b4bb772ce0aa9032f52380452ede0377579e1",
+    "run": 47709086800,
+    "artifact": 16011929297,
+    "complete_set_artifact": 16013331892,
     "jobs_passed": 4
   },
   "audio": {
@@ -155,8 +155,28 @@
     }
   },
   "gba_expansion_candidate": {
-    "base_commit": "586f5e07adfcd5342e8da233f7adcf1b7dfc79ac",
-    "scope": "Eight base-game venue activities, song identity and shuffle fixes, bounded Horde/Front Line HUD and live contract progress",
-    "verification": "pending exact pushed revision"
+    "base_commit": "af9474d7dcc9df4f5776911d7e4c16d943fd551e",
+    "scope": "Expansion side games: Gotchi HEARTBEAT/rendering, kingdom staffing/logistics, survivor cure policy/attack cache, saved per-pack song rewards and EP8 credits",
+    "verification": "focused host suites; pending exact pushed ARM build and complete-set workflow",
+    "song_rewards": "docs/EXPANSION_SONG_REWARDS.md",
+    "release_notes": "docs/GBA_EXPANSION_PASS_2026-12-06.md",
+    "new_sram_bytes": 0,
+    "unchanged_mission_counts": [
+      5,
+      5,
+      10,
+      5,
+      15,
+      20,
+      10,
+      16
+    ]
+  },
+  "gba_last_main_failure": {
+    "commit": "af9474d7dcc9df4f5776911d7e4c16d943fd551e",
+    "run": 47715763908,
+    "job": 146293111514,
+    "stage": "venue host ASan fixture, before ROM compilation",
+    "diagnosis": "no local reproduction; hosted sanitizer executables use non-PIE as defensive startup mitigation; sanitizers and fail-fast retained"
   }
 }

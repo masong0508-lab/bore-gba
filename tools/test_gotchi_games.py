@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Exercise the complete production BOREagotchi header with host UI/input boundaries.
+
+Checks the three games and their rewards/cancellation, every pet art form,
+legacy save bytes, removed-pack suspension, and exact LCD pixels versus the
+previous full-grid renderer. Draw counts are work measurements, not GBA FPS.
+"""
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+HARNESS = r'''
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32;
+#define EWRAM_BSS
+#define XPF
+#define GO_OFF 7502
+#define BD_OFF 7552
+#define XP_GOTCHI 4
+#define SW 240
+#define SH 160
+#define RGB(r,g,b) ((u16)((r)|((g)<<5)|((b)<<10)))
+#define WHITE RGB(31,31,31)
+enum { K_A=1, K_B=2, K_START=8, K_RIGHT=16, K_LEFT=32, K_UP=64, K_DOWN=128 };
+enum { SFX_TICK, SFX_STICK, SFX_BONK, SFX_MUNCH, SFX_FLUSH, V_yahoo, QE_GOTCHI };
+enum { GA_FEED, GA_SNACK, GA_PLAY, GA_CLEAN, GA_MED, GA_SCOLD, GA_LIGHT, GA_N };
+typedef struct { u8 data[20]; int n; } SlW;
+static u8 SRAM_BASE[8192], goStage;
+static u16 REG_DISPCNT, fb[SW*SH];
+static const char *lnote;
+static int lnoteT, installed=1, night, frames, full_copies, partial_copies, menu_choice;
+static int events[GA_N], voices, sounds, saw_loss, saw_egg, menu_calls;
+static u8 random_byte;
+static uint64_t rect_calls, pixel_writes, copied_bytes;
+enum { DR_IDLE, DR_WHICH, DR_COPY, DR_BEAT, DR_HELD_A, DR_REPLACE, DR_STATS };
+static int driver, win_mask, cancel_phase;
+static u16 cancel_key, last_key;
+static u8 which_sent[5];
+static u8 rnd8(void);
+static int xpHave(int p), simIsNight(void), isqrtI(int n);
+static void rect(int x,int y,int w,int h,u16 c), disc(int x,int y,int r,u16 c);
+static void s2rr(int x,int y,int w,int h,u16 c);
+static int text(int x,int y,const char *s,u16 c,int scale), tw(const char *s,int scale);
+static char *slCat(char *out,const char *s), *slNum(char *out,int n);
+static u16 keyNow(void);
+static void vsync(void), uiPresent(void), uiPresentRect(int x0,int y0,int x1,int y1);
+static void sfxPlay(int id), voxPlay(int id), stQEvent(int event,int value), objHideAll(void);
+static int menu(const char *title,const char *const *items,int count);
+static void slwPut(SlW *w,u8 value);
+#include "source/gotchi.h"
+
+static int starts(const char *s,const char *prefix){ return s&&!strncmp(s,prefix,strlen(prefix)); }
+static int feedback(void){
+    return starts(goMa,"YES!")||starts(goMa,"NOPE")||starts(goMa,"PATTERN PERFECT")||
+           starts(goMa,"PATTERN MISSED")||starts(goMa,"RIGHT ON THE BEAT")||
+           starts(goMa,"JUST MISSED")||starts(goMa,"TIME IS UP");
+}
+static u16 keyNow(void){
+    assert(frames<5000); u16 key=0;
+    if(driver==DR_HELD_A) key=K_A;
+    else if(driver==DR_REPLACE) key=saw_egg?K_B:0;
+    else if(driver==DR_STATS) key=frames?K_START:0;
+    else if(cancel_phase&&frames>=2&&
+            (cancel_phase==1||(cancel_phase==2&&feedback())||(cancel_phase==3&&starts(goMa,"LEFT OR RIGHT")))) key=cancel_key;
+    else if(driver==DR_WHICH&&starts(goMa,"WHICH WAY?")){
+        int round=0; assert(goMb&&sscanf(goMb,"ROUND %d",&round)==1&&round>=1&&round<=5);
+        if(!which_sent[round-1]){ which_sent[round-1]=1; key=(win_mask&(1<<(round-1)))?K_LEFT:K_RIGHT; }
+    } else if(driver==DR_COPY&&starts(goMa,"LEFT OR RIGHT")){
+        int turn=0,len=0; assert(goMb&&sscanf(goMb,"TURN %d OF %d",&turn,&len)==2&&len>=2&&len<=6);
+        if(!last_key) key=(win_mask&(1<<(len-2)))?K_LEFT:K_RIGHT;
+    } else if(driver==DR_BEAT&&starts(goMa,"HEARTBEAT")){
+        int round=0; assert(goMb&&sscanf(goMb,"ROUND %d",&round)==1&&round>=1&&round<=5);
+        u32 inside=goDot[3]&~goDot[4], marker=goDot[7]&~goDot[4];
+        if(!(win_mask&(1<<(round-1)))||(marker&inside)) key=K_A;
+    }
+    last_key=key; return key;
+}
+static void capture(void){
+    if(starts(goMa,"IT WENT BACK TO ITS HOME PLANET")) saw_loss=1;
+    if(saw_loss&&starts(goMa,"A NEW EGG")){
+        assert(go.stage==GS_EGG&&(go.fl&GF_ON)&&goLcdValid);
+        u32 dots=0; for(int y=0;y<16;y++) dots|=goDot[y]; assert(dots);
+        saw_egg=1;
+    }
+}
+static void vsync(void){ frames++; }
+static void uiPresent(void){ full_copies++; copied_bytes+=SW*SH*2; capture(); vsync(); }
+static void uiPresentRect(int x0,int y0,int x1,int y1){
+    assert(x0>=0&&x1<=SW&&y0>=0&&y1<=SH&&x1>x0&&y1>y0);
+    partial_copies++; copied_bytes+=(uint64_t)(x1-x0)*(y1-y0)*2; capture(); vsync();
+}
+static void rect(int x,int y,int w,int h,u16 c){
+    rect_calls++;
+    for(int yy=y;yy<y+h;yy++) for(int xx=x;xx<x+w;xx++)
+        if(xx>=0&&xx<SW&&yy>=0&&yy<SH){ fb[yy*SW+xx]=c; pixel_writes++; }
+}
+static void disc(int x,int y,int r,u16 c){
+    for(int yy=-r;yy<=r;yy++) for(int xx=-r;xx<=r;xx++) if(xx*xx+yy*yy<=r*r) rect(x+xx,y+yy,1,1,c);
+}
+static void s2rr(int x,int y,int w,int h,u16 c){ rect(x,y,w,h,c); }
+static int tw(const char *s,int scale){ return (int)strlen(s)*4*scale; }
+static int text(int x,int y,const char *s,u16 c,int scale){ rect(x,y,tw(s,scale),5*scale,c); return x+tw(s,scale); }
+static int isqrtI(int n){ int r=0; while((r+1)*(r+1)<=n) r++; return r; }
+static char *slCat(char *out,const char *s){ while((*out=*s++)) out++; return out; }
+static char *slNum(char *out,int n){ return out+sprintf(out,"%d",n); }
+static u8 rnd8(void){ return random_byte; }
+static int xpHave(int p){ assert(p==XP_GOTCHI); return installed; }
+static int simIsNight(void){ return night; }
+static void sfxPlay(int id){ (void)id; sounds++; }
+static void voxPlay(int id){ assert(id==V_yahoo); voices++; }
+static void stQEvent(int event,int value){ assert(event==QE_GOTCHI&&value>=0&&value<GA_N); events[value]++; }
+static void objHideAll(void){}
+static int menu(const char *title,const char *const *items,int count){
+    menu_calls++;
+    if(!strcmp(title,"PLAY")){
+        assert(count==3&&!strcmp(items[0],"WHICH WAY?")&&!strcmp(items[1],"COPY CAT")&&!strcmp(items[2],"HEARTBEAT"));
+    } else assert(!strcmp(title,"FEED")&&count==2);
+    return menu_choice;
+}
+static void slwPut(SlW *w,u8 value){ assert(w->n<GO_LEN); w->data[w->n++]=value; }
+static void fixture(void){
+    memset(SRAM_BASE,0xa5,sizeof SRAM_BASE); memset(fb,0x1b,sizeof fb); memset(events,0,sizeof events);
+    memset(which_sent,0,sizeof which_sent); goClear(); go.fl=GF_ON; go.stage=GS_CHILD;
+    go.hun=go.hap=3; go.wt=5; go.disc=50; go.age=1; goStage=go.stage;
+    goMa=goMb=0; goMT=0; goLcdValid=0; goBeepT=0;
+    installed=1; night=frames=full_copies=partial_copies=menu_calls=voices=sounds=saw_loss=saw_egg=0;
+    copied_bytes=rect_calls=pixel_writes=0; driver=DR_IDLE; menu_choice=0; win_mask=31;
+    cancel_phase=0; cancel_key=last_key=0; random_byte=0;
+}
+
+// Scalar reference: the previous byte-per-dot bitmap and complete LCD fill.
+static u8 old_dot[16][32];
+static void old_art(const char *const *art,int h,int x0,int y0,int flip){
+    for(int r=0;r<h;r++){
+        assert(art[r]);
+        for(int q=0;art[r][q];q++) if(art[r][q]=='#'){
+            int x=x0+(flip?15-q:q),y=y0+r;
+            if(x>=0&&x<32&&y>=0&&y<16) old_dot[y][x]=1;
+        }
+    }
+}
+static void old_scene(int fr,int look){
+    memset(old_dot,0,sizeof old_dot); int bob=fr&1;
+    int x=12+((fr>>1)%3==0?-2:(fr>>1)%3==1?0:2); if(look) x=12;
+    if(!(go.fl&GF_ON)) return;
+    if((go.fl&GF_SLEEP)&&(go.fl&GF_DARK)){ old_art(gaZ,5,24,2+bob,0); return; }
+    int flip=look?look<0:(fr&2)!=0;
+    switch(go.stage){
+    case GS_EGG: old_art(gaEgg[bob],12,10,3,0); break;
+    case GS_BABY: old_art(gaBaby,8,x+2,7-bob,flip); break;
+    case GS_CHILD: old_art(gaChild,10,x+1,5-bob,flip); break;
+    case GS_TEEN: old_art(gaTeen[go.form&1],12,x,3-bob,flip); break;
+    default: old_art(gaAdult[go.form<3?go.form:0],14,x,1+(go.form==1?1:-bob)+1,flip); break;
+    }
+    for(int i=0;i<go.poop;i++) old_art(gaPoop,4,28-(i&1)*4,12-(i>>1)*5,0);
+    if(go.fl&GF_SICK) old_art(gaSkull,5,1,1,0);
+    if(go.fl&GF_SLEEP) old_art(gaZ,5,24,1,0);
+}
+static void reference_lcd(u16 *dst,int dark){
+    u16 bg=dark?RGB(5,8,4):RGB(19,23,14),on=dark?RGB(9,12,7):RGB(4,6,3),off=dark?RGB(6,9,5):RGB(17,21,12);
+    for(int y=GL_Y-4;y<GL_Y+16*GL_P+4;y++) for(int x=GL_X-4;x<GL_X+32*GL_P+4;x++) dst[y*SW+x]=bg;
+    for(int y=0;y<16;y++) for(int x=0;x<32;x++) for(int dy=0;dy<GL_P-1;dy++) for(int dx=0;dx<GL_P-1;dx++)
+        dst[(GL_Y+y*GL_P+dy)*SW+GL_X+x*GL_P+dx]=(goDot[y]&(1u<<x))?on:off;
+}
+static void exact_lcd(int dark){
+    static u16 expected[SW*SH]; memcpy(expected,fb,sizeof fb); reference_lcd(expected,dark);
+    goLcd(dark); assert(!memcmp(expected,fb,sizeof fb));
+}
+static void pictures(void){
+    fixture(); int cases=0;
+    const int flags[]={GF_ON,GF_ON|GF_SICK,GF_ON|GF_SLEEP,GF_ON|GF_SLEEP|GF_DARK};
+    for(int stage=0;stage<=GS_ADULT;stage++) for(int form=0;form<=(stage==GS_ADULT?2:stage==GS_TEEN?1:0);form++)
+        for(int fr=0;fr<12;fr++) for(int look=-1;look<=1;look++) for(int dirt=0;dirt<4;dirt++) for(int f=0;f<4;f++){
+            go.stage=(u8)stage; go.form=(u8)form; go.poop=(u8)dirt; go.fl=(u8)flags[f];
+            goScene(fr,look); old_scene(fr,look);
+            for(int y=0;y<16;y++) for(int x=0;x<32;x++) assert(((goDot[y]>>x)&1u)==old_dot[y][x]);
+            exact_lcd(!!(go.fl&GF_DARK)); cases++;
+        }
+    // Clipping, including reflected art partially outside the LCD.
+    for(int y=-15;y<=16;y++) for(int x=-16;x<=32;x++) for(int flip=0;flip<2;flip++){
+        gdClear(); memset(old_dot,0,sizeof old_dot);
+        gdArt(gaAdult[2],14,x,y,flip); old_art(gaAdult[2],14,x,y,flip);
+        for(int yy=0;yy<16;yy++) for(int xx=0;xx<32;xx++) assert(((goDot[yy]>>xx)&1u)==old_dot[yy][xx]);
+    }
+    fixture(); goScene(0,0); rect_calls=0; exact_lcd(0); assert(rect_calls==513);
+    rect_calls=pixel_writes=0; exact_lcd(0); assert(!rect_calls&&!pixel_writes);
+    goDot[7]^=1u<<31; rect_calls=pixel_writes=0; exact_lcd(0); assert(rect_calls==1&&pixel_writes==9);
+    rect_calls=0; exact_lcd(1); assert(rect_calls==513);
+    goBody(); assert(!goLcdValid); rect_calls=0; exact_lcd(1); assert(rect_calls==513);
+    driver=DR_STATS; frames=0; goStats(); assert(!goLcdValid); rect_calls=0; exact_lcd(1); assert(rect_calls==513);
+    // A fresh handheld entry cannot inherit a cache from its previous room/UI.
+    memset(fb,0x5d,sizeof fb); goBody(); rect_calls=0; exact_lcd(1); assert(rect_calls==513);
+    printf("%d exact pet scene/palette cases, 3136 clipped-art cases and LCD/UI invalidation routes passed\n",cases);
+}
+static void rendering_work(void){
+    fixture(); go.stage=GS_ADULT; go.form=0; rect_calls=pixel_writes=0;
+    for(int fr=0;fr<240;fr++){ goScene(fr,0); goLcd(0); }
+    uint64_t animated=rect_calls, animated_pixels=pixel_writes;
+    assert(animated<240u*513u/3u);
+    rect_calls=pixel_writes=0; for(int fr=0;fr<240;fr++) goLcd(0);
+    assert(!rect_calls&&!pixel_writes);
+    assert(sizeof goDot+sizeof goDrawn+sizeof goLcdValid+sizeof goLcdDark==130);
+    printf("LCD bitmap/cache state: 512 -> 130 bytes (%zu saved); 240 animated refreshes: 123120 -> %llu rect calls, 3456000 -> %llu pixel writes; unchanged refreshes: zero writes\n",
+           512-(sizeof goDot+sizeof goDrawn+sizeof goLcdValid+sizeof goLcdDark),
+           (unsigned long long)animated,(unsigned long long)animated_pixels);
+}
+static int game(int id){ return id==0?goPlay():id==1?goMemory():goHeartbeat(); }
+static void games(void){
+    int cases=0;
+    for(int id=0;id<3;id++) for(int mask=0;mask<32;mask++){
+        fixture(); driver=DR_WHICH+id; win_mask=mask;
+        int want=0; for(int i=0;i<5;i++) want+=(mask>>i)&1;
+        assert(game(id)==want); assert(!events[GA_PLAY]); cases++;
+    }
+    for(int id=0;id<3;id++) for(int key=0;key<2;key++) for(int phase=1;phase<=2;phase++){
+        fixture(); driver=DR_WHICH+id; cancel_phase=phase; cancel_key=key?K_START:K_B;
+        assert(game(id)==-1&&frames<5000); cases++;
+    }
+    for(int key=0;key<2;key++){
+        fixture(); driver=DR_COPY; cancel_phase=3; cancel_key=key?K_START:K_B; assert(goMemory()==-1); cases++;
+    }
+    fixture(); driver=DR_HELD_A; assert(goHeartbeat()==0&&frames<1200);
+    fixture(); driver=DR_IDLE; assert(goHeartbeat()==0&&frames<1200);
+    for(int byte=0;byte<256;byte++){
+        fixture(); driver=DR_BEAT; random_byte=(u8)byte; assert(goHeartbeat()==5);
+    }
+    fixture(); driver=DR_BEAT; assert(goHeartbeat()==5&&partial_copies>0&&full_copies==10);
+    uint64_t old_bytes=(uint64_t)(partial_copies+full_copies)*SW*SH*2;
+    assert(copied_bytes<old_bytes/2);
+    printf("%d complete/wrong/cancel game routes, held-A/no-input timeouts and 256 HEARTBEAT target seeds passed; timing-run copies %llu -> %llu bytes\n",
+           cases,(unsigned long long)old_bytes,(unsigned long long)copied_bytes);
+}
+static void rewards(void){
+    for(int id=0;id<3;id++) for(int won=0;won<=5;won++){
+        fixture(); driver=DR_WHICH+id; menu_choice=id; win_mask=(1<<won)-1;
+        goAct(2); assert(menu_calls==1&&events[GA_PLAY]==1);
+        assert(go.hap==(won>=3?4:3)&&go.wt==(won>=3?4:5)&&voices==(won>=3));
+        assert(go.age==2); u8 record[GO_LEN]; memcpy(record,SRAM_BASE+GO_OFF,GO_LEN);
+        assert(goUnpack(record)&&go.age==2);
+    }
+    for(int id=0;id<3;id++){
+        fixture(); driver=DR_WHICH+id; menu_choice=id; go.hap=4; go.wt=1;
+        goAct(2); assert(go.hap==4&&go.wt==1&&events[GA_PLAY]==1);
+        fixture(); driver=DR_WHICH+id; menu_choice=id; cancel_phase=2; cancel_key=K_START;
+        Gotchi before=go; u8 saved[sizeof SRAM_BASE]; memcpy(saved,SRAM_BASE,sizeof saved);
+        goAct(2); assert(!memcmp(&before,&go,sizeof go)&&!memcmp(saved,SRAM_BASE,sizeof saved)&&!events[GA_PLAY]&&!voices);
+    }
+    fixture(); menu_choice=-1; goAct(2); assert(!events[GA_PLAY]&&go.age==1);
+    fixture(); go.stage=GS_EGG; goAct(2); assert(!menu_calls&&!events[GA_PLAY]);
+    fixture(); go.fl|=GF_SLEEP; goAct(2); assert(!menu_calls&&!events[GA_PLAY]);
+    fixture(); go.fl=0; goAct(2); assert(!menu_calls&&!events[GA_PLAY]);
+    puts("three-game reward thresholds/caps, completed-loss mission credit, cancel-without-reward and egg/sleep/inactive guards passed");
+}
+static void saves_and_loss(void){
+    int records=0;
+    for(int stage=0;stage<=GS_ADULT;stage++) for(int form=0;form<=(stage==GS_ADULT?2:stage==GS_TEEN?1:0);form++){
+        fixture(); go=(Gotchi){(u8)stage,(u8)form,1440,2,3,75,43,2,GF_ON|GF_SICK,4,9,7,12,6,23};
+        u8 expected[20]={'G','O',(u8)stage,(u8)form,160,5,2,3,75,43,2,GF_ON|GF_SICK,4,9,7,12,6,23,0,0};
+        u8 sum=0x47; for(int i=2;i<19;i++) sum=(u8)(sum*5+expected[i]); expected[19]=sum;
+        goSave(); assert(!memcmp(expected,SRAM_BASE+GO_OFF,20));
+        for(int i=0;i<8192;i++) if(i<GO_OFF||i>=GO_OFF+GO_LEN) assert(SRAM_BASE[i]==0xa5);
+        goClear(); goLoad(); assert(goStage==stage&&go.form==form&&go.age==1440&&go.sub==23);
+        SlW w={0}; sgEncGotchi(&w); assert(w.n==20&&!memcmp(w.data,expected,20));
+        installed=0; goBeepT=44; Gotchi before=go; u8 saved[sizeof SRAM_BASE]; memcpy(saved,SRAM_BASE,sizeof saved);
+        for(int i=0;i<100;i++) goMinute();
+        assert(!goHas()&&!memcmp(&before,&go,sizeof go)&&!memcmp(saved,SRAM_BASE,sizeof saved)&&goBeepT==44);
+        installed=1; assert(goHas()==(stage>GS_EGG));
+        goMinute(); assert(go.age!=before.age||go.stage!=before.stage);
+        records++;
+    }
+    fixture(); goSave(); SRAM_BASE[GO_OFF+19]^=1; goLoad(); assert(!go.fl&&!goStage);
+    fixture(); driver=DR_REPLACE; go.stage=GS_ADULT; go.form=2; go.hun=go.hap=0;
+    go.fl=GF_ON|GF_SICK; go.miss=11; go.needT=14;
+    assert(goRun()==GS_EGG&&saw_loss&&saw_egg&&go.age==0&&go.hun==4&&go.hap==4);
+    assert(SRAM_BASE[GO_OFF+2]==GS_EGG&&SRAM_BASE[GO_OFF+11]==GF_ON);
+    puts("all eight legacy stage/form records, neighboring bytes, 20-byte player chunk, absent-pack suspension/resume, checksum rejection and visible saved replacement egg passed");
+    assert(records==8);
+}
+int main(void){ pictures(); rendering_work(); games(); rewards(); saves_and_loss(); return 0; }
+'''
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "gotchi.c"
+        exe = Path(tmp) / "gotchi"
+        source.write_text(HARNESS, encoding="utf-8")
+        subprocess.run([os.environ.get("CC", "cc"), *os.environ.get("BORE_HOST_SANITIZER_FLAGS", "").split(), "-std=c11", "-O2", "-I", str(ROOT),
+                        "-Werror=implicit-function-declaration", "-fsanitize=address,undefined",
+                        "-fno-sanitize-recover=undefined", str(source), "-o", str(exe)], check=True)
+        # No heap allocation is under test. LeakSanitizer cannot run in the
+        # traced execution host; keep AddressSanitizer's bounds checks enabled.
+        env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0")
+        subprocess.run([str(exe)], check=True, env=env)
+
+
+if __name__ == "__main__":
+    main()

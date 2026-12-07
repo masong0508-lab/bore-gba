@@ -103,6 +103,9 @@ static int hzSpeedPct(void){ if(!hzOn) return 100; static const u8 t[4]={70,100,
 static int hzToughPct(void){ if(!hzOn) return 100; static const u8 t[4]={50,100,200,255}; int p=t[hzOpt[HZO_TOUGH]], g=(hzWave-1)*2; if(g>150) g=150; return p*(100+g)/100; }
 static int hzBiteMul(void){ if(!hzOn) return 100; static const u8 t[4]={40,70,110,200}; int p=t[hzOpt[HZO_BITE]]; if(hzPerks&(1<<HZP_SKIN)) p=p*70/100; return p; }   // (NORMAL: a bite takes 7 of the 100)
 static int hzCureRule(void){ return hzOn?hzOpt[HZO_CURE]:0; }
+static int hzCureAssist(void){   // survivors leave a dazed foe for you when the run still needs cures
+    return hzOn&&!hzWar&&(hzCureRule()==1||(hzContract>=1&&hzContract<=HZC_N&&hzCures<hzContracts[hzContract-1].cures));
+}
 static int hzDmgPct(void){ return hzOn&&(hzPerks&(1<<HZP_FISTS))?125:100; }
 static int hzUnlockedP(int p){ return xpHave(p)&&(sUnlock||exPackDone(p)>=exPackPlay(p)); }
 static int hzUnlocked(void){ return hzUnlockedP(hzWar?XP_WAR:XP_ZOMB); }

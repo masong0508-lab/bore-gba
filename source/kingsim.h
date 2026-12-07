@@ -107,12 +107,18 @@ static inline unsigned ksPeriod(const KSim*S,int i){ unsigned p=ksT(S->B[i].type
     if(ksSeasonsOn){ int sn=(int)((S->R->day>>3)&3u), c=S->cmf[i];   // winter slows the work by a quarter (a well in reach: an eighth; a well and a tavern: not at all); the autumn harvest speeds it by an eighth
         if(sn==3) q+=c>=2?0u:c==1?q/8u:q/4u; else if(sn==2) q-=q/8u; }
     return q<1u?1u:q; }
+static inline int ksStaffLimit(int pop){ int n=pop-1-pop/4; return n>0?n:0; }   // keep one Nubbin and a quarter of the population free to haul
+static inline int ksHeldWorker(const KSim*S){   // a lifted worker, alone or with its finished workplace, still owns a place in that limit
+    const KHold*h=&S->hd; if(h->k==KHD_NUB) return !h->bt;
+    if(h->k!=KHD_BLD||!h->bl||!h->bw) return 0;
+    int kind=ksT(h->bt)->kind; return kind==KK_GATHER||kind==KK_PROC;
+}
 static inline void ksCensus(KSim*S){
     KRealm*R=S->R; int pop=KS_PARTY, emp=0, st=0;
     for(int i=0;i<R->nB;i++){ const KBld*b=&S->B[i]; const KsType*T=ksT(b->type); if(!b->lvl) continue;
         if(T->kind==KK_HOME) pop+=b->work; else if(T->kind==KK_STORE) st++; else if(T->kind==KK_GATHER||T->kind==KK_PROC) emp+=b->work; }
     if(pop>KS_POPCAP) pop=KS_POPCAP;
-    S->pop=pop; S->emp=emp; S->nStore=st; int w=pop-emp; S->nWt=w<0?0:w>KS_MAXW?KS_MAXW:w;
+    S->pop=pop; S->emp=emp; S->nStore=st; int w=pop-emp-ksHeldWorker(S); S->nWt=w<0?0:w>KS_MAXW?KS_MAXW:w;
     ksComfort(S);
 }
 // ---- (step 5b) THE CASTLE: one building, four stages (R->castle counts the stages done: 0 none, 1 foundation, 2 walls, 3 towers, 4 crowned). Each stage is two LOTS of goods carried to the
@@ -150,9 +156,10 @@ static inline int ksLedger(const KSim*S){ for(int g=0;g<KG_GOODS;g++) if(ksHeld(
 // a worker is just a free Nubbin again. A lifted BUILDING cannot be sent home: returns 1 and keeps it (the save is refused until it is put down). Returns 0 otherwise.
 static inline int ksHoldHome(KSim*S){
     KHold*h=&S->hd; if(h->k==KHD_BLD) return 1;
+    int nub=h->k==KHD_NUB;
     if(h->k==KHD_GOODS) ksPool(S,h->g,h->n);
-    else if(h->k==KHD_NUB&&h->bt){ for(int i=0;i<S->R->nB;i++){ KBld*b=&S->B[i]; const KsType*T=ksT(b->type); if(b->lvl&&T->kind==KK_HOME&&b->work<T->house){ b->work++; break; } } ksCensus(S); }
-    __builtin_memset(h,0,sizeof *h); return 0;
+    else if(nub&&h->bt){ for(int i=0;i<S->R->nB;i++){ KBld*b=&S->B[i]; const KsType*T=ksT(b->type); if(b->lvl&&T->kind==KK_HOME&&b->work<T->house){ b->work++; break; } } }
+    __builtin_memset(h,0,sizeof *h); if(nub) ksCensus(S); return 0;
 }
 
 // ---- road cells ----
@@ -258,7 +265,7 @@ static inline void ksDay(KSim*S){
     KRealm*R=S->R; if(R->day<0xFFFFFFFFu) R->day++;
     ksCensus(S); int pop=S->pop;
     for(int i=0;i<R->nB&&pop<KS_POPCAP;i++){ KBld*b=&S->B[i]; const KsType*T=ksT(b->type); if(b->lvl&&T->kind==KK_HOME&&b->work<T->house){ b->work++; pop++; } }
-    int emp=0, lim=pop-1-pop/4; if(lim<0) lim=0;
+    int emp=0, lim=ksStaffLimit(pop)-ksHeldWorker(S); if(lim<0) lim=0;   // do not refill the job the giant is carrying to a new workplace
     for(int i=0;i<R->nB;i++){ const KBld*b=&S->B[i]; const KsType*T=ksT(b->type); if(b->lvl&&(T->kind==KK_GATHER||T->kind==KK_PROC)) emp+=b->work; }
     for(int kind=KK_PROC;kind>=KK_GATHER;kind--) for(int i=R->nB-1;i>=0&&emp>lim;i--){ KBld*b=&S->B[i]; const KsType*T=ksT(b->type); if(b->lvl&&T->kind==kind&&b->work){ b->work=0; emp--; } }   // fewer Nubbins than jobs: processors lose theirs first, then the last gatherers
     for(int kind=KK_GATHER;kind<=KK_PROC;kind++) for(int i=0;i<R->nB&&emp<lim;i++){ KBld*b=&S->B[i]; const KsType*T=ksT(b->type); if(b->lvl&&T->kind==kind&&!b->work){ b->work=1; emp++; } }   // the gatherers are staffed first: without wood and stone nothing else can be built

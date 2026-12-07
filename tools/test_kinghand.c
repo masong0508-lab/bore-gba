@@ -25,7 +25,11 @@ int main(void){
     for(int i=0;i<KHM_N;i++) khCycle(&K,1); CHECK(K.mode==KHM_HAND,"R cycles round"); khCycle(&K,-1); CHECK(K.mode==KHM_NUBBIN,"L from HAND is NUBBIN"); khCycle(&K,1);
     CHECK(khCx(0)==7&&khCy(0)==5&&khCx(16*40-1)==(16*40+119)/16,"the cell under the middle of the screen (a cell is 16 pixels)");
     CHECK(KHM_ROAD==1&&KHM_HUT==2&&KHM_STORE-KHM_HUT==KB_STORE&&KHM_DEMO==KS_NTYPES+2&&KHM_MOVE==KHM_DEMO+1&&KHM_NUBBIN==KHM_MOVE+1&&KHM_N==KS_NTYPES+5,"modes line up with the building types");
-    CHECK(KHR_N==31&&KHR_GOT>KHR_RAZED&&KHR_GOT<KHR_NOTHING&&khRedraw(KHR_RAZED)&&khRedraw(KHR_LIFT)&&khRedraw(KHR_SET)&&!khRedraw(KHR_GOT)&&!khRedraw(KHR_TAKE),"result codes: the map-changing ones come first"); for(int r=0;r<KHR_N;r++) CHECK(r==0||(khMsg[r]&&khMsg[r][0]),"message for result %d",r);
+    { const int old[]={KHR_NONE,KHR_ROAD,KHR_UNROAD,KHR_SITE,KHR_RAZED,KHR_GOT,KHR_NOTHING,KHR_SPOT,KHR_FULL,KHR_ARG,KHR_NOGATHER,
+        KHR_TAKE,KHR_GIVE,KHR_BACK,KHR_NOLOAD,KHR_NOWANT,KHR_REFUSE,KHR_ENOUGH,KHR_BUSY,KHR_LIFT,KHR_SET,KHR_HEAD,KHR_SETTLE,
+        KHR_NOBODY,KHR_HOMEFULL,KHR_STAFFED,KHR_LASTHAND,KHR_NOTYET,KHR_NOWORK,KHR_KEEP,KHR_NOCUT};
+      for(int r=0;r<31;r++) CHECK(old[r]==r,"original result %d retains its number",r); }
+    CHECK(KHR_ASSIGN==31&&KHR_N==32&&KHR_GOT>KHR_RAZED&&KHR_GOT<KHR_NOTHING&&khRedraw(KHR_RAZED)&&khRedraw(KHR_LIFT)&&khRedraw(KHR_SET)&&!khRedraw(KHR_GOT)&&!khRedraw(KHR_TAKE)&&!khRedraw(KHR_ASSIGN),"result codes: map-changing ones retain their range; hiring appends"); for(int r=0;r<KHR_N;r++) CHECK(r==0||(khMsg[r]&&khMsg[r][0]),"message for result %d",r);
     for(int tier=0;tier<3;tier++){
         CHECK(fresh(tier,31u+(u32)tier)==KSE_OK,"init tier %d",tier); int d=S.dim; int x,y;
         KView V; kvInit(&V,S.cells,d,S.B,0); V.x=V.y=0; kvClamp(&V);

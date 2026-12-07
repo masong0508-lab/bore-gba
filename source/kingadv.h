@@ -4,15 +4,15 @@
 // Each tip is a kind and two numbers (the building or the good): kaText turns one into at most 40 characters.
 #ifndef KINGADV_H
 #define KINGADV_H
-enum { KAT_STORE, KAT_HOME, KAT_ROAD, KAT_EMPTY, KAT_WAIT, KAT_JOBS, KAT_FULL, KAT_CASTLE, KAT_NOCASTLE, KAT_STOCK, KAT_N };
+enum { KAT_STORE, KAT_HOME, KAT_ROAD, KAT_EMPTY, KAT_WAIT, KAT_JOBS, KAT_FULL, KAT_CASTLE, KAT_NOCASTLE, KAT_STOCK, KAT_ASSIGN, KAT_N };
 typedef struct { u8 kind; u8 a; u16 b; } KAdv;   // kind; a: a building's number or a good; b: a count
 #define KA_MAX 5
 // does a road cell touch this building's footprint? (the carriers need one: ksDoor in kinglog.h)
 static inline int kaRoaded(const KSim*S,const KBld*b){ int adj[8], n=ksAdj(S,b,adj); for(int i=0;i<n;i++) if(ksIsRoad(S,adj[i])) return 1; return 0; }
-// has a gatherer anything left to gather in its reach? (the same 13 x 13 cells as ksGather: KS_GR each way from the middle of its 2 x 2)
+// has a gatherer anything left in the actual ksGather footprint (14 x 14, clipped to the map, including the outermost row and column)?
 static inline int kaHasResource(const KSim*S,const KBld*b,int res){
     int d=S->dim, cx=b->x+1, cy=b->y+1;
-    for(int y=cy-KS_GR;y<=cy+KS_GR;y++) for(int x=cx-KS_GR;x<=cx+KS_GR;x++){ if(x<2||y<2||x>d-3||y>d-3) continue; if(S->cells[y*d+x]==res) return 1; }
+    for(int y=cy-KS_GR;y<=cy+KS_GR+1;y++) for(int x=cx-KS_GR;x<=cx+KS_GR+1;x++){ if(x<0||y<0||x>=d||y>=d) continue; if(S->cells[y*d+x]==res) return 1; }
     return 0;
 }
 // the tips, most important first; returns how many were written (at most max, never more than KA_MAX)
@@ -31,7 +31,8 @@ static inline int kaAdvise(const KSim*S,KAdv*out,int max){
     for(int i=0;i<R->nB;i++){ const KBld*b=&S->B[i]; const KsType*T=ksT(b->type); if(!b->lvl||T->kind!=KK_GATHER||!T->res) continue; if(!kaHasResource(S,b,T->res)){ TIP(KAT_EMPTY,b->type,i); break; } }   // it has dug or felled its reach bare: move it
     for(int i=0;i<R->nB;i++){ const KBld*b=&S->B[i]; const KsType*T=ksT(b->type); if(!b->lvl||T->kind!=KK_PROC||!b->work) continue;
         if(ksIn(b)<2&&ksHeld(S,T->inG)<2){ TIP(KAT_WAIT,b->type,T->inG); break; } }   // a processor that has nothing to make anything of
-    if(jobsOpen&&S->pop-S->emp<=0) TIP(KAT_JOBS,0,jobsOpen);                  // more jobs than Nubbins to do them
+    if(jobsOpen){ int held=ksHeldWorker(S); if(held||S->emp<ksStaffLimit(S->pop)) TIP(KAT_ASSIGN,held?(S->hd.k==KHD_BLD?2:1):0,jobsOpen);
+        else TIP(KAT_JOBS,0,jobsOpen); }                                    // the free hauler reserve cannot take production jobs
     if(homes&&live>=cap&&S->pop<KS_POPCAP) TIP(KAT_FULL,0,live);              // every home is full: more homes, more Nubbins
     if(castle>=0&&!S->B[castle].lvl){ int g=0, c=0; ksCostType(S,KB_CASTLE,S->B[castle].work,&g,&c); TIP(KAT_CASTLE,g,c); }   // what the castle's lot is waiting for
     else if(castle<0&&built>=8&&S->pop>=12) TIP(KAT_NOCASTLE,0,0);            // time for a castle
@@ -54,6 +55,7 @@ static inline void kaText(const KSim*S,const KAdv*t,char*b){
     case KAT_CASTLE: e=kaCat(b,"CASTLE IS WAITING FOR "); e=khNum(e,t->b); e=kaCat(e," "); kaCat(e,khGood[t->a<8?t->a:0]); break;
     case KAT_NOCASTLE: kaCat(b,"TIME FOR A CASTLE  YOU EARNED IT"); break;
     case KAT_STOCK:  e=kaCat(b,khGood[t->a<8?t->a:0]); kaCat(e," IS OVERFLOWING  USE SOME"); break;
+    case KAT_ASSIGN: kaCat(b,t->a==2?"PUT DOWN YOUR WORKPLACE TO STAFF IT":t->a?"PUT YOUR WORKER AT AN EMPTY JOB":"NUBBIN MODE  A HIRES A FREE WORKER"); break;
     default: b[0]=0; }
     (void)S;
 }

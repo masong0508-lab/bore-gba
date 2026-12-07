@@ -3,5 +3,5 @@
 set -e
 T=${TMPDIR:-/tmp}
 export ASAN_OPTIONS=detect_leaks=0
-cc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -o "$T/tkdom" tools/test_kingdom.c
+cc ${BORE_HOST_SANITIZER_FLAGS:-} -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -o "$T/tkdom" tools/test_kingdom.c
 "$T/tkdom" | tail -1

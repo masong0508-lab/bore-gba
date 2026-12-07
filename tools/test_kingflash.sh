@@ -16,5 +16,5 @@ awk '/^static void svInit\(void\)\{/{exit} {print}' $V | sed -e '/^IWRAM_THUMB s
   awk '/^typedef struct \{ u8 ok,kind,span/{p=1} /^\/\/ ---------- save \/ load \/ delete/{p=0} p' $S
   awk '/^static int slVerify\(int slot\)\{/{p=1} p{print} p&&/^\}/{exit}' $S
 } > $T
-cc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -Wno-unused-function -DSLOTS_INC="\"$T\"" -DSAVE_INC="\"$W\"" -o $TD/tkf tools/test_kingflash.c
+cc ${BORE_HOST_SANITIZER_FLAGS:-} -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -Wno-unused-function -DSLOTS_INC="\"$T\"" -DSAVE_INC="\"$W\"" -o $TD/tkf tools/test_kingflash.c
 $TD/tkf

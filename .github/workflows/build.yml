@@ -13,6 +13,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container: mirror.gcr.io/devkitpro/devkitarm:latest
+    env:
+      # Keep only the host sanitizer fixtures non-PIE. ASan/UBSan and fail-fast
+      # checks remain enabled; the ARM game build does not consume this setting.
+      BORE_HOST_SANITIZER_FLAGS: -fno-pie -no-pie
     steps:
       - uses: actions/checkout@v4
       - name: Check HERE TODAY is the full song
@@ -30,6 +34,9 @@ jobs:
       - name: Missy story and cinema regression
         run: |
           if ! command -v cc >/dev/null 2>&1; then apt-get update && apt-get install -y gcc; fi
+          cc --version
+          cc -print-file-name=libasan.so
+          uname -srmo
           cc -std=c11 -O2 -Wall -Wextra -Werror tools/test_missyrules.c -o /tmp/bore-missyrules
           /tmp/bore-missyrules
           python3 tools/test_missy_story.py
@@ -55,8 +62,17 @@ jobs:
           python3 tools/test_borezies.py
           python3 tools/test_horde_hud.py
           python3 tools/test_pack_installation.py
-      - name: Verify song identity, shuffle history and story rewards
-        run: python3 tools/test_music_selection.py
+      - name: Verify expansion side games, workforce and delivery saves
+        run: |
+          python3 tools/test_gotchi_games.py
+          python3 tools/test_horde_survivors.py
+          for check in work hand hold adv sim dom mis cap castle chain comfort mem play pos slot flash amb done fx giant giants over view; do
+            sh "tools/test_king${check}.sh"
+          done
+      - name: Verify song identity, story and expansion rewards, and closing credits
+        run: |
+          python3 tools/test_music_selection.py
+          python3 tools/test_expansion_music.py
       - name: Verify jukebox stereo meter and drawing bounds
         run: |
           cc -std=c11 -O2 -Wall -Wextra -Werror tools/test_jukebox_meter.c -lm -o /tmp/bore-meter

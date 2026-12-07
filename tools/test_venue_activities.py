@@ -247,7 +247,8 @@ with tempfile.TemporaryDirectory() as directory:
     executable = Path(directory) / "venues"
     source.write_text(prefix + definitions + fixture + actual + cases)
     subprocess.run([
-        os.environ.get("CC", "cc"), "-std=c11", "-O2", "-Werror=implicit-function-declaration",
+        os.environ.get("CC", "cc"), *os.environ.get("BORE_HOST_SANITIZER_FLAGS", "").split(),
+        "-std=c11", "-O2", "-Werror=implicit-function-declaration",
         "-fsanitize=address,undefined", "-fno-sanitize-recover=all", str(source), "-o", str(executable),
     ], check=True)
     environment = os.environ.copy()

@@ -3,7 +3,8 @@
 //   GOODS  (HAND mode)   A on a finished STOREHOUSE takes a load of what the sites and sawmills are waiting for; A on a SITE (or a processor that wants it) puts it in,
 //                        skipping the Nubbins' hauling; A on a producer takes the goods it holds to send out; A on a storehouse with a load in hand puts the load back.
 //   MOVE   (MOVE mode)   A on a building lifts it (its goods go to the stockpile, a home's residents and a workplace's worker are remembered); A on a free spot puts it down. Free.
-//   NUBBIN (NUBBIN mode) A on a home lifts one RESIDENT (to put in another home); A on a workplace lifts its WORKER (to staff another workplace). Nubbins stay a head count:
+//   NUBBIN (NUBBIN mode) A on a home lifts one RESIDENT (to put in another home); A on a workplace lifts its WORKER (to staff another workplace).
+//                        Empty hands at an unstaffed workplace hire a free Nubbin immediately, keeping the realm's hauler reserve. Nubbins stay a head count:
 //                        what is carried is "a resident" or "a worker", not one particular Nubbin.
 // NOTE (step 4c): main.c #defines W, D and H. No single capital letters as names here. [ASSUMED values, tune freely]
 #ifndef KINGHOLD_H
@@ -58,6 +59,7 @@ static inline int khMove(KSim*S,int x,int y){
     if(i<0) return KHR_NOTHING;
     if(S->B[i].type==KB_CASTLE) return KHR_KEEP;   // (the castle stays where it was founded)
     { KBld q=S->B[i]; if(ksDemolish(S,i)!=KSE_OK) return KHR_ARG; h->k=KHD_BLD; h->bt=q.type; h->bl=q.lvl; h->bw=q.work; h->g=0; h->n=0; }   // (ksDemolish: its goods to the stockpile, every carrier home, the cells free)
+    if(ksHeldWorker(S)) ksCensus(S);   // ksDemolish counted before the held workplace existed; reserve its worker immediately
     return KHR_LIFT;
 }
 // ---- NUBBIN: A on building i ----
@@ -71,13 +73,15 @@ static inline int khNubbin(KSim*S,int i){
             b->work++; h->k=KHD_NONE; ksCensus(S); return KHR_SETTLE; }
         if(!work) return KHR_NOWORK;
         if(b->work) return KHR_STAFFED;   // a worker: only an empty workplace takes him
-        { int pop=S->pop, lim=pop-1-pop/4; if(lim<0) lim=0; if(S->emp+1>lim) return KHR_LASTHAND; }
+        if(S->emp>=ksStaffLimit(S->pop)) return KHR_LASTHAND;
         b->work=1; h->k=KHD_NONE; ksCensus(S); return KHR_SETTLE;
     }
     if(h->k) return KHR_BUSY;
     if(!b->lvl) return KHR_NOTYET;
     if(home&&b->work){ b->work--; h->k=KHD_NUB; h->bt=1; ksCensus(S); return KHR_HEAD; }
     if(work&&b->work){ b->work=0; h->k=KHD_NUB; h->bt=0; ksCensus(S); return KHR_HEAD; }
+    if(work){ if(S->emp>=ksStaffLimit(S->pop)) return KHR_LASTHAND;
+        b->work=1; ksCensus(S); return KHR_ASSIGN; }
     return KHR_NOBODY;
 }
 // what A does in the MOVE and NUBBIN modes, from khAct; the building under the cell, if any, is found here

@@ -184,7 +184,7 @@ static void kpHelp(void){
     static const char* const pg[3]={
       "D pad walks the giant and B runs. A does whatever the MODE in the text strip says; L and R change it: HAND, ROAD, a building, DEMOLISH, MOVE or NUBBIN. The HAND lifts goods off the ground under your feet, and A again puts them down. SELECT: overview, status, map. START: menu.",
       "A site is a building waiting for goods. The Nubbins carry them along ROADS from the storehouse, so build a STOREHOUSE first and lay road to every door. A building with no road beside it never gets served. Roads are the realm.",
-      "Homes bring Nubbins, Nubbins take jobs, jobs make goods. A well and a tavern near a workplace speed it up. Build the castle in four stages and a monarch is crowned. The realm never ends: GOALS shows what is next, and the ADVISOR tells you what is stuck." };
+      "Homes bring Nubbins. NUBBIN mode and A at an empty workplace hires one now. A on a worker lifts it; A at another job puts it down. Some Nubbins stay free to haul. Wells and taverns speed nearby work. Build the castle in four stages. GOALS and the ADVISOR show what comes next." };
     int p=0; u32 cnt=0; u16 prev=keyNow();
     for(;;){ u16 k=keyNow(), pr=k&~prev; prev=k; cnt++;
         if(pr&K_B) return; if(pr&(K_A|K_RIGHT|K_START)){ if(p==2) return; p++; cnt=0; } if(pr&K_LEFT&&p) p--;
@@ -197,7 +197,7 @@ static void kpHelp(void){
 static const u8 kpSfx[KHR_N]={ 0, SFX_TICK, SFX_TICK, SFX_POP, SFX_BONK, SFX_TICK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK,
     SFX_POP, SFX_CASH, SFX_POP, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK,
     SFX_POP, SFX_LAND,
-    SFX_POP, SFX_LAND, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK };
+    SFX_POP, SFX_LAND, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_BONK, SFX_POP };
 static const u16 kpMil[8]={ 10, 25, 50, 100, 150, 200, 250, 320 };   // the crowd's milestones: said in the text strip the first time the realm reaches them
 static void kpOver(const KmMem*m,const KGiant*G,u32 cnt){   // the overview screen (mode 3): the whole realm, the giant a blinking dot
     rect(0,0,240,160,RGB(0,0,2)); koDraw(fb,m->S,kgCx(G),kgCy(G),(int)((cnt>>3)&1)); text(2,1,"OVERVIEW",GOLD,1);

@@ -2958,10 +2958,15 @@ static int isLockedSong(int i){
     for(const UnlockRow*r=unlockRows;r->song;r++){ const char*x=r->song,*y=songs[i].name; while(*x&&*x==*y){x++;y++;} if(!*x&&!*y) return !(jbUl&r->bit); }
     return 0;
 }
-static void jbEarnedOld(void){   // a save that finished TV SHOW & TELL (chapter 5 = mission bit 54, story.h) before HERE TODAY was locked gets it now
-    volatile u8*m=SRAM_BASE+JB_OFF+40; if(m[0]!='M'||m[1]!='S') return;
-    u8 x=0x5A; for(int i=0;i<8;i++) x^=m[2+i]; if(m[10]!=x) return;
-    if((m[2+(54>>3)]>>(54&7))&1) if(!(jbUl&UL_HERETODAY)){ jbUl|=UL_HERETODAY; jbUlSave(); }
+static int exSongEarned(void);   // expand.h: validated mission ledgers; never reads an absent pack's ROM slot
+static void jbEarnedOld(void){   // reconcile older TV and expansion completions without replaying scenes or clearing any reward
+    int earned=exSongEarned();
+    volatile u8*m=SRAM_BASE+JB_OFF+40;
+    if(m[0]=='M'&&m[1]=='S'){
+        u8 x=0x5A; for(int i=0;i<8;i++) x^=m[2+i];
+        if(m[10]==x&&((m[2+(54>>3)]>>(54&7))&1)) earned|=UL_HERETODAY;
+    }
+    if((jbUl|earned)!=jbUl){ jbUl|=(u8)earned; jbUlSave(); }
 }
 static void jbSetup(void){   // build the list of songs the jukebox shows (no secret and no locked ones), then load the on/off flags
     int last=jbRaw(jbLast), game=jbRaw(gmCur), cur=jbRaw(jbCur), hist[8];

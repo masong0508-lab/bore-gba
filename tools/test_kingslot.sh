@@ -11,5 +11,5 @@ S=source/slots.h; T=${TMPDIR:-/tmp}/ks_slots.inc
   awk '/^typedef struct \{ u8 ok,kind,span/{p=1} /^\/\/ ---------- save \/ load \/ delete/{p=0} p' $S
   awk '/^static int slVerify\(int slot\)\{/{p=1} p{print} p&&/^\}/{exit}' $S
 } > $T
-gcc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -Wno-unused-function -DSLOTS_INC="\"$T\"" -o ${TMPDIR:-/tmp}/tks tools/test_kingslot.c
+gcc ${BORE_HOST_SANITIZER_FLAGS:-} -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -Wno-unused-function -DSLOTS_INC="\"$T\"" -o ${TMPDIR:-/tmp}/tks tools/test_kingslot.c
 ${TMPDIR:-/tmp}/tks

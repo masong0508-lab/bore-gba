@@ -35,6 +35,7 @@ typedef uint32_t u32;
 '''
 definitions = "\n".join((
     lines(r"#define EX_(?:OFF|LEN) "), lines(r"enum \{ XP_SPACE"), lines(r"enum \{ XS_NONE"),
+    lines(r"#define UL_", (root / "source/sims.h").read_text()),
     lines(r"enum \{ XMODE_NONE"), lines(r"typedef struct .*\} (?:XT|XMs|XPk);"),
     lines(r"static const char\* const xpFile"), lines(r"static u8 exP,"),
     lines(r"static char\* sl(?:Num|Cat)\(", slots),
@@ -55,6 +56,7 @@ static int installed, selectOnEntry, keyRead, doneBits = 1, reads, beforeFrame, 
 static int missingCard, patchName, storyMenu, journalCards, packInput, storyReads, activeToast;
 static void exTell(int p,int m,int outro){ assert(p==XP_KING && m==1); storyReads++; (void)outro; }
 static const char *expectedProgress;
+static void exCredits(void){ assert(!"unearned finale credits opened"); }
 static XMs missions[3] = {{.nm="FIRST"}, {.nm="SECOND", .ar=2}, {.nm="SOON", .sc=XS_SOON}};
 static XPk xPk[XP_N] = {
     [XP_SPACE] = {.nm="BORE-OUT MAN!", .ms=xmSpace, .n=sizeof(xmSpace)/sizeof(xmSpace[0])},
@@ -154,7 +156,7 @@ actual = "\n".join((
     section("static const XMs* exMs(", "static int exDoneBit("),
     section("static int exPackDone(", "static int exNext("),
     section("static void exEnter(void){", "// ---- the look"),
-    section("static void exNotIn(", "// ---- THE SHELF"),
+    re.sub(r'^#include "expcredits.h"[^\n]*', '', section("static void exNotIn(", "// ---- THE SHELF"), flags=re.M),
     section("static void exJournal(", "// ---- a screen that takes over"),
     section("static int exEvKind(", "static void exTkText("),
     section("static void exTick(void){", "static void hzReset("),

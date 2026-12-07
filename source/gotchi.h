@@ -4,7 +4,7 @@
 //   NEEDS     HUNGER and HAPPY (four hearts each), DISCIPLINE, WEIGHT. It poops, it gets sick when the poop sits, it sleeps at night (turn the light
 //             off). When it needs something the ATTENTION icon lights up; leave it lit too long and that is a CARE MISTAKE. Sometimes it calls for
 //             nothing at all: that is a test, and SCOLD is the answer. Neglect it badly and it goes back to its home planet (a new egg is waiting).
-//   ICONS     LEFT RIGHT pick, A uses: FEED (a MEAL or a SNACK), LIGHT, PLAY (WHICH WAY? guess where it looks, 5 rounds), MEDICINE, CLEAN, STATS,
+//   ICONS     LEFT RIGHT pick, A uses: FEED (a MEAL or a SNACK), LIGHT, PLAY (WHICH WAY?, COPY CAT, HEARTBEAT), MEDICINE, CLEAN, STATS,
 //             SCOLD, and the ATTENTION light. B leaves.
 //   TIME      runs while you hold it (a tick every half second) and while you live your life (a tick every game minute), so it keeps you company.
 //             While you play, a hungry or messy blob BEEPS at you now and then.
@@ -67,9 +67,12 @@ static void goMinute(void){   // sims.h simMinute: it lives on while you play, a
 #define GL_X 56
 #define GL_Y 50
 #define GL_P 4
-static u8 goDot[16][32] EWRAM_BSS;
-static void gdClear(void){ for(int y=0;y<16;y++) for(int x=0;x<32;x++) goDot[y][x]=0; }
-static void gdArt(const char* const*a,int h,int x0,int y0,int fl){ for(int r=0;r<h;r++){ const char*s=a[r]; for(int q=0;s[q];q++){ if(s[q]!='#') continue; int x=x0+(fl?(int)(15-q):q), y=y0+r; if(x>=0&&x<32&&y>=0&&y<16) goDot[y][x]=1; } } }
+// One bit per LCD dot; the last displayed rows make an unchanged picture free.
+// Both bitmaps together use 128 bytes instead of the old 512-byte byte grid.
+static u32 goDot[16] EWRAM_BSS, goDrawn[16] EWRAM_BSS;
+static u8 goLcdValid EWRAM_BSS, goLcdDark EWRAM_BSS;
+static void gdClear(void){ for(int y=0;y<16;y++) goDot[y]=0; }
+static void gdArt(const char* const*a,int h,int x0,int y0,int fl){ for(int r=0;r<h;r++){ const char*s=a[r]; for(int q=0;s[q];q++){ if(s[q]!='#') continue; int x=x0+(fl?(int)(15-q):q), y=y0+r; if(x>=0&&x<32&&y>=0&&y<16) goDot[y]|=1u<<x; } } }
 static const char* const gaEgg[2][12]={{"....####....","..##....##..",".#..##....#.","#..####....#","#...##..#..#","#......###.#","#.#.....#..#","#.##.......#",".#....##..#.","..##.####...","....####....","............"},
                                       {"............","....####....","..##....##..",".#..##....#.","#..####....#","#...##..#..#","#......###.#","#.#.....#..#",".##.......#.","..#...##.#..","...######...","............"}};
 static const char* const gaBaby[8]={"..####..",".#....#.","#.#..#.#","#......#","#..##..#",".#....#.","..####..","........"};
@@ -79,7 +82,7 @@ static const char* const gaTeen[2][12]={{"....#.#.....","...######...","..#.....
 static const char* const gaAdult[3][14]={
   {"...#....#....","...########..","..#........#.",".#..##..##..#",".#..........#",".#...####...#","..#........#.","...########..",".##.#....#.##","#...#....#...#","....#....#...",".....#..#....","....##..##...","............."},
   {"...########..","..#........#.",".#..#....#..#",".#..........#",".#...####...#","#............#","#............#","#............#",".#..........#.","..##########..","...#......#...","..##......##..",".............",""},
-  {"......#......",".....###.....","...#######...","..#.......#..",".#..--.--..#.",".#.........#.",".#...###...#.","..#.......#..","...#######...","..#.#...#.#..","..#.#...#.#..",".##.#...#.##.","............."}};
+  {"......#......",".....###.....","...#######...","..#.......#..",".#..--.--..#.",".#.........#.",".#...###...#.","..#.......#..","...#######...","..#.#...#.#..","..#.#...#.#..",".##.#...#.##.",".............",""}};
 static const char* const gaPoop[4]={".#..","..#.",".##.","####"};
 static const char* const gaSkull[5]={".###.","#.#.#","#####",".###.",".#.#."};
 static const char* const gaZ[5]={"###.","..#.",".#..","###.","...."};
@@ -99,10 +102,17 @@ static void goScene(int fr,int look){   // the blob on the LCD (look: -1 left, 1
     if(go.fl&GF_SICK) gdArt(gaSkull,5,1,1,0);
     if(go.fl&GF_SLEEP) gdArt(gaZ,5,24,1,0);
 }
-static void goLcd(int dark){   // the dots onto the screen
+static void goLcd(int dark){   // repaint changed dots; palette changes and an overwritten LCD redraw the complete panel
     u16 bg=dark?RGB(5,8,4):RGB(19,23,14), on=dark?RGB(9,12,7):RGB(4,6,3), off=dark?RGB(6,9,5):RGB(17,21,12);
-    rect(GL_X-4,GL_Y-4,32*GL_P+8,16*GL_P+8,bg);
-    for(int y=0;y<16;y++) for(int x=0;x<32;x++) rect(GL_X+x*GL_P,GL_Y+y*GL_P,GL_P-1,GL_P-1,goDot[y][x]?on:off);
+    int full=!goLcdValid||goLcdDark!=(dark!=0);
+    if(full) rect(GL_X-4,GL_Y-4,32*GL_P+8,16*GL_P+8,bg);
+    for(int y=0;y<16;y++){
+        u32 changed=full?~0u:goDot[y]^goDrawn[y];
+        for(int x=0;changed;x++,changed>>=1) if(changed&1u)
+            rect(GL_X+x*GL_P,GL_Y+y*GL_P,GL_P-1,GL_P-1,(goDot[y]&(1u<<x))?on:off);
+        goDrawn[y]=goDot[y];
+    }
+    goLcdValid=1; goLcdDark=(u8)(dark!=0);
 }
 static const char* const goIconNm[8]={"FEED","LIGHT","PLAY","MEDICINE","CLEAN","STATS","SCOLD","ATTENTION"};
 static void goIcon(int i,int x,int y,int on,int lit){   // 9 x 7 icons above and below the LCD
@@ -121,6 +131,7 @@ static void goIcon(int i,int x,int y,int on,int lit){   // 9 x 7 icons above and
     if(on){ rect(x-3,y-3,24,20,RGB(31,31,31)); rect(x-2,y-2,22,18,RGB(20,6,16)); for(int r=0;r<7;r++) for(int q=0;q<9;q++) if(ic[i][r][q]=='#') rect(x+q*2,y+r*2,2,2,c); }
 }
 static void goBody(void){   // the keychain egg (drawn once)
+    goLcdValid=0;   // menus, games and re-entry overwrite the LCD's background
     for(int y=0;y<SH;y++){ int g=y*12/SH; rect(0,y,SW,1,RGB(2+g/3,1,4+g/2)); }
     for(int y=8;y<158;y++){ int dy=y-84, half=(int)(isqrtI(98*98-dy*dy*98*98/(76*76))); if(half<=0) continue; u16 c=RGB(26-(y-8)/12,10+(y-8)/20,22-(y-8)/14); rect(120-half,y,half*2,1,c); rect(120-half,y,3,1,RGB(31,20,28)); }
     disc(64,24,6,RGB(24,24,26)); disc(64,24,3,RGB(4,2,6));   // the keyring
@@ -134,6 +145,7 @@ static void goMsgDraw(void){ rect(0,0,SW,9,RGB(2,1,4)); if(goMa) text(120-tw(goM
     rect(GL_X-6,GL_Y+16*GL_P+26,32*GL_P+12,10,RGB(8,2,8)); if(goMb) text(120-tw(goMb,1)/2,GL_Y+16*GL_P+27,goMb,WHITE,1); }
 static void goMsg(const char*a,const char*b){ goMa=a; goMb=b; goMT=150; goMsgDraw(); }   // a line at the top, one under the LCD
 static void goStats(void){   // STATS: hearts and numbers on the LCD's place
+    goLcdValid=0;
     u16 prev=keyNow();
     for(int page=0;page<2;){
         u16 k=keyNow(), pr=k&~prev; prev=k;
@@ -150,15 +162,22 @@ static void goStats(void){   // STATS: hearts and numbers on the LCD's place
         if(pr&(K_A|K_RIGHT|K_DOWN)) page++; if(pr&(K_B|K_START)) break;
     }
 }
+static int goGameWait(int frames,u16*prev){   // every game's result/watch pause accepts the same exit buttons
+    for(int t=0;t<frames;t++){ vsync(); u16 k=keyNow(),pr=k&~*prev; *prev=k; if(pr&(K_B|K_START)) return 0; }
+    return 1;
+}
+static void goRoundMsg(const char*title,int round,int won){
+    static char b[20] EWRAM_BSS; char*e=slCat(b,"ROUND "); e=slNum(e,round+1); e=slCat(e,"  WINS "); slNum(e,won); goMsg(title,b);
+}
 static int goPlay(void){   // WHICH WAY? it looks left or right: guess first. 5 rounds, 3 to win
     int won=0; u16 prev=keyNow();
     for(int r=0;r<5;r++){
         int guess=0;
-        for(int t=0;!guess;t++){ u16 k=keyNow(), pr=k&~prev; prev=k; if(pr&K_LEFT) guess=-1; if(pr&K_RIGHT) guess=1; if(pr&K_B) return -1;
-            if((t&15)==0){ goScene(t>>4,0); goLcd(0); { static char b[20]; char*e=slCat(b,"ROUND "); e=slNum(e,r+1); e=slCat(e,"  WINS "); slNum(e,won); goMsg("WHICH WAY? LEFT OR RIGHT",b); } uiPresent(); } else vsync(); }
+        for(int t=0;!guess;t++){ u16 k=keyNow(), pr=k&~prev; prev=k; if(pr&K_LEFT) guess=-1; if(pr&K_RIGHT) guess=1; if(pr&(K_B|K_START)) return -1;
+            if((t&15)==0){ goScene(t>>4,0); goLcd(0); goRoundMsg("WHICH WAY? LEFT OR RIGHT",r,won); uiPresent(); } else vsync(); }
         int way=(rnd8()&1)?1:-1; goScene(0,way); goLcd(0); int ok=way==guess; won+=ok;
         goMsg(ok?"YES!":"NOPE",ok?"IT LOOKED YOUR WAY":"IT LOOKED THE OTHER WAY"); uiPresent(); sfxPlay(ok?SFX_STICK:SFX_BONK);
-        for(int i=0;i<50;i++) vsync(); prev=keyNow(); }
+        if(!goGameWait(50,&prev)) return -1; }
     return won;
 }
 // Five memory rounds (2,3,4,5,6 turns): watch the blob, then repeat its
@@ -170,9 +189,9 @@ static int goMemory(void){
         for(int q=0;q<len;q++){
             goScene(q,(pattern&(1u<<q))?1:-1); goLcd(0);
             goMsg("COPY CAT  WATCH THE PATTERN",0); uiPresent();
-            for(int t=0;t<36;t++){ vsync(); u16 k=keyNow(),pr=k&~prev; prev=k; if(pr&(K_B|K_START)) return -1; }
+            if(!goGameWait(36,&prev)) return -1;
             goScene(q,0); goLcd(0); uiPresent();
-            for(int t=0;t<12;t++){ vsync(); u16 k=keyNow(),pr=k&~prev; prev=k; if(pr&(K_B|K_START)) return -1; }
+            if(!goGameWait(12,&prev)) return -1;
         }
         int ok=1;
         for(int q=0;q<len;q++){
@@ -185,7 +204,38 @@ static int goMemory(void){
         }
         won+=ok; goMsg(ok?"PATTERN PERFECT":"PATTERN MISSED",ok?"YOU REMEMBERED":"TRY THE NEXT ROUND");
         uiPresent(); sfxPlay(ok?SFX_STICK:SFX_BONK);
-        for(int t=0;t<45;t++){ vsync(); u16 k=keyNow(),pr=k&~prev; prev=k; if(pr&(K_B|K_START)) return -1; }
+        if(!goGameWait(45,&prev)) return -1;
+    }
+    return won;
+}
+// A visual timing game: stop the moving dot inside the box. The window gets
+// narrower and the dot quicker over five rounds; a held A cannot win again.
+static void goBeatScene(int pos,int left,int width){
+    gdClear(); u32 box=((1u<<(width+2))-1u)<<(left-1);
+    goDot[3]=goDot[11]=box;
+    for(int y=4;y<11;y++) goDot[y]=(1u<<(left-1))|(1u<<(left+width));
+    for(int y=6;y<9;y++) goDot[y]|=1u<<pos;
+}
+static int goHeartbeat(void){
+    static const u8 pace[5]={4,4,3,3,2};
+    int won=0; u16 prev=keyNow();
+    for(int r=0;r<5;r++){
+        int width=7-r, left=6+rnd8()%16, pos=0, dir=1, step=0, ok=0, hit=0;
+        goBeatScene(pos,left,width); goLcd(0); goRoundMsg("HEARTBEAT  A IN THE BOX",r,won); uiPresent();
+        for(int t=0;t<180;t++){
+            u16 k=keyNow(),pr=k&~prev; prev=k;
+            if(pr&(K_B|K_START)) return -1;
+            if(pr&K_A){ hit=1; ok=pos>=left&&pos<left+width; break; }   // judge the position the player actually saw
+            if(++step>=pace[r]){
+                step=0; pos+=dir; if(pos==31||pos==0) dir=-dir;
+                goBeatScene(pos,left,width); goLcd(0);
+                uiPresentRect(GL_X-4,GL_Y-4,GL_X+32*GL_P+4,GL_Y+16*GL_P+4);
+            } else vsync();
+        }
+        won+=ok;
+        goMsg(ok?"RIGHT ON THE BEAT":hit?"JUST MISSED":"TIME IS UP",ok?"A HAPPY LITTLE HEART":"TRY THE NEXT ROUND");
+        uiPresent(); sfxPlay(ok?SFX_STICK:SFX_BONK);
+        if(!goGameWait(45,&prev)) return -1;
     }
     return won;
 }
@@ -200,8 +250,8 @@ static void goAct(int i){
         else { if(go.hap<4) go.hap++; if(go.wt<98) go.wt+=2; if(go.snk<250) go.snk++; goMsg("CRUNCH","A SNACK  IT LOOKS VERY RELAXED"); stQEvent(QE_GOTCHI,GA_SNACK); }
         sfxPlay(SFX_MUNCH); break; }
     case 1: go.fl^=GF_DARK; goMsg(go.fl&GF_DARK?"LIGHTS OUT":"LIGHTS ON",sl?"GOOD NIGHT":"IT IS NOT SLEEPY"); stQEvent(QE_GOTCHI,GA_LIGHT); break;
-    case 2: { static const char* const games[2]={"WHICH WAY?","COPY CAT"}; int pick=menu("PLAY",games,2); goBody(); if(pick<0) return;
-        int w=pick==0?goPlay():goMemory(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
+    case 2: { static const char* const games[3]={"WHICH WAY?","COPY CAT","HEARTBEAT"}; int pick=menu("PLAY",games,3); goBody(); if(pick<0) return;
+        int w=pick==0?goPlay():pick==1?goMemory():goHeartbeat(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
     case 3: if(!(go.fl&GF_SICK)){ goMsg("IT IS NOT SICK","IT SPITS IT OUT"); return; } go.fl&=(u8)~GF_SICK; goMsg("ALL BETTER",0); stQEvent(QE_GOTCHI,GA_MED); break;
     case 4: if(!go.poop){ goMsg("NOTHING TO CLEAN",0); return; } go.poop=0; goMsg("FLUSHED",0); sfxPlay(SFX_FLUSH); stQEvent(QE_GOTCHI,GA_CLEAN); break;
     case 5: goStats(); goBody(); break;
@@ -232,7 +282,8 @@ XPF static int goRun(void){
         goScene(fr,0); goLcd((go.fl&GF_SLEEP)&&(go.fl&GF_DARK)); goIcons(sel);
         if(!goMT){ char*e=slCat(nb,goNames[go.nm]); e=slCat(e,"  "); slCat(e,go.stage>=GS_TEEN?goFormNm[go.stage][go.form]:goStNm[go.stage]); goMa=nb; goMb=goIconNm[sel]; }
         goMsgDraw();
-        if(!(go.fl&GF_ON)){ goMsg("IT WENT BACK TO ITS HOME PLANET","A NEW EGG WILL COME"); uiPresent(); for(int i=0;i<180;i++) vsync(); goNew(); goBody(); }
+        if(!(go.fl&GF_ON)){ goMsg("IT WENT BACK TO ITS HOME PLANET","A NEW EGG WILL COME"); uiPresent(); for(int i=0;i<180;i++) vsync();
+            goNew(); goSave(); goBody(); goScene(0,0); goLcd(0); goIcons(sel); goMsg("A NEW EGG","KEEP IT CLOSE"); }
         uiPresent();
     }
     goSave(); return go.stage;

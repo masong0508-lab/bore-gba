@@ -3,5 +3,5 @@
 set -e
 T=${TMPDIR:-/tmp}
 export ASAN_OPTIONS=detect_leaks=0
-cc -O1 -g -Wall -Wno-misleading-indentation -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=undefined -o "$T/tkhold" tools/test_kinghold.c
+cc ${BORE_HOST_SANITIZER_FLAGS:-} -O1 -g -Wall -Wno-misleading-indentation -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=undefined -o "$T/tkhold" tools/test_kinghold.c
 "$T/tkhold"
