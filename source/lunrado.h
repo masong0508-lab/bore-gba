@@ -73,33 +73,50 @@ static void spPanel(int t){   // the cockpit: a dark console, scan lines, a beze
     for(int k=0;k<4;k++){ int rx=k&1?SW-3:2, ry=k&2?SH-3:2; px(rx,ry,RGB(24,24,26)); px(rx+1,ry,RGB(8,8,10)); }
     (void)t;
 }
+static void spDamageAlert(int t){
+    rect(5,5,SW-10,10,((t>>3)&1)?RGB(26,4,3):RGB(13,2,2)); text(10,7,"WARNING  SYSTEM DAMAGE",WHITE,1); disc(SW-12,10,2,((t>>3)&1)?RGB(31,28,8):RGB(12,6,2));
+}
+static void spRepairLights(int i,u8 repaired,int t){
+    for(int j=0;j<3;j++){ disc(96+j*24,SH-18,5,RGB(17,21,30));
+        disc(96+j*24,SH-18,4,(repaired&(1u<<j))?RGB(6,28,10):j<i?RGB(31,10,8):j==i?((t>>4)&1?RGB(30,24,6):RGB(8,8,10)):RGB(4,5,10)); }
+}
+static void spRepairGauge(int zx,int zw,int x,const s16*tr){   // restore only the gauge/cursor strip, including the cockpit's scan lines
+    rect(14,80,212,33,RGB(2,3,7)); for(int y=80;y<113;y+=4) rect(14,y,212,1,RGB(3,4,9));
+    int mx=20,my=88,mh=16; rect(mx-4,my-4,208,mh+8,RGB(17,21,30)); rect(mx-2,my-2,204,mh+4,RGB(2,3,7)); rect(mx,my,200,mh,RGB(4,5,10));
+    for(int q=0;q<=20;q++) rect(mx+q*10,my+mh+3,1,(q%5==0)?5:3,RGB(12,16,22));
+    rect(zx,my,zw,mh,RGB(4,17,7)); rect(zx,my,zw,2,RGB(12,30,14)); rect(zx,my+mh-2,zw,2,RGB(2,10,4)); rect(zx+zw/2,my,1,mh,RGB(10,26,12));
+    for(int q=4;q>0;q--) rect(tr[q]-1,my+2,2,mh-4,exMix(RGB(4,5,10),RGB(14,18,26),5-q));
+    rect(x-1,my-5,3,mh+10,WHITE); line(x-4,my-7,x+4,my-7,WHITE); line(x-3,my-6,x+3,my-6,WHITE); line(x-4,my+mh+7,x+4,my+mh+7,WHITE);
+}
 static int lnConsole(void){   // inside: three systems, stop the cursor in the green. 0..3 fixed
     static const char* const nm[3]={"FUEL VALVE","GUIDANCE","LANDING GEAR"}, * const why[3]={"THE TANK IS VENTING","THE SHIP IS DRIFTING","THE LEGS WILL NOT LOCK"};
-    int zw=20+skLvl(SK_LOGIC)*7, fixed=0;
+    int zw=20+skLvl(SK_LOGIC)*7, fixed=0; u8 repaired=0;
     for(int i=0;i<3;i++){
         int zx=20+rnd8()%(200-zw), x=20, dir=1, sp=2+i, res=-1, acc=0; s16 tr[5]={20,20,20,20,20};
+        spPanel(0); spDamageAlert(0);
+        rect(12,24,36,36,RGB(5,8,14)); rect(12,24,36,1,RGB(14,22,31)); spGlyph(i,30,43);
+        text(58,26,nm[i],GOLD,2); text(58,44,why[i],RGB(31,12,8),1); text(58,54,"A  STOP IN THE GREEN",RGB(22,31,31),1);
+        text(20,122,"B / START  LEAVE WITH REPAIRS",RGB(17,29,31),1); text(10,SH-21,"REPAIRED",RGB(17,29,31),1);
+        spRepairGauge(zx,zw,x,tr); spRepairLights(i,repaired,0); present();
         u16 prev=keyNow(); u32 vb=vblN;
         for(int t=0;res<0&&t<900;t++){
-            u16 k=keyNow(), pr=k&~prev; prev=k; int dt=(int)(vblN-vb); vb=vblN; if(dt<1) dt=1; if(dt>6) dt=6;   // (the cursor moves by the clock, not by how long a picture took)
+            u16 k=keyNow(), pr=k&~prev; prev=k;
+            if(pr&(K_B|K_START)) return fixed;
+            // Judge the position already on the LCD. Advancing first made an
+            // edge hit fail against an unseen cursor; the right edge is outside
+            // the drawn green zone. Holding A through a result cannot hit twice.
+            if(pr&K_A){ res=(x>=zx&&x<zx+zw); break; }
+            int dt=(int)(vblN-vb); vb=vblN; if(dt<1) dt=1; if(dt>6) dt=6;   // (the cursor moves by the clock, not by how long a picture took)
             acc+=sp*dt; { int st=acc/2; acc-=st*2; while(st-->0){ x+=dir; if(x>=220){ x=220; dir=-1; } if(x<=20){ x=20; dir=1; } } }
             for(int q=4;q>0;q--) tr[q]=tr[q-1]; tr[0]=(s16)x;
-            if(pr&K_A) res=(x>=zx&&x<=zx+zw);
-            if(pr&K_B) res=0;
-            spPanel(t); rect(5,5,SW-10,10,((t>>3)&1)?RGB(26,4,3):RGB(13,2,2)); text(10,7,"WARNING  SYSTEM DAMAGE",WHITE,1); disc(SW-12,10,2,((t>>3)&1)?RGB(31,28,8):RGB(12,6,2));
-            rect(12,24,36,36,RGB(5,8,14)); rect(12,24,36,1,RGB(14,22,31)); spGlyph(i,30,43);
-            text(58,26,nm[i],GOLD,2); text(58,44,why[i],RGB(31,12,8),1); text(58,54,"A  STOP THE CURSOR IN THE GREEN",((t>>4)&1)?RGB(22,31,31):RGB(14,24,28),1);
-            int mx=20,my=88,mh=16; rect(mx-4,my-4,208,mh+8,RGB(17,21,30)); rect(mx-2,my-2,204,mh+4,RGB(2,3,7)); rect(mx,my,200,mh,RGB(4,5,10));
-            for(int q=0;q<=20;q++) rect(mx+q*10,my+mh+3,1,(q%5==0)?5:3,RGB(12,16,22));
-            rect(zx,my,zw,mh,RGB(4,17,7)); rect(zx,my,zw,2,RGB(12,30,14)); rect(zx,my+mh-2,zw,2,RGB(2,10,4)); rect(zx+zw/2,my,1,mh,RGB(10,26,12));
-            for(int q=4;q>0;q--) rect(tr[q]-1,my+2,2,mh-4,exMix(RGB(4,5,10),RGB(14,18,26),5-q));
-            rect(x-1,my-5,3,mh+10,WHITE); line(x-4,my-7,x+4,my-7,WHITE); line(x-3,my-6,x+3,my-6,WHITE); line(x-4,my+mh+7,x+4,my+mh+7,WHITE);
-            for(int j=0;j<3;j++){ disc(96+j*24,SH-18,5,RGB(17,21,30)); disc(96+j*24,SH-18,4,j<fixed?RGB(6,28,10):j==i?((t>>4)&1?RGB(30,24,6):RGB(8,8,10)):RGB(4,5,10)); }
-            text(10,SH-21,"REPAIRED",RGB(17,29,31),1); present(); }
+            spRepairGauge(zx,zw,x,tr); if((t&7)==0) spDamageAlert(t); if((t&15)==0) spRepairLights(i,repaired,t);
+            vsync(); swCopy(14,80,226,113); if((t&7)==0) swCopy(5,5,SW-5,15); if((t&15)==0) swCopy(90,136,150,148); }
         if(res<0) res=0;
-        for(int f=0;f<36;f++){ spPanel(f); u16 c=res?RGB(6,28,10):RGB(31,10,8); int w=f*6; rect(120-w,50,w*2,60,exMix(RGB(2,3,7),c,f<14?f:14));
+        if(res){ fixed++; repaired|=(u8)(1u<<i); }
+        for(int f=0;f<36;f++){ u16 k=keyNow(), pr=k&~prev; prev=k; if(pr&(K_B|K_START)) return fixed;
+            spPanel(f); u16 c=res?RGB(6,28,10):RGB(31,10,8); int w=f*6; rect(120-w,50,w*2,60,exMix(RGB(2,3,7),c,f<14?f:14));
             if(res){ line(96,84,112,98,WHITE); line(97,84,113,98,WHITE); line(112,98,146,64,WHITE); line(113,98,147,64,WHITE); } else { line(100,66,140,96,WHITE); line(101,66,141,96,WHITE); line(140,66,100,96,WHITE); line(141,66,101,96,WHITE); if(f<12) for(int q=0;q<10;q++){ int a=(q*13+f)&63; px(120+exS64[(a+16)&63]*(f*5)/127,80+exS64[a]*(f*3)/127,RGB(31,24,8)); } }
-            const char*m=res?"FIXED":"BOTCHED"; text((SW-tw(m,3))/2,20,m,res?RGB(10,31,12):RGB(31,12,8),3); present(); if(f==2){ if(res){ sfxPlay(SFX_STICK); voxPlay(V_yahoo); } else voxPlay(V_nah); } }
-        if(res) fixed++; }
+            const char*m=res?"FIXED":"BOTCHED"; text((SW-tw(m,3))/2,20,m,res?RGB(10,31,12):RGB(31,12,8),3); present(); if(f==2){ if(res){ sfxPlay(SFX_STICK); voxPlay(V_yahoo); } else voxPlay(V_nah); } } }
     return fixed;
 }
 static void lnrReturnHome(void){ int h=trvPlace(CT_SPACE); if(h>=0) trvGo(h); }

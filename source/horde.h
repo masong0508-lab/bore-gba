@@ -343,24 +343,63 @@ static void hzReset(void){ hzContractRestore(); if(hzOn){ hzOn=0; twLim=2; } for
 static void hzOrderCycle(void){   // FRONT LINE: SELECT gives the squad its next order
     static const char* const n[3]={"SQUAD  FOLLOW ME","SQUAD  HOLD THIS POSITION","SQUAD  CHARGE"};
     hzOrder=(u8)((hzOrder+1)%3); if(hzOrder==1){ hzHoldX=(u8)(lfx>>8); hzHoldY=(u8)(lfy>>8); }
+    // A new order replaces the old route immediately. Planning still shares
+    // the one-per-step budget in exAllyStay; enemies keep their own routes.
+    for(int k=0;k<TW_N;k++) if(exAlly[k]&&twOn[k]&&!exHDie[k]){
+        HhSim*s=&hhM[TW_V(k)]; if(s->act==HA_SOC) continue;
+        s->pn=s->pi=s->gok=0; s->act=HA_IDLE; exHR[k]=12;
+    }
     lnote=n[hzOrder]; lnoteT=70; sfxPlay(SFX_POP);
 }
 static const char* const hzOpAN[8]={"SILENT","BROKEN","GOLDEN","SOGGY","ANGRY","POLITE","HEDGED","MIDNIGHT"}, * const hzOpBN[8]={"PRIVET","TROWEL","BIRDBATH","GNOME","LAWN","CASSEROLE","DRAWBRIDGE","BISCUIT"};
 static const char* hzOpName(void){ static char b[32]; char*e=simCat(b,"OPERATION "); e=simCat(e,hzOpAN[hzOpA&7]); *e++=' '; simCat(e,hzOpBN[hzOpB&7]); return b; }   // a codename for the run: OPERATION SOGGY GNOME
+static int hzTrainTarget(void){   // a lieutenant must not block the rest of the squad's promotions
+    int best=-1, kills=-1;
+    for(int k=0;k<TW_N;k++) if(exAlly[k]&&twOn[k]&&!exHDie[k]&&exAKills[k]<12&&exAKills[k]>kills){
+        const HhSim*s=&hhM[TW_V(k)]; if(s->act==HA_SOC&&s->t>=500) continue;
+        best=k; kills=exAKills[k];
+    }
+    return best;
+}
+static void hzSquadReport(void){
+    char title[32], labels[TW_N][28]; const char*items[TW_N+2]; int n=0;
+    char*e=simCat(title,"RESERVES ");
+    e=hzReserves==255?simCat(e,"ENDLESS"):simCatN(e,hzReserves);
+    e=simCat(e,"  INCOMING "); simCatN(e,hzAllyPending());
+    for(int k=0;k<TW_N;k++) if(exAlly[k]&&twOn[k]&&!exHDie[k]){
+        const HhSim*s=&hhM[TW_V(k)]; char*q=simCat(labels[n],exARankNm[exARank(exAKills[k])]);
+        *q++=' '; q=simCat(q,s->name);
+        if(s->act==HA_SOC&&s->t>=500) simCat(q,"  DOWN");
+        else simCatN(simCat(q,"  HP "),s->hp);
+        items[n]=labels[n]; n++;
+    }
+    if(!n) items[n++]="NO SQUAD ON THE FIELD";
+    items[n++]="BACK TO COMMAND"; menu(title,items,n);
+}
 XPF static void hzCommandCard(void){   // FRONT LINE, between waves: spend REQUISITION on the squad and the next wave, then the perk if one is due
-    static char t[32] EWRAM_BSS; static const char* it[5] EWRAM_BSS; static char l0[28] EWRAM_BSS, l1[28] EWRAM_BSS, l2[28] EWRAM_BSS, l3[28] EWRAM_BSS;
+    static const char* const it[6]={"MEDICS  HEAL ALL  80","TRAIN  PROMOTE ONE  100","RECRUITS  +6  90","AIR STRIKE  200","SQUAD REPORT","NEXT WAVE  GO"};
     static const u16 cost[4]={80,100,90,200};
     for(;;){
+        char t[32];
         char*e=simCat(t,"COMMAND  REQUISITION "); simCatN(e,hzReq);
-        { char*q=simCat(l0,"MEDICS  HEAL ALL  80"); (void)q; simCat(l1,"TRAIN  PROMOTE ONE  100"); simCat(l2,"RECRUITS  +6  90"); simCat(l3,"AIR STRIKE  200"); }
-        it[0]=l0; it[1]=l1; it[2]=l2; it[3]=l3; it[4]="NEXT WAVE  GO";
-        int c=menu(t,it,5); if(c<0||c==4) break;
+        int c=menu(t,it,6); if(c<0||c==5) break;
+        if(c==4){ hzSquadReport(); continue; }
         if(hzReq<cost[c]){ toast("NOT ENOUGH REQUISITION"); continue; }
-        if(c==0){ hpHeal(100); moodFun=moodClamp(100*MOOD_ONE); for(int k=0;k<TW_N;k++) if(exAlly[k]&&twOn[k]&&!exHDie[k]) hhM[TW_V(k)].hp=HP_MAX; toast("MEDICS PATCH EVERYONE UP"); }
-        else if(c==1){ int bk=-1, bv=-1; for(int k=0;k<TW_N;k++) if(exAlly[k]&&twOn[k]&&!exHDie[k]&&exAKills[k]>bv){ bv=exAKills[k]; bk=k; }
-            if(bk<0){ toast("NO ONE TO TRAIN"); continue; }
-            { static const u8 th[4]={3,7,12,12}; int r=exARank(exAKills[bk]); if(r>=3){ toast("ALREADY A LIEUTENANT"); continue; } exAKills[bk]=th[r]; char*q=simCat(exB,exARankNm[r+1]); *q++=' '; q=simCat(q,hhM[TW_V(bk)].name); simCat(q,"  PROMOTED"); toast(exB); } }
-        else if(c==2){ if(hzReserves==255){ toast("THE RESERVES ARE ENDLESS"); continue; } hzReserves=(u8)(hzReserves>244?250:hzReserves+6); toast("SIX MORE RECRUITS ARE COMING"); }
+        if(c==0){
+            int need=lhp<HP_MAX||moodFun<100*MOOD_ONE;
+            for(int k=0;k<TW_N;k++) if(exAlly[k]&&twOn[k]&&!exHDie[k]){ const HhSim*s=&hhM[TW_V(k)]; if(s->hp<HP_MAX&&!(s->act==HA_SOC&&s->t>=500)) need=1; }
+            if(!need){ toast("EVERYONE IS ALREADY PATCHED UP"); continue; }
+            hpHeal(100); moodFun=moodClamp(100*MOOD_ONE);
+            for(int k=0;k<TW_N;k++) if(exAlly[k]&&twOn[k]&&!exHDie[k]){ HhSim*s=&hhM[TW_V(k)]; if(!(s->act==HA_SOC&&s->t>=500)) s->hp=HP_MAX; }
+            toast("MEDICS PATCH EVERYONE UP"); }
+        else if(c==1){ int bk=hzTrainTarget();
+            if(bk<0){ toast("NO RECRUIT CAN BE PROMOTED"); continue; }
+            { static const u8 th[3]={3,7,12}; int r=exARank(exAKills[bk]); exAKills[bk]=th[r]; char*q=simCat(exB,exARankNm[r+1]); *q++=' '; q=simCat(q,hhM[TW_V(bk)].name); simCat(q,"  PROMOTED"); toast(exB); } }
+        else if(c==2){
+            if(!hzSquadN()){ toast("SOLO RUN  NO RECRUITS NEEDED"); continue; }
+            if(hzReserves==255){ toast("THE RESERVES ARE ENDLESS"); continue; }
+            if(hzReserves>244){ toast("NOT ENOUGH ROOM FOR SIX RECRUITS"); continue; }
+            hzReserves=(u8)(hzReserves+6); toast("SIX MORE RECRUITS ARE COMING"); }
         else { if(hzStrike){ toast("THE STRIKE IS ALREADY CALLED"); continue; } hzStrike=1; toast("AIR STRIKE CALLED  THE NEXT WAVE STARTS HURT"); }
         hzReq=(u16)(hzReq-cost[c]); sfxPlay(SFX_CASH);
     }

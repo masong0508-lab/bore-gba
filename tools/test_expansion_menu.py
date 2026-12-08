@@ -65,6 +65,11 @@ static XPk xPk[XP_N] = {
 };
 static int xpHave(int p){ return p==XP_BASE || ((p==XP_KING || p==XP_SPACE) && installed); }
 static int exDone(int p,int m){ (void)p; reads++; return (doneBits>>m)&1; }
+#define EXD_OFF 7482
+#define KD_OFF 7607
+static const u8 xpBase[XP_N]={0,5,10,20,25,40,0,60};
+static int bmDoneBits(void){ reads++; return doneBits; }
+static int kdBitsOf(const volatile u8*m){ (void)m; reads++; return doneBits; }
 static u16 keyNow(void){
     beforeFrame=reads;
     assert(keyRead<30);
@@ -145,6 +150,8 @@ static void toast(const char*s){ if(!strcmp(s,"MISSION ALREADY ACTIVE")) activeT
 #define exVal(t) (-1)
 #define exkIs(k) 0
 #define exDay8() 42
+#define exDayStart() (exDay=42)
+#define exEpiJournal(...) ((void)0)
 #define exScTick(x) ((void)0)
 #define exComplete() (completions++)
 #define exCountUp(k) assert(0)

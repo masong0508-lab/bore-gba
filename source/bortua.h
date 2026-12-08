@@ -378,8 +378,26 @@ static void bfReset(Bf*f,int x,int face){ f->x=(s32)x<<8; f->face=face; f->hp=f-
 // ---- one match (best of three). 1 = you won, 0 = you lost, -1 = you quit ----
 static const u16 bfKon[10]={K_UP,K_UP,K_DOWN,K_DOWN,K_LEFT,K_RIGHT,K_LEFT,K_RIGHT,K_B,K_A};   // THE MOON
 static int bfMoonRoll(void){ return bfCodeOn&&rnd8()<2; }   // once a round, and when the code goes in: about one round in 128 gets a moon (super rare)
+static int bfPause(int ballz){
+    static const char* const arcade[3]={"KEEP FIGHTING","MOVE LIST","QUIT ARCADE MODE"};
+    static const char* const balls[3]={"KEEP FIGHTING","MOVE LIST","QUIT BALLZ MODE"};
+    static const char* const aMoves[]={
+        "A|JAB", "FWD + A|BORE PALM", "B|KICK", "BACK + B|SPIN KICK",
+        "DOWN + A|LOW JAB", "DOWN + B|SWEEP", "A + B|CLOSE THROW",
+        "UP|JUMP", "AIR A / B|AIR ATTACK", "L OR R|HOLD GUARD", "DOWN + L/R|LOW GUARD",
+        ">FWD / BACK FOLLOW YOUR OPPONENT" };
+    static const char* const bMoves[]={
+        "A|JAB", "TOWARD + A|BORE PALM", "B|KICK", "AWAY + B|SPIN KICK",
+        "A + B|CLOSE THROW", "L|JUMP", "AIR A / B|JUMP KICK", "R|HOLD GUARD",
+        "SELECT|CHANGE CAMERA", ">SCREEN: MOVE WITH THE CAMERA",
+        ">ORBIT: UP CLOSES / L-R CIRCLES", ">SIDESTEP STRAIGHT ATTACKS" };
+    int q=menu("PAUSED",ballz?balls:arcade,3);
+    if(q==1) helpScreen(ballz?"BALLZ MOVE LIST":"ARCADE MOVE LIST",ballz?bMoves:aMoves,12);
+    return q==2;
+}
 static int bfMatch(int stage){
     Bf*p=&bfF[0], *o=&bfF[1]; int konI=0, tauntQ=0, tauntAt=0, payback=0;   // (tauntQ: a moon this round, 1 yours 2 theirs, at tauntAt; payback: 1 they owe you one, 2 paid)
+    p->wins=o->wins=0;   // every ladder opponent and continue starts a fresh best of three
     for(int round=1;;round++){
         bfReset(p,120-40,1); bfReset(o,120+40,-1); bfSp[0].t=bfSp[1].t=0; bfGas.t=0; bfStop=bfShake=bfFlashT=bfSlow=0; bfWtfT=0; bfFadeY=0; bfFxTiles();
         bfArRows(0,SH); bfHud(30); vsync(); bfShow(1); REG_DMA3SAD=(u32)(uintptr_t)fb; REG_DMA3DAD=VRAM_ADDR; REG_DMA3CNT=(SW*SH/2)|0x84000000u;
@@ -400,8 +418,8 @@ static int bfMatch(int stage){
             { u16 q=pr&(K_UP|K_DOWN|K_LEFT|K_RIGHT|K_A|K_B);   // the code, one press at a time (the moves still happen as you put it in)
               if(q){ if(q==bfKon[konI]){ if(++konI==10){ konI=0; if(bfMayMoon&&!bfCodeOn){ bfCodeOn=1; sfxPlay(SFX_TICK); }   // (armed: a tick, nothing more)
                                                        if(!tauntQ&&bfMoonRoll()){ tauntQ=1+(rnd8()&1); tauntAt=pt+60+(rnd8()&63); } } } else konI=q==bfKon[0]?1:0; } }
-            if((pr&K_START)&&phase==1){ static const char* const pm[2]={"KEEP FIGHTING","QUIT ARCADE MODE"}; bfShow(0); objHideAll();
-                int q=menu("PAUSED",pm,2); if(q==1) return -1;
+            if((pr&K_START)&&phase==1){ bfShow(0); objHideAll();
+                if(bfPause(0)) return -1;
                 prev=keyNow(); bfArRows(0,SH); bfHud(secs); vsync(); bfShow(1); REG_DMA3SAD=(u32)(uintptr_t)fb; REG_DMA3DAD=VRAM_ADDR; REG_DMA3CNT=(SW*SH/2)|0x84000000u; banTx=(const char*)1; tmStart(); tl=R_TM2D; acc=0; continue; }
             for(int st=0;st<steps&&!done;st++){ if(st) pr=0;
                 if(bfShake>0) bfShake--; if(bfFlashT>0) bfFlashT--;

@@ -619,7 +619,7 @@ static const char xne7Out[]=
 static const char xne8In[]=
   "Everything is cheaper at your age if you ask loudly enough. Nobody is quite sure of the rules. You intend to find out, from the very front of the queue.|"
   "You have a card. It has a photo of you from before the cardigan. It is held up in front of every till in town like a small badge from a very odd police force.|"
-  "Order an oat latte, and eat a fourth meal, since it is cheaper before four. Get a checkup while you are out. The nurse will say: you are in better shape than I am.";
+  "Order an oat latte, and come back for fourth meal after six in the evening. Get a checkup while you are out. The nurse will say: you are in better shape than I am.";
 static const char xne8Out[]=
   "The latte was two pounds off. The fourth meal was a cheese scone that tasted like victory. The nurse took your blood pressure and then, quietly, her own.|"
   "You came home with a bag of free samples and a leaflet about knees. It was the best day out you have had in years. Tomorrow, you will do it all again.";
@@ -692,7 +692,7 @@ static const XMs xmEpi[]={
   XMS("GRANDMA'S RECIPE","There is no written recipe, just a little of this and a bit of that until it looks right.","Buy the ingredients, taste it, and feed somebody else.",XS_NONE,70,AMAP_HOME,
       xe17In,
       xe17Out,
-      TA(CT_GROCER,"BUY THE INGREDIENTS"),TE(SE_EAT,1,"TASTE IT"),{QK_GUEST,0,0,"FEED SOMEONE ELSE"}),
+      TD(VA_GROCER,"BUY THE INGREDIENTS"),TE(SE_EAT,1,"TASTE IT"),{QK_GUEST,0,0,"HAVE SOMEONE OVER FOR DINNER"}),
   XMS("LEGACY","A house, some savings, and a lot of opinions. Now make people say something nice.","Save 60000 simoleons, make a room look great, and have seven friends.",XS_NONE,80,AMAP_HOME,
       xe18In,
       xe18Out,
@@ -837,7 +837,8 @@ _Static_assert(XN(xmKing)<=KD_MAX,"EP6 has only sixteen done bits (kingdone.h): 
 #undef XN
 // ---- state ----
 static int exKv[EXK_N] EWRAM_BSS;   // the realm's numbers as of the last second played in KINGDOM MODE (kingq.h): for the task list only
-static u8 exP, exM, exTk, exCnt, exDay=255;   // exP: pack + 1 (0: no mission), the mission, its tasks done (bits 0-2; older saves use bit 7 for a visit), its counter, the day it began
+static u8 exP, exM, exTk, exCnt, exDay=255;   // exP: pack + 1 (0: no mission), the mission, task bits 0-2, day-255 bit 3, legacy visit bit 7, counter, start day
+#define EX_DAY255 8   // disambiguates an anchor of 254 from actual day 255; the nine-byte record and legacy visit bit stay unchanged
 static u8 exShown, exLastP, exLastM;          // the mission whose card was shown (a card once per mission and power on); the one just finished (its card)
 // (hzOn, hzScore: main.c, before the HUD. horde.h has the rest)
 static void hzIntroCard(void), hzPerkCard(void), hzResultCard(void), hzCommandCard(void), hzEnd(int res); static int hzSetup(void), hzUnlocked(void), hzUnlockedP(int p);
@@ -847,6 +848,8 @@ static u16 exHPal[TW_N][16] EWRAM_BSS;        // a hostile visitor's own colours
 static u8 bfWins, bfChamp, goStage;           // the modes: arcade fights won, the ladder beaten, the handheld blob's stage (bortua.h, gotchi.h keep them)
 static char exB[52] EWRAM_BSS;
 static u8 exDay8(void){ u8 b=(u8)(simDay&255); return b==255?254:b; }
+static void exDayStart(void){ exDay=exDay8(); exTk=(u8)((exTk&~EX_DAY255)|((simDay&255)==255?EX_DAY255:0)); }
+static int exDays(void){ return exDay==255?0:((simDay&255)-(exDay==254&&(exTk&EX_DAY255)?255:exDay))&255; }
 static const XMs* exMs(void){ return (exP>=1&&exP<=XP_N&&exM<xPk[exP-1].n&&xpHave(exP-1))?&xPk[exP-1].ms[exM]:0; }   // (a pack that is not in the ROM: no mission; it waits in the save until the pack is back)
 static int exTkN(const XMs*x){ int n=0; if(x) while(n<3&&x->t[n].k) n++; return n; }
 static int exSoon(int p,int m){ return !xpHave(p)||xPk[p].ms[m].sc==XS_SOON; }   // (a pack not in the ROM has nothing to play)
@@ -876,7 +879,15 @@ static void exDoneSet(int b){
 static int bmDoneBits(void){ volatile u8*m=SRAM_BASE+BM_OFF; if(m[0]!='N'||m[3]!=(u8)(0x4D^m[1]^m[2])) return 0; return m[1]|(m[2]<<8); }
 static void bmDoneSet(int b){ int v=bmDoneBits()|(1<<b); volatile u8*m=SRAM_BASE+BM_OFF; m[0]='N'; m[1]=(u8)v; m[2]=(u8)(v>>8); m[3]=(u8)(0x4D^m[1]^m[2]); }
 static int exDone(int p,int m){ if(p==XP_BASE) return (bmDoneBits()>>m)&1; if(p==XP_KING) return kdGet(m); return exDoneBit(xpBase[p]+m); }   // (EP6: its own block; the old placeholder missions' shared bits 60..63 no longer count: the missions are different now)
-static int exPackDone(int p){ int n=0; for(int i=0;i<xPk[p].n;i++) n+=exDone(p,i); return n; }
+static int exPackDone(int p){   // validate each saved ledger once, then count its bits locally; no pointers into absent pack slots
+    if(p<0||p>=XP_N) return 0;
+    int n=0;
+    if(p==XP_BASE||p==XP_KING){ unsigned bits=(unsigned)(p==XP_BASE?bmDoneBits():kdBitsOf(SRAM_BASE+KD_OFF));
+        for(int i=0;i<xPk[p].n;i++) n+=(bits>>i)&1; return n; }
+    volatile const u8*m=SRAM_BASE+EXD_OFF; if(m[0]!='X'||m[1]!='D') return 0;
+    u8 bits[8], sum=0x3C; for(int i=0;i<8;i++){ bits[i]=m[2+i]; sum^=bits[i]; } if(m[10]!=sum) return 0;
+    for(int i=0;i<xPk[p].n;i++){ int b=xpBase[p]+i; n+=(bits[b>>3]>>(b&7))&1; } return n;
+}
 static int exSongBit(int p){
     switch(p){ case XP_ZOMB:return UL_BOREZIES; case XP_GOTCHI:return UL_GOTCHI;
     case XP_KING:return UL_KING; case XP_EPI:return UL_EPILOGUE; default:return 0; }
@@ -1085,7 +1096,7 @@ static int exAllyStay(int k,int*planned){   // one recruit's turn: rest, or the 
         else if(ord==1){ s32 hx=o->fx-(hzHoldX*256+128), hy=o->fy-(hzHoldY*256+128); if((int)((hx*hx+hy*hy)>>8)>6400&&d>1600) continue; }   // HOLD: what comes at the spot, or at it
         if(d<bd){ bd=d; tj=j; } }
     if(tj>=0){
-        HhSim*o=&hhM[TW_V(tj)]; s32 dx=s->fx-o->fx, dy=s->fy-o->fy; int d2=(int)((dx*dx+dy*dy)>>8);
+        HhSim*o=&hhM[TW_V(tj)]; s32 dx=s->fx-o->fx, dy=s->fy-o->fy; int d2=bd;   // the target scan already measured this distance
         if(d2>(EX_BITE*EX_BITE>>8)){   // walk at it
             int ptx=(int)(o->fx>>8), pty=(int)(o->fy>>8), dtx=ptx-exHTx[k], dty=pty-exHTy[k], stale=!s->gok&&((dtx<0?-dtx:dtx)+(dty<0?-dty:dty)>=2);
             if(s->pi<s->pn&&!stale){ exHMove(k,s); return 1; }
@@ -1102,8 +1113,10 @@ static int exAllyStay(int k,int*planned){   // one recruit's turn: rest, or the 
         return 1; }
     s32 gx=ord==1?hzHoldX*256+128:lfx, gy=ord==1?hzHoldY*256+128:lfy, dx=s->fx-gx, dy=s->fy-gy;   // nobody to fight: HOLD the spot, otherwise stay close to you
     if((int)((dx*dx+dy*dy)>>8)<=(ord==1?600:1200)){ s->act=HA_IDLE; s->pn=s->pi=0; return 1; }
-    if(s->pi<s->pn){ exHMove(k,s); return 1; }
-    if(!*planned&&++exHR[k]>=10){ exHR[k]=0; hhGX=(int)(gx>>8); hhGY=(int)(gy>>8); *planned=1; s->act=hhPlan(s,1)>1?HA_WALK:HA_IDLE; } else s->act=HA_IDLE;
+    int ptx=(int)(gx>>8), pty=(int)(gy>>8), dtx=ptx-exHTx[k], dty=pty-exHTy[k];
+    int stale=!s->gok&&((dtx<0?-dtx:dtx)+(dty<0?-dty:dty)>=2);
+    if(s->pi<s->pn&&!stale){ exHMove(k,s); return 1; }
+    if(!*planned&&++exHR[k]>=(stale?4:10)){ exHR[k]=0; hhGX=ptx; hhGY=pty; exHTx[k]=(u8)ptx; exHTy[k]=(u8)pty; *planned=1; s->act=hhPlan(s,1)>1?HA_WALK:HA_IDLE; } else s->act=HA_IDLE;
     return 1;
 }
 static int exHStay(int k,int*planned){   // a hostile visitor on the lot: chase you, then wind up and bite or swing. 0 = not hostile (the normal visit)
@@ -1210,7 +1223,7 @@ static int exVal(const XT*t){   // the number a task counts (-1: it has none to 
     int me=hhPUid;
     switch(t->k){
     case QK_CNT: return exCnt;
-    case QK_DAYS: return exDay==255?0:((simDay&255)-exDay)&255;
+    case QK_DAYS: return exDays();
     case QK_FRIENDS: { int n=0; for(int u=0;u<HU_N;u++) if(u!=me&&(relF[me][u]&RF_FRIEND)) n++; return n; }
     case QK_MONEY: return stbEarned();   // (earned since the mission began: story.h stbGet)
     case QK_PETS: return petN;
@@ -1260,8 +1273,8 @@ static void exQEvent(int ev,int v){   // story.h stQEvent passes every life even
 }
 static void exTkText(const XT*t,int ok,char*b){   // "+ CURE 3 BOREZIES" / "- CURE 3 BOREZIES  1/3"
     char*e=slCat(b,ok?"+ ":"- "); e=slCat(e,t->nm);
-    if(ok||exEvKind(t->k)||t->k==QK_LSKILL||t->k==QK_STAGE) return;
-    int v=exVal(t); if(v<0||t->n<2||t->n>9999) return;
+    if(ok||exEvKind(t->k)||t->k==QK_LSKILL||t->k==QK_STAGE||t->n<2||t->n>9999) return;
+    int v=exVal(t); if(v<0) return;
     if(v>(int)t->n) v=(int)t->n; e=slCat(e,"  "); e=slNum(e,v); e=slCat(e,"/"); slNum(e,(int)t->n);
 }
 static int exKingTick(const KSim*S){   // KINGDOM MODE, about once a second: tick the open mission's realm tasks. Returns 0, or 1 + the task that just came true (exB says so). The life game completes the mission (exTick).
@@ -1274,9 +1287,16 @@ static int exKingTick(const KSim*S){   // KINGDOM MODE, about once a second: tic
 static void exTkList(const XMs*x,int x0,int y,int dy,int live){
     for(int i=0;i<exTkN(x);i++){ int ok=live&&((exTk>>i)&1); char l[60]; exTkText(&x->t[i],ok,l); if(!live) l[0]='-'; text(x0,y+i*dy,l,ok?RGB(10,28,12):WHITE,1); }
 }
-static int exPlace(int*ct){   // the place the mission still wants you at (*ct = its kind; -2 = home). 0 = none
+static int exActionPlace(int a){   // fixed venue-action IDs, at most eighteen short rows; no world mutation while browsing
+    for(unsigned v=0;v<sizeof(venues)/sizeof(venues[0]);v++) if(a>=venues[v].a0&&a<venues[v].a0+venues[v].an) return venues[v].ct;
+    return -1;
+}
+static int exPlace(int*ct){   // next unfinished visit, venue action or return home (*ct = kind; -2 = home). 0 = none
     const XMs*x=exMs(); int n=exTkN(x);
-    for(int i=0;i<n;i++){ if((exTk>>i)&1) continue; if(x->t[i].k==QK_AT){ *ct=x->t[i].a; return 1; } if(x->t[i].k==QK_HOME&&nbOk&&nbT.cur!=nbT.home){ *ct=-2; return 1; } }
+    for(int i=0;i<n;i++){ if((exTk>>i)&1) continue; const XT*t=&x->t[i];
+        if(t->k==QK_AT){ *ct=t->a; return 1; }
+        if(t->k==QK_DO){ int at=exActionPlace(t->a); if(at>=0){ if(trvHere(at)) return 0; *ct=at; return 1; } }
+        if(t->k==QK_HOME&&nbOk&&nbT.cur!=nbT.home){ *ct=-2; return 1; } }
     return 0;
 }
 // ---- scenarios ----
@@ -1287,7 +1307,7 @@ static void exScSetup(const XMs*x){   // a mission starts: its places are in the
     if(!x) return;
     arPend=(u8)(x->ar?x->ar+1:(arOn?1:0)); exStoryOn=1;   // (the arena goes up after the cards; arena.h)
     for(int i=0;i<exTkN(x);i++){ if(x->t[i].k==QK_AT) trvPlace(x->t[i].a);
-        if(x->t[i].k==QK_DO) for(unsigned v=0;v<sizeof(venues)/sizeof(venues[0]);v++) if(x->t[i].a>=venues[v].a0&&x->t[i].a<venues[v].a0+venues[v].an) trvPlace(venues[v].ct); }   // (a venue action: that venue is in town)
+        if(x->t[i].k==QK_DO){ int at=exActionPlace(x->t[i].a); if(at>=0) trvPlace(at); } }   // (a venue action: that venue is in town)
     if(x->sc==XS_GRANT){ simMoneyAdd(1500); lnote="A HOUSEWARMING GIFT  1500 SIMOLEONS  SPEND IT"; lnoteT=200; sfxPlay(SFX_CASH); }
     if(x->sc==XS_BILLS&&simMoneyI()>300){ simMoneyAdd(-150); lnote="THE BILLS CAME  150 SIMOLEONS  GONE"; lnoteT=200; simEvent(SE_BILLS); }
     if(x->sc==XS_SEEDS){ wdSeed[0]=(u8)(wdSeed[0]+2); wdSave(); lnote="TWO SEED PACKS IN THE MAIL  NO NOTE"; lnoteT=200; }
@@ -1331,7 +1351,7 @@ static void exScTick(const XMs*x){   // once a second while a mission runs
 // ---- starting, finishing, leaving ----
 static void exAnnounce(const XMs*x){ char*e=slCat(exB,xPk[exP-1].nm); e=slCat(e,"  "); slCat(e,x->nm); lnote=exB; lnoteT=240; }
 static void exStart(int p,int m){
-    exHClearAll(); exP=(u8)(p+1); exM=(u8)m; exTk=0; exCnt=0; exDay=exDay8(); exSave(); sgDirty=1;
+    exHClearAll(); exP=(u8)(p+1); exM=(u8)m; exTk=0; exCnt=0; exDayStart(); exSave(); sgDirty=1;
     exScSetup(exMs()); exShown=(u8)(exP*32+exM+1); exModal=1;
 }
 static void exQuit(void){ exHClearAll(); exClear(); exSave(); sgDirty=1; if(arOn) arPend=1; }   // (your lot comes back)
@@ -1342,7 +1362,7 @@ static void exComplete(void){
     { int bit=exSongBit(p); if(bit&&exPackDone(p)==xPk[p].n) jbUnlock(bit); }   // silent reward; saved before the closing scene, also recovered by jbSetup for older saves
     exHClearAll(); exLastP=(u8)p; exLastM=exM;
     int nx=exNext(p,exM);
-    if(nx>=0){ exM=(u8)nx; exTk=0; exCnt=0; exDay=exDay8(); exSave(); exScSetup(exMs()); exShown=(u8)(exP*32+exM+1); exModal=2; }
+    if(nx>=0){ exM=(u8)nx; exTk=0; exCnt=0; exDayStart(); exSave(); exScSetup(exMs()); exShown=(u8)(exP*32+exM+1); exModal=2; }
     else { exClear(); exSave(); exModal=3; if(arOn) arPend=1; }
     sgDirty=1; voxPlay(V_yahoo);
 }
@@ -1351,7 +1371,7 @@ static void exTick(void){   // once per logic step in the life game (main.c, nex
     if(!exP) return;
     static u8 c; if(++c<60) return; c=0;
     const XMs*x=exMs(); if(!x){ if(exP&&!xpHave(exP-1)) return; exQuit(); return; }   // (its pack is not in the ROM: the mission sleeps)
-    if(exDay==255){ exDay=exDay8(); exSave(); }
+    if(exDay==255){ exDayStart(); exSave(); }
     exScTick(x);
     int n=exTkN(x);
     for(int i=0;i<n;i++){ if((exTk>>i)&1) continue; const XT*t=&x->t[i]; if(!exEvKind(t->k)&&exTkNow(t)) exTkDone(i,x); }
@@ -1582,6 +1602,7 @@ static void exRunModal(void){   // the mission card (1 a mission starts, 2 one i
     if(kind>=2){ exTell(p,exLastM,1); if(kind==2&&exStoryOn){ exStoryOn=0; exTell(p,exM,0); } }   // (the end of the one just done, then the start of the next)
     if(kind==3&&p==XP_EPI&&exPackDone(p)==xPk[p].n) exCredits();
 }
+#include "expilogue.h"   // EP8 field notes and live earnings; only called after exMs has validated the installed pack
 static void exJournal(void){   // pause menu > STORY > the mission: what it asks, live. A goes there, SELECT gives it up
     if(!exP||exP>XP_N) return;
     int p=exP-1; const XMs*x=exMs();
@@ -1599,6 +1620,7 @@ static void exJournal(void){   // pause menu > STORY > the mission: what it asks
         { char b[24]; char*e=slNum(b,exM+1); e=slCat(e," OF "); slNum(e,xPk[p].n); text(233-tw(b,1),21,b,WHITE,1); }
         rect(14,42,212,1,RGB(14,26,31));
         exCardBody(p,exM,48,1);
+        if(p==XP_EPI) exEpiJournal(exM,x);
         if(exCounts()){ char b[40]; char*e=slCat(b,exCntJn[exCounts()]); slNum(e,exCnt); text(16,112,b,RGB(17,29,31),1); }
         { int ct; if(exPlace(&ct)){ char b[34]; char*e=slCat(b,"A GO TO "); slCat(e,ct==-2?"HOME":ctNm[ct]); int w=tw(b,1)+10; s2pill(5,147,w,b); s2pill(9+w,147,tw("SEL GIVE UP",1)+10,"SEL GIVE UP"); }
           else { s2pill(5,147,50,"B BACK"); s2pill(59,147,tw("SEL GIVE UP",1)+10,"SEL GIVE UP"); } }

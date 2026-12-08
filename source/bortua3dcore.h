@@ -64,7 +64,7 @@ static const BzPose bzPz[PZ_N]={
  /* HIT   */ BZP(-340,1180,30, -420,1200,-80,  340,1180,30, 420,1200,-80,  -170,500,-20, -190,90,-40,  170,520,-120, 210,90,-230,  -200,20),
  /* JUMP  */ BZP(-300,1150,170, -200,1380,380,  300,1170,150, 220,1400,340,  -170,800,260, -180,430,120,  170,760,300, 180,380,160,  20,0),
  /* WIN   */ BZP(-390,1640,30, -300,1990,40,  390,1640,30, 300,1990,40,  -170,520,90, -190,90,70,  170,520,-60, 210,90,-170,  -30,0) };
-static void bzMirror(BzPose*p){ for(int a=0;a<4;a++){ s16*arr=(s16*)p+a*6; for(int i=0;i<3;i++){ s16 t=arr[i]; arr[i]=(s16)-arr[3+i]; arr[3+i]=(s16)-t; } } }   // swap left and right (and flip x)
+static void bzMirror(BzPose*p){ for(int a=0;a<4;a++){ s16*arr=(s16*)p+a*6; for(int i=0;i<3;i++){ s16 t=arr[i]; arr[i]=i?arr[3+i]:(s16)-arr[3+i]; arr[3+i]=i?t:(s16)-t; } } }   // swap left and right; only the x coordinate changes sign
 static void bzLerp(BzPose*d,const BzPose*a,const BzPose*b,int k){   // k 0..256
     s16*dd=(s16*)d; const s16*aa=(const s16*)a, *bb=(const s16*)b;
     for(int i=0;i<(int)(sizeof(BzPose)/2);i++) dd[i]=(s16)(aa[i]+(bb[i]-aa[i])*k/256);
@@ -82,14 +82,13 @@ static void bzPoseOf(const Bz*f,BzPose*o,int*rot,int*py){
     switch(f->st){
     case BS_GUARD: *o=bzPz[PZ_GUARD]; break;
     case BS_BLOCK: bzLerp(o,&bzPz[PZ_GUARD],&bzPz[PZ_HIT],40); break;
-    case BS_JUMP: if(f->jatk){ const BzMv*m=&bzMv[BM_JKICK]; int k=f->t<m->start?f->t*256/m->start:256; BzPose a=bzPz[PZ_JUMP]; if(f->arm) bzMirror(&a); bzLerp(o,&a,&bzPz[PZ_KICK_B],k); if(f->arm) bzMirror(o); } else *o=bzPz[PZ_JUMP]; break;
+    case BS_JUMP: if(f->jatk){ const BzMv*m=&bzMv[BM_JKICK]; int k=f->t<m->start?f->t*256/m->start:256; BzPose b=bzPz[PZ_KICK_B]; if(f->arm) bzMirror(&b); bzLerp(o,&bzPz[PZ_JUMP],&b,k); } else *o=bzPz[PZ_JUMP]; break;
     case BS_ATK: { const BzMv*m=&bzMv[f->mv]; BzPose a=bzPz[bzMvA[f->mv]], b=bzPz[bzMvB[f->mv]], id=*idle; int t=f->t, half=m->start/2;
-        if(f->arm&&f->mv!=BM_PALM&&f->mv!=BM_SPIN&&f->mv!=BM_THROW){ bzMirror(&a); bzMirror(&b); bzMirror(&id); }
+        if(f->arm&&f->mv!=BM_PALM&&f->mv!=BM_SPIN&&f->mv!=BM_THROW){ bzMirror(&a); bzMirror(&b); }   // alternate the striking limb, retaining the common idle stance at each endpoint
         if(t<=half) bzLerp(o,&id,&a,half?t*256/half:256);
         else if(t<m->start) bzLerp(o,&a,&b,(t-half)*256/(m->start-half));
         else if(t<m->start+m->act) *o=b;
         else bzLerp(o,&b,&id,(t-m->start-m->act)*256/m->rec);
-        if(f->arm&&f->mv!=BM_PALM&&f->mv!=BM_SPIN&&f->mv!=BM_THROW) bzMirror(o);   // (the mirrored copy of a mirrored pose is the pose again: the swap above already did the work)
         break; }
     case BS_HIT: { int k=f->stun-f->t; k=k<4?k*64:256; bzLerp(o,idle,&bzPz[PZ_HIT],k); break; }
     case BS_THROWN: { *o=bzPz[PZ_HIT]; int p=f->stun>0?(f->stun-f->t)*256/f->stun:256; *rot=(p*256/256)&255; *py=950+((p<128?p:256-p)*2); break; }
@@ -233,7 +232,14 @@ static void bzStep(Bz*f,Bz*o,const BzIn*in){
     if(turn){ int dy=bzWrap(ang-f->yaw); if(dy>turn) dy=turn; if(dy<-turn) dy=-turn; f->yaw=(f->yaw+dy)&255; }
     if(f->st==BS_JUMP){ f->y+=f->vy; f->vy-=3; f->x+=f->jx; f->z+=f->jz; if(f->y<=0){ f->y=0; f->vy=0; f->jx=f->jz=0; f->st=BS_IDLE; f->jatk=0; f->ev|=BZE_LAND; } }
     else if(f->st==BS_THROWN){ int p=f->stun>0?(f->stun-f->t)*256/f->stun:256; int q=p<128?p:256-p; f->y=q*5; f->x+=f->kx; f->z+=f->kz; f->kx=f->kx*14/16; f->kz=f->kz*14/16; if(f->t<=1) f->y=0; }
-    else if(f->kx||f->kz){ f->x+=f->kx; f->z+=f->kz; f->kx=f->kx*13/16; f->kz=f->kz*13/16; if(f->kx>-4&&f->kx<4) f->kx=0; if(f->kz>-4&&f->kz<4) f->kz=0; }
+    else {
+        // Hit stun and K.O. replace the jump state, not its vertical motion.
+        // Keep their timers/state on landing; throws and ring falls own their
+        // separate arcs and must not receive this gravity as well.
+        if(f->y>0&&!f->fall){ f->y+=f->vy; f->vy-=3;
+            if(f->y<=0){ f->y=0; f->vy=0; f->jx=f->jz=0; f->ev|=BZE_LAND; } }
+        if(f->kx||f->kz){ f->x+=f->kx; f->z+=f->kz; f->kx=f->kx*13/16; f->kz=f->kz*13/16; if(f->kx>-4&&f->kx<4) f->kx=0; if(f->kz>-4&&f->kz<4) f->kz=0; }
+    }
     // off the ring: over the edge and down
     { int rr=bzSqrt((int)(f->x/4)*(int)(f->x/4)+(int)(f->z/4)*(int)(f->z/4))*4;
       if(!f->fall){

@@ -69,6 +69,13 @@ jobs:
           for check in work hand hold adv sim dom mis cap castle chain comfort mem play pos slot flash amb done fx giant giants over view; do
             sh "tools/test_king${check}.sh"
           done
+      - name: Verify space, Front Line, fighting and epilogue improvements
+        run: |
+          python3 tools/test_space_expansion.py
+          python3 tools/test_frontline.py
+          sh tools/test_bortua3d.sh
+          python3 tools/test_bortua_expansion.py
+          python3 tools/test_expansion_guidance.py
       - name: Verify song identity, story and expansion rewards, and closing credits
         run: |
           python3 tools/test_music_selection.py

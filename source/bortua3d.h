@@ -76,7 +76,7 @@ static void bzSpark(const BzSpark*k){
 static void bzAddBalls(int w){   // fighter w's balls into the draw list
     BzBall bl[BZ_NBALL]; bzBalls(&bzF[w],bl);
     for(int i=0;i<BZ_NBALL;i++){ int sx,sy,iv; if(bl[i].r<=0||!bzProjI(&bzCam,bzCamS,bzCamC,bl[i].x,bl[i].y,bl[i].z,&sx,&sy,&iv)) continue;
-        BzSp*q=&bzSp[bzNSp]; q->x=(s16)sx; q->y=(s16)sy; q->z=(s16)(-(iv>>5)); q->r=(s16)((bl[i].r*iv)>>16); q->who=(u8)w; q->ball=bl[i].col; bzNSp++; }   // (z: bigger = nearer: sorted far first)
+        BzSp*q=&bzSp[bzNSp]; q->x=(s16)sx; q->y=(s16)sy; q->z=(s16)(iv>>5); q->r=(s16)((bl[i].r*iv)>>16); q->who=(u8)w; q->ball=bl[i].col; bzNSp++; }   // reciprocal depth: bigger = nearer, so ascending order draws far first
 }
 static void bzDrawList(void){   // far to near: an insertion sort of indices (no structs move)
     for(int i=0;i<bzNSp;i++){ int j=i; while(j>0&&bzSp[bzOrd[j-1]].z>bzSp[i].z){ bzOrd[j]=bzOrd[j-1]; j--; } bzOrd[j]=(u8)i; }
@@ -96,17 +96,22 @@ static void bzScene(void){
 static int bzShownT=-1;
 static void bzBar(int x,int w,int rev){ if(w<=0) return; int xx=rev?x-w:x; rect(xx,11,w,2,RGB(31,30,16)); rect(xx,13,w,2,RGB(31,25,4)); rect(xx,15,w,2,RGB(25,16,2)); }
 static void bzHudBars(int secs){
+    int clockDirty=secs!=bzShownT;
     for(int i=0;i<2;i++){ const Bz*f=&bzF[i]; int x=i?132:8, w=100, fill=f->hp*w/100, tr=f->trail*w/100;
+        if(f->hp==bfShownHp[i]&&f->trail==bfShownTr[i]&&f->wins==(i?bfShownW%4:bfShownW/4)) continue;
+        if(!i) clockDirty=1;   // the left bar border overlaps the clock's two leftmost columns
         rect(x-2,9,w+4,10,RGB(1,1,2)); rect(x-1,10,w+2,8,RGB(22,17,5)); rect(x,11,w,6,RGB(5,2,4));
         if(tr>0){ if(i) rect(x+w-tr,11,tr,6,RGB(24,3,3)); else rect(x,11,tr,6,RGB(24,3,3)); }
         bzBar(i?x+w:x,fill,i);
-        for(int r=0;r<2;r++){ int cx=i?x+w-5-r*10:x+5+r*10; rect(cx-3,21,7,4,RGB(1,1,2)); rect(cx-2,22,5,2,r<f->wins?RGB(31,24,4):RGB(6,5,8)); } }
-    if(secs!=bzShownT){ rect(110,6,20,18,RGB(1,1,2)); rect(111,7,18,16,RGB(6,3,10)); char b[4]; slNum(b,secs); text(120-tw(b,2)/2,8,b,secs<=5?RGB(31,8,6):WHITE,2); bzShownT=secs; }
+        for(int r=0;r<2;r++){ int cx=i?x+w-5-r*10:x+5+r*10; rect(cx-3,21,7,4,RGB(1,1,2)); rect(cx-2,22,5,2,r<f->wins?RGB(31,24,4):RGB(6,5,8)); }
+        bfShownHp[i]=f->hp; bfShownTr[i]=f->trail; }
+    bfShownW=bzF[0].wins*4+bzF[1].wins;   // reuse Arcade's inactive caches; both modes invalidate on a complete HUD redraw
+    if(clockDirty){ rect(110,6,20,18,RGB(1,1,2)); rect(111,7,18,16,RGB(6,3,10)); char b[4]; slNum(b,secs); text(120-tw(b,2)/2,8,b,secs<=5?RGB(31,8,6):WHITE,2); bzShownT=secs; }
 }
 static void bzHud(int secs){   // a round's HUD from scratch: the strip, the names (outlined text: once a round), the bars
     for(int y=0;y<BZ_HUDH;y++) rect(0,y,SW,1,RGB(2+(y>>3),1,5+(y>>2)));
     for(int i=0;i<2;i++){ int x=i?132:8, w=100; bfText(i?x+w-tw(bfF[i].nm,1):x,1,bfF[i].nm,WHITE,1); }
-    bzShownT=-1; bzHudBars(secs);
+    bzShownT=-1; bfShownHp[0]=bfShownHp[1]=-1; bzHudBars(secs);
 }
 static void bzBanner(int y,const char*t,u16 c,int sc){ int x=120-tw(t,sc)/2; text(x+1,y+1,t,RGB(1,1,3),sc); text(x,y,t,c,sc); }
 static void bzPresent(void){ vsync(); REG_DMA3SAD=(u32)(uintptr_t)fb; REG_DMA3DAD=VRAM_ADDR; REG_DMA3CNT=(SW*SH/2)|0x84000000u; }
@@ -132,7 +137,7 @@ static int bzMatch(int stage){
             int steps=acc/TICKS_FRAME; acc-=steps*TICKS_FRAME; if(steps>3){ steps=3; acc=0; }
             u16 k=keyNow(), pr=k&~prev; prev=k;
             if(pr&K_SEL){ bzCamSel=(bzCamSel+1)%BC_N; }
-            if((pr&K_START)&&phase==1){ static const char* const pm[2]={"KEEP FIGHTING","QUIT BALLZ MODE"}; int q=menu("PAUSED",pm,2); if(q==1) return -1;
+            if((pr&K_START)&&phase==1){ if(bfPause(1)) return -1;
                 prev=keyNow(); bzHud(secs); tmStart(); tl=R_TM2D; acc=0; continue; }
             for(int st=0;st<steps&&!done;st++){ if(st) pr=0;
                 if(bzShake>0) bzShake--;

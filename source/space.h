@@ -35,22 +35,28 @@ static void swGuy(int x,int y,int fl){   // the astronaut, 11 x 14: a white suit
     for(int r=0;r<14;r++) for(int q=0;q<11;q++){ char c=g[r][fl?10-q:q]; if(c=='.') continue;
         px(x+q,y+r,c=='W'?RGB(30,30,31):c=='w'?RGB(19,19,23):c=='G'?RGB(31,24,6):c=='H'?RGB(31,31,26):c=='R'?RGB(31,6,4):c=='O'?RGB(30,16,3):RGB(12,12,15)); }
 }
+static s32 swBrake(s32 v){ return v>0?v-(v+3)/4:v<0?v+(-v+3)/4:0; }   // a held L gently kills drift in either direction, all the way to zero
+static s32 swCoast(s32 v){ v-=v/128; return v>512?512:v<-512?-512:v; }   // C truncation keeps equal left/right drag; right shifts rounded the negative case away from zero
 // THE SPACEWALK. real 1 = in orbit (3 panels), 0 = training (2). 1 = fixed them all
 XPF static int exSpacewalk(int real){
     static const short spX[3]={62,178,118}, spY[3]={47,47,15};
     int nsp=real?3:2; u8 fixd[3]={0,0,0}; int prog[3]={0,0,0};
     s32 ax=120<<8, ay=100<<8, vx=0, vy=0; int fl=0, o2=1000, done=0, t=0, res=-1, hud=1;
+    swDone=0;
     for(int y=0;y<SH;y++) for(int x=0;x<SW;x++) fb[y*SW+x]=swBg(x,y);
-    { const char*t1=real?"FIX THE BROKEN PANELS":"TRAINING  FIX THE PANELS"; text((SW-tw(t1,2))/2,66,t1,WHITE,2); text((SW-tw("PAD  THRUSTERS    HOLD A  REPAIR",1))/2,86,"PAD  THRUSTERS    HOLD A  REPAIR",GOLD,1); }
-    present(); { u16 p0=keyNow(); for(int i=0;i<150;i++){ vsync(); u16 k=keyNow(); if((k&~p0)&(K_A|K_START)) break; p0=k; } }
-    swRestore(0,60,SW,96); present();
+    { const char*t1=real?"FIX THE BROKEN PANELS":"TRAINING  FIX THE PANELS"; text((SW-tw(t1,1))/2,66,t1,WHITE,1);
+      text((SW-tw("PAD THRUST  L BRAKE  HOLD A REPAIR",1))/2,82,"PAD THRUST  L BRAKE  HOLD A REPAIR",GOLD,1);
+      text((SW-tw("A BEGIN  B / START REEL IN",1))/2,94,"A BEGIN  B / START REEL IN",WHITE,1); }
+    present(); { u16 p0=keyNow(); for(int i=0;i<150;i++){ vsync(); u16 k=keyNow(), pr=k&~p0; p0=k; if(pr&(K_B|K_START)) return 0; if(pr&K_A) break; } }
+    swRestore(0,60,SW,104); present();
     u16 prev=keyNow(); int ox=(int)(ax>>8), oy=(int)(ay>>8);
     while(res<0){
         u16 k=keyNow(), pr=k&~prev; prev=k; t++;
-        if(pr&K_B){ res=0; break; }
+        if(pr&(K_B|K_START)){ res=0; break; }
         int thr=0;
         if(k&K_LEFT){ vx-=7; fl=1; thr=1; } if(k&K_RIGHT){ vx+=7; fl=0; thr=1; } if(k&K_UP){ vy-=7; thr=1; } if(k&K_DOWN){ vy+=7; thr=1; }
-        vx-=vx>>7; vy-=vy>>7; if(vx>512) vx=512; if(vx<-512) vx=-512; if(vy>512) vy=512; if(vy<-512) vy=-512;
+        vx=swCoast(vx); vy=swCoast(vy);
+        if(k&K_L){ vx=swBrake(vx); vy=swBrake(vy); }
         ax+=vx; ay+=vy;
         if(ax<(4<<8)){ ax=4<<8; vx=-vx/2; } if(ax>(228<<8)){ ax=228<<8; vx=-vx/2; } if(ay<(12<<8)){ ay=12<<8; vy=-vy/2; } if(ay>(146<<8)){ ay=146<<8; vy=-vy/2; }   // the tether
         if((t&31)==0){ o2-=real?20:25; hud=1; } if(thr&&(t&63)==0){ o2-=4; hud=1; }   // (the thrusters cost a little air too)
@@ -86,7 +92,8 @@ XPF static int exSpacewalk(int real){
     swDone=done;
     rect(30,62,180,34,RGB(2,3,8)); rect(30,62,180,1,GOLD); rect(30,95,180,1,GOLD);
     const char*m1=res?"ALL FIXED":"MISSION CONTROL REELS YOU IN", *m2=res?"GROUND CONTROL IS CHEERING":"BETTER LUCK NEXT TIME";
-    text((SW-tw(m1,2))/2,67,m1,res?RGB(10,30,12):RGB(31,10,8),2); text((SW-tw(m2,1))/2,84,m2,WHITE,1); present();
+    int sc=tw(m1,2)<=176?2:1;
+    text((SW-tw(m1,sc))/2,67,m1,res?RGB(10,30,12):RGB(31,10,8),sc); text((SW-tw(m2,1))/2,84,m2,WHITE,1); present();
     if(res){ voxPlay(V_yahoo); moodEvent(M_PROMO); } else voxPlay(V_nah);
     { u16 p0=keyNow(); for(int i=0;i<200;i++){ vsync(); u16 k=keyNow(); if((k&~p0)&(K_A|K_B|K_START)) break; p0=k; } }
     return res;

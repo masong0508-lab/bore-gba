@@ -108,6 +108,7 @@ static void simsSave(void){}
 static void exHClearAll(void){}
 static void exScSetup(const XMs*x){assert(x);}
 static u8 exDay8(void){return 42;}
+static void exDayStart(void){exDay=42;}
 enum {V_yahoo};
 static void voxPlay(int n){assert(n==V_yahoo);cheers++;}
 static void jbSetup(void);

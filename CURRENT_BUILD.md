@@ -1,6 +1,61 @@
 # BORE 1 current build and continuation
 
-## Authoritative current status — December 6, 2026
+## Authoritative current status — December 7, 2026
+
+**Current GBA remaining-expansions checkpoint:** root `source/` continues the
+freshly fetched `21877e5ed6b34cdd57a2a5d3cba59022e62b169d`. No open pull requests
+required integration; the other games and SNES history remain untouched. This
+pass concentrates on EP1 BORE-OUT MAN!, EP3 WORLD WAR BORE, EP4 BORTUA FIGHTER
+and EP8 BOREPILOGUE. See the [release notes](docs/GBA_REMAINING_EXPANSIONS_2026-12-07.md).
+All seven expansions, including the preceding pet/kingdom/Borezies work and
+the [existing song assignments](docs/EXPANSION_SONG_REWARDS.md), are included.
+
+**Last delivered and verified GBA set:**
+`21877e5ed6b34cdd57a2a5d3cba59022e62b169d`,
+[all four GBA jobs passed](https://github.com/masong0508-lab/bore-gba/actions/runs/47726815717),
+[complete set](https://github.com/masong0508-lab/bore-gba/actions/runs/47726815717/artifacts/16020133354).
+Its full ROM SHA-256 is
+`66ea8f6cff4fcbc7c320fe8462ebdbe060eab8ef518bca8118f63354540b42ce`.
+
+- `source/space.h`, `source/lunrado.h`: visible-position repair judging,
+  per-system lamps, partial cancellation, spacewalk braking/symmetric drag,
+  cleared stale repair counts, bounded console updates and fitting help text.
+- `source/horde.h`, `source/expand.h`: eligible recruit promotion, useful-only
+  Command purchases, Squad Report, responsive orders and stale FOLLOW routes.
+  Keep the shared one-path-per-step limit and both Horde/Front Line gates.
+- `source/bortua.h`, `source/bortua3dcore.h`, `source/bortua3d.h`: fresh
+  best-of-three scores, pause move lists, correct limb mirroring and sphere
+  order, continued gravity after airborne hit/KO, and cache-aware BALLZ HUD
+  redraws using existing storage.
+- `source/expilogue.h`, `source/expand.h`: all twenty chapter hints, read-only
+  earnings previews, an actual grocery-purchase goal, next-action travel,
+  correct day-255 anchors, and one validation per completion-ledger count.
+  EP8 hint code/tables are in its fixed slot and called after the pack gate.
+- `tools/test_space_expansion.py`, `test_frontline.py`, `test_bortua3d.sh`,
+  `test_bortua_expansion.py`, `test_expansion_guidance.py` run in the GBA
+  workflow alongside the inherited save, pack, music, voice and kingdom suites.
+  Independent review and production-source sanitizer fixtures cover the fixes;
+  the exact pushed revision's four-job GBA workflow remains the release gate.
+
+**Save and memory constraints:** no records or offsets grow. `exTk` bit 3 now
+marks a day-255 anchor stored as `exDay=254`; low three bits are still tasks and
+bit 7 remains the legacy guest flag. Preserve this distinction in saves/imports.
+The previous linked set used 250,992 / 253,952 EWRAM bytes and 31,872 / 32,512
+IWRAM bytes after stack allowances. This pass removes 164 bytes of explicit
+Command EWRAM scratch; remeasure the complete ARM link. The prior full/base
+ROM size is 28,704,768 bytes and all seven fixed slots must remain in bounds.
+Host operation counts show reduced work; they are not physical-console FPS.
+
+**Next:** verify the exact pushed CI and deliver its matching full/base/creator
+and seven-patch set. Continue expansion-only work until the user changes scope,
+extending actual controller/mission coverage incrementally. Full launch/descent
+and every expansion's complete controller playthrough are not certified by
+the focused host fixtures. Preserve all prior release files and original covers.
+
+### Previous expansion side-game checkpoint — delivered at 21877e5
+
+The original pre-build checkpoint below is retained as history. Its GBA release
+completed successfully as recorded above.
 
 **Current GBA expansion-only pass:** root `source/` starts from freshly fetched
 `af9474d7dcc9df4f5776911d7e4c16d943fd551e`. Its two GodGuy commits are preserved;
