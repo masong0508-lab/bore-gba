@@ -1,6 +1,72 @@
 # BORE 1 current build and continuation
 
-## Authoritative current status — December 7, 2026
+## Authoritative current status — December 9, 2026
+
+**Current GBA BOREZIES / WORLD WAR BORE checkpoint:** root `source/` continues
+freshly fetched `98fe55c4f9b1b3010357a909faa4c629bd3fce57`, with no open Bore 1
+pull requests to integrate. The user requested one major content/improvement
+pass specifically on EP2 and EP3, followed by the updated ROM set. All seven
+packs and earlier improvements remain. SNES and other games are untouched.
+See [release notes](docs/GBA_BOREZIES_WAR_PASS_2026-12-09.md) and the
+[twelve-scenario guide](docs/BATTLE_SCENARIOS.md).
+
+**Last delivered and verified GBA set:**
+`98fe55c4f9b1b3010357a909faa4c629bd3fce57`,
+[all four GBA jobs passed](https://github.com/masong0508-lab/bore-gba/actions/runs/47951381231),
+[complete set](https://github.com/masong0508-lab/bore-gba/actions/runs/47951381231/artifacts/16118922328).
+Full ROM SHA-256:
+`0b33a36bf595bd4fb0cd37be775f87dad5fd5e852837ec44078e40410d42ffa9`.
+Delivered inner ZIP SHA-256:
+`b04e9c749d103e8c81cf7a5cedf1b87e3529174300d8f478b637d37aa0362271`.
+Git checkpoint `checkpoint/borezies-war-base-98fe55c` preserves that source.
+
+- `source/horde.h`: six new Outbreaks and six Front Line Operations; rules
+  review, fixed presets, finite wave/cure/surrender/clean objectives, alternating
+  themes, finale bosses, live HUD and transient A/B result grades. Original
+  contracts, six medal bits, fourteen options and normal records remain intact.
+- `tools/make_arenas.py`, `source/arenas.h`, `source/arena.h`: six new maps
+  appended as IDs 7–12, scrolling map picker, exact row-span thumbnails, and
+  active-visitor-safe scatter. All original six authored maps are pinned to
+  their prior content. The own-lot backup still uses existing prison scratch.
+- `source/expand.h`: blocked-melee detours use existing BFS scratch and the
+  one-plan-per-step budget; interruptible Screamer/General support; safe Bloater
+  cures and final-life handling; squad surrender openings while objectives
+  remain. `source/main.c` records actual Front Line player damage for clean waves.
+- `source/exfieldguide.h`, `exboreziesguide.h`, `exwarguide.h`: twenty manual
+  pages and all fifteen campaign chapter hints. Per-pack tables live in the
+  appropriate fixed slot, shared readers check presence before accessing them.
+- New production-source host suites `test_expansion_arenas.py`,
+  `test_horde_operations.py`, `test_borezies_war_combat.py` and
+  `test_battle_fieldguide.py` join all inherited GBA CI gates. Review covers
+  failed start/abandon/death/no-route cleanup, old settings/medals, separate
+  pack entry, map restoration, actual font widths and timed combat interactions.
+- `tools/package_bore_gba.py`: current notes and scenario guide included;
+  the preceding remaining-expansion, sidegame and content notes are retained,
+  along with exact original cover assets and the unchanged song guide.
+
+**Memory/save constraints:** no SRAM records or offsets grow. The scenario
+engine adds five transient bytes; maps and guide text are immutable. The
+previous exact ARM link used 250,824 / 253,952 bytes of EWRAM (3,128 free after
+the 8 KiB stack reserve) and 31,872 / 32,512 bytes of IWRAM (640 free).
+Remeasure the new full link. Preserve `exTk` bit 3's day-255 anchor, low three
+task bits and bit 7's old guest flag; all original mission counts/IDs and seven
+slot boundaries remain unchanged. Host preview work drops from 19,200 to
+4,264 rectangle calls across twelve maps with equal pixels, not measured FPS.
+
+**Release gate/next:** check the exact pushed commit's complete four-job GBA
+workflow, including all 128 BPS subsets, order/duplicate applications, runtime
+pack/save checks, 54 original voices and the mGBA cinematic routes. Deliver
+that artifact's matching full/base/creator and seven-patch set only after it
+passes. Record linked memory and downloaded artifact identities in the handoff.
+The focused host suites do not certify a complete controller playthrough of
+every campaign and all eighteen finite runs, or physical GBA performance.
+Continue expansion-only work when the user asks; keep songs tied to the
+[existing exact completion rules](docs/EXPANSION_SONG_REWARDS.md).
+
+### Previous remaining-expansions checkpoint — delivered at 98fe55c
+
+The original pre-build checkpoint below is retained as history. Its release
+completed successfully as recorded above.
 
 **Current GBA remaining-expansions checkpoint:** root `source/` continues the
 freshly fetched `21877e5ed6b34cdd57a2a5d3cba59022e62b169d`. No open pull requests

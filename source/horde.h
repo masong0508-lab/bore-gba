@@ -56,9 +56,55 @@ static const HzContract hzContracts[HZC_N]={
     {"SCRAPYARD RESCUE","7 WAVES  CURE 10  ONE SURVIVOR",5,7,10,0,1,1,1,1,0,0,2,0},
     {"CAR PARK LOCKDOWN","12 WAVES  NO SUPPLY DROPS",6,12,0,2,2,2,1,1,0,1,1,1},
 };
+// Twelve replayable field scenarios. Their grade is a run result, never a
+// new save bit: the original six contract medals own all remaining HZ flags.
+#define HZS_N 12
+typedef struct { const char*name,*brief,*hint; u8 war,map,waves,cures,clean,theme; u8 opt[HZO_N]; } HzScenario;
+static const HzScenario hzScenarios[HZS_N]={
+    {"FLOODGATE FEVER","6 WAVES  CURE 18","FUN ONLY  UP TO 1 ALLY  BLOAT WAVES",0,7,6,18,0,XH_BLOAT,
+     {0,1,0,1,1,1,1,0,0,0,2,0,0,0}},
+    {"DEPOT NIGHT SHIFT","8 WAVES  2 CLEAN WAVES","FAST SPRINTERS  PARRY TO STAY CLEAN",0,8,8,0,2,XH_SPRINT,
+     {1,2,1,1,1,0,2,0,0,0,0,0,0,0}},
+    {"GLASSHOUSE RECOVERY","7 WAVES  CURE 24","FUN ONLY  UP TO 2 ALLIES  SLOW FOES",0,9,7,24,0,XH_BORE,
+     {1,0,1,1,1,1,1,0,0,0,3,0,1,0}},
+    {"SIGNAL STATIC","10 WAVES  PATIENT ZERO","SCREAMER WAVES  NO SUPPLY DROPS",0,10,10,0,0,XH_SCREAM,
+     {1,1,1,1,1,0,2,0,0,1,0,0,1,0}},
+    {"TRIAGE RUN","9 WAVES  CURE 30","UP TO 2 ALLIES  EARLY HEAVIES",0,11,9,30,0,XH_BRUTE,
+     {1,1,1,1,1,0,1,0,0,0,3,0,1,0}},
+    {"LAST STOP OUTBREAK","15 WAVES  CURE 20","FAST CROWD  FINAL PATIENT ZERO",0,12,15,20,0,XH_NONE,
+     {2,2,1,1,1,0,2,0,0,0,2,0,1,0}},
+    {"FLOODGATE RELIEF","6 WAVES  8 SURRENDERS","UP TO 2 ALLIES  SCOUT WAVES",1,7,6,8,0,XH_SPRINT,
+     {0,1,0,1,1,0,1,0,0,0,1,0,0,0}},
+    {"DEPOT SUPPLY LINE","8 WAVES  2 CLEAN WAVES","8 RECRUITS  UP TO 2 ALLIES  SCOUTS",1,8,8,0,2,XH_SPRINT,
+     {1,1,1,1,1,0,1,0,0,2,1,0,0,0}},
+    {"GLASSHOUSE TRUCE","7 WAVES  18 SURRENDERS","SLOW ARMY  UP TO 2 ALLIES  HUGS",1,9,7,18,0,XH_BORE,
+     {1,0,0,1,1,0,1,0,0,0,1,0,1,0}},
+    {"SIGNAL BLACKOUT","10 WAVES  THE GENERAL","SOLO  NO SPECIAL METER  ONE LIFE",1,10,10,0,0,XH_BRUTE,
+     {0,1,1,1,0,1,2,2,0,2,2,0,0,0}},
+    {"TRIAGE ESCORT","9 WAVES  12 SURRENDERS","UP TO 3 ALLIES  EIGHT RECRUITS",1,11,9,12,0,XH_BRUTE,
+     {1,1,1,1,1,0,1,0,0,2,0,0,1,0}},
+    {"LAST TRAIN HOME","15 WAVES  20 SURRENDERS","UP TO 3 ALLIES  FINAL GENERAL",1,12,15,20,0,XH_NONE,
+     {2,2,1,1,1,0,2,0,0,0,0,0,1,0}},
+};
 static u8 hzContract,hzRContract,hzSavedOpt[HZO_N],hzSavedMode,hzSavedMap,hzRNew;
+static u8 hzScenario,hzRScenario,hzClean,hzLosses,hzRGrade;
+static int hzScenarioValid(int id){ return id>=1&&id<=HZS_N&&hzScenarios[id-1].war==hzWar; }
+static int hzScenarioApply(int id){
+    if(!hzScenarioValid(id)||hzContract||hzScenario||hzOn) return 0;
+    const HzScenario*c=&hzScenarios[id-1];
+    for(int o=0;o<HZO_N;o++){ hzSavedOpt[o]=hzOpt[o]; hzOpt[o]=c->opt[o]; }
+    hzSavedMode=hzMode; hzSavedMap=hzMap; hzScenario=(u8)id; hzMode=0; hzMap=c->map;
+    return 1;
+}
+static int hzScenarioDue(void){ return hzScenarioValid(hzScenario)&&hzLastCleared>=hzScenarios[hzScenario-1].waves; }
+static int hzScenarioFinish(int res){
+    if(!hzScenarioValid(hzScenario)||res!=1) return res;
+    const HzScenario*c=&hzScenarios[hzScenario-1];
+    if(!hzScenarioDue()||hzCures<c->cures||hzClean<c->clean) return 5;
+    return 1;
+}
 static int hzContractApply(int id){
-    if(id<1||id>HZC_N||hzContract||hzWar||hzOn) return 0;
+    if(id<1||id>HZC_N||hzContract||hzScenario||hzWar||hzOn) return 0;
     const HzContract*c=&hzContracts[id-1];
     for(int o=0;o<HZO_N;o++){ hzSavedOpt[o]=hzOpt[o]; hzOpt[o]=hzoDef[o]; }
     hzSavedMode=hzMode; hzSavedMap=hzMap; hzContract=(u8)id; hzMode=0; hzMap=c->map;
@@ -68,9 +114,9 @@ static int hzContractApply(int id){
     return 1;
 }
 static void hzContractRestore(void){
-    if(!hzContract) return;
+    if(!hzContract&&!hzScenario) return;
     for(int o=0;o<HZO_N;o++) hzOpt[o]=hzSavedOpt[o];
-    hzMode=hzSavedMode; hzMap=hzSavedMap; hzContract=0;
+    hzMode=hzSavedMode; hzMap=hzSavedMap; hzContract=hzScenario=0;
 }
 static int hzContractMedal(int id){ return id>=1&&id<=HZC_N&&(hzFlags&(1u<<(id+1))); }
 static int hzContractDue(void){ return hzContract&&hzLastCleared>=hzContracts[hzContract-1].waves; }
@@ -84,7 +130,7 @@ static int hzContractFinish(int res){
 static u16 hzClock0;
 // the last run's result card (exModal 6)
 static u8 hzRes, hzRMode; static u16 hzRWave; static u32 hzRScore; static u16 hzRKills, hzRCures;
-static int hzBossWave(int w){ return w>0&&w%10==0&&hzOpt[HZO_BOSS]==0&&hzOpt[HZO_KIND]==0; }
+static int hzBossWave(int w){ return w>0&&hzOpt[HZO_BOSS]==0&&hzOpt[HZO_KIND]==0&&(w%10==0||(hzScenarioValid(hzScenario)&&(hzScenario==6||hzScenario==12)&&w==hzScenarios[hzScenario-1].waves)); }
 static int hzCount(int w){ static const u8 g[3]={3,4,6}; int n=3+w*g[hzOpt[HZO_RAMP]]/2; if(hzBossWave(w)) n=n*3/5; return n>48?48:n; }   // enemies in wave w
 static int hzField(void){ int n=0; for(int k=0;k<TW_N;k++) if(exHT[k]&&twOn[k]&&!exHDie[k]&&!exAlly[k]) n++; return n; }
 static int hzAllies(void){ int n=0; for(int k=0;k<TW_N;k++) if(exAlly[k]&&twOn[k]&&!exHDie[k]) n++; return n; }   // FRONT LINE: the squad on the lot
@@ -104,7 +150,7 @@ static int hzToughPct(void){ if(!hzOn) return 100; static const u8 t[4]={50,100,
 static int hzBiteMul(void){ if(!hzOn) return 100; static const u8 t[4]={40,70,110,200}; int p=t[hzOpt[HZO_BITE]]; if(hzPerks&(1<<HZP_SKIN)) p=p*70/100; return p; }   // (NORMAL: a bite takes 7 of the 100)
 static int hzCureRule(void){ return hzOn?hzOpt[HZO_CURE]:0; }
 static int hzCureAssist(void){   // survivors leave a dazed foe for you when the run still needs cures
-    return hzOn&&!hzWar&&(hzCureRule()==1||(hzContract>=1&&hzContract<=HZC_N&&hzCures<hzContracts[hzContract-1].cures));
+    return hzOn&&((hzScenarioValid(hzScenario)&&hzCures<hzScenarios[hzScenario-1].cures)||(!hzWar&&(hzCureRule()==1||(hzContract>=1&&hzContract<=HZC_N&&hzCures<hzContracts[hzContract-1].cures))));
 }
 static int hzDmgPct(void){ return hzOn&&(hzPerks&(1<<HZP_FISTS))?125:100; }
 static int hzUnlockedP(int p){ return xpHave(p)&&(sUnlock||exPackDone(p)>=exPackPlay(p)); }
@@ -117,18 +163,18 @@ static const char* hzNmOf(int o){ static const char* const w[HZO_N]={"ARMY SIZE"
 static const char* hzChOf(int o,int v){ if(hzWar){ if(o==HZO_CURE) return v?"TO THE END":"HUGS ACCEPTED"; if(o==HZO_NEEDS){ static const char* const q[3]={"SQUAD OF THREE","FIRE TEAM","SOLO"}; return q[v<3?v:0]; } if(o==HZO_DROP){ static const char* const q[3]={"20 RECRUITS","ENDLESS","8 RECRUITS"}; return q[v<3?v:0]; } if(o==HZO_KIND){ static const char* const k[4]={"EVERYONE","PRIVATES","SCOUTS","SERGEANTS"}; return k[v]; } if(o==HZO_BITE){ static const char* const b[4]={"LIGHT","NORMAL","HEAVY","DEADLY"}; return b[v]; } } return hzoCh[o][v]; }
 static const char* hzDescOf(int o){ if(!hzWar&&o==HZO_NEEDS) return "HUNGER AND SLEEP  AND SURVIVORS WHO HELP"; if(hzWar){ switch(o){ case HZO_DENS: return "HOW MANY SOLDIERS ON THE LOT AT ONCE"; case HZO_SPEED: return "HOW FAST THEY MARCH AND SWING"; case HZO_TOUGH: return "HOW MUCH PUNISHMENT THEY SOAK"; case HZO_BITE: return "HOW MUCH HEALTH A HIT TAKES"; case HZO_LIVES: return "A KNOCK-OUT COSTS A LIFE"; case HZO_CURE: return "A BEATEN SOLDIER YIELDS TO A SORRY OR A HUG"; case HZO_BOSS: return "THE GENERAL EVERY TEN WAVES"; case HZO_NEEDS: return "RECRUITS FIGHTING BESIDE YOU"; case HZO_DROP: return "HOW MANY RECRUITS THE ARMY CAN SPARE"; case HZO_KIND: return "THE WHOLE ARMY  OR ONE RANK"; case HZO_RAMP: return "HOW FAST THE ARMY GETS BIGGER"; } } return hzoDesc[o]; }
 static const char* hzPerkDsOf(int p){ if(hzWar){ if(p==HZP_SKIN) return "HITS TAKE 30% LESS HEALTH"; if(p==HZP_CHEER) return "A SURRENDER CHEERS YOU UP MORE"; if(p==HZP_HEART) return "HEALTH BACK TO FULL  REGROWS FASTER"; } return hzPerkDs[p]; }
-static const char* hzTitle(void){ return hzWar?"FRONT LINE":hzContract?"HORDE CONTRACT":"HORDE MODE"; }
+static const char* hzTitle(void){ return hzScenario?(hzWar?"FRONT LINE OPERATION":"BOREZIES OUTBREAK"):hzWar?"FRONT LINE":hzContract?"HORDE CONTRACT":"HORDE MODE"; }
 // ---- records ----
 static u8 hzSum(volatile const u8*m){ u8 s=0x6B; for(int i=2;i<HZ_LEN-1;i++) s=(u8)(s*7+m[i]); return s; }
 static void hzSave(void){
     volatile u8*m=SRAM_BASE+HZ_OFF; m[0]='H'; m[1]='Z'; m[2]=1; m[3]=hzFlags; m[4]=hzBestW[0]; m[5]=hzBestW[1];
     for(int i=0;i<4;i++){ m[6+i]=(u8)(hzBestS[0]>>(8*i)); m[10+i]=(u8)(hzBestS[1]>>(8*i)); m[14+i]=0; }
-    for(int o=0;o<HZO_N;o++) m[14+o/4]=(u8)(m[14+o/4]|((hzContract?hzSavedOpt[o]:hzOpt[o])&3)<<(2*(o&3)));
-    m[18]=hzContract?hzSavedMode:hzMode; m[19]=hzContract?hzSavedMap:hzMap; m[20]=hzSum(m);
+    for(int o=0;o<HZO_N;o++) m[14+o/4]=(u8)(m[14+o/4]|(((hzContract||hzScenario)?hzSavedOpt[o]:hzOpt[o])&3)<<(2*(o&3)));
+    m[18]=(hzContract||hzScenario)?hzSavedMode:hzMode; m[19]=(hzContract||hzScenario)?hzSavedMap:hzMap; m[20]=hzSum(m);
     { volatile u8*w=SRAM_BASE+HZW_OFF; w[0]=hzBestW[2]; w[1]=hzBestW[3]; }
 }
 static void hzLoad(void){
-    hzContract=hzRContract=0;
+    hzContract=hzRContract=hzScenario=hzRScenario=hzClean=hzLosses=hzRGrade=0;
     for(int o=0;o<HZO_N;o++) hzOpt[o]=hzoDef[o];
     hzMode=0; hzMap=0; hzFlags=0; for(int i=0;i<4;i++){ hzBestW[i]=0; hzBestS[i]=0; }
     { volatile const u8*w=SRAM_BASE+HZW_OFF; hzBestW[2]=w[0]<=100?w[0]:0; hzBestW[3]=w[1]==255?0:w[1]>250?250:w[1]; }
@@ -160,24 +206,35 @@ static const char* hzHudText(void){   // 54 px inside the clock cell: wave, live
     if(hzCombo>=3){ char*old=e; e=simCatN(simCat(e," X"),hzCombo); if(tw(b,1)>54){ e=old; *e=0; } }
     return b;
 }
-static const char* hzHudGoal(int maxw,unsigned*key){   // idle middle: completed waves and cures; a narrow cell prioritizes an unmet cure goal
-    *key=0; if(!hzOn||hzWar||hzContract<1||hzContract>HZC_N) return 0;
-    const HzContract*c=&hzContracts[hzContract-1];
-    int waves=hzLastCleared<c->waves?hzLastCleared:c->waves, cures=hzCures<c->cures?hzCures:c->cures;
-    *key=(unsigned)hzContract+(unsigned)waves*16u+(unsigned)cures*4096u;
+static const char* hzHudGoal(int maxw,unsigned*key){   // the next unmet finite-run objective, inside the existing idle HUD cell
+    *key=0; if(!hzOn) return 0;
+    int goalW,goalC,progress,id; const char*shortLabel,*longLabel;
+    if(hzScenarioValid(hzScenario)){
+        const HzScenario*c=&hzScenarios[hzScenario-1]; goalW=c->waves;
+        goalC=c->cures?c->cures:c->clean; progress=c->cures?hzCures:hzClean;
+        shortLabel=c->cures?(hzWar?"S":"C"):"N";
+        longLabel=c->cures?(hzWar?"YIELD ":"CURE "):"CLEAN "; id=hzScenario+8;
+    } else {
+        if(hzWar||hzContract<1||hzContract>HZC_N) return 0;
+        const HzContract*c=&hzContracts[hzContract-1]; goalW=c->waves; goalC=c->cures;
+        progress=hzCures; shortLabel="C"; longLabel="CURE "; id=hzContract;
+    }
+    int waves=hzLastCleared<goalW?hzLastCleared:goalW;
+    if(progress>goalC) progress=goalC;
+    *key=(unsigned)id+(unsigned)waves*32u+(unsigned)progress*4096u;
     static char b[28] EWRAM_BSS; char*e;
-    if(c->cures){
-        e=simCatN(simCat(b,"W"),waves); *e++='/'; e=simCatN(e,c->waves);
-        e=simCatN(simCat(e," C"),cures); *e++='/'; simCatN(e,c->cures);
+    if(goalC){
+        e=simCatN(simCat(b,"W"),waves); *e++='/'; e=simCatN(e,goalW);
+        *e++=' '; e=simCatN(simCat(e,shortLabel),progress); *e++='/'; simCatN(e,goalC);
         if(tw(b,1)<=maxw) return b;
-        if(cures<c->cures){
-            e=simCatN(simCat(b,"CURE "),cures); *e++='/'; simCatN(e,c->cures);
-            if(tw(b,1)>maxw){ e=simCatN(simCat(b,"C"),cures); *e++='/'; simCatN(e,c->cures); }
+        if(progress<goalC){
+            e=simCatN(simCat(b,longLabel),progress); *e++='/'; simCatN(e,goalC);
+            if(tw(b,1)>maxw){ e=simCatN(simCat(b,shortLabel),progress); *e++='/'; simCatN(e,goalC); }
             return tw(b,1)<=maxw?b:0;
         }
     }
-    e=simCatN(simCat(b,"WAVES "),waves); *e++='/'; simCatN(e,c->waves);
-    if(tw(b,1)>maxw){ e=simCatN(simCat(b,"W"),waves); *e++='/'; simCatN(e,c->waves); }
+    e=simCatN(simCat(b,"WAVES "),waves); *e++='/'; simCatN(e,goalW);
+    if(tw(b,1)>maxw){ e=simCatN(simCat(b,"W"),waves); *e++='/'; simCatN(e,goalW); }
     return tw(b,1)<=maxw?b:0;
 }
 // Keep long endless runs inside the existing score/record representations.
@@ -197,7 +254,7 @@ static void hzKillScore(int kind,int cured){   // exCure / exKO: one down. cured
 static void hzEnd(int res);
 static void hzBiteTaken(void){ if(hzOn&&hzBites<255) hzBites++; }
 static void hzFunOut(void){   // exBite: Fun ran out
-    hzBiteTaken(); hzCombo=0; hzComboT=0;
+    hzBiteTaken(); if(hzOn&&hzLosses<255) hzLosses++; hzCombo=0; hzComboT=0;
     if(hzLives!=255&&(!hzLives||--hzLives==0)){ hzOutNote=0; hzEnd(0); return; }
     moodFun=moodClamp(60*MOOD_ONE); lstun=50; exIF=140; moodEvent(M_SPOOK); sfxPlay(SFX_NEARLY); if(hzWar&&lhp<60) lhp=60;
     for(int k=0;k<TW_N;k++) if(exHT[k]&&twOn[k]){ s32 dx=hhM[TW_V(k)].fx-lfx, dy=hhM[TW_V(k)].fy-lfy; if((int)((dx*dx+dy*dy)>>8)<(800*800>>8)){ exHS[k]=90; exHA[k]=0; exHW[k]=0; } }   // (the crowd reels back for a moment)
@@ -213,6 +270,7 @@ static int hzCanStart(const char**why){
 }
 XPF static int hzStartRun(void){   // 1 = it started
     hzNormalizeOptions();
+    const char*why; if(!hzCanStart(&why)){ toast(why); return 0; }
     if(exP){ static const char* const yn[2]={"END MISSION AND START","KEEP MY MISSION"};
         if(menu("LEAVE YOUR CURRENT MISSION?",yn,2)!=0) return 0; }
     exHClearAll();
@@ -224,7 +282,7 @@ XPF static int hzStartRun(void){   // 1 = it started
     if(exP) exQuit(); /* Only abandon the old mission after visitors were available. */
     for(int k=0;k<TW_N;k++){ twOn[k]=0; twWait[k]=30000; }
     hzStartWave=hzStartW[hzOpt[HZO_START]]; hzWave=hzStartWave; hzLastCleared=hzStartWave-1;
-    hzPendingAge=0; hzExtraLeft=0; hzBossLeft=0; hzPerkDue=0; hzOutNote=0; hzPhase=0; hzT=300; hzSpT=0; hzScore=0; hzKills=hzCures=0; hzCombo=0; hzComboT=0; hzPerks=0; hzBites=0; hzDeadSeen=0; exIF=60; hzSpawnLeft=0;
+    hzPendingAge=0; hzExtraLeft=0; hzBossLeft=0; hzPerkDue=0; hzOutNote=0; hzPhase=0; hzT=300; hzSpT=0; hzScore=0; hzKills=hzCures=0; hzCombo=0; hzComboT=0; hzPerks=0; hzBites=0; hzClean=hzLosses=hzRGrade=0; hzDeadSeen=0; exIF=60; hzSpawnLeft=0;
     { static const u8 lv[4]={1,3,5,255}; hzLives=lv[hzOpt[HZO_LIVES]]; }
     hzLot=nbOk?nbT.cur:0; hzClock0=(u16)simMin;
     moodFun=moodClamp(85*MOOD_ONE); lstun=0; if(lhp<60) lhp=60;
@@ -236,11 +294,12 @@ static void hzCleanup(void){
     if(hzOpt[HZO_TIME]) simMin=hzClock0;
     exIF=0; if(arOn) arPend=1; hzContractRestore(); liveInvalidate();   // (and the lot comes back after the result card)
 }
-static int hzRecOk(void){ return !hzContract&&hzOpt[HZO_LIVES]!=3&&hzStartWave==1; }   // a practice run (endless lives, or a start past wave 1) leaves no record
+static int hzRecOk(void){ return !hzContract&&!hzScenario&&hzOpt[HZO_LIVES]!=3&&hzStartWave==1; }   // a practice run (endless lives, or a start past wave 1) leaves no record
 static void hzEnd(int res){   // 0 bored stiff, 1 the hundred waves beaten, 2 left the lot, 3 gave up
     if(!hzOn) return;
     int mode=hzOn-1+(hzWar?2:0), wave=hzLastCleared;   // (the wave you were in does not count until it is cleared)
-    hzRNew=0; hzRContract=hzContract; res=hzContractFinish(res);
+    hzRNew=0; hzRContract=hzContract; hzRScenario=hzScenario; res=hzScenarioFinish(hzContractFinish(res));
+    hzRGrade=0; if(hzRScenario&&res==1){ const HzScenario*c=&hzScenarios[hzRScenario-1]; hzRGrade=(u8)(!hzLosses&&hzClean*2>=c->waves&&(!hzWar||!hzFallen)?2:1); }
     hzRes=(u8)res; hzRWave=(u16)wave; hzRMode=(u8)mode; hzRScore=hzScore; hzRKills=hzKills; hzRCures=hzCures;
     if(hzRecOk()){
         if(hzRecordWave(wave)>hzBestW[mode]){ hzBestW[mode]=(u8)hzRecordWave(wave); hzRNew|=1; }
@@ -254,11 +313,13 @@ static void hzNextWave(void){ if(hzWave<9999) hzWave++; hzPhase=0; hzT=300; }
 // The existing five enemy types get their own mixed-wave themes, without
 // changing saved option numbers or the separate Front Line progression.
 static int hzTheme(int w){
+    if(hzScenarioValid(hzScenario)&&!hzOpt[HZO_KIND]&&w>=2&&(w&1)==0) return hzScenarios[hzScenario-1].theme;
     if(hzWar||hzOpt[HZO_KIND]||w<3) return XH_NONE;
     switch(w%10){ case 3:return XH_SPRINT; case 6:return XH_BRUTE; case 8:return XH_SCREAM; case 9:return XH_BLOAT; default:return XH_NONE; }
 }
 static const char* hzThemeName(int theme){ switch(theme){
-    case XH_SPRINT:return "QUICK STEP"; case XH_BRUTE:return "HEAVY TRAFFIC";
+    case XH_BORE:return hzWar?"PRIVATE PATROL":"SLOW MARCH";
+    case XH_SPRINT:return hzWar?"SCOUT ADVANCE":"QUICK STEP"; case XH_BRUTE:return hzWar?"SERGEANT COLUMN":"HEAVY TRAFFIC";
     case XH_SCREAM:return "NOISE COMPLAINT"; case XH_BLOAT:return "BLOAT PARADE"; default:return 0;
 } }
 XPF static void hzBegin(void){
@@ -274,11 +335,13 @@ static int hzPick(void){
     if(hzBossLeft&&f==0){ hzBossLeft--; return XH_BOSS; }
     if(f==1) return XH_BORE; if(f==2) return XH_SPRINT; if(f==3) return XH_BRUTE;
     int r=rnd8()*100>>8, sp=w>=3?(w-2)*4:0, br=w>=6?(w-5)*3:0, bl=w>=5?(w-4)*2:0, sc=w>=8?(w-7)*2:0; if(sp>40) sp=40; if(br>25) br=25; if(bl>16) bl=16; if(sc>12) sc=12;
-    if(hzWar){ if(r<br) return XH_BRUTE; if(r<br+sp) return XH_SPRINT; return XH_BORE; }
     int theme=hzTheme(w); if(theme){ if(r<50) return theme; r=(r-50)*2; }
+    if(hzWar){ if(r<br) return XH_BRUTE; if(r<br+sp) return XH_SPRINT; return XH_BORE; }
     if(r<br) return XH_BRUTE; r-=br; if(r<sc) return XH_SCREAM; r-=sc; if(r<bl) return XH_BLOAT; r-=bl; if(r<sp) return XH_SPRINT; return XH_BORE;
 }
 XPF static void hzClear(void){   // the wave is over
+    if(!hzOn||hzPhase!=1) return;   // a duplicate clear must never award credit twice
+    if(!hzBites&&hzClean<255) hzClean++;
     int bonus=250*hzWave+(hzBites==0?500:0);
     if(hzPerks&(1<<HZP_KING)) bonus=bonus*3/2; hzAddScore((u32)bonus); hzLastCleared=hzWave;
     hzPhase=2; hzT=360; hzCombo=0; hzComboT=0; if(arOn) arScatter(1);   // (the breather: new barrels and canisters in new places)
@@ -286,7 +349,7 @@ XPF static void hzClear(void){   // the wave is over
     char*e=simCat(exB,"WAVE "); e=simCatN(e,hzWave); e=simCat(e," CLEAR  +"); e=simCatN(e,bonus); lnote=exB; lnoteT=150; sfxPlay(SFX_CASH);
     if(hzSquadN()){ for(int k=0;k<TW_N;k++) if(exAlly[k]&&twOn[k]&&!exHDie[k]){ HhSim*a=&hhM[TW_V(k)]; if(!(a->act==HA_SOC&&a->t>=500)) a->hp=HP_MAX; } }
     if(hzWar){ hzStrike=0; hzAddReq(bonus/10); }   // (the squad is patched up, the air strike is spent)
-    if(hzContractDue()||(!hzContract&&hzOn==1&&hzWave>=100)){ hzEnd(1); return; }
+    if(hzContractDue()||hzScenarioDue()||(!hzContract&&!hzScenario&&hzOn==1&&hzWave>=100)){ hzEnd(1); return; }
     if(hzRecOk()){ int m=hzOn-1+(hzWar?2:0); if(hzRecordWave(hzWave)>hzBestW[m]) hzBestW[m]=(u8)hzRecordWave(hzWave); if(hzScore>hzBestS[m]) hzBestS[m]=hzScore; hzSave(); }   // (saved as each wave is cleared: a power cut keeps it)
     if(hzWave%5==0){   // a perk: three of the ones you do not have
         int c[HZP_N], n=0; for(int i=0;i<HZP_N;i++) if(!(hzPerks&(1<<i))&&!(hzWar&&i==HZP_ANTI)) c[n++]=i;
@@ -418,6 +481,28 @@ static int hzContractPick(void){
     if(hhN>=HH_MAX-1&&hzContracts[c].needs>=2){ toast("MAKE ROOM FOR A SURVIVOR FIRST"); return 0; }
     return c+1;
 }
+static int hzScenarioPick(void){
+    const char*items[6]; int first=hzWar?6:0;
+    for(int i=0;i<6;i++) items[i]=hzScenarios[first+i].name;
+    int n=menu(hzWar?"FRONT LINE OPERATIONS":"BOREZIES OUTBREAKS",items,6);
+    if(n<0||n>=6) return 0;
+    const HzScenario*c=&hzScenarios[first+n];
+    char team[40]; const char*review[8];
+    int requested=hzWar?(c->opt[HZO_NEEDS]==0?3:c->opt[HZO_NEEDS]==1?2:0):(c->opt[HZO_NEEDS]>=2?c->opt[HZO_NEEDS]-1:0);
+    int room=HH_MAX-hhN-1; if(room<0) room=0; if(room>requested) room=requested;
+    char*e=simCatN(simCat(team,"TEAM ROOM "),room); e=simCatN(simCat(e," OF "),requested); simCat(e,"  SUBJECT TO VISITORS");
+    review[0]=c->brief; review[1]=c->hint; review[2]=team;
+    review[3]="CLEAN = NO ENEMY HIT OR LIFE LOST";
+    review[4]="A GRADE: NO LIFE LOST, HALF CLEAN";
+    review[5]=hzWar?"A NEEDS NO SQUAD LOSS  NO SAVED MEDAL":"REPLAYABLE  NO SAVED MEDAL";
+    review[6]="START THIS RUN"; review[7]="BACK";
+    for(;;){ int pick=menu(c->name,review,8); if(pick<0||pick==7) return 0;
+        if(pick==6){
+            if(!hzWar&&c->opt[HZO_NEEDS]>=2&&hhN>=HH_MAX-1){ toast("MAKE ROOM FOR A SURVIVOR FIRST"); return 0; }
+            return first+n+1;
+        }
+    }
+}
 XPF static int hzSetup(void){   // 1 = a run starts (the pause menu closes behind it)
     hzNormalizeOptions();
     const char*why; if(!hzCanStart(&why)){ toast(why); return 0; }
@@ -425,6 +510,9 @@ XPF static int hzSetup(void){   // 1 = a run starts (the pause menu closes behin
     for(;;){
         u16 k=keyNow(), pr=k&~prev; prev=k; cnt++;
         if(pr&(K_B|K_START)){ hzSave(); return 0; }
+        if(pr&K_L){ int c=hzScenarioPick();
+            if(c&&hzScenarioApply(c)){ if(hzStartRun()) return 1; hzContractRestore(); }
+            dirty=1; prev=keyNow(); continue; }
         if(!hzWar&&(pr&K_R)){ int c=hzContractPick();
             if(c&&hzContractApply(c)){ if(hzStartRun()) return 1; hzContractRestore(); }
             dirty=1; prev=keyNow(); continue; }
@@ -448,10 +536,10 @@ XPF static int hzSetup(void){   // 1 = a run starts (the pause menu closes behin
             text(14,y,hzNmOf(o),on?WHITE:RGB(20,26,31),1);
             { int x=229-tw(v,1); text(x,y,v,on?WHITE:vc,1); if(on){ text(x-8,y,"<",GOLD,1); text(229+2,y,">",GOLD,1); } } }
         rect(8,121,224,1,RGB(14,26,31));
-        if(sel>=2&&sel<=HZO_N+1) text(12,125,hzDescOf(sel-2),RGB(20,26,31),1); else if(sel==0) text(12,125,"A HUNDRED WAVES TO WIN  OR NO END AT ALL",RGB(20,26,31),1); else if(sel==1) text(12,125,hzMap?arBl[hzMap-1]:"YOUR OWN LOT  A  PICKS A MAP WITH A PICTURE",RGB(20,26,31),1); else text(12,125,hzWar?"YOUR FISTS  YOUR JOKES  YOUR LOT OR NOT":"A START  OR R FOR SIX SHORT CONTRACTS",RGB(20,26,31),1);
+        if(sel>=2&&sel<=HZO_N+1) text(12,125,hzDescOf(sel-2),RGB(20,26,31),1); else if(sel==0) text(12,125,"A HUNDRED WAVES TO WIN  OR NO END AT ALL",RGB(20,26,31),1); else if(sel==1) text(12,125,hzMap?arBl[hzMap-1]:"YOUR OWN LOT  A  PICKS A MAP WITH A PICTURE",RGB(20,26,31),1); else text(12,125,hzWar?"L: SIX OPERATIONS  A: CUSTOM BATTLE":"L: SIX OUTBREAKS  R: SIX CONTRACTS",RGB(20,26,31),1);
         { char b[40]; char*e=simCat(b,hzMode?"BEST ENDLESS  WAVE ":"BEST 100  WAVE "); int bi=hzMode+(hzWar?2:0); e=simCatN(e,hzBestW[bi]); if(hzBestW[bi]==250) e=simCat(e,"+"); if(!hzWar){ e=simCat(e,"  SCORE "); simCatN(e,(int)hzBestS[bi]); } text(12,134,b,GOLD,1); }
-        if(hzWar){ s2pill(5,147,tw("A START",1)+10,"A START"); s2pill(9+tw("A START",1)+10,147,tw("LEFT RIGHT CHANGE",1)+10,"LEFT RIGHT CHANGE"); }
-        else { const char*a="A PICK",*b="< > CHANGE",*c="R CONTRACTS"; int x=5; s2pill(x,147,tw(a,1)+10,a); x+=tw(a,1)+14; s2pill(x,147,tw(b,1)+10,b); x+=tw(b,1)+14; s2pill(x,147,tw(c,1)+10,c); }
+        if(hzWar){ const char*a="A PICK",*b="< > CHANGE",*c="L OPERATIONS"; int x=5; s2pill(x,147,tw(a,1)+10,a); x+=tw(a,1)+14; s2pill(x,147,tw(b,1)+10,b); x+=tw(b,1)+14; s2pill(x,147,tw(c,1)+10,c); }
+        else { const char*a="A PICK",*b="L OUTBREAKS",*c="R CONTRACTS"; int x=5; s2pill(x,147,tw(a,1)+10,a); x+=tw(a,1)+14; s2pill(x,147,tw(b,1)+10,b); x+=tw(b,1)+14; s2pill(x,147,tw(c,1)+10,c); }
         present();
     }
 }
@@ -465,11 +553,19 @@ XPF static void hzIntroCard(void){
         stBack(hzTitle(),(int)cnt); exBanner(hzWar?XP_WAR:XP_ZOMB,3,3,234,19,(int)cnt,hzTitle(),0);
         s2rr(8,22,224,118,RGB(16,27,31)); s2rr(9,23,222,116,RGB(2,6,13)); s2grad(10,24,220,114,3,9,19,1,4,10);
         { int pk=hzWar?XP_WAR:XP_ZOMB; exIcon(pk,16,30,4,xPk[pk].b); }
-        if(hzWar){ text(60,30,hzOpName(),GOLD,1); text(60,40,hzOn==1?"A HUNDRED WAVES  EASTERN ARMY":"ENDLESS  EASTERN ARMY",RGB(17,29,31),1); } else { text(60,30,hzContract?hzContracts[hzContract-1].name:hzOn==1?"A HUNDRED WAVES":"ENDLESS",GOLD,1); text(hzContract?16:60,hzContract?77:40,hzContract?hzContracts[hzContract-1].rules:"BOREZIES  PUNCH OR CHEER THEM UP",RGB(17,29,31),1); }
+        if(hzScenarioValid(hzScenario)){ const HzScenario*c=&hzScenarios[hzScenario-1];
+            text(60,30,c->name,GOLD,1); text(60,40,c->brief,RGB(17,29,31),1);
+        } else if(hzWar){ text(60,30,hzOpName(),GOLD,1); text(60,40,hzOn==1?"A HUNDRED WAVES  EASTERN ARMY":"ENDLESS  EASTERN ARMY",RGB(17,29,31),1); } else { text(60,30,hzContract?hzContracts[hzContract-1].name:hzOn==1?"A HUNDRED WAVES":"ENDLESS",GOLD,1); text(hzContract?16:60,hzContract?77:40,hzContract?hzContracts[hzContract-1].rules:"BOREZIES  PUNCH OR CHEER THEM UP",RGB(17,29,31),1); }
         { char b[40]; char*e=simCat(b,"START AT WAVE "); simCatN(e,hzStartWave); e=simCat(e,"  "); simCat(e,hzMap?arNm[hzMap-1]:"YOUR LOT"); text(60,52,b,WHITE,1); }
-        { char b[40]; char*e=simCat(b,hzLives==255?"ENDLESS LIVES":"LIVES  "); if(hzLives!=255) e=simCatN(e,hzLives); if(hzWar){ e=simCat(e,"  SQUAD "); simCatN(e,hzSquadN()); } text(60,62,b,WHITE,1); }
+        { char b[40]; char*e=simCat(b,hzLives==255?"ENDLESS LIVES":"LIVES  "); if(hzLives!=255) e=simCatN(e,hzLives); if(hzWar||hzScenario){ e=simCat(e,"  TEAM "); simCatN(e,hzSquadN()); } text(60,62,b,WHITE,1); }
         rect(14,72,212,1,RGB(14,26,31));
-        { int y=hzContract?87:77; for(int o=0;o<HZO_N&&y<118;o++) if(hzOpt[o]!=hzoDef[o]&&o!=HZO_START&&o!=HZO_LIVES){ char b[40]; char*e=simCat(b,hzNmOf(o)); e=simCat(e,"  "); simCat(e,hzChOf(o,hzOpt[o])); text(16,y,b,RGB(31,24,8),1); y+=9; }
+        if(hzScenarioValid(hzScenario)){ const HzScenario*c=&hzScenarios[hzScenario-1];
+            text(16,77,c->hint,RGB(31,24,8),1);
+            text(16,88,"CLEAN = NO ENEMY HIT OR LIFE LOST",RGB(20,26,31),1);
+            text(16,99,hzWar?"SELECT ORDERS  KIND WORDS TO YIELD":"L GUARDS  KIND WORDS CURE THE DAZED",RGB(20,26,31),1);
+            text(16,110,"A GRADE: NO LIFE LOST, HALF CLEAN",RGB(17,29,31),1);
+            text(16,121,hzWar?"A ALSO NEEDS NO SQUAD LOSS  NO MEDAL":"REPLAYABLE  NORMAL RECORDS UNAFFECTED",RGB(17,29,31),1);
+        } else { int y=hzContract?87:77; for(int o=0;o<HZO_N&&y<118;o++) if(hzOpt[o]!=hzoDef[o]&&o!=HZO_START&&o!=HZO_LIVES){ char b[40]; char*e=simCat(b,hzNmOf(o)); e=simCat(e,"  "); simCat(e,hzChOf(o,hzOpt[o])); text(16,y,b,RGB(31,24,8),1); y+=9; }
           if(y==77) text(16,77,"EVERYTHING AS IT COMES",RGB(20,26,31),1);
           if(hzContract) text(16,121,"EARN A MEDAL  NORMAL RECORDS UNAFFECTED",RGB(17,29,31),1);
           else if(hzOpt[HZO_LIVES]==3||hzStartWave!=1) text(16,121,"PRACTICE RUN  NO RECORD",RGB(31,12,8),1); else text(16,121,hzWar?(hzSquadN()?"SELECT GIVES ORDERS  L GUARDS":"HOLD L TO GUARD  HIYAH MEANS SWING"):"HOLD L TO GUARD  GROAN MEANS BITE",RGB(20,26,31),1); }
@@ -507,18 +603,25 @@ XPF static void hzResultCard(void){
     for(;;){
         u16 k=keyNow(), pr=k&~prev; prev=k; cnt++;
         if(cnt>30&&(pr&(K_A|K_B|K_START))) return;
-        { const char*rt=hzRContract?(hzRes==1?"CONTRACT COMPLETE":"CONTRACT OVER"):hzWar?(hzRes==1?"THE HEDGE HOLDS":"BATTLE OVER"):(hzRes==1?"HORDE BEATEN":"HORDE OVER"); stBack(rt,(int)cnt); exBanner(hzWar?XP_WAR:XP_ZOMB,3,3,234,19,(int)cnt,rt,0); }
+        { const char*rt=hzRScenario?(hzRes==1?"FIELD MISSION COMPLETE":"FIELD MISSION OVER"):hzRContract?(hzRes==1?"CONTRACT COMPLETE":"CONTRACT OVER"):hzWar?(hzRes==1?"THE HEDGE HOLDS":"BATTLE OVER"):(hzRes==1?"HORDE BEATEN":"HORDE OVER"); stBack(rt,(int)cnt); exBanner(hzWar?XP_WAR:XP_ZOMB,3,3,234,19,(int)cnt,rt,0); }
         s2rr(8,22,224,118,RGB(16,27,31)); s2rr(9,23,222,116,RGB(2,6,13)); s2grad(10,24,220,114,3,9,19,1,4,10);
         if(hzRes==1) stSparkle(cnt,12,26,216,100);
         { int pk=hzWar?XP_WAR:XP_ZOMB; exIcon(pk,16,30,4,xPk[pk].b); }
-        text(60,30,hzRContract?hzContracts[hzRContract-1].name:hzRes==1?"A HUNDRED WAVES  DONE":hzRes==0?(hzWar?"KNOCKED OUT":"BORED STIFF"):hzRes==2?"YOU LEFT THE LOT":hzRes==4?"NO WALKABLE ENEMY ROUTE":"YOU GAVE UP",hzRes==1?GOLD:WHITE,1);
-        { char b[28]; char*e=simCat(b,"WAVES CLEARED  "); simCatN(e,hzRWave); text(60,42,b,WHITE,2); }
+        text(60,30,hzRScenario?hzScenarios[hzRScenario-1].name:hzRContract?hzContracts[hzRContract-1].name:hzRes==1?"A HUNDRED WAVES  DONE":hzRes==0?(hzWar?"KNOCKED OUT":"BORED STIFF"):hzRes==2?"YOU LEFT THE LOT":hzRes==4?"NO WALKABLE ENEMY ROUTE":"YOU GAVE UP",hzRes==1?GOLD:WHITE,1);
+        { char b[12]; text(60,42,"WAVES CLEARED",WHITE,1); simCatN(b,hzRWave); text(60,53,b,WHITE,2); }
         rect(14,72,212,1,RGB(14,26,31));
         { char b[40]; char*e=simCat(b,"SCORE  "); simCatN(e,(int)hzRScore); text(16,78,b,GOLD,1); if(hzRNew&2) text(229-tw("NEW BEST",1),78,"NEW BEST",RGB(10,28,12),1); }
         { char b[44]; char*e=simCat(b,hzWar?"DOWN  ":"KNOCKED OUT  "); e=simCatN(e,hzRKills); e=simCat(e,hzWar?"  YIELDED  ":"   CHEERED UP  "); e=simCatN(e,hzRCures); if(hzWar){ e=simCat(e,"  LOST  "); simCatN(e,hzFallen); } text(16,90,b,RGB(20,26,31),1); }
-        if(hzRContract){ const HzContract*c=&hzContracts[hzRContract-1]; char b[40]; char*e=simCat(b,"GOAL  "); e=simCatN(e,hzRWave); e=simCat(e,"/"); e=simCatN(e,c->waves); e=simCat(e," WAVES"); if(c->cures){ e=simCat(e,"  "); e=simCatN(e,hzRCures); e=simCat(e,"/"); e=simCatN(e,c->cures); simCat(e," CURES"); } text(16,102,b,RGB(20,26,31),1); }
+        if(hzRScenario){ const HzScenario*c=&hzScenarios[hzRScenario-1]; char b[44];
+            char*e=simCatN(simCat(b,"W "),hzRWave); *e++='/'; e=simCatN(e,c->waves);
+            if(c->cures){ e=simCatN(simCat(e,hzWar?"  YIELD ":"  CURE "),hzRCures); *e++='/'; e=simCatN(e,c->cures); }
+            e=simCatN(simCat(e,"  CLEAN "),hzClean); if(c->clean){ *e++='/'; simCatN(e,c->clean); }
+            text(16,102,b,RGB(20,26,31),1);
+        } else if(hzRContract){ const HzContract*c=&hzContracts[hzRContract-1]; char b[40]; char*e=simCat(b,"GOAL  "); e=simCatN(e,hzRWave); e=simCat(e,"/"); e=simCatN(e,c->waves); e=simCat(e," WAVES"); if(c->cures){ e=simCat(e,"  "); e=simCatN(e,hzRCures); e=simCat(e,"/"); e=simCatN(e,c->cures); simCat(e," CURES"); } text(16,102,b,RGB(20,26,31),1); }
         else { char b[40]; char*e=simCat(b,"BEST WAVE  "); e=simCatN(e,hzBestW[hzRMode]); if(hzBestW[hzRMode]==250) simCat(e,"+"); if(hzRNew&1) text(229-tw("NEW BEST",1),102,"NEW BEST",RGB(10,28,12),1); text(16,102,b,RGB(20,26,31),1); }
-        if(hzRContract){ const char*msg=hzRes==1?(hzRNew&4?"NEW MEDAL EARNED":"MEDAL ALREADY EARNED"):hzRes==5?"CURE GOAL MISSED  TRY AGAIN":hzRes==4?"NO WALKABLE ENEMY ROUTE":hzRes==2?"YOU LEFT THE LOT":hzRes==3?"YOU GAVE UP":"BORED STIFF"; text(16,118,msg,hzRes==1?GOLD:RGB(17,29,31),1); }
+        if(hzRScenario){ const char*msg=hzRes==1?(hzRGrade==2?"GRADE A  EXEMPLARY FIELD WORK":"GRADE B  OBJECTIVE COMPLETE"):hzRes==5?"OBJECTIVE MISSED  REPLAY TO IMPROVE":hzRes==4?"NO WALKABLE ENEMY ROUTE":hzRes==2?"YOU LEFT THE LOT":hzRes==3?"YOU GAVE UP":hzWar?"KNOCKED OUT":"BORED STIFF";
+            text(16,118,msg,hzRes==1?GOLD:RGB(17,29,31),1);
+        } else if(hzRContract){ const char*msg=hzRes==1?(hzRNew&4?"NEW MEDAL EARNED":"MEDAL ALREADY EARNED"):hzRes==5?"CURE GOAL MISSED  TRY AGAIN":hzRes==4?"NO WALKABLE ENEMY ROUTE":hzRes==2?"YOU LEFT THE LOT":hzRes==3?"YOU GAVE UP":"BORED STIFF"; text(16,118,msg,hzRes==1?GOLD:RGB(17,29,31),1); }
         else if(hzWar&&hzFallen){ char b[44]; char*e=simCat(b,"BOOT HILL  "); for(int i=0;i<hzFallen&&i<3;i++){ if(i) *e++=' '; e=simCat(e,hzFallenNm[i]); } if(hzFallen>3) simCat(e," ..."); text(16,118,b,WHITE,1); }
         else if(hzRes==1){ text(16,118,hzWar?"THE HEDGE IS SAFE  FOR NOW":"THE TOWN IS SAFE  FOR NOW",WHITE,1); }
         else text(16,118,hzRNew?"A PERSONAL BEST":hzWar?"THE ARMY WILL BE BACK":"THEY WILL BE BACK",RGB(17,29,31),1);

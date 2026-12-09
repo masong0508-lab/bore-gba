@@ -39,10 +39,10 @@ TITLES = ['BORE-OUT MAN!', 'BOREZIES!', 'WORLD WAR BORE', 'BORTUA FIGHTER', 'BOR
 # pack -> (headers whose functions and tables go in the slot, names that stay in the base game, extra names that go in the slot)
 PACKS = [
     (['space.h'], [], ['xmSpace']),
-    ([],   # (horde.h, arena.h and arenas.h are in the base game: WORLD WAR BORE's FRONT LINE mode runs on the same engine, with or without BOREZIES!)
+    (['exboreziesguide.h'],   # shared horde/arena/guide reader stay in base: Front Line runs independently of EP2
      [],
      ['xmZomb', 'xz1In', 'xz1Out', 'xz2In', 'xz2Out', 'xz3In', 'xz3Out', 'xz4In', 'xz4Out', 'xz5In', 'xz5Out']),
-    ([], [], ['xmWar', 'xw8In', 'xw8Out', 'xw9In', 'xw9Out']),
+    (['exwarguide.h'], [], ['xmWar', 'xw8In', 'xw8Out', 'xw9In', 'xw9Out']),
     (['bortua.h', 'bortuaart.h', 'bortuawtf.h', 'bortua3dcore.h', 'bortua3d.h'], ['bfSum', 'bfSave', 'bfLoadFrom', 'bfLoad', 'sgEncArcade'], ['xmFight', 'bfaArt']),   # (bfaArt: the fighters' and the arena's art, .incbin'd into .rodata.bfaArt)
     (['gotchi.h'], ['goSum', 'goPack', 'goUnpack', 'goClear', 'goSave', 'goLoad', 'goHas', 'goNew', 'goNeeds', 'goTick', 'goMinute',
                     'sgEncGotchi', 'goNames', 'goStNm', 'goFormNm'], ['xmGotchi'] + ['xg%d%s' % (n, w) for n in range(11, 15) for w in ('In', 'Out')]),

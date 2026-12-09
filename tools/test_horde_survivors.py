@@ -45,7 +45,7 @@ static struct {int fl;}socT[16];
 typedef struct {int uid,act,t,hp,bub,bubT,hd,pi,pn,gok; s32 fx,fy; char name[12];}HhSim;
 static HhSim hhM[HH_MAX];
 static signed char relD[RU_N][RU_N],relL[RU_N][RU_N];
-static u8 hzOn,hzWar,hzContract,hzOpt[14],exHT[TW_N],exAlly[TW_N],exHDie[TW_N],exHDz[TW_N];
+static u8 hzOn,hzWar,hzContract,hzScenario,hzOpt[14],exHT[TW_N],exAlly[TW_N],exHDie[TW_N],exHDz[TW_N];
 static u8 exHN[TW_N],exHHp[TW_N],exHW[TW_N],exHA[TW_N],exAKills[TW_N],exAHit[TW_N],exHVar[TW_N];
 static u8 exHS[TW_N],exHTx[TW_N],exHTy[TW_N],exHR[TW_N],exHScr[TW_N],hzOrder;
 static u16 exHPc[TW_N],exHAr[TW_N],hzCures,hzWave,hzPerks,hzFallen,hzRecruitT;
@@ -74,6 +74,8 @@ static void hzKillScore(int k,int c){(void)k;if(c){cures++;if(hzCures<65535)hzCu
 static void hzInfCure(void){infCures++;}
 static int hzSquadN(void){return 0;}
 static int hzScreamCall(void){return 0;}
+static int exHDetour(HhSim*s,s32 x,s32 y){(void)s;(void)x;(void)y;return 0;}
+static void exHSupport(int k,HhSim*s,int kind,s32 tx,s32 ty,int d2){(void)k;(void)s;(void)kind;(void)tx;(void)ty;(void)d2;}
 static void exGroan(int u){(void)u;groans++;}
 static int exAllyStay(int k,int*p){(void)k;(void)p;return 1;}
 static void exHGone(int k){exHT[k]=0;}
@@ -94,10 +96,11 @@ defs += re.search(r'^enum \{ XH_NONE[^\n]*', E, re.M).group() + '\n'
 defs += '#define HZC_N 6\n'
 start = H.index('typedef struct { const char*name,*rules;')
 defs += H[start:H.index('\n};', start) + 3] + '\n'
+defs += H[H.index('#define HZS_N'):H.index('static u8 hzContract,')] + '\n'
 for name in ('exHSpd', 'exHStg', 'exHCdT', 'exHArmT', 'exHNeed', 'exARankNm'):
     defs += re.search(r'^static const [^\n]*\b' + name + r'\[[^\n]*', E, re.M).group() + '\n'
 body = fn(H, 'hzSpeedPct').replace('{', '{speedCalls++;', 1)
-body += fn(H, 'hzToughPct') + fn(H, 'hzCureRule')
+body += fn(H, 'hzToughPct') + fn(H, 'hzCureRule') + fn(H, 'hzScenarioValid')
 # Keeping the pre-fix source executable makes the failure demonstrable: the
 # old ally routine ignores the policy and fails the first behavior assertion.
 if re.search(r'^static int hzCureAssist\(', H, re.M):
@@ -112,7 +115,7 @@ static void reset(void){
     memset(exHA,0,sizeof exHA);memset(exAKills,0,sizeof exAKills);memset(exAHit,0,sizeof exAHit);
     memset(exHVar,0,sizeof exHVar);memset(exHS,0,sizeof exHS);memset(exHR,0,sizeof exHR);
     memset(exHScr,0,sizeof exHScr);memset(twWait,0,sizeof twWait);
-    hzOn=1;hzWar=hzContract=0;hzCures=hzFallen=hzRecruitT=hzPerks=0;hzWave=1;
+    hzOn=1;hzWar=hzContract=hzScenario=0;hzCures=hzFallen=hzRecruitT=hzPerks=0;hzWave=1;
     hzOpt[HZO_SPEED]=hzOpt[HZO_TOUGH]=1;hhPUid=0;
     kills=cures=bursts=restores=untints=counts=infCures=speedCalls=bites=groans=0;
     lnote=0;lnoteT=lfr=curFl=ldead=simAct=fgFoeT=0;lfx=lfy=0;

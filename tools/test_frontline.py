@@ -79,6 +79,7 @@ static void exHGone(int k){gone++;exHT[k]=0;}
 static void exAllyFall(int k){(void)k;falls++;}
 static void exHMove(int k,HhSim*s){(void)k;(void)s;moves++;}
 static int exHNudge(int k,HhSim*s,s32 x,s32 y){(void)k;(void)s;(void)x;(void)y;nudges++;return 0;}
+static int exHDetour(HhSim*s,s32 x,s32 y){(void)s;(void)x;(void)y;return 0;}
 static int hhPlan(HhSim*s,int n){(void)n;plans++;lastPlanX=hhGX;lastPlanY=hhGY;s->pi=0;s->pn=3;s->gok=0;return 4;}
 static void exFaceTo(HhSim*s,s32 x,s32 y){(void)s;(void)x;(void)y;}
 static int wallClear(s32 x,s32 y,s32 a,s32 b){(void)x;(void)y;(void)a;(void)b;return 1;}

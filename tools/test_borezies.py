@@ -29,7 +29,7 @@ typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef int32_t 
 #define BD_OFF 7552
 #define TK_OFF 7545
 #define TK_LEN 5
-#define AR_N 6
+#define AR_N 12
 #define MOOD_ONE 1
 #define SPEC_MAX 1000
 #define FG_PARRY 8

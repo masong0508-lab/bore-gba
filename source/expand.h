@@ -182,7 +182,7 @@ static const char xz5In[]=
   "Patient Zero. The first of the bored. He stands in the arcade, staring at a screen that says: insert coin.|"
   "He has played the same level for nine days. He is the high score. He is also the last one left.|"
   "He comes in with a crowd. Cure them, then go for Zero. He hits harder than the rest, and he blocks bad jokes.|"
-  "Patient Zero takes more than one cheerful gesture. Daze him, keep facing him, and work through his resistance. The last cure opens Horde Mode: a hundred waves or an endless night, with perks, survivors and six arenas.";
+  "Patient Zero takes more than one cheerful gesture. Daze him, keep facing him, and work through his resistance. The last cure opens Horde Mode: a hundred waves or an endless night, twelve arenas, six medal contracts and six short Outbreaks.";
 static const char xz5Out[]=
   "Zero blinked. He looked at the score. He looked at you. He said: that was... fun? And the whole town woke up.|"
   "They came back the next night, all of them, wanting more. The town missed you. It is not over: it never is.";
@@ -924,7 +924,7 @@ static const u16 exHArmT[XH_N]={0,170,100,100,220,70,25,150,55};      // percent
 static const u8  exHBite[XH_N]={0,10,0,0,6,16,22,4,12};             // fun a bite takes
 static const u8  exHNeed[XH_N]={0,1,1,1,1,2,4,2,3};
 static const u8  exHInf[XH_N]={0,6,0,0,4,10,15,5,9};   // HORDE MODE: how much of INFECTION (out of 100) a bite adds
-static u8 exHScr[TW_N];   // a SCREAMER's steps since it last called for more
+static u8 exHScr[TW_N];   // interruptible SCREAMER / GENERAL support wind-up; no new visitor state
 static int hzInfect(int kind); static void hzBiteTaken(void); static void hzInfCure(void); static int hzSquadN(void);   // horde.h                // cheer-ups it takes to cure it
 #define EX_BITE 300    // how far (1/256 tiles) a Borezie can bite from; a jab reaches 304 (fight.h fgReach)
 #define EX_CLOSE 150   // how close it comes (straight at you, inside its own tile) once its path has brought it next to you
@@ -986,7 +986,11 @@ static int exMKind(void){   // the mission's mix: Borezies, with sprinters, brut
 static int hzScreamCall(void);   // horde.h: one more to the wave, if the wave can take it
 static void exBurst(int k){   // a BLOATER goes down: it bursts. Anyone close is bored stiff for a moment
     if(exHT[k]!=XH_BLOAT) return; HhSim*b=&hhM[TW_V(k)]; s32 dx=b->fx-lfx, dy=b->fy-lfy;
-    if((int)((dx*dx+dy*dy)>>8)<(480*480>>8)){ moodFun=moodClamp(moodFun-14*MOOD_ONE); lstun=20; lnote="THE BLOATER BURSTS  YOU ARE SO BORED"; lnoteT=90; sfxPlay(SFX_GASP); }
+    if((int)((dx*dx+dy*dy)>>8)<(480*480>>8)){
+        int before=moodFun; moodFun=moodClamp(moodFun-14*MOOD_ONE); if(moodFun<before) hzBiteTaken();
+        lstun=20; lnote="THE BLOATER BURSTS  YOU ARE SO BORED"; lnoteT=90; sfxPlay(SFX_GASP);
+        if(hzOn&&!hzWar&&moodFun<=0){ hzFunOut(); if(!hzOn) return; }
+    }
     for(int j=0;j<TW_N;j++){ if(!exAlly[j]||!twOn[j]) continue; HhSim*a=&hhM[TW_V(j)]; s32 ax=b->fx-a->fx, ay=b->fy-a->fy; if((int)((ax*ax+ay*ay)>>8)<(480*480>>8)&&a->hp>25) a->hp=(u8)(a->hp-20); }
 }
 static void exHStats(int k,int kind){
@@ -1035,6 +1039,61 @@ static int exHNudge(int k,HhSim*s,s32 dx,s32 dy){   // straight at you, inside i
     for(int j=0;j<TW_N;j++){ if(j==k||!twHas[j]||!twOn[j]) continue; const HhSim*o=&hhM[TW_V(j)]; s32 ox=o->fx-nx, oy=o->fy-ny; if(ox*ox+oy*oy<110*110) return 0; }   // (not on top of another)
     s->fx=nx; s->fy=ny; s->act=HA_WALK; return 1;
 }
+// A normal visitor path stops at any adjacent tile, even across a thin wall.
+// Combat uses this bounded fallback only when already close but obstructed.
+// It borrows the household BFS scratch; the caller still spends the one-plan
+// budget. Goal centres must be in reach and visible from the actual target.
+static int exHDetour(HhSim*s,s32 tx,s32 ty){
+    int sx=(int)(s->fx>>8), sy=(int)(s->fy>>8);
+    if(!hhWalk(sx,sy)){ if(!hhOut(s)) return 0; sx=(int)(s->fx>>8); sy=(int)(s->fy>>8); }
+    for(int i=0;i<MW*MH;i++) hhDist[i]=0xFFFF;
+    __builtin_memset(hhWm,0,sizeof hhWm);
+    int qh=0,qt=0,goal=-1,start=sy*MW+sx,target=(int)(ty>>8)*MW+(int)(tx>>8);
+    hhDist[start]=0; hhQ[qt++]=(u16)start;
+    while(qh<qt){
+        int p=hhQ[qh++],y=(p*1639)>>16,x=p-y*MW;
+        s32 fx=p==start?s->fx:x*256+128,fy=p==start?s->fy:y*256+128,dx=fx-tx,dy=fy-ty;
+        if(dx*dx+dy*dy<=EX_BITE*EX_BITE&&wallClear(fx,fy,tx,ty)){ goal=p; break; }
+        if(hhDist[p]>=HH_PATH) continue;
+        for(int d=0;d<4;d++){ int nx=x+hhDx[d],ny=y+hhDy[d],np=ny*MW+nx;
+            if(np!=target&&hhWalkM(nx,ny)&&hhDist[np]==0xFFFF){ hhDist[np]=(u16)(hhDist[p]+1); hhQ[qt++]=(u16)np; }
+        }
+    }
+    if(goal<0){ s->pn=s->pi=0; s->gok=0; return 0; }
+    int n=hhDist[goal],p=goal; s->pn=(u8)n; s->pi=0; s->gok=0;
+    for(int k=n-1;k>=0;k--){ int y=(p*1639)>>16,x=p-y*MW;
+        for(int d=0;d<4;d++){ int px=x-hhDx[d],py=y-hhDy[d],pp=py*MW+px;
+            if(px>=0&&py>=0&&px<MW&&py<MH&&hhDist[pp]==hhDist[p]-1){ s->path[k]=(u8)d; p=pp; break; }
+        }
+    }
+    return n+1;
+}
+// Support enemies telegraph for forty steps. A landed hit cancels the whole
+// wind-up. They need a visible target within five tiles; a general never
+// heals itself, resurrects a casualty or affects your blue squad.
+static void exHSupport(int k,HhSim*s,int kind,s32 tx,s32 ty,int d2){
+    int general=hzWar&&kind==XH_SOLD&&exHVar[k]==XH_BOSS;
+    if(!hzOn||(!general&&(hzWar||kind!=XH_SCREAM))) return;
+    if(d2>(1280*1280>>8)||!wallClear(s->fx,s->fy,tx,ty)){ exHScr[k]=0; return; }
+    if(++exHScr[k]==160){
+        hhSay(s->uid,IC_SAD,general?"RALLY!":"BOOOORE"); if(!general) exGroan(s->uid);
+        lnote=general?"THE GENERAL RALLIES  INTERRUPT!":"THE SCREAMER INHALES  INTERRUPT!"; lnoteT=70;
+    }
+    if(exHScr[k]<200) return; exHScr[k]=0;
+    if(!general){ if(hzScreamCall()){ hhSay(s->uid,IC_SAD,"BOOOORE"); exGroan(s->uid); lnote="THE SCREAMER CALLS FOR MORE"; lnoteT=90; } return; }
+    int healed=0;
+    for(int j=0;j<TW_N;j++){
+        if(j==k||exHT[j]!=XH_SOLD||exAlly[j]||!twOn[j]||exHDie[j]||exHDz[j]) continue;
+        HhSim*o=&hhM[TW_V(j)]; if(o->hp>=HP_MAX||(o->act==HA_SOC&&o->t>=500)) continue;
+        // Let an unprocessed hit cause its stagger / interrupted wind-up
+        // before a rally can hide the HP drop from that actor's next turn.
+        if(o->hp<exHHp[j]) continue;
+        s32 dx=o->fx-s->fx,dy=o->fy-s->fy;
+        if(dx*dx+dy*dy>1280*1280||!wallClear(s->fx,s->fy,o->fx,o->fy)) continue;
+        o->hp=(u8)(o->hp>HP_MAX-10?HP_MAX:o->hp+10); hhSay(o->uid,IC_STAR,"RALLIED"); healed++;
+    }
+    if(healed){ lnote="THE GENERAL RALLIES WOUNDED SOLDIERS"; lnoteT=90; }
+}
 static void exPush(s32 fx,s32 fy,int amt){   // shove you away from (fx, fy): never into a wall or up a step
     s32 dx=lfx-fx, dy=lfy-fy; int ax=dx>50?1:dx<-50?-1:0, ay=dy>50?1:dy<-50?-1:0; if(!ax&&!ay) return;
     s32 nx=lfx+ax*amt, ny=lfy+ay*amt; int zp=(int)(lz>>8);
@@ -1057,11 +1116,12 @@ static void exBite(int k,HhSim*s){   // a Borezie gets to you: it is SO boring
 // ---- FRONT LINE: THE SQUAD. Recruits come in at the gate (the visitor places), fight beside you on your orders, earn stripes and fall like cannon fodder ----
 static void exAllyKill(int k,int j){   // a survivor sets up a needed cure; other knockouts count as kills and can earn a stripe
     HhSim*e=&hhM[TW_V(j)];
-    if(exBz(exHT[j])&&hzCureAssist()){
-        exHDz[j]=110; e->act=HA_SOC; e->t=600; exHHp[j]=e->hp; exHW[j]=exHA[j]=0;
-        lnote="SURVIVOR SETS UP A CURE"; lnoteT=110; exGroan(e->uid); return;
+    if((exBz(exHT[j])||(hzWar&&exHT[j]==XH_SOLD))&&hzCureAssist()){
+        if(hzWar&&e->hp>=HP_MAX/2) e->hp=HP_MAX/2-1;
+        exHDz[j]=110; exHScr[j]=0; e->act=HA_SOC; e->t=600; exHHp[j]=e->hp; exHW[j]=exHA[j]=0;
+        lnote=hzWar?"SQUAD SETS UP A SURRENDER":"SURVIVOR SETS UP A CURE"; lnoteT=110; if(!hzWar) exGroan(e->uid); return;
     }
-    exBurst(j); hzKillScore(exHT[j]!=XH_SOLD?exHT[j]:exHVar[j]?exHVar[j]:XH_BORE,0); exRestorePal(j); exHDie[j]=44; exHDz[j]=0; e->act=HA_SOC; e->t=600; voxSay(e->uid,V_lost_the_fight);
+    int wasOn=hzOn; exBurst(j); if(wasOn&&!hzOn) return; hzKillScore(exHT[j]!=XH_SOLD?exHT[j]:exHVar[j]?exHVar[j]:XH_BORE,0); exRestorePal(j); exHDie[j]=44; exHDz[j]=0; e->act=HA_SOC; e->t=600; voxSay(e->uid,V_lost_the_fight);
     int r0=exARank(exAKills[k]); if(exAKills[k]<250) exAKills[k]++; int r1=exARank(exAKills[k]);
     if(r1>r0){ HhSim*a=&hhM[TW_V(k)]; char*q=simCat(exB,exARankNm[r1]); *q++=' '; q=simCat(q,a->name); simCat(q,"  PROMOTED"); lnote=exB; lnoteT=110; sfxPlay(SFX_STICK); a->bub=IC_STAR; a->bubT=90; }
 }
@@ -1097,11 +1157,12 @@ static int exAllyStay(int k,int*planned){   // one recruit's turn: rest, or the 
         if(d<bd){ bd=d; tj=j; } }
     if(tj>=0){
         HhSim*o=&hhM[TW_V(tj)]; s32 dx=s->fx-o->fx, dy=s->fy-o->fy; int d2=bd;   // the target scan already measured this distance
-        if(d2>(EX_BITE*EX_BITE>>8)){   // walk at it
+        int blocked=d2<=(EX_BITE*EX_BITE>>8)&&!wallClear(s->fx,s->fy,o->fx,o->fy);
+        if(d2>(EX_BITE*EX_BITE>>8)||blocked){   // walk at it, including around a nearby wall
             int ptx=(int)(o->fx>>8), pty=(int)(o->fy>>8), dtx=ptx-exHTx[k], dty=pty-exHTy[k], stale=!s->gok&&((dtx<0?-dtx:dtx)+(dty<0?-dty:dty)>=2);
             if(s->pi<s->pn&&!stale){ exHMove(k,s); return 1; }
-            if(s->pi>=s->pn&&d2<(560*560>>8)&&exHNudge(k,s,dx,dy)) return 1;
-            if(!*planned&&++exHR[k]>=(stale?4:12)){ exHR[k]=0; hhGX=ptx; hhGY=pty; exHTx[k]=(u8)ptx; exHTy[k]=(u8)pty; *planned=1; s->act=hhPlan(s,1)>1?HA_WALK:HA_IDLE; }
+            if(!blocked&&s->pi>=s->pn&&d2<(560*560>>8)&&exHNudge(k,s,dx,dy)) return 1;
+            if(!*planned&&++exHR[k]>=(stale?4:12)){ exHR[k]=0; hhGX=ptx; hhGY=pty; exHTx[k]=(u8)ptx; exHTy[k]=(u8)pty; *planned=1; s->act=(blocked?exHDetour(s,o->fx,o->fy):hhPlan(s,1))>1?HA_WALK:HA_IDLE; }
             else if(s->pi<s->pn) exHMove(k,s); else s->act=HA_IDLE;
             return 1; }
         s->pn=s->pi=0; s->act=HA_IDLE; exFaceTo(s,o->fx,o->fy); exHR[k]=0; exHNudge(k,s,dx,dy);
@@ -1128,27 +1189,28 @@ static int exHStay(int k,int*planned){   // a hostile visitor on the lot: chase 
     if(exHDie[k]){ if(--exHDie[k]==0) exHGone(k); return 1; }   // going down for good, or waving goodbye cured
     if(exHDz[k]){   // DAZED: it sees stars; any cheerful social cures it now, and nothing can hit it
         if(--exHDz[k]){ s->act=HA_SOC; s->t=600; exHHp[k]=s->hp; return 1; }
-        s->act=HA_IDLE; s->t=0; s->hp=70; exHHp[k]=70; exHS[k]=20; hhSay(s->uid,IC_SAD,"BOOORE"); return 1; }
+        s->act=HA_IDLE; s->t=0; s->hp=70; exHHp[k]=70; exHS[k]=20; hhSay(s->uid,IC_SAD,hzWar&&kind==XH_SOLD?"BACK IN LINE":"BOOORE"); return 1; }
     if(s->act==HA_SOC){ if(s->t>0) s->t--; else s->act=HA_IDLE; return 1; }   // knocked down: it waits
-    if(s->hp<exHHp[k]){ exHS[k]=exHStg[kind]; exHA[k]=0; exHW[k]=0; }   // a blow landed: it reels, and its wind-up starts again
+    if(s->hp<exHHp[k]){ exHS[k]=exHStg[kind]; exHA[k]=0; exHW[k]=0; exHScr[k]=0; }   // a blow landed: it reels, and its wind-up starts again
     exHHp[k]=s->hp; if(!hzOn&&s->hp<HP_MAX&&(lfr&63)==0) s->hp++;
     if(exHS[k]){ exHS[k]--; return 1; }
     s32 tfx=lfx, tfy=lfy; int tal=-1; if(hzOn&&(hzWar||hzSquadN())) tal=exFoeAlly(k,s,&tfx,&tfy);   // (it may go for one of your squad, or a survivor, instead of you)
     if(curFl||(tal<0&&(ldead||prIn()||simAct))) return 1;   // (not while you are upstairs, down, inside or asleep)
     s32 dx=s->fx-tfx, dy=s->fy-tfy; int d2=(int)((dx*dx+dy*dy)>>8);
-    if(d2>(EX_BITE*EX_BITE>>8)){   // far: walk at you at its own pace (the path ends next to you; then it closes in)
+    exHSupport(k,s,kind,tfx,tfy,d2);
+    int blocked=d2<=(EX_BITE*EX_BITE>>8)&&!wallClear(s->fx,s->fy,tfx,tfy);
+    if(d2>(EX_BITE*EX_BITE>>8)||blocked){   // pursue, or take a visible route around a nearby wall
         int ptx=(int)(tfx>>8), pty=(int)(tfy>>8), dtx=ptx-exHTx[k], dty=pty-exHTy[k];
         int stale=!s->gok&&((dtx<0?-dtx:dtx)+(dty<0?-dty:dty)>=2);   // (you have moved on: the path leads to where you were)
         if(hzOn&&d2>(2300*2300>>8)){ exHMove(k,s); if(d2>(3300*3300>>8)) exHMove(k,s); }   // (HORDE MODE: from far away they come at double and triple pace, so a wave does not spend its first ten seconds walking in)
         if(s->pi<s->pn&&!stale){ exHMove(k,s); return 1; }
-        if(s->pi>=s->pn&&d2<(560*560>>8)&&exHNudge(k,s,dx,dy)) return 1;
-        if(!*planned&&++exHR[k]>=(stale?4:12)){ exHR[k]=0; hhGX=ptx; hhGY=pty; exHTx[k]=(u8)ptx; exHTy[k]=(u8)pty; *planned=1; s->act=hhPlan(s,1)>1?HA_WALK:HA_IDLE; }
+        if(!blocked&&s->pi>=s->pn&&d2<(560*560>>8)&&exHNudge(k,s,dx,dy)) return 1;
+        if(!*planned&&++exHR[k]>=(stale?4:12)){ exHR[k]=0; hhGX=ptx; hhGY=pty; exHTx[k]=(u8)ptx; exHTy[k]=(u8)pty; *planned=1; s->act=(blocked?exHDetour(s,tfx,tfy):hhPlan(s,1))>1?HA_WALK:HA_IDLE; }
         else if(s->pi<s->pn) exHMove(k,s);
         else s->act=HA_IDLE;
         return 1; }
     s->pn=s->pi=0; s->act=HA_IDLE; exFaceTo(s,tfx,tfy); exHR[k]=0;
     exHNudge(k,s,dx,dy);   // (still closing in to the edge of its tile while it winds up)
-    if(kind==XH_SCREAM&&hzOn&&!hzWar&&++exHScr[k]>=200){ exHScr[k]=0; if(hzScreamCall()){ hhSay(s->uid,IC_SAD,"BOOOORE"); exGroan(s->uid); lnote="THE SCREAMER CALLS FOR MORE"; lnoteT=90; } }   // (it calls the horde: kill it first)
     int lim=exAHit[k];   // exact delay computed at spawn; scouts swing quickly, sergeants slowly
     exHA[k]++;
     if(exBz(kind)&&exHA[k]==lim-16&&wallClear(s->fx,s->fy,tfx,tfy)){ hhSay(s->uid,IC_SAD,"BOOORE"); exGroan(s->uid); exHW[k]=1; }   // the wind-up: the groan is your cue
@@ -1174,7 +1236,7 @@ static void exCountUp(int kind){
 static void exCure(int k){   // a Borezie laughs and comes back to life
     HhSim*s=&hhM[TW_V(k)]; int u=s->uid, kind=exHT[k];
     if(hhPUid>=0&&hhPUid<RU_N&&u<RU_N){ relD[u][hhPUid]=(signed char)clampR(relD[u][hhPUid]+15); relL[u][hhPUid]=(signed char)clampR(relL[u][hhPUid]+8); }
-    hhSay(u,IC_STAR,"I FEEL ALIVE"); moodEvent(M_WANT); stQEvent(QE_ZCURE,1); if(kind==XH_BOSS) stQEvent(QE_ZERO,1); exCountUp(1); exBurst(k); if(hzOn) hzInfCure();
+    hhSay(u,IC_STAR,"I FEEL ALIVE"); moodEvent(M_WANT); stQEvent(QE_ZCURE,1); if(kind==XH_BOSS) stQEvent(QE_ZERO,1); exCountUp(1); if(hzOn) hzInfCure();   // cheering a BLOATER up disarms it; only a knockout bursts
     if(hzOn){ hzKillScore(kind,1); exRestorePal(k); exHDz[k]=0; exHDie[k]=36; s->act=HA_SOC; s->t=600; }   // (HORDE MODE: its own colours, a wave goodbye, and it is gone)
     else { exUntint(k); twWait[k]=(short)(420+rnd8()); }
 }
@@ -1203,8 +1265,8 @@ static void exKO(int uid){   // house.h fightHit: you knocked someone out
     if(hzOn&&exAlly[k]){ exAllyFall(k); return; }   // your recruit belongs on the loss tally, never in enemy kills or mission counts
     HhSim*s=&hhM[TW_V(k)]; int kind=exHT[k];
     if(exBz(kind)){
-        if(hzOn&&hzCureRule()!=1){ exBurst(k); hzKillScore(kind,0); exHDie[k]=44; exHDz[k]=0; voxSay(uid,V_lost_the_fight); return; }   // (HORDE MODE: a knock-out is a kill)
-        exHDz[k]=hzOn?110:150; s->act=HA_SOC; s->t=600; exHHp[k]=s->hp; exHW[k]=0; exHA[k]=0;
+        if(hzOn&&hzCureRule()!=1){ exBurst(k); if(!hzOn) return; hzKillScore(kind,0); exHDie[k]=44; exHDz[k]=0; voxSay(uid,V_lost_the_fight); return; }   // (HORDE MODE: a knock-out is a kill)
+        exHDz[k]=hzOn?110:150; exHScr[k]=0; s->act=HA_SOC; s->t=600; exHHp[k]=s->hp; exHW[k]=0; exHA[k]=0;
         lnote="IT SEES STARS  QUICK  CHEER IT UP"; lnoteT=110; exGroan(uid); return; }   // DAZED (the missions): fists and fun work together
     if(hzOn&&hzWar){ hzKillScore(exHVar[k]?exHVar[k]:XH_BORE,0); exRestorePal(k); exHDie[k]=44; exHDz[k]=0; s->act=HA_SOC; s->t=600; voxSay(uid,V_lost_the_fight); return; }   // (FRONT LINE: a knock-out is a kill)
     exUntint(k); twWait[k]=200;   // beaten: it lies there a while, then limps home
@@ -1431,6 +1493,7 @@ static void exBrief(int x,int y,int w,const XMs*m,u16 c){ vsDraw(x,y,w,2,c,exBrT
 #define EXR 8   // mission rows on a pack screen
 #include "expcredits.h"   // EP8's two full-song closing rolls; only called after the pack gate and all twenty mission bits
 static void exTell(int p,int m,int outro);
+static void exFieldGuide(int p);   // independent EP2/EP3 manuals, available before the post-story modes unlock
 static void exPackScreen(int p,int ingame){
     if(!xpHave(p)){ exNotIn(p); return; }
     const XPk*P=&xPk[p]; int credits=p==XP_EPI&&exPackDone(p)==P->n;
@@ -1447,6 +1510,7 @@ static void exPackScreen(int p,int ingame){
         if(pr&(K_B|K_START)) return;
         if(pr&K_DOWN){ sel=(sel+1)%rows; dirty=1; } if(pr&K_UP){ sel=(sel+rows-1)%rows; dirty=1; }
         if(pr&K_R){ sel=sel+EXR<rows?sel+EXR:rows-1; dirty=1; } if(pr&K_L){ sel=sel>EXR?sel-EXR:0; dirty=1; }
+        if((pr&K_SEL)&&hasMode&&sel==0&&(p==XP_ZOMB||p==XP_WAR)){ exFieldGuide(p); prev=keyNow(); dirty=1; continue; }
         if((pr&K_SEL)&&sel>=hasMode){ int m=sel-hasMode;
             if(!exSoon(p,m)&&exOpen(p,m)){ exTell(p,m,0); if(exDone(p,m)) exTell(p,m,1); }
             else toast("FINISH THE PREVIOUS MISSION FIRST");
@@ -1489,13 +1553,14 @@ static void exPackScreen(int p,int ingame){
             text(229-tw(rt,1),y,rt,cur?GOLD:soon||!open?RGB(12,16,22):RGB(14,24,16),1); }
         rect(8,121,224,1,RGB(14,26,31));
         if(hasMode&&sel==0){ if(credits){ text(12,125,"The last chapter, for the whole song.",RGB(20,26,31),1); text(12,134,"Replay the two-part closing roll.",RGB(17,29,31),1); }
-          else if(p==XP_ZOMB){ text(12,125,"After the five missions, a horde of your own.",RGB(20,26,31),1); text(12,134,hordeOpen?"100 waves, endless, or six R contracts.":"Finish all five missions to open it.",RGB(17,29,31),1); }
-          else if(p==XP_WAR){ text(12,125,"After the ten missions, the Eastern Army again.",RGB(20,26,31),1); text(12,134,hordeOpen?"Waves of soldiers, ranks and a general.":"Finish all ten missions to open it.",RGB(17,29,31),1); }
+          else if(p==XP_ZOMB){ text(12,125,"Horde: 100 waves, endless and short runs.",RGB(20,26,31),1); text(12,134,hordeOpen?"Setup: R contracts. L new Outbreaks.":"Finish all five missions to open it.",RGB(17,29,31),1); }
+          else if(p==XP_WAR){ text(12,125,"Front Line: waves, squads and Operations.",RGB(20,26,31),1); text(12,134,hordeOpen?"Setup: L for six short Operations.":"Finish all ten missions to open it.",RGB(17,29,31),1); }
           else { text(12,125,"A mode of its own. No life needed.",RGB(20,26,31),1); text(12,134,P->bl[2],RGB(17,29,31),1); } }
         else { const XMs*x=&P->ms[sel-hasMode]; exBrief(12,125,216,x,RGB(20,26,31)); }
         const char*act=sel>=hasMode&&exP==p+1&&exM==sel-hasMode?"A RESUME":"A START";
         s2pill(5,147,tw(act,1)+10,act); s2pill(9+tw(act,1)+10,147,tw("B BACK",1)+10,"B BACK");
         if(sel>=hasMode) s2pill(13+tw(act,1)+tw("B BACK",1)+20,147,tw("SEL STORY",1)+10,"SEL STORY");
+        else if(p==XP_ZOMB||p==XP_WAR) s2pill(13+tw(act,1)+tw("B BACK",1)+20,147,tw("SEL GUIDE",1)+10,"SEL GUIDE");
         present();
     }
 }
@@ -1573,6 +1638,7 @@ static void exTell(int p,int m,int outro){   // a mission's story before it star
     char h[24]; char*e=slCat(h,"CHAPTER "); e=slNum(e,m+1); if(outro) slCat(e," DONE"); else { e=slCat(e," OF "); slNum(e,xPk[p].n); }
     exStoryRead(t,h,x->nm,x->ar?arName(x->ar):"YOUR OWN LOT",p);
 }
+#include "exfieldguide.h"
 static void exRunModal(void){   // the mission card (1 a mission starts, 2 one is done and the next starts, 3 the last one is done)
     int kind=exModal; exModal=0; u16 prev=keyNow(); u32 cnt=0; int p=kind==1?exP-1:exLastP;
     if(kind==4){ hzIntroCard(); return; } if(kind==5){ hzPerkCard(); return; } if(kind==6){ hzResultCard(); return; } if(kind==7){ hzCommandCard(); return; }   // (HORDE MODE's cards: horde.h)
@@ -1612,6 +1678,7 @@ static void exJournal(void){   // pause menu > STORY > the mission: what it asks
     for(;;){
         u16 k=keyNow(), pr=k&~prev; prev=k; cnt++;
         { int ct; if((pr&K_A)&&exPlace(&ct)){ int lot=ct==-2?nbT.home:trvPlace(ct); if(lot>=0&&trvGo(lot)){ sfxPlay(SFX_CASH); toast("THE CAB IS HERE"); } else if(lot<0) toast("NO SUCH PLACE IN TOWN"); return; } }
+        if((pr&K_R)&&(p==XP_ZOMB||p==XP_WAR)){ exFieldGuide(p); prev=keyNow(); lt=~0u; continue; }
         if(pr&K_SEL){ static const char* const yn[2]={"KEEP GOING","GIVE IT UP"}; if(menu("GIVE UP THIS MISSION?",yn,2)==1){ exQuit(); toast("MISSION OVER  START IT AGAIN ANY TIME"); return; } prev=keyNow(); lt=~0u; continue; }
         if(pr&(K_A|K_B|K_START)) return;
         exMqT=cnt; if(!pr&&(cnt>>sh)==lt){ exBannerLive(p,3,3,234,19,(int)cnt,"MISSION",xPk[p].nm); continue; } lt=cnt>>sh;
@@ -1621,9 +1688,12 @@ static void exJournal(void){   // pause menu > STORY > the mission: what it asks
         rect(14,42,212,1,RGB(14,26,31));
         exCardBody(p,exM,48,1);
         if(p==XP_EPI) exEpiJournal(exM,x);
+        if(p==XP_ZOMB||p==XP_WAR) exFieldNotes(p,exM);
         if(exCounts()){ char b[40]; char*e=slCat(b,exCntJn[exCounts()]); slNum(e,exCnt); text(16,112,b,RGB(17,29,31),1); }
-        { int ct; if(exPlace(&ct)){ char b[34]; char*e=slCat(b,"A GO TO "); slCat(e,ct==-2?"HOME":ctNm[ct]); int w=tw(b,1)+10; s2pill(5,147,w,b); s2pill(9+w,147,tw("SEL GIVE UP",1)+10,"SEL GIVE UP"); }
-          else { s2pill(5,147,50,"B BACK"); s2pill(59,147,tw("SEL GIVE UP",1)+10,"SEL GIVE UP"); } }
+        { int ct,w=50; if(exPlace(&ct)){ char b[34]; char*e=slCat(b,"A GO TO "); slCat(e,ct==-2?"HOME":ctNm[ct]); w=tw(b,1)+10; s2pill(5,147,w,b); }
+          else s2pill(5,147,w,"B BACK");
+          int give=tw("SEL GIVE UP",1)+10; s2pill(9+w,147,give,"SEL GIVE UP");
+          if((p==XP_ZOMB||p==XP_WAR)&&13+w+give+tw("R GUIDE",1)+10<=235) s2pill(13+w+give,147,tw("R GUIDE",1)+10,"R GUIDE"); }
         present();
     }
 }

@@ -34,7 +34,9 @@ def main():
     assert 'Covers/BORE-EP1-BORE-OUT-MAN-scene-proof.png' in files
     files['Covers/expansion-cover-plan.md']=(ROOT/'docs/expansion-covers/README.md').read_bytes()
     files['Covers/front-layout.pdf']=(ROOT/'docs/expansion-covers/front-layout.pdf').read_bytes()
-    files['RELEASE-NOTES.md']=(ROOT/'docs/GBA_REMAINING_EXPANSIONS_2026-12-07.md').read_bytes()
+    files['RELEASE-NOTES.md']=(ROOT/'docs/GBA_BOREZIES_WAR_PASS_2026-12-09.md').read_bytes()
+    files['BATTLE-SCENARIOS.md']=(ROOT/'docs/BATTLE_SCENARIOS.md').read_bytes()
+    files['PREVIOUS-REMAINING-EXPANSIONS-PASS.md']=(ROOT/'docs/GBA_REMAINING_EXPANSIONS_2026-12-07.md').read_bytes()
     files['PREVIOUS-SIDEGAME-PASS.md']=(ROOT/'docs/GBA_EXPANSION_PASS_2026-12-06.md').read_bytes()
     files['PREVIOUS-CONTENT-PASS.md']=(ROOT/'docs/GBA_CONTENT_PASS_2026-12-06.md').read_bytes()
     files['EXPANSION-SONGS.md']=(ROOT/'docs/EXPANSION_SONG_REWARDS.md').read_bytes()
@@ -43,7 +45,9 @@ def main():
         'Play GBA/bore.gba for all seven expansions, or patch only the wanted packs onto bore-base.gba.\n'
         'Do NOT patch a different release or use older mismatched BPS files.\n'
         'The full ROM already includes every expansion. Creator is a separate demo.\n'
-        'RELEASE-NOTES.md lists the space, Front Line, fighting and epilogue improvements.\n'
+        'RELEASE-NOTES.md lists the new BOREZIES and WORLD WAR BORE content and improvements.\n'
+        'BATTLE-SCENARIOS.md lists twelve new short runs, six new maps, controls and result grades.\n'
+        'PREVIOUS-REMAINING-EXPANSIONS-PASS.md retains the space, Front Line, fighting and epilogue changes.\n'
         'PREVIOUS-SIDEGAME-PASS.md retains the pet, kingdom, Borezies and completion-music changes.\n'
         'EXPANSION-SONGS.md lists each pack, its song rewards and the exact completion requirements.\n'
         'PREVIOUS-CONTENT-PASS.md retains the preceding activity, music and HUD notes.\n'

@@ -76,6 +76,12 @@ jobs:
           sh tools/test_bortua3d.sh
           python3 tools/test_bortua_expansion.py
           python3 tools/test_expansion_guidance.py
+      - name: Verify BOREZIES Outbreaks and Front Line Operations
+        run: |
+          python3 tools/test_expansion_arenas.py
+          python3 tools/test_horde_operations.py
+          python3 tools/test_borezies_war_combat.py
+          python3 tools/test_battle_fieldguide.py
       - name: Verify song identity, story and expansion rewards, and closing credits
         run: |
           python3 tools/test_music_selection.py

@@ -41,9 +41,10 @@ typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32;
 #define TW_N 6
 #define HH_MAX 7
 #define XH_ALLY 99
+enum { XH_NONE,XH_BORE,XH_SOLD,XH_CHAL,XH_SPRINT,XH_BRUTE,XH_BOSS,XH_SCREAM,XH_BLOAT };
 #include "fontdata.h"
 static signed char fAsc[128]; static u8 fAscOk;
-static u8 hzOn,hzWar,hzPhase,hzLives,hzInf,hzOrder,hzCombo,hzContract,hzSquadLimit;
+static u8 hzOn,hzWar,hzPhase,hzLives,hzInf,hzOrder,hzCombo,hzContract,hzSquadLimit,hzScenario,hzClean;
 static u16 hzWave,hzLastCleared,hzCures,hzSpawnLeft;
 static u32 hzScore;
 static u8 twOn[TW_N],exHT[TW_N],exHDie[TW_N],exAlly[TW_N],exHPend[TW_N];
@@ -91,6 +92,8 @@ defs += 'static u8 hzOpt[HZO_N];\n#define HZC_N 6\n'
 start = H.index('typedef struct { const char*name,*rules;')
 end = H.index('\n};', start) + 3
 defs += H[start:end] + '\n'
+defs += H[H.index('#define HZS_N'):H.index('static u8 hzContract,')] + '\n'
+defs += fn(H, 'hzScenarioValid')
 body = ''
 for name in ('hzField', 'hzAllies', 'hzPending', 'hzSquadN', 'hzLeft', 'hzHudText', 'hzHudGoal'):
     actual = fn(H, name)
@@ -105,7 +108,7 @@ static void defaults(void){
     memset(hudKeys,0,sizeof hudKeys);memset(hzOpt,0,sizeof hzOpt);
     memset(twOn,0,sizeof twOn);memset(exHT,0,sizeof exHT);memset(exHDie,0,sizeof exHDie);
     memset(exAlly,0,sizeof exAlly);memset(exHPend,0,sizeof exHPend);
-    hzOn=1;hzWar=0;hzContract=1;hzPhase=1;hzLives=3;hzWave=1;
+    hzOn=1;hzWar=0;hzContract=1;hzScenario=hzClean=0;hzPhase=1;hzLives=3;hzWave=1;
     hzInf=hzOrder=hzCombo=0;hzLastCleared=hzCures=0;hzSpawnLeft=12;hzSquadLimit=6;
     ldead=lnear=lcamF=simAct=lstun=lnoteT=lcN=lcNmN=lcBankT=lspecOn=0;
     lsw=lskate=curFl=sHud=trnOn=lfr=0;pkHome=-1;hhN=0;lnote=0;clipAll();
