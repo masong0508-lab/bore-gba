@@ -36,11 +36,16 @@ def verify(rom):
     uc.mem_write(state,struct.pack('<30H',*[0x3512+i*91 for i in range(30)]))
     nframes=0
     maximum=0
+    warnings=[0,0]
     for mode in range(3):
-        for heading in range(0,256,32):
+        # Replay both fighters on either side of the exact warning boundary
+        # as well as off axis. Moving the pair preserves the ordinary gap.
+        cases=[(h,0,0) for h in range(0,256,32)]
+        cases.extend([(0,1199,0),(0,1200,0),(0,-1200,0),(0,0,1900)])
+        for heading,dx,dz in cases:
             for i in (0,1):
                 f=[0]*35
-                f[0],f[1]=((1 if i else -1)*900,0)
+                f[0],f[1]=((1 if i else -1)*900+dx,dz)
                 f[8]=(heading+128*i)&255
                 f[10]=f[11]=100
                 f[18]=30
@@ -83,8 +88,25 @@ def verify(rom):
                     active+=1
                     if a&256:
                         shadows+=1
-                        assert c>>12==12 and (b>>9)&31<2
+                        owner=(b>>9)&31
+                        bank=c>>12
+                        assert owner<2 and bank==5+owner*6 and length==16
+                        assert tile==512+tiles-16
+                        if nframes==0:
+                            sheet=uc.mem_read(0x06014000,tiles*32)
+                            indices=lambda data:{(v>>k)&15 for v in data for k in (0,4)}
+                            assert indices(sheet[:-512])<=set(range(9))
+                            assert indices(sheet[-512:])=={0,9,10,11}
+                        patch=uc.mem_read(0x05000200+bank*32+18,6)
+                        def rgb(r,g,b):return r|(g<<5)|(b<<10)
+                        edge=((2*owner-1)*900+dx)**2+dz**2>=2100**2
+                        warnings[owner]+=edge
+                        band=(rgb(1,11,19),rgb(18,3,7))[owner]
+                        rim=rgb(31,24,4) if edge else (rgb(5,26,31),rgb(31,9,10))[owner]
+                        assert struct.unpack('<3H',patch)==(rgb(2,2,6),band,rim)
                 assert 44<=active<=52 and shadows==2
                 maximum=max(maximum,active)
                 nframes+=1
-    return dict(live_frames=nframes,cache_reuses=nframes//2,max_visible_sprites=maximum)
+    assert warnings==[12,12]
+    return dict(live_frames=nframes,cache_reuses=nframes//2,max_visible_sprites=maximum,
+                edge_warnings=warnings)

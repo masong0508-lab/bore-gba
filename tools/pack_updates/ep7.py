@@ -5,6 +5,9 @@ bits and the GO record. New code uses the original game's stack, goDot
 bitmap, option-aware controls, RNG, display calls and PLAY reward/exit paths.
 """
 import hashlib
+from pathlib import Path
+import subprocess
+import tempfile
 import struct
 
 BASE = 0x09A20000
@@ -72,7 +75,26 @@ class _Thumb:
         return self.code
 
 
-def _star_catch(string):
+def _compile_handheld():
+    """Place code and literals in the empty tail of the original EP7 slot."""
+    src = Path(__file__).with_name('ep7_handheld.c').resolve()
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td)
+        (p / 'pet.ld').write_text('SECTIONS { . = 0x09a30000; .code : { *(.text*) *(.rodata*) } .vars : { *(.data*) *(.bss*) *(COMMON) } ASSERT(SIZEOF(.vars)==0,"No writable globals") }')
+        subprocess.run(['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-Os',
+                        '-ffreestanding','-fno-builtin','-nostdlib','-fno-unwind-tables',
+                        '-Wall','-Werror','-Wl,-T,pet.ld','-o','pet.elf',str(src),'-lgcc'],
+                        cwd=p,check=True)
+        subprocess.run(['arm-none-eabi-objcopy','-O','binary','pet.elf','pet.bin'],cwd=p,check=True)
+        nm = subprocess.check_output(['arm-none-eabi-nm','pet.elf'],cwd=p,text=True)
+        symbols = {name:int(addr,16)-BASE for addr,kind,name in
+                   (line.split() for line in nm.splitlines() if len(line.split())==3) if kind=='T'}
+        data = (p/'pet.bin').read_bytes()
+        assert all(0x10000<=symbols[k]<0x10000+len(data) for k in ['shell','care_icons','extra_play'])
+        return data,symbols
+
+
+def _star_catch(string, extra):
     """Five falling stars. Hold LEFT/RIGHT to slide the basket underneath."""
     t = _Thumb(STAR)
     eq, ne, hi, lo = 0, 1, 8, 3
@@ -80,6 +102,16 @@ def _star_catch(string):
     # menu index. For index 2, tail call the original without changing LR.
     t.op(0x2B03)                            # cmp r3,3
     t.branch('start', eq)
+    t.branch('heartbeat', lo)
+    t.op(0x0018)                           # mov r0,r3 (selected game)
+    t.call(extra)
+    t.op(0x2800)
+    t.branch('quit',4)                     # negative score = cancel
+    t.op(0x900A)
+    t.call(0x1492)
+    t.label('quit')
+    t.call(0x105E)
+    t.label('heartbeat')
     t.literal(2, BASE + KEY + 1)
     t.op(0x4710)                            # bx r2
     t.label('start')
@@ -255,7 +287,7 @@ BRIEFS = (
     'Bring home a second pet. Choose FEED by a hungry pet. A meal costs 5 simoleons.',
     'Raise Beep to TEEN. Check ATTENTION before using SCOLD. Only a false alarm earns discipline.',
     'Teach three tricks to one pet. Rest between lessons. Build Love to 90 with cuddles and treats.',
-    'Talk to a neighbour, finish a handheld game and have three friends. All four games count.',
+    'Talk to a neighbour, finish a handheld game and have three friends. All six games count.',
     'Keep two pets. Play with a pet and use SCOLD on a pet. A cuddle earns back the lost Love.',
     'Choose LET IT OUT by your pet. Visit the park. Build Love to 95 with cuddles or treats.',
     'Pick FEED and A MEAL on the handheld, feed a pet, and use HOUSE TRAIN until a pet reaches 60%.',
@@ -270,6 +302,8 @@ PAGES = {
     (6, 0): "Something falls from the top of the screen. Beep holds up a basket. Under PLAY, pick STAR CATCH and steer left or right. Catch three stars in five rounds.",
     (6, 1): "You hang a paper star above the keychain. Beep moves the basket right under it.",
     (9, 0): "Check ATTENTION. Use SCOLD on false alarms. Two correct guesses earn 50 discipline. A wrong guess costs a happy heart.",
+    (7, 1): "The groomer polishes the handheld with a spare towel. A game lights up. MOON HOP. Press A just before a rock meets your toes.",
+    (8, 0): "FRUIT TRAIL. Use the D PAD to gather the diamonds. Press A for a fresh start if you get stuck.",
     (11, 1): "Beep posts a STAR CATCH video. Your thumb gets a credit.",
     (12, 1): "One cold nose nudges your knee. Then another. You sit still until both feet go numb.",
     (13, 0): "There is a map on the fridge. A paw print marks the park. Someone has circled the picnic tables twice.",
@@ -342,9 +376,26 @@ def apply(rom: bytearray):
     menu = word(0x1594) - 0x08000000
     old_games = struct.unpack_from('<III', rom, menu)
     assert [original(v) for v in old_games] == ['WHICH WAY?', 'COPY CAT', 'HEARTBEAT']
-    point(0x1594, add(struct.pack('<IIII', *old_games, string('STAR CATCH'))))
-    slot[0x12EC] = 4
-    game = _star_catch(string)
+    games = ['STAR CATCH','MOON HOP','FRUIT TRAIL']
+    point(0x1594, add(struct.pack('<6I', *old_games, *(string(name) for name in games))))
+    slot[0x12EC] = 6
+    data,syms = _compile_handheld()
+    assert 0x10000+len(data)<SIZE-4 and slot[0x10000:0x10000+len(data)]==b'\xff'*len(data)
+    slot[0x10000:0x10000+len(data)] = data
+    assert (word(0x780),word(0x784),word(0x96c),word(0xa58))==(0x02001fb4,0x03000420,DOT+64,0x0300072d)
+    assert word(0xae0)==0x0203c4d8
+    for old,target,sites in ((0x5e8,'shell',(0xb78,0xd42,0x105e,0x10f4,0x12fa,0x1492,0x164a,0x197c)),
+                             (0x7b8,'care_icons',(0xba6,0xc54,0xcfa,0xd56))):
+        for site in sites:
+            assert slot[site:site+4]==_bl(site,old)
+            slot[site:site+4]=_bl(site,syms[target])
+    # LCD tint, icon contrast, and matching lower message panel.
+    for addr,old,color in ((0x5d8,0x0cc4,0x2482),(0x5dc,0x32b1,0x5331),
+                           (0x5e0,0x3af3,0x5f77),(0x960,0x2048,0x34e5),
+                           (0x964,0x5196,0x6317),(0x968,0x40d4,0x4185),(0xa5c,0x2048,0x34e5)):
+        assert word(addr)==old
+        point(addr,color)
+    game = _star_catch(string,syms['extra_play'])
     arrows = _arrows()
     assert STAR + len(game) < ARROW and ARROW + len(arrows) < 0x4600
     assert all(b == 255 for b in slot[STAR:0x4600])
@@ -381,9 +432,11 @@ def apply(rom: bytearray):
                 assert old and all(len(p) <= 174 for p in page.split('|'))
                 point(ptr, string(old + '|' + page))
         assert slot[rec+268:rec+396] == rom[OFFSET+rec+268:OFFSET+rec+396]
+    assert cursor<0x10000
     assert len(slot) == SIZE and slot[:16] == rom[OFFSET:OFFSET+16]
     rom[OFFSET:OFFSET+SIZE] = slot
-    return {'new_game': 'STAR CATCH', 'rounds': 5, 'games': 4,
+    return {'new_game': 'STAR CATCH', 'rounds': 5, 'games': 6, 'extra_games': games[1:],
+            'live_meters': ['HUNGER','HAPPY'], 'shell_and_games_bytes': len(data),
             'direction_cues': ['COPY CAT', 'WHICH WAY?'],
             'lcd_poses': len(ART), 'care_and_control_hints': len(HINTS),
             'mission_briefs': len(BRIEFS), 'extra_story_pages': len(PAGES),
@@ -416,9 +469,12 @@ def verify_gameplay(rom):
     def rows():
         return struct.unpack('<16I',uc.mem_read(DOT,64))
     roundNum, winning = 0, False
+    trail_paths=('rrrddrrr','drruurrddrruu','luullddduuurrrrrrddr',
+                 'rruulllrrrrdddrrrluuru','drruuulllrddlldlllruuul')
+    frame, commands = 0, iter(())
 
     def hook(u, a, size, state):
-        nonlocal done, roundNum, winning, actions
+        nonlocal done, roundNum, winning, actions, frame, commands
         a -= BASE
         if a in (0x105E,0x1492,0x1318,0x1876,0x170A,0x1302,0x1760,0x1912,0x1B1C):
             done=a
@@ -428,6 +484,10 @@ def verify_gameplay(rom):
             key=0
             if cancel and winning==feedback:
                 key=cancel
+            elif pick==4 and not winning:
+                key=int(frame==21 and bool((mask>>roundNum)&1))
+            elif pick==5 and not winning:
+                key=next(commands)
             elif pick==3 and not winning:
                 top=next(r for r in rows() if r)
                 x=top.bit_length()-1
@@ -439,17 +499,31 @@ def verify_gameplay(rom):
                 actions+=1
             u.reg_write(R0,key)
         elif a==0x1C28:
-            assert u.reg_read(R2)==4
-            items=struct.unpack('<4I',u.mem_read(u.reg_read(R1),16))
-            assert [u.mem_read(i,32).split(b'\0')[0] for i in items]==[b'WHICH WAY?',b'COPY CAT',b'HEARTBEAT',b'STAR CATCH']
+            assert u.reg_read(R2)==6
+            items=struct.unpack('<6I',u.mem_read(u.reg_read(R1),24))
+            assert [u.mem_read(i,32).split(b'\0')[0] for i in items]==[b'WHICH WAY?',b'COPY CAT',b'HEARTBEAT',b'STAR CATCH',b'MOON HOP',b'FRUIT TRAIL']
             u.reg_write(R0,pick & 0xffffffff)
         elif a==ROUND:
             title=u.mem_read(u.reg_read(R0),50).split(b'\0')[0].decode()
             roundNum=u.reg_read(R1)
-            winning=not title.startswith('STAR CATCH')
+            winning=not title.startswith(('STAR CATCH','MOON HOP','FRUIT TRAIL'))
+            frame=0
             assert roundNum<5
             assert u.reg_read(R2)==(mask&((1<<(roundNum+winning))-1)).bit_count()
-            if winning: assert title==('A STAR FOR BEEP!' if mask>>roundNum&1 else 'IT BOUNCED AWAY')
+            if winning:
+                titles={3:('IT BOUNCED AWAY','A STAR FOR BEEP!'),
+                        4:('MIND THE ROCK','OVER THE MOON!'),
+                        5:('OUT OF STEPS','ALL FRUIT COLLECTED')}
+                assert title==titles[pick][(mask>>roundNum)&1], (pick,roundNum,title)
+            elif pick==5:
+                # Move away, reset the puzzle, then solve or exhaust the budget.
+                route=trail_paths[roundNum] if mask>>roundNum&1 else ('rl','du','lr','lr','lr')[roundNum]*12
+                buttons=dict(l=32,r=16,u=64,d=128,a=1)
+                commands=iter([0]+[k for c in route[0]+'a'+route for k in (buttons[c],0)])
+        elif a==LCD and pick>=4:
+            frame+=1
+            assert any(rows())
+            if pick==4: assert rows()[14]==0xffffffff
         elif a==LCD:
             x=u.reg_read(R6)
             y=u.reg_read(R7)
@@ -469,30 +543,35 @@ def verify_gameplay(rom):
             q,r=divmod(u.reg_read(R0),u.reg_read(R1))
             u.reg_write(R0,q)
             u.reg_write(R1,r)
-        elif a==SOUND:
+        elif a==SOUND and pick==3:
             assert u.reg_read(R0)==(12 if mask>>roundNum&1 else 0)
         u.reg_write(PC,u.reg_read(LR))
-    for addr in (KEY,WAIT,SOUND,PRESENT,LCD,ROUND,0x1C28,0x5E8,0x105E,0x1492,0x1318,0x1876,0x170A,0x1302,0x1760,0x1912,0x1B1C,0x1CC4,0x1D14):
+    a,b=struct.unpack_from('<HH',rom,OFFSET+0x12fa)
+    shell=0x12fe+((a&2047)<<12)+((b&2047)<<1)
+    assert 0x10000<=shell<SIZE
+    for addr in (KEY,WAIT,SOUND,PRESENT,LCD,ROUND,0x1C28,shell,0x105E,0x1492,0x1318,0x1876,0x170A,0x1302,0x1760,0x1912,0x1B1C,0x1CC4,0x1D14):
         uc.hook_add(UC_HOOK_CODE,hook,None,BASE+addr,BASE+addr)
+    for addr in (0x0300072c,0x03000420):
+        uc.hook_add(UC_HOOK_CODE,hook,None,addr,addr)
     lanes,basket=set(),set()
     runs=0
-    # Drive all four menu choices, every win mask and both exit buttons
+    # Drive all six menu choices, every win mask and both exit buttons
     # during the descent and the score pause. Read the LCD, not RNG state.
-    for pick in (-1,0,1,2,3):
-     for mask in range(32 if pick==3 else 1):
-      for cancel,feedback in ([(0,False),(2,False),(8,False),(2,True),(8,True)] if pick==3 and mask==0 else [(0,False)]):
+    for pick in (-1,0,1,2,3,4,5):
+     for mask in range(32 if pick>=3 else 1):
+      for cancel,feedback in ([(0,False),(2,False),(8,False),(2,True),(8,True)] if pick>=3 and mask==0 else [(0,False)]):
         init()
         uc.mem_write(SEED,struct.pack('<I',mask*23457111))
         done=actions=0
-        uc.emu_start(BASE+0x12ED, 0, count=100000)
-        assert done=={0:0x1876,1:0x170A,2:0x1318,3:(0x105E if cancel else 0x1492),-1:0x1302}[pick],(hex(done),pick,mask)
-        assert int.from_bytes(uc.mem_read(fp+0x28,4),'little')==(0xffffffff if cancel or pick!=3 else mask.bit_count())
+        uc.emu_start(BASE+0x12ED, 0, count=800000)
+        assert done=={0:0x1876,1:0x170A,2:0x1318,-1:0x1302}.get(pick,0x105E if cancel else 0x1492),(hex(done),pick,mask)
+        assert int.from_bytes(uc.mem_read(fp+0x28,4),'little')==(0xffffffff if cancel or pick<3 else mask.bit_count())
         if pick==3 and not cancel: assert actions==200
         assert uc.reg_read(SP)==fp and [uc.reg_read(r)for r in (R5,R6,R7)]==[101,102,103]
         assert uc.mem_read(DOT-4,4)==b'\x55'*4
         assert uc.mem_read(DOT+64,4)==b'\xaa'*4
         runs+=1
-    assert runs == 40
+    assert runs == 112
     assert len(lanes)==16 and len(basket)==26
     # Now run the real goScene with all seven post-hatch forms.
     looks=0
@@ -511,5 +590,6 @@ def verify_gameplay(rom):
         assert sum(r.bit_count() for r in rows())>=29
         looks+=1
     assert looks == 42
-    return {'game_routes': runs, 'star_catch_win_masks': 32, 'lanes': len(lanes),
+    return {'game_routes': runs, 'star_catch_win_masks': 32, 'moon_hop_win_masks': 32,
+            'fruit_trail_win_masks': 32, 'lanes': len(lanes),
             'basket_positions': len(basket), 'scene_arrow_cases': looks}

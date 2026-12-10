@@ -1,4 +1,20 @@
 # BORE 1 current build and continuation
+## December 10, 2026 • GBA expansion updates for EP4 through EP8
+
+[Install, controls, tests and hashes](docs/GBA_PACKS_PLUS.md) cover the
+latest isolated builds from `tools/build_pack_updates.py` and
+`tools/pack_updates/`. The updater now selects all five packs. EP4 adds
+practice and edge cues, EP5 has 24 bays, EP6 has 16 surveys, EP7 has six
+games and EP8 has 20 optional watch puzzles. The main build, EP1–3,
+Creator, SNES and published assets stay unchanged.
+
+Two local builds matched. Both ladders reached champion and all 24 bays
+cleared in both editions. The third realm save failed on the mGBA
+libretro core with the earlier and current versions. gpSP saved twice
+and the resulting realm loaded in mGBA. Next compare the existing flash
+driver on hardware and test the warning cues on a physical GBA screen.
+The full release workflow republishes existing games, so keep this
+separate update on the isolated build path.
 
 ## December 10, 2026 • Bortua Fighter perspective update
 

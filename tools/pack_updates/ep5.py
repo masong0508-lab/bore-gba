@@ -38,7 +38,7 @@ def apply(rom):
     b=compile_game(False,rom)
     assert rom[OFFSET:END]==b'\xff'*(END-OFFSET) and len(b)<END-OFFSET-4
     rom[OFFSET:OFFSET+len(b)]=b
-    return dict(bays=12,bytes=len(b),requires='Revised EP4 for the in-game menu',standalone=True)
+    return dict(bays=24,zones=4,guide=True,blocked_warnings=True,bytes=len(b),requires='Revised EP4 for the in-game menu',standalone=True)
 
 def verify_gameplay(rom):
     assert rom[OFFSET:OFFSET+8]==HEADER

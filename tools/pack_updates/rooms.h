@@ -1,4 +1,4 @@
-#define COUNT 12
+#define COUNT 24
 static const char rooms[COUNT][71]={
   "###########        ##      # ##  #  #  ## @B   . ###     # ###########",
   "###########        ##      @.##      B ##   #    ##        ###########",
@@ -12,9 +12,69 @@ static const char rooms[COUNT][71]={
   "###########     #@ ##   B# B ##  #.#   ##    ## .## .    B ###########",
   "###########.   #   ##B   #   ##  # # B ### ## .  ##@B.     ###########",
   "###########  #   B.## B #   ###    ##  ##  B@  . ## #  .#  ###########",
+  "########### ..   B ##  ##    ###B ##   ##  . @B ### #      ###########",
+  "###########@B  . . ## B  B   ### # .   ##  ### # ##        ###########",
+  "########### #   #  ##   B    ### #@B   ## B # . ###.  ##  .###########",
+  "###########       @##B#  B B ##..    # ## #   #  ### .    ############",
+  "########### B.#    ##.       ## ##B ## ##   B # .##   #  @ ###########",
+  "########### .      ##  # @#  ## # ## B ##.B #  B ###.      ###########",
+  "###########        ####  B BB###  .#.B ##  .  #  ##@     #.###########",
+  "###########        ## B B@.B ##  ##.   ## # ##.# ### .   B ###########",
+  "############ B  .B.##     ##.## B#  # B###      .##    #  @###########",
+  "########### # @ .. ## B B  B ## B  .  ###   # #. ##  ###   ###########",
+  "###########   . ## ##      @.## B   #BB## B   #  ###   # ..###########",
+  "###########  .   . ## .@   # ##B ##BB  ##.#   #B ##        ###########",
 };
-static const int pars[COUNT]={4,2,4,5,6,7,7,8,8,9,10,11};
-static const char *const titles[COUNT]={"CLOCK IN","DOG LEG","TWO FOR ONE","SIDE DOOR","SPLIT LEVEL","FAR CORNERS","FORKLIFT","RUSH ORDER","THREE DEEP","THE MEZZANINE","LAST TRUCK","DAYBREAK"};
-#ifdef HOST
-static const char *const paths[COUNT]={"rrrr","ldrdru","luulurlddd","rruldluu","lddrrruullulddd","drrullllrrrrrrdddluulur","lruullldluddll","ddulullddrdrdrrullluldrrrruu","udrrdlruuullllllrur","dldrdrdllllluluururdllddrrdrrruuurd","rrrrurrruldlldllluulurdddrrrurrdlllrrruuuld","ulldrurdldrlulluuurddldrurrdrrruulurdddlllulldrrrr"};
-#endif
+static const int pars[COUNT]={4,2,4,5,6,7,7,8,8,9,10,11,9,10,11,12,13,14,12,13,14,14,16,17};
+static const char *const titles[COUNT]={
+  "CLOCK IN",
+  "DOG LEG",
+  "TWO FOR ONE",
+  "SIDE DOOR",
+  "SPLIT LEVEL",
+  "FAR CORNERS",
+  "FORKLIFT",
+  "RUSH ORDER",
+  "THREE DEEP",
+  "THE MEZZANINE",
+  "LAST TRUCK",
+  "DAYBREAK",
+  "LOCK BOX",
+  "DISPATCH",
+  "CHANGEOVER",
+  "COUNTERWEIGHT",
+  "HIGH SECURITY",
+  "THE SAFE",
+  "LIFT SHAFT",
+  "ROOFTOP",
+  "SWITCHBACK",
+  "HEAVY FREIGHT",
+  "SKY BRIDGE",
+  "THE FINAL LOAD",
+};
+static const char *const paths[COUNT]={
+  "rrrr",
+  "ldrdru",
+  "luulurlddd",
+  "rruldluu",
+  "lddrrruullulddd",
+  "drrullllrrrrrrdddluulur",
+  "lruullldluddll",
+  "ddulullddrdrdrrullluldrrrruu",
+  "udrrdlruuullllllrur",
+  "dldrdrdllllluluururdllddrrdrrruuurd",
+  "rrrrurrruldlldllluulurdddrrrurrdlllrrruuuld",
+  "ulldrurdldrlulluuurddldrurrdrrruulurdddlllulldrrrr",
+  "drruuruullllrrrddddlllluluudrdrrdrrulll",
+  "rrrrrllllldrrurrrddlludrruuldllur",
+  "ruulldrrrlddrruruulddullllldduurrrrrddllulullddrdluuurrrddrdruuuld",
+  "llllllldurrrrrdlluldrrrurrdlllldlruulddd",
+  "lluuullllurldddrrrurulllrrrrrrddldlluulurrrurdd",
+  "urrrddddlllllulrdrrrrruluurulllllrrrrddldrdllll",
+  "rrruuuurrdlluldrrrurrdllluldldurrrrrdlrd",
+  "ulldrlulldrrurrdulldrrurddrrulrdddllll",
+  "llulluullurdrrurrlldllurrldddllulurrrurddldrrdrruuddllur",
+  "ldddlluurlddrrurudldlluurrurrlldrurdrdrulllllldrurrdrlulldrurrdrlulldrurrrd",
+  "lllllldrrrurrrdurdlulllddrulurrrllllllddrrdruuurrrddurd",
+  "lldrurrrrurrddddllluuddrrruuuulllldrurrrddllulurddrrddllluurulllrrdddrrurullrddlluuurull",
+};

@@ -17,6 +17,7 @@ STRIDE = 404
 STORIES = 0x10000
 TILES = 0x10
 BG = 0x4F50
+WATER_B = 0x5150
 CURSOR = 0xEF0C
 OBJ = 0xF08C
 GIANTS = (0x796C, 0x556C, 0xC17C, 0x9D7C)
@@ -67,7 +68,7 @@ CHAPTERS = [
      "The first ferry bumps the landing. Kit steps off carrying a parcel. Inside is a blue boot. 'You left this at my house,' she says."),
     ("FOUNDATIONS",
      "Choose a permanent castle site beside a road. Its foundation takes six planks followed by six cut stone.",
-     "For the walls, send eight more cut stone and four planks. Stand on the castle to see which load is due.",
+     "Walls take eight more cut stone and four planks. Extend the town roads to 36 cells in all.",
      "The siblings want a place where every family can meet. Pip draws four walls. Kit draws a very large door. You put a finger by it. She makes it larger.",
      "The walls stand. The door is just wide enough for you to shake hands with the entire council at once."),
     ("A CROWN, PROPERLY",
@@ -82,7 +83,7 @@ CHAPTERS = [
      "The pump coughs twice and fills a glass. The tavern keeper names the drink after you. It comes in a bucket."),
     ("THE LONG WAY ROUND",
      "Connect 60 road cells on land and weave 12 cloth for ferry sails. Keep wool flowing to a staffed weaver.",
-     "Get 100 deliveries in one visit. Run several workshops at once. Leaving and reopening starts the load count over.",
+     "Get 60 deliveries in one visit. Run several workshops at once. Leaving and reopening starts the load count over.",
      "The ferry brings all of Kit's cousins at once. They pile their luggage on the quay. You can see a little hat travelling slowly underneath it.",
      "The last crate reaches the storehouse. The hat turns out to be Pip. He would like his entire week off now, please."),
     ("A PROPER TOWN",
@@ -106,6 +107,41 @@ CHAPTERS = [
      "Pip brings the first map back to the square. One muddy footprint, one crooked street. 'Could you put your foot there again?' he asks.",
      "Three hundred Nubbins trace the old outline in lanterns. From up here you can still see that first street. Kit sets a thimble beside the pier. This time, it is for you."),
 ]
+
+# The second page is a practical survey card. Keep the original first pages
+# and the ending pointers so the same SELECT replay path works in old saves.
+SURVEYS = (
+    "Pip's first survey. Follow the short road between the three sites. Add six cells to its ends. The two huts will fill up on their own. Watch where you put that other foot.",
+    "Pip's timber tally. Set the sawmill close to the store. If you see logs piling up, check the road to the mill. Twenty logs will just cover our order.",
+    "Pip's quarry sketch. First count twenty stones in the store. Then let the mason in. He cuts every pair into one block before I can finish counting.",
+    "Pip's pasture map. The little crosses are flowers. Find a patch and set the pen at its edge. Let ten bundles reach the store before the weaver gets any.",
+    "Pip's lamp order. Look for purple points near the shore or inland. Put aside eight raw crystals for the cutter. A spare pair of boots would be nice too.",
+    "Pip's route test. Trace the street from the store to the workshop. If you have to jump a corner, so does the baker. Lay the missing piece. Keep the town open for twenty loads.",
+    "Pip's housing plan. Put the first house on a stretch of road with space for another. Six busy workshops need spare hands to carry the goods. Save me a bed by the door.",
+    "Kit's docking plan. Leave the water clear. Four blocks go on the list for the landing. Add a second store by the distant workshops to save our porters a walk.",
+    "Kit's site plan. Stand on the castle to check the next load. Budget ten planks and fourteen cut stone for the first two stages. Our first street counts toward the 36 road cells.",
+    "Kit's crown order. Set aside ten polished crystals for the last two stages. Make six cloth for the throne. The royal cushion is almost as big as my house.",
+    "Kit's tasting route. Put the well between two rows of workshops so it serves both. Build the tavern close by. A well and a tavern together beat a pair of wells.",
+    "Kit's tide table. We need twenty four wool for twelve cloth. Run the timber and stone routes as well. Check the delivery goal before you close the realm or the count starts again.",
+    "Pip's census. Count the busy pens, mills, quarries and other workshops. Short a worker? Find an empty workshop and use NUBBIN. A store adds a building, never a job.",
+    "Kit's winter list. We need six planks for every four cut stone and two cloth. Check all three in the store before you sell a bundle. The sheep insists on counting it herself.",
+    "Pip's seating chart. Twelve full houses hold 96. If you still have the two huts and four founders, eighteen full houses are enough for 150 guests. The band can sit on the roof.",
+    "Kit's last survey. Leave room for twelve busy workshops and the castle. Thirty seven houses hold 296. Add the four who stood in your footprint and I make that a full town.",
+)
+CHAPTERS = [(name, a, b, start + "|" + note, end)
+            for (name, a, b, start, end), note in zip(CHAPTERS, SURVEYS)]
+
+# Index, task bit -> checked source and replacement. Existing tasks never
+# change position. Two bridge targets required walking onto open water, which
+# the giant cannot do. Use landing blocks and sails instead. Chapter 9 has a
+# spare task bit. Chapter 12 counts deliveries only until the realm closes.
+TASKS = {
+    (7, 0): ((108, 0, 4), (104, 5, 4), "HAVE 4 CUT STONE"),
+    (8, 2): ((0, 0, 0), (106, 0, 36), "LAY 36 ROAD CELLS"),
+    (11, 1): ((108, 0, 12), (104, 6, 12), "HAVE 12 CLOTH"),
+    (11, 2): ((107, 0, 100), (107, 0, 60), "DELIVER 60 LOADS"),
+}
+PAY = {8: (60, 65), 11: (65, 75), 13: (75, 85)}  # in hundreds
 
 
 def _require(ok, message):
@@ -154,7 +190,7 @@ def _campaign(data):
         for pointer, page in ((at + 396, intro), (at + 400, ending)):
             # GBA small caps keep complete words inside exWrap’s 54-byte candidate.
             page = page.upper()
-            heights.append(_page_rows(page))
+            heights.extend(_page_rows(part) for part in page.split('|'))
             encoded = page.encode("ascii") + b"\0"
             end = pos + len(encoded)
             _require(end < SIZE - 4 and data[pos:end] == b"\xff" * len(encoded), "story space")
@@ -162,14 +198,14 @@ def _campaign(data):
             struct.pack_into("<I", data, pointer, ADDRESS + pos)
             pos = (end + 3) & ~3
 
-    # The giant cannot stand on open water (kgcWalk), but ROAD acts only
-    # under its feet (kpRun). Use cut stone for the landing, then
-    # cloth for sails. Retain original counts, tasks and saved task bits.
-    for index, task, amount, good, label in ((7, 0, 4, 5, "CUT STONE"), (11, 1, 12, 6, "CLOTH")):
+    for (index, task), (before, after, label) in TASKS.items():
         at = MISSIONS + index * STRIDE + 272 + task * 40
-        _require(struct.unpack_from("<BB2xI", data, at) == (108, 0, amount), "bridge task")
-        data[at:at + 2] = bytes((104, good))  # QK_KGOOD, G_CUT or G_CLOTH
-        data[at + 8:at + 39] = _fit("HAVE %d %s" % (amount, label), 31)
+        _require(struct.unpack_from("<BB2xI", data, at) == before, "task layout")
+        struct.pack_into("<BB2xI31sx", data, at, *after, _fit(label, 31))
+    for index, (old, new) in PAY.items():
+        at = MISSIONS + index * STRIDE + 269
+        _require(data[at] == old, "reward layout")
+        data[at] = new
     return heights
 
 
@@ -187,7 +223,125 @@ def _color(data, table, bank, index, r, g, b):
     struct.pack_into('<H', data, table + 32 * bank + index * 2, r | g << 5 | b << 10)
 
 
+def _stamp(data, base, stride, left, top, rows):
+    for y, row in enumerate(rows):
+        for x, color in enumerate(row):
+            if color != ".":
+                _pixel(data, base, stride, left + x, top + y, int(color, 16))
+
+
+def _countryside(data):
+    # Keep the season tint continuous between the field and the building lots.
+    greens = ((2, 8, 7), (4, 14, 8), (9, 19, 10), (13, 23, 11), (19, 27, 13))
+    for i, rgb in enumerate(greens, 1):
+        _color(data, BG, 0, i, *rgb)
+    for bank in range(2, 15):
+        for i, rgb in enumerate((greens[0], greens[2], greens[3]), 1):
+            _color(data, BG, bank, i, *rgb)
+
+    # A few clumps of grass per cell. Most of the field stays quiet so that
+    # the flowers, small walking sprites and road edges are easier to follow.
+    for t in range(16):
+        base = TILES + 32 * t
+        data[base:base+32] = b"\x33" * 32
+        if t % 8 <= 4:
+            _stamp(data, base, 1, (3*t+1) % 6, (5*t+2) % 6,
+                   ("4.4", ".2.") if t % 2 else (".4", "42"))
+
+    # Round oak, spruce, twin saplings, fruit tree. Shaded undersides and
+    # trunks separate overlapping silhouettes in a continuous forest.
+    oak = (
+        ".....22222.....", "...225554422...", "..255e5443322..",
+        "..25445444332..", ".2443443333221.", "255554333445421",
+        "254443224554321", "244332134443321", ".2332212333221.",
+        "..21176122211..", "....1676661....", "......761......",
+    )
+    pine = (
+        ".......2.......", "......452......", "......532......",
+        ".....54321.....", "....5422211....", ".....4512......",
+        "....543321.....", "...54433221....", "..4421221221...",
+        "....453321.....", "...54333221....", "..5433332221...",
+        ".422221661111..",
+    )
+    for i in range(4):
+        base = TILES + (16 + 4*i) * 32
+        data[base:base+128] = b"\x33" * 128
+        _stamp(data, base, 2, 3, 12, ("..2227612...", "22118761222.", ".2111111122.", "...222222..."))
+        if i == 2:
+            sapling = (".25542.", "25e4432", "2544332", "2443321", ".23221.", "..761..", "..761..")
+            _stamp(data, base, 2, 1, 6, sapling)
+            _stamp(data, base, 2, 8, 4, sapling + ("..761..", "..761.."))
+        else:
+            _stamp(data, base, 2, 0, 0 if i == 1 else 1, pine if i == 1 else oak)
+            if i == 3:
+                for x, y in ((8, 4), (3, 7), (11, 8)):
+                    _stamp(data, base, 2, x, y, ("df", "f1"))
+
+    # The coast uses 4 quarters x 8 adjacency masks. Preserve the sand and
+    # whitecaps of each mask and carry the ripples across quarter boundaries.
+    for index, rgb in enumerate(((2, 8, 17), (2, 14, 23), (4, 20, 26),
+                                 (13, 27, 29), (27, 31, 31)), 1):
+        _color(data, BG, 1, index, *rgb)
+    for frame, start in enumerate((TILES + 56*32, WATER_B)):
+        for t in range(32):
+            base = start + t*32
+            ox, oy = (t//8 % 2)*8, (t//16)*8
+            for y in range(8):
+                for x in range(8):
+                    if _pixel(data, base, 1, x, y) >= 5:
+                        continue
+                    u, v = (ox+x+2*frame) % 16, oy+y
+                    # A light band just outside the foam on straight shores.
+                    shelf = (t & 1 and (7-x if ox else x) == 3) or (t & 2 and (7-y if oy else y) == 3)
+                    ink = 3 if shelf else 2
+                    if (v == 2 and u <= 4) or (v == 10 and 7 <= u <= 12):
+                        ink = 4 if u in (1, 2, 8, 9) else 3
+                    if (v == 6 and 10 <= u <= 12) or (v == 14 and 3 <= u <= 4):
+                        ink = 3
+                    _pixel(data, base, 1, x, y, ink)
+
+
+def _town(data):
+    # Nubbin palettes 1-4. Keep their outline, boots and face contrast.
+    for bank, ramp in enumerate((
+        ((31,24,17),(24,14,9), (29,5,5), (31,17,9), (8,20,31),(5,9,23)),
+        ((24,15,10),(17,9,6), (9,5,19), (19,11,27), (31,24,4),(23,12,3)),
+        ((30,20,11),(23,12,6), (31,19,3),(31,29,14),(15,10,28),(7,5,16)),
+        ((21,12,8),(14,7,6), (5,12,28), (14,24,31), (31,10,9),(20,5,9)),
+    ), 1):
+        for index, rgb in enumerate(ramp, 2):
+            _color(data, OBJ, bank, index, *rgb)
+    for frame in range(6):
+        base = 0xE67C + frame*64
+        _stamp(data, base, 1, 2, 9, ("95", ".7") if frame < 2 else ("9954", ".97."))
+        if frame % 2:
+            _stamp(data, base, 1, 4, 2, ("55",))
+
+    # The castle switches straight from walls to towers on this cartridge.
+    # Keep the unused look consistent as well. Each completed stage adds
+    # one lit stone to the lintel. The final crown and pennants read at 1x.
+    for index, rgb in enumerate(((10,11,18), (18,19,24), (26,27,30),
+                                 (13,3,10), (24,5,9), (31,11,10)), 4):
+        _color(data, BG, 12, index, *rgb)
+    for look, level in enumerate((1, 2, 2, 3, 4)):
+        base = TILES + (352 + 16*look)*32
+        _stamp(data, base, 4, 10, 16, ("bbbbbbbbbbbb", "b4444444444b", "b4444444444b", "bbbbbbbbbbbb"))
+        for stone in range(level):
+            _stamp(data, base, 4, 11 + 3*stone, 17, ("fe", "dd"))
+        if look >= 3:
+            for x in (3, 27):
+                _stamp(data, base, 4, x, 0, ("addd.", "aedd.", "a..dd"))
+            for x in (2, 26):
+                _stamp(data, base, 4, x, 20, (".bb.", "bceb", "bcdb", "bbbb"))
+        if look == 4:
+            _stamp(data, base, 4, 10, 3, (
+                ".....bb.....", "b...bfeb...b", "feb.bedb.bef", "bedbedddbedb",
+                ".bedddddddb.", ".bdd8dd8ddb.", ".beeeffeedb.", "..bbbbbbbb.."))
+
+
 def _map(data):
+    _countryside(data)
+    _town(data)
     # A flower cluster with bright petals in each meadow tile. Ordinary grass
     # has only individual flecks. Use shape as well as hue through all seasons.
     for tile in range(8):
@@ -308,13 +462,15 @@ def apply(rom: bytearray):
     for i, (_, a, b, intro, ending) in enumerate(CHAPTERS):
         at = MISSIONS + i * STRIDE
         _require(data[at+28:at+268] == _fit(a, 120) + _fit(b, 120), "brief readback")
-        _require(old[at+268:at+272] == data[at+268:at+272], "scenario or reward changed")
+        pay = PAY.get(i, (0, old[at+269]))[1]
+        _require(data[at+268:at+272] == bytes((old[at+268], pay)) + old[at+270:at+272], "scenario or reward")
         for n in range(3):
             t = at + 272 + n * 40
-            if (i, n) not in ((7, 0), (11, 1)):
+            if (i, n) not in TASKS:
                 _require(data[t:t+40] == old[t:t+40], "unrelated task changed")
             else:
-                _require(data[t:t+8] == bytes((104, 5 if i == 7 else 6, 0, 0, 4 if i == 7 else 12, 0, 0, 0)), "task readback")
+                _, after, label = TASKS[i, n]
+                _require(struct.unpack_from("<BB2xI31sx", data, t) == (*after, _fit(label, 31)), "task readback")
         for pointer, page in zip(struct.unpack_from('<II', data, at + 396), (intro, ending)):
             pos = pointer - ADDRESS
             _require(STORIES <= pos < SIZE - 4 and pos % 4 == 0, "story pointer")
@@ -323,6 +479,9 @@ def apply(rom: bytearray):
     rom[START:START + SIZE] = data
     return dict(missions=16, story_pages=len(heights), max_story_lines=max(heights),
                 controls="SELECT on an open mission replays its introduction. Completed entries include the ending.",
-                objectives={"8": "4 cut stone for the landing", "12": "12 cloth for ferry sails"},
-                art="8 workplace signs, meadow flowers, paved roads, violet crystals, high-contrast cursor and 4 giant backpacks",
+                objectives={"8": "4 cut stone for the landing", "9": "36 road cells",
+                            "12": "12 cloth and 60 deliveries per visit"},
+                survey_pages=len(SURVEYS), tasks=48, rewards={str(i+1): cash*100 for i, (_, cash) in PAY.items()},
+                art="4 forest silhouettes, meadow flowers, gentler grass, two-frame surf, paved roads, violet crystals, "
+                    "8 workplace signs, castle stage lights and crown, 4 Nubbin outfits, gold cursor and 4 giant backpacks",
                 saved_task_positions_preserved=47)

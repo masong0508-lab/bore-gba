@@ -4,11 +4,10 @@ from pathlib import Path
 import argparse
 import base64
 import hashlib
-import itertools
 import json
 import sys
 import zlib
-from pack_updates import ep4,ep5,ep6,ep7,ep8,test_ep6,arcade_view,ballz_view,test_ballz_native
+from pack_updates import ep4,ep5,ep6,ep7,ep8,test_ep6,arcade_view,ballz_view,test_ballz_native,practice,watch
 from make_packs import bps_make,bps_apply,cancel,check_pack_header,FILES,SLOTS,TITLES,ROM0
 
 HERE=Path(__file__).resolve().parent
@@ -37,6 +36,15 @@ SOLO='BORE-EP5-Night-Shift.gba'
 SITE='BORE-EP4-8-Updater.html'
 PREVIOUS_EP4='05be6916d8e1d9307c9882f72bcbf6887efaefa9fe02d3fe729595f7cc03c69f'
 PREVIOUS_FULL='49fa1d07f6dacc13ade00bcfe400a313bb9e58c993c1cde590c8e95480c385b3'
+PERSPECTIVE_FULL='e516696fee84c48667b6b6d58ea9b2bce2dd6955ba8b792af84a248e53d41575'
+PERSPECTIVE='6c28a62cbd7d244726b23a15b5b24a1036172763009d68e95e4969151681643a'
+DEC10={
+    4:PREVIOUS_EP4,
+    5:'ff59b54c3315ed36c0b0750750665c4c0fa47af6d67bf85c4f165d232c01a524',
+    6:'cc582fc7254c168e6211f8b49681dd8c731733c93724216c03f8276dd6e22999',
+    7:'6a000a597d8948e1b910c22be9cb6b6c1de2b93f822401a92fc948cadf50d179',
+    8:'90a2a362e9dce4077053d9820be3baa3c87929c0ca643b1862fbbc92c04f482c',
+}
 
 def sha(b):
     return hashlib.sha256(b).hexdigest()
@@ -90,7 +98,7 @@ def audit(bp,lo,hi,total,expected):
         t+=n
     assert pos==len(bp)-12 and t==total and expected==raw
 
-def verify(base,old,new,oldbp,patch,prev4):
+def verify(base,old,new,oldbp,patch,prev4,installed):
     crc=zlib.crc32(base)
     variants={}
     for n,(lo,hi) in BOUNDS.items():
@@ -99,7 +107,20 @@ def verify(base,old,new,oldbp,patch,prev4):
         assert len(set(variants[n]))==(2 if n in (1,2,3,5) else 4 if n==4 else 3)
     lo,hi=BOUNDS[4]
     previous=new[:lo]+prev4+new[hi:]
-    assert sha(previous)==PREVIOUS_FULL
+    for image in installed:
+        digest=sha(image)
+        assert digest in (PREVIOUS_FULL,PERSPECTIVE_FULL), 'Unknown prior installation'
+        assert image[:ep4.START]==old[:ep4.START]
+        upgraded=image
+        for n in UPDATES:
+            a,b=BOUNDS[n]
+            region=image[a:b]
+            assert sha(region)==(PERSPECTIVE if digest==PERSPECTIVE_FULL and n==4 else DEC10[n])
+            if region not in variants[n]:
+                variants[n].append(region)
+            assert bps_apply(patch[n],image)==image[:a]+new[a:b]+image[b:]
+            upgraded=bps_apply(patch[n],upgraded)
+        assert upgraded==new
     assert bps_apply(patch[4],previous)==new
     # Decode all twelve published and replacement BPS files with full CRC checks.
     for sets,ref in [(oldbp,old),(patch,new)]:
@@ -128,25 +149,36 @@ def verify(base,old,new,oldbp,patch,prev4):
         assert r==source[:ep4.START]+new[ep4.START:]
     # All region combinations, including old/new/blank, and EP5 before EP4.
     # audit() proves these are the literal spans emitted by actual BPS commands.
-    count=0
+    # Carry the prefix CRC across each level, reusing equal-length/equal-CRC spans.
     prefix=zlib.crc32(base[:0x1800000])
-    for choice in itertools.product(*(variants[n] for n in sorted(BOUNDS,key=BOUNDS.get))):
-        assert zlib.crc32(b''.join(choice),prefix)==crc
-        count+=1
-    assert count==1728
+    count=1
+    cursor=0x1800000
+    for n in sorted(BOUNDS,key=BOUNDS.get):
+        a,b=BOUNDS[n]
+        assert cursor==a
+        checks={zlib.crc32(data,prefix) for data in variants[n]}
+        assert len(checks)==1 and all(len(data)==b-a for data in variants[n])
+        prefix=checks.pop()
+        cursor=b
+        count*=len(variants[n])
+    assert cursor==len(base) and prefix==crc
+    if {sha(r) for r in installed}=={PREVIOUS_FULL,PERSPECTIVE_FULL}:
+        assert count==7680
     for n in UPDATES:
         lo,hi=BOUNDS[n]
         alternate=old[:lo]+new[lo:hi]+old[hi:]
         assert bps_apply(patch[n],old)==alternate and bps_apply(patch[n],new)==new
     return dict(original_installations_upgraded=128,mixed_layout_crc_checks=count,
                 independently_audited_bps=len(oldbp)+len(patch),orders=3,repeat_application=True,
-                base_and_first_three_unchanged=True,previous_ep4_only_upgrade=True)
+                base_and_first_three_unchanged=True,previous_ep4_only_upgrade=True,installed_upgrades=[sha(r) for r in installed])
 
 def main():
     a=argparse.ArgumentParser(description=__doc__)
     a.add_argument('gba',type=Path,help='Extracted December 9 GBA directory')
     a.add_argument('out',type=Path,help='New output directory')
     a.add_argument('--test-rom',type=Path,help='Optional new combined test ROM, never packaged')
+    a.add_argument('--installed',type=Path,action='append',default=[],
+                   help='Also verify a December 10 all-packs or Perspective ROM (repeatable)')
     args=a.parse_args()
     if not __debug__:raise RuntimeError('Run without -O for mandatory verifications')
     base=read(args.gba/'bore-base.gba',BASE)
@@ -169,12 +201,14 @@ def main():
         if n==4:
             prev4=bytes(compensate(single[lo:hi]))
             assert sha(prev4)==PREVIOUS_EP4
-            changes[n].update(arcade=arcade_view.apply(single),ballz=ballz_view.apply(single))
+            changes[n].update(arcade=arcade_view.apply(single),ballz=ballz_view.apply(single),
+                              practice=practice.apply(single))
+        if n==8:changes[n].update(watch.apply(single))
         assert len(single)==len(old) and single[:lo]==old[:lo] and single[hi:]==old[hi:]
         if n!=5:assert single[lo:lo+16]==old[lo:lo+16]
         new[lo:hi]=compensate(single[lo:hi])
         meta=f'BORE EP{n} {TITLES[n]} for Dec 9 2026, f5f8463.'
-        if n==4:meta+=' Perspective update. Keeps EP5 intact.'
+        if n==4:meta+=' Perspective and practice. Keeps EP5 intact.'
         if n==5:meta+=' Install revised EP4 for the menu.'
         patch[n]=bps_make(len(base),lo,hi,new,crc,meta.encode())
     new=bytes(new)
@@ -182,11 +216,12 @@ def main():
     for k in range(7):check_pack_header(new,k)
     print('Checking actual game paths',flush=True)
     gameplay={n:(test_ep6 if n==6 else m).verify_gameplay(new) for n,m in UPDATES.items()}
-    gameplay[4].update(ep4.verify_gate(new))
+    gameplay[4].update(practice.verify(new))
+    gameplay[8].update(watch.verify(new))
     gameplay[4].update(arcade=arcade_view.verify(new),ballz=ballz_view.verify(new))
     gameplay[4]['ballz_native']=test_ballz_native.verify(new)
     print('Checking BPS and compatibility',flush=True)
-    matrix=verify(base,old,new,oldbp,patch,prev4)
+    matrix=verify(base,old,new,oldbp,patch,prev4,[p.read_bytes() for p in args.installed])
     print(matrix,flush=True)
     regions=[];files={'packs/'+NAMES[n]:patch[n] for n in patch}
     files[SOLO]=ep5.compile_game(True,old)
@@ -194,7 +229,8 @@ def main():
         lo,hi=BOUNDS[n]
         regions.append(dict(id=n,title=TITLES[n],lo=lo,hi=hi,blank=sha(base[lo:hi]),original=sha(old[lo:hi]),
                        revised=sha(new[lo:hi]) if n in UPDATES else None))
-        if n==4:regions[-1]['previous']=sha(prev4)
+        if n in UPDATES:regions[-1]['previous']=DEC10[n]
+        if n==4:regions[-1]['perspective']=PERSPECTIVE
     manifest=dict(source=RELEASE,base_sha256=BASE,original_full_sha256=FULL,
                   updated_full_sha256=sha(new),crc32=f'{crc:08x}',size=len(base),
                   prefix=sha(base[:0x1800000]),regions=regions,

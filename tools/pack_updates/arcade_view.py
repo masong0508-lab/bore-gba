@@ -387,7 +387,7 @@ def assemble():
 def layer(rom):
     from .ep4 import _bl
     data=assemble()
-    assert len(data) <= 4096
+    assert len(data) <= 0x900  # the practice menu follows at 099CC900
     assert rom[ARENA:FX]==(ART/'bortua_arena.bin').read_bytes()
     rom[ARENA:FX]=arena()
     frames=b''.join(island(theme,side,j*2+side) for j,pair in enumerate(VIEWS)
@@ -444,6 +444,7 @@ def verify_native(rom):
 
     def draw(clock=32,stage=0,pose=0,x=80,y=0,face=1,dx=0,dy=0,hide=0,hit=False):
         transfers.clear()
+        uc.mem_write(0x05000200+44,pack('<H',0x1234))
         uc.mem_write(obj,b'\xaa'*1024)
         uc.mem_write(p-4,pack('<I',clock))
         uc.mem_write(sendoff,pack('<i',hide))
@@ -469,6 +470,9 @@ def verify_native(rom):
         assert uc.reg_read(UC_ARM_REG_R10)&0xffffffff==dx&0xffffffff
         oam=uc.mem_read(obj,1024)
         assert oam[:33*8]==b'\xaa'*(33*8) and oam[47*8:]==b'\xaa'*(1024-47*8)
+        if not clock and not hide:
+            src,dst,size=transfers.pop()
+            assert 0x099CC000<=src<0x099CC900 and dst==0x06010000+998*32 and size==32
         assert transfers==([] if clock or hide else [
             (0x099CD000+2048*stage,0x06010000+886*32,2048),
             (0x099D1800,0x06010000+950*32,1536)])
@@ -480,7 +484,11 @@ def verify_native(rom):
         assert rows[42][1]&511==((((clock+208)>>3)&255)-16-dx-offset)&511
         assert rows[45][1]&511==(-8-dx-offset)&511
         assert rows[46][1]&511==(184-dx-offset)&511
-        assert all(886<=r[2]&1023<998 for r in rows[37:])
+        assert all(886<=r[2]&1023<=998 for r in rows[37:])
+        assert (rows[43][2]&1023==998)==(x<44 and y<=0)
+        assert (rows[44][2]&1023==998)==(x+40>195 and y<=0)
+        kit=unpack_from('<H',uc.mem_read(0x05000200+44,2))[0]
+        assert (kit!=0x1234)==(stage!=8 and pose%93<53)
         for j in range(2):
             a=rows[33+2*j:35+2*j]
             feet=unpack_from('<4b',rom,0x19D1E00+pose*4)

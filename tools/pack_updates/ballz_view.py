@@ -87,7 +87,14 @@ static inline int rnd8(void){return 0;}
         tile(w,hair)
     tiles.append(512+len(obj)//32)
     tile(8,lambda x,y: 1 if y==4 and 2<=x<=5 else 0)
-    assert len(tiles)==34 and len(obj)<=10240
+    # A shadow with its own palette range in each fighter's glove bank.
+    # Keep the contact patch dark and the ID band readable at high angles.
+    tiles.append(512+len(obj)//32)
+    def ring(x,y):
+        rr=(x-16)**2+(y-16)**2
+        return 0 if rr>240 else 11 if rr>173 else 10 if rr>132 else 9
+    tile(32,ring)
+    assert len(tiles)==35 and len(obj)<=10240
     out+=array('u16','tiles',tiles)+array('u8 __attribute__((aligned(4)))','obj',obj)
     (d/'view_tables.h').write_text(out+array('u16','starts',start)+array('u16','offsets',offset)+array('u8','halfspan',span)+array('u8','lightmap',lit))
 
@@ -143,7 +150,7 @@ def apply(rom,folder=None):
     assert rom[p:p+4]==ep4._bl(p,0x18e5768)
     assert rom[0x18e7222:0x18e7226]==ep4._bl(0x18e7222,0x18e5cc0)
     rom[p:p+8]=struct.pack('<H',0x980d)+ep4._bl(p+2,syms['card'])+struct.pack('<H',0xe00b)
-    return dict(renderer_bytes=len(image),cameras=['Side','Chase','High'],lighting=4,angles='pitched camera, dynamic framing, orbiting stage card')
+    return dict(renderer_bytes=len(image),cameras=['Side','Chase','High'],lighting=4,angles='pitched camera, dynamic framing, orbiting stage card',ground_rings=2,edge_warning_mm=500)
 
 def verify(rom):
     with tempfile.TemporaryDirectory() as td:

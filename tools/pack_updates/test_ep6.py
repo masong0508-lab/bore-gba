@@ -50,9 +50,14 @@ int main(void){
     if(!f || fread(xmKing,404,16,f)!=16) return 42;
     fclose(f);
     CHECK(xmKing[7].t[0].k==QK_KGOOD && xmKing[7].t[0].a==G_CUT && xmKing[7].t[0].n==4,"M8 landing");
+    CHECK(xmKing[8].t[2].k==QK_KROAD && xmKing[8].t[2].n==36,"M9 castle roads");
     CHECK(xmKing[11].t[1].k==QK_KGOOD && xmKing[11].t[1].a==G_CLOTH && xmKing[11].t[1].n==12,"M12 sails");
-    for(int ch=0;ch<16;ch++) for(int t=0;t<3;t++)
+    CHECK(xmKing[11].t[2].k==QK_KDELIV && xmKing[11].t[2].n==60,"M12 cargo");
+    CHECK(xmKing[8].pay==65 && xmKing[11].pay==75 && xmKing[13].pay==85,"campaign rewards");
+    for(int ch=0;ch<16;ch++) for(int t=0;t<3;t++){
         CHECK(xmKing[ch].t[t].k!=QK_KBRIDGE,"no required water placement");
+        CHECK(xmKing[ch].t[t].k && xmKing[ch].t[t].n,"missing task");
+    }
 """
 
 
@@ -63,6 +68,9 @@ def _campaign():
         ('#include "../source/kingmis.h"',
          'static XMs xmKing[16];\n_Static_assert(sizeof(XMs)==404, "ROM stride");'),
         ('int main(void){', LOAD),
+        # A player returning at chapter 12 cannot count any prior loads.
+        # Reset both the counter and this tick's copy before checking goals.
+        ('case 11: break;', 'case 11: S.delivered=0; v[EXK_DELIV]=0; break;'),
         ('CHECK(cur==NM,', 'CHECK(v[EXK_BRIDGE]==0,"no bridges placed"); CHECK(cur==NM,'),
     ]
     for old, new in changes:
@@ -95,7 +103,8 @@ def verify_gameplay(rom):
         results = re.findall(r'run (\d+): missions done on days ([\d ]+)\(pop (\d+), working (\d+), (\d+) buildings, (\d+) road cells, (\d+) loads\)', run.stdout)
         if len(results) != 3 or any(len(r[1].split()) != 16 for r in results):
             raise ValueError('EP6 incomplete campaign test')
-        return dict(host_campaign_runs=3, chapters_per_run=16, bridges_in_campaign=0,
+        return dict(host_campaign_runs=3, chapters_per_run=16, tasks_per_run=48,
+                    chapter_12_starting_loads=0, bridges_in_campaign=0,
                     finish_days=[int(row[1].split()[-1]) for row in results],
                     final_population=[int(row[2]) for row in results],
                     directional_steps=784, direct_bridge_controls=28)

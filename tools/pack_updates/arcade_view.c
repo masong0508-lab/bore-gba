@@ -41,6 +41,15 @@ static const u16 trim[9]={
     RGB(11,6,21),RGB(27,5,14),RGB(4,15,15),RGB(16,20,28)
 };
 static const s8 rise[16]={0,1,1,2,2,2,1,1,0,-1,-1,-2,-2,-2,-1,-1};
+/* Inward chevrons at the two ends of the pier. Palette 7, tile 998. */
+static const u32 edge[8]={0x00004440,0x0004ba40,0x004ba400,0x04ba4000,
+                         0x04ba4000,0x004ba400,0x0004ba40,0x00004440};
+
+static inline int alike(unsigned a,unsigned b) {
+    for(int i=0;i<3;i++,a>>=5,b>>=5)
+        if((a&31)+7<(b&31) || (b&31)+7<(a&31)) return 0;
+    return 1;
+}
 
 __attribute__((section(".entry")))
 void arcade_view(int dx,int dy) {
@@ -59,8 +68,19 @@ void arcade_view(int dx,int dy) {
         while(st<8 && LADDER[5*st]!=(unsigned)o[25]) st++;
         dma(886,REAR+(st<<11),2048);
         dma(950,EXTRAS,1536);
+        dma(998,(u32)edge,32);
         for(n=0;n<12;n++) PAL[7*16+4+n]=colors[n];
         PAL[7*16+8]=trim[st];
+    }
+
+    /* Compare original tops so a flash on P1 never changes P2's kit.
+       Keep the chrome final rival and the cutaway palettes intact. */
+    unsigned a=((const u16 *)(p+26))[6], b=((const u16 *)(o+26))[6];
+    if(!o[19] && o[15]<53 && (unsigned)o[25]!=LADDER[40] && alike(a,b)) {
+        int warm=(a&31)>(a>>10);
+        PAL[21]=warm?RGB(2,8,14):RGB(14,3,4);
+        PAL[22]=warm?RGB(3,20,26):RGB(29,8,4);
+        PAL[23]=warm?RGB(15,30,31):RGB(31,20,9);
     }
 
     /* The stance roots are not the soles. Follow both contacts even
@@ -111,8 +131,13 @@ void arcade_view(int dx,int dy) {
     }
     obj(42,(int)(((clock+208)>>3)&255)-16-dx-pan,
         80-dy+(int)((clock>>5)&1),0,0x4000,0x7000+990);
-    obj(43,161-dx,92-dy,0x4000,0,0x7000+994+2*(phase&1));
-    obj(44,174-dx,98-dy,0x4000,0,0x7000+994+2*(1-(phase&1)));
+    /* Borrow reflection slots for the warning, keeping OAM cost flat. */
+    if((p[2]<=0 && p[0]<44*256) || (o[2]<=0 && o[0]<44*256))
+        obj(43,10-dx+rise[(clock>>2)&15],129-dy,0,0,0x7000+998);
+    else obj(43,161-dx,92-dy,0x4000,0,0x7000+994+2*(phase&1));
+    if((p[2]<=0 && p[0]>195*256) || (o[2]<=0 && o[0]>195*256))
+        obj(44,222-dx-rise[(clock>>2)&15],129-dy,0,0x1000,0x7000+998);
+    else obj(44,174-dx,98-dy,0x4000,0,0x7000+994+2*(1-(phase&1)));
     obj(45,-8-dx-pan,59-dy,0x4000,0xc000,0x7000+886);
     obj(46,184-dx-pan,59-dy,0x4000,0xc000,0x7000+918);
 }

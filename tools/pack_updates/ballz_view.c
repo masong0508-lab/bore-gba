@@ -401,7 +401,6 @@ static HOT void submit(Orb*list,u8*order,int count,u16 pal[2][6][8],const Lens*l
     }
     /* Two affine shadow sprites keep the stage cache free of moving
        pixels. Entries 0..7 carry the two scale matrices in word 3. */
-    for(int i=1;i<=8;i++)colors[12][i]=RGB(2,2,6);
     for(int i=0;i<2;i++){
         const Bz*f=pair+i;
         Pt p=project(l,f->x,0,f->z);
@@ -411,7 +410,15 @@ static HOT void submit(Orb*list,u8*order,int count,u16 pal[2][6][8],const Lens*l
         u16 *o=shadowOam[slot++];
         o[0]=((p.y-32)&255)|768;
         o[1]=((p.x-32)&511)|(i<<9)|(2<<14);
-        o[2]=tiles[15]|(12<<12);
+        /* Glove shades occupy 1..8. Keep the ID band even when the
+           outer 500 mm of the mat turns the rim amber. No extra OAM,
+           palette banks, or full-frame bitmap redraw needed. */
+        int bank=5+6*i;
+        int edge=f->x*f->x+f->z*f->z>=(BZ_R-500)*(BZ_R-500);
+        colors[bank][9]=RGB(2,2,6);
+        colors[bank][10]=i?RGB(18,3,7):RGB(1,11,19);
+        colors[bank][11]=edge?RGB(31,24,4):i?RGB(31,9,10):RGB(5,26,31);
+        o[2]=tiles[34]|(bank<<12);
         shadowOam[4*i][3]=15*256/r;shadowOam[4*i+1][3]=0;
         shadowOam[4*i+2][3]=0;shadowOam[4*i+3][3]=15*256/h;
     }
