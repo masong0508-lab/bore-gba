@@ -77,7 +77,7 @@ def verify(rom):
     count=0
     for mark in [b'\xff'*8,sig]+[sig[:i]+b'?'+sig[i+1:] for i in range(8)]:
         uc.mem_write(base+ep4.BONUS,mark)
-        expected=['ARCADE MODE   2D','BALLZ MODE   3D','EP5 NIGHT SHIFT','CREATE A BORE']
+        expected=['ARCADE MODE   2D','BALLZ MODE   3D','EP5 NIGHT SHIFT','FIGHTER CREATOR']
         key=len(expected)
         expected.append('RIVAL PRACTICE')
         tests=[([i],[] if i<0 else [i],0) for i in range(-1,key-1)]

@@ -2,6 +2,7 @@
    All lengths are mm. Yaw and tilt use 256 angles per turn.
    No writable globals or additional permanent RAM. */
 #include "view_core.h"
+#include "bore_depth.h"
 #ifdef HOST
 #define HOT
 #define LOAD()
@@ -318,6 +319,21 @@ static HOT void orb(int x,int y,int r,const u16*pal,int top,int hair){
             out+=4;in+=4;
         }
         while(n--)*out++=pal[*in++>>1];
+    }
+}
+/* Software intro/result counterpart of the live affine limb. */
+static void limb_card(int x,int y,int r,int bin,const u16 *pal,int top){
+    int mat[4];bz_limb_matrix(fsin(bin*16),fcos(bin*16),mat);
+    int span=r*2;
+    for(int v=MAX(-span,top-y);v<=MIN(span,159-y);v++){
+        for(int u=MAX(-span,-x);u<=MIN(span,239-x);u++){
+            int a=(mat[0]*u+mat[1]*v+128)>>8;
+            int b=(mat[2]*u+mat[3]*v+128)>>8;
+            if(ab(b)>r)continue;
+            int row=starts[r]+r+b,hw=halfspan[row];
+            if(ab(a)>hw)continue;
+            screen[(y+v)*240+x+u]=pal[lightmap[offsets[row]+a+hw]>>1];
+        }
     }
 }
 static HOT void material(u16 *p,u16 c,u16 light){
@@ -743,8 +759,25 @@ static HOT void put(int slot,int x,int y,int radius,int pal){
     o[0]=(y-half)&255;o[1]=((x-half)&511)|(sz<<14);
     o[2]=tiles[radius]|(pal<<12);
 }
+/* OAM matrices 0 and 1 remain the two shadows; 2..9 are shared
+   by both fighters' eight limb axes. No additional sprites or OBJ tiles. */
+static SMALL void limb_matrices(void){
+    for(int i=0;i<8;i++){
+        int m[4];bz_limb_matrix(fsin(i*16),fcos(i*16),m);
+        for(int j=0;j<4;j++)shadowOam[4*(i+2)+j][3]=(u16)m[j];
+    }
+}
+static SMALL void put_body(int slot,int x,int y,int r,int pal,int joint,int bin){
+    put(slot,x,y,r,pal);
+    if(bz_limb_end(joint)<0||r<2||y-2*r<26)return;
+    int sz=r<4?0:r<8?1:2;
+    int half=8<<sz;
+    shadowOam[slot][0]=(u16)(((y-half)&255)|768);
+    shadowOam[slot][1]=(u16)(((x-half)&511)|((bin+2)<<9)|(sz<<14));
+}
 static HOT void submit(Orb*list,u8*order,int count,u16 pal[2][6][8],const Lens*l){
     int slot=0;
+    limb_matrices();
     for(int i=0;i<2;i++){
         for(int j=0;j<6;j++)for(int a=0;a<8;a++)colors[6*i+j][a+1]=pal[i][j][a];
         if(spark[i].t){
@@ -755,14 +788,14 @@ static HOT void submit(Orb*list,u8*order,int count,u16 pal[2][6][8],const Lens*l
     int foe=identity();
     for(int i=count-1;i>=0;i--){
         Orb*s=list+order[i];int w=s->id>>5,j=s->id&31;
-        int r=MIN(15,s->r),x=s->x,y=MAX(26+r,s->y+(shake&1));
+        int r=MIN(15,s->r&31),x=s->x,y=MAX(26+r,s->y+(shake&1));
         if((!j||j==2)&&!pair[w].flash){
             int bank=w*6+(j?1:3);
             int tile=portrait(w,!j,l,x,y,r,pal,colors[bank]);
             u16 *o=shadowOam[slot++];
             o[0]=(y-16)&255;o[1]=((x-16)&511)|(2<<14);o[2]=tile|(bank<<12);
         }
-        put(slot++,x,y,r,6*w+materialOf(w,j,w?foe:0));
+        put_body(slot++,x,y,r,6*w+materialOf(w,j,w?foe:0),j,s->r>>5);
     }
     /* Two affine shadow sprites keep the stage cache free of moving
        pixels. Entries 0..7 carry the two scale matrices in word 3. */
@@ -831,17 +864,22 @@ static void actors(const Lens*l,int n,const Light*k){
             if(f->flash>0) color=RGB(30,30,31);
             material(pal[w][i],color,k->light);
         }
-        /* Keep the joint poses, fill the waist gap and shape the hair
-           over the head silhouette. A separate ball hid the eyes. */
+        /* Retain the world-space pose and hit positions, but use a
+           tapered torso, smaller head/hands, and elongated limb capsules. */
         joint[3].r=joint[2].r*4/5;
-        joint[0].r=joint[0].r*9/8;
+        for(int j=0;j<21;j++)joint[j].r=bz_lean_radius(j,joint[j].r,f->body);
         for(int i=0;i<21;i++){
             if(i==1)continue;
             BzBall*j=joint+i;
             Pt p=project(l,j->x,j->y,j->z);
             if(!p.scale)continue;
             int r=limit((j->r*p.scale+32768)>>16,1,19);
-            if(i==11||i==12)r=MIN(19,r+1);
+            int bin=0,end=bz_limb_end(i);
+            if(end>=0){
+                Pt q=project(l,joint[end].x,joint[end].y,joint[end].z);
+                if(q.scale&&(p.x!=q.x||p.y!=q.y))
+                    bin=((bzAng(q.x-p.x,q.y-p.y)+8)>>4)&7;
+            }
 #ifndef HOST
             if(!enabled)
 #endif
@@ -850,11 +888,12 @@ static void actors(const Lens*l,int n,const Light*k){
                 if(j->y<=j->r+32&&foot.scale&&!f->fall)
                     box(foot.x-r,foot.y-1,r*2+1,2,RGB(1,1,3),l->top);
             }
-            if(p.x+r<0||p.x-r>=240||p.y+r<l->top||p.y-r>=160)continue;
+            int extent=end>=0?r*2:r;
+            if(p.x+extent<0||p.x-extent>=240||p.y+extent<l->top||p.y-extent>=160)continue;
             int at=count;
             while(at>0 && list[order[at-1]].z<p.z){order[at]=order[at-1];at--;}
             order[at]=count;
-            list[count++]=(Orb){p.x,p.y,p.z,r,w*32+i};
+            list[count++]=(Orb){p.x,p.y,p.z,(u8)(r|(bin<<5)),w*32+i};
         }
     }
 #ifndef HOST
@@ -864,10 +903,13 @@ static void actors(const Lens*l,int n,const Light*k){
     for(int i=0;i<count;i++){
         Orb*s=list+order[i];int w=s->id>>5,j=s->id&31;
         int y=s->y+(shake&1);
-        orb(s->x,y,s->r,pal[w][materialOf(w,j,w?foe:0)],l->top,0);
+        int r=s->r&31;
+        const u16*shades=pal[w][materialOf(w,j,w?foe:0)];
+        if(bz_limb_end(j)>=0)limb_card(s->x,y,r,s->r>>5,shades,l->top);
+        else orb(s->x,y,r,shades,l->top,0);
         if((!j||j==2)&&!pair[w].flash){
             u16 tint[16];
-            portrait(w,!j,l,s->x,y,s->r,pal,tint);
+            portrait(w,!j,l,s->x,y,r,pal,tint);
         }
     }
 }

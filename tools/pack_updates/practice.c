@@ -8,7 +8,7 @@
 #define ladder ((const char*const*)0x098e3d58)
 __attribute__((section(".entry")))
 int choose_mode(const char *title,const char *const *modes,int count){
-    const char *picks[5]={modes[0],modes[1],"EP5 NIGHT SHIFT","CREATE A BORE","RIVAL PRACTICE"};
+    const char *picks[5]={modes[0],modes[1],"EP5 NIGHT SHIFT","FIGHTER CREATOR","RIVAL PRACTICE"};
     trial=0;
     for(;;){
         int choice=menu(title,picks,5);

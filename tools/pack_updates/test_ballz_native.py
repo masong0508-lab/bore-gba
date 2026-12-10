@@ -94,7 +94,9 @@ def verify(rom):
                     length=1<<(2*(b>>14))
                     assert 512<=tile<tile+length<=512+tiles+128 and (c>>12)<=12
                     active+=1
-                    if a&256:
+                    if a&256 and ((b>>9)&31)>=2:
+                        assert 2<=((b>>9)&31)<=9 and a&512
+                    elif a&256:
                         shadows+=1
                         owner=(b>>9)&31
                         bank=c>>12
