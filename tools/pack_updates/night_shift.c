@@ -63,7 +63,17 @@ static const B glyph[][5]={
 {8,28,62,8,8},{8,8,62,28,8},{0,0,95,0,0},{0,54,54,0,0}};
 static void box(int x,int y,int w,int h,U c){
  U *p=FB+240*y+x;
- for(;h;--h,p+=240)for(int i=0;i<w;i++)p[i]=c;
+ /* Align once per row, then fill two pixels at a time. The alias
+    type lets the host sanitizer test the same path as ARM. */
+ typedef unsigned int Fill32 __attribute__((may_alias));
+ unsigned int both=c|((unsigned int)c<<16);
+ for(;h;--h,p+=240){
+  U*q=p;int n=w;
+  if(n>0&&((unsigned long)q&2)){*q++=c;n--;}
+  Fill32*d=(Fill32*)q;
+  for(;n>=2;n-=2)*d++=both;
+  if(n)*(U*)d=c;
+ }
 }
 static void say(int x,int y,const char *s,U c,int scale){
  for(;*s;s++,x+=6*scale){
@@ -86,13 +96,13 @@ static void crate(int x,int y,int ok){
 }
 /* The work uniform is a session-local copy. Its six pieces move with
  * the same sprite on the bay preview, in the locker and on the floor. */
-typedef struct {B v[6];U colors[4];} Suit;
+typedef struct {B v[6];U colors[4];B glass,beard,brow,mouth;} Suit;
 static const B limits[]={6,8,6,6,4,5};
 static Suit initial(void){
  const B *l=ab_look();
  static const B hair[15]={0,1,2,3,4,5,1,6,7,2,6,6,4,0,5};
  static const B build[30]={1,2,3,3,0,2,0,2,1,0,2,3,2,2,0,2,1,2,1,0,2,2,0,2,3,0,1,3,2,1};
- Suit a={{0,hair[l[5]%15],l[15]%6,l[24]?2:l[17]?3:l[2]%2,build[l[0]%30],l[18]%5},{0}};
+ Suit a={{0,hair[l[5]%15],l[15]%6,l[24]?2:l[17]?3:l[2]%2,build[l[0]%30],l[18]%5},{0},l[24],l[17],l[21],l[3]};
  ab_colors(l,a.colors);
  return a;
 }
@@ -126,12 +136,13 @@ static void worker(int x,int y,int dir,int scale,Suit w){
   int k=e+f;
   P(k,5,2,2,face==1?MATTE:PAPER);
   P(k+(f>0),5,1,2,MATTE);
-  if(face==2||face==4){P(k-1,4,4,3,MATTE);P(k,5,2,1,face==4?MINT:PAPER);}
+  if(w.glass){P(k-1,4,4,3,MATTE);P(k,5,2,1,w.glass==6?MINT:PAPER);}
   if(face==5){P(k,4,2,1,MATTE);P(k+(e==5),5,1,1,MATTE);}
  }
- if(face==2||face==4)P(7+f,5,2,1,MATTE);
- if(face==3){P(4,7,8,2,hair);P(6,9,4,1,hair);}
- P(7+f,7,2,1,face==3?PAPER:MATTE);
+ if(w.glass)P(7+f,5,2,1,MATTE);
+ if(w.beard){P(4,7,8,2,hair);if(w.beard==2)P(6,9,4,1,hair);}
+ if(w.brow){P(5+f,4,2,1,hair);P(9+f,4,2,1,hair);}
+ P(7+f,7,2,1,w.beard||w.mouth==1||w.mouth==3?PAPER:MATTE);
  if(hat==1||hat==5){
   P(3,1,10,3,hat==5?SUN:cap);P(5,0,6,1,hat==5?SUN:cap);P(2+f,3,12,1,hat==5?C(31,15,3):PAPER);
   P(7,1,2,2,PAPER);

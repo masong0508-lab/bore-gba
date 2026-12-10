@@ -12,4 +12,14 @@ The next large phase is deeper main-game integration: real home/household econom
 
 Source provenance: BORE GBA `tools/make_bortua.py` and `source/main.c`; BORE 2 `src/bigmap.h` and `src/world.c` blob `0266b421537544afd15b3115421dd4bd2c426984`. The portable header includes the sequel's road classification and district dimensions for the next EP9 pass.
 
-No new ROM, emulator measurement, or real-hardware result is claimed for this candidate yet.
+## Local checks performed
+
+The exact three Git blobs for active_bore.h, bore_depth.h and test_depth_models.c were copied into the local container and their Git hashes matched the candidate. GCC ASan/UBSan, warnings-as-errors, passed:
+
+- 15,552 comparisons against the sequel's road rectangle rules.
+- All six district entrances reachable; 1,734 walkable cells connected.
+- 216 saved skin swatch/tone cases; 140 warehouse projections.
+- All eight affine axes checked separately (axial inverse scale approximately 160/256; transverse scale approximately 256/256).
+- Both original December 9 ROMs matched the new hook's exact instruction bytes and string pointer. The title/Story assembly entry layout was independently linked with clang/LLD for ARM7TDMI, with stub functions; the Story entry landed at 0x09b60020 and retained the original cancel and selection targets. This checks the entry layout, not a complete game execution.
+
+No new ROM, emulator measurement, or real-hardware result is claimed for this candidate yet. Full devkitARM/GCC build, native hooks, and emulator playthrough remain required. Standard authored appearance is inherited; the small character renderers approximate parts and do not yet reproduce every custom hand-built voxel body or debug slider. EP9 episode progression and wallet remain separate from the main household's save.

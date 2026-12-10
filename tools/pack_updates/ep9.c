@@ -91,15 +91,17 @@ static void person(int x,int y,int look,int step){
  const unsigned char *lk=ab_look();
  int hair=look==1?BROWN:look==2?INK:46,coat=look==2?ORANGE:look==1?PINK:47;
  int skin=look?SKIN:45,bottom=look?INK:48;
+ int shape=look?0:lk[0]%30;
+ int tw=(shape==1||shape==7||shape==10||shape==12||shape==13||shape==15||shape==21)?7:(shape==4||shape==9||shape==14||shape==19)?4:5;
  int f=(step>>2)&3,l=f==1,r=f==3;
  rect(x-7,y-2,14,2,DEEP);
  rect(x-5,y-8,10,4,DEEP);
  rect(x-5-l,y-5,4,4-l,bottom);rect(x+1+r,y-5,4,4-r,bottom);
  rect(x-6-l,y-2-l,5,2,WHITE);rect(x+1+r,y-2-r,5,2,WHITE);
  y-=l|r;
- rect(x-7,y-16,14,10,INK);rect(x-5,y-15,10,8,coat);
- rect(x-7,y-12+l,2,5,coat);rect(x+5,y-12+r,2,5,coat);
- rect(x-7,y-8+l,2,3,skin);rect(x+5,y-8+r,2,3,skin);
+ rect(x-tw-2,y-16,2*tw+4,10,INK);rect(x-tw,y-15,2*tw,8,coat);
+ rect(x-tw-2,y-12+l,2,5,coat);rect(x+tw,y-12+r,2,5,coat);
+ rect(x-tw-2,y-8+l,2,3,skin);rect(x+tw,y-8+r,2,3,skin);
  rect(x-2,y-13,4,3,WHITE);rect(x-1,y-12,2,2,GOLD);
  rect(x-7,y-23,13,9,hair);rect(x-5,y-25,9,2,hair);
  rect(x-4,y-21,10,7,look==1?ORANGE:skin);
@@ -109,7 +111,7 @@ static void person(int x,int y,int look,int step){
  if(look==1){rect(x-8,y-25,5,5,BROWN);rect(x-6,y-23,3,2,GOLD);}
  else if(look==2){rect(x-6,y-24,11,4,RED);rect(x-4,y-22,13,2,ORANGE);}
  else {
-  int face=lk[24]?1:lk[17]?2:lk[23]?3:0,cut=lk[18]%4;
+  int cut=lk[18]%5;
   int style=lk[5]%15,hat=lk[15]%6;
   if(style==3){rect(x-7,y-25,13,4,BLUE);rect(x-5,y-23,9,3,skin);}
   if(style==2||style==7||style==9||style==10||style==11){rect(x-7,y-22,3,12,hair);if(style==11)rect(x+6,y-21,3,10,hair);}
@@ -119,12 +121,12 @@ static void person(int x,int y,int look,int step){
   if(style==1||style==6)rect(x-6,y-22,12,2,hair);
   if(hat){int c=hat==5?GOLD:hat==3?RED:coat;rect(x-7,y-26,13,4,c);rect(x-8,y-22,16,2,c);}
   if(lk[2]==4){rect(x-2,y-21,2,1,INK);rect(x+3,y-21,2,1,INK);}
-  if(face==1){rect(x-2,y-20,9,2,INK);rect(x-1,y-20,2,1,ICE);rect(x+4,y-20,2,1,ICE);}
-  if(face==2){rect(x-4,y-17,10,4,BROWN);rect(x,y-16,4,1,skin);}
-  if(face==3){rect(x-3,y-17,1,1,BROWN);rect(x-1,y-17,1,1,BROWN);rect(x-2,y-16,1,1,BROWN);rect(x+4,y-17,1,1,BROWN);}
-  if(cut==1){rect(x-8,y-13,16,5,43);rect(x-8,y-11,16,1,DEEP);rect(x-1,y-13,2,6,WHITE);}
-  if(cut==2){rect(x-3,y-13,6,6,BLUE);rect(x-1,y-13,1,6,SKY);rect(x-7,y-12,2,2,WHITE);rect(x+5,y-12,2,2,WHITE);}
-  if(cut==3){rect(x-7,y-12,3,6,skin);rect(x+4,y-12,3,6,skin);rect(x-3,y-12,6,2,INK);}
+  if(lk[24]){rect(x-2,y-20,9,2,INK);rect(x-1,y-20,2,1,ICE);rect(x+4,y-20,2,1,ICE);}
+  if(lk[17]){rect(x-4,y-17,10,lk[17]==2?4:2,hair);rect(x,y-16,4,1,skin);}
+  if(lk[23]){rect(x-3,y-17,1,1,BROWN);rect(x-1,y-17,1,1,BROWN);rect(x-2,y-16,1,1,BROWN);rect(x+4,y-17,1,1,BROWN);}
+  if(cut==1){rect(x-tw-2,y-13,2*tw+4,5,coat);rect(x-tw-2,y-11,2*tw+4,1,DEEP);rect(x-1,y-13,2,6,WHITE);}
+  if(cut==2){rect(x-tw-2,y-12,2,4,skin);rect(x+tw,y-12,2,4,skin);rect(x-1,y-13,2,1,WHITE);}
+  if(cut==3){rect(x-tw,y-15,2*tw,2,DEEP);rect(x-tw-2,y-12,2,4,coat);rect(x+tw,y-12,2,4,coat);rect(x-1,y-14,2,6,ICE);}
   if(style!=3&&!hat){rect(x-5,y-24,7,1,hair);rect(x-2,y-22,7,1,hair);}
   if(lk[3]==1||lk[3]==3)rect(x+1,y-16,3,1,WHITE);
  }

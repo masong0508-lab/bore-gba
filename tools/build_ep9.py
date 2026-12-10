@@ -122,10 +122,10 @@ def main():
     assert template.count('__CATALOG__')==1
     (dest/SITE).write_text(template.replace('__CATALOG__',catalog(meta,current,revised)))
     with tempfile.TemporaryDirectory() as tmp:
-        for name in ('games','travel'):
+        for name in ('games','travel','depth'):
             exe=Path(tmp)/name
             subprocess.run(['cc','-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie',
-                            str(HERE/('test_ep9_'+name+'.c')),'-o',exe],check=True)
+                            str(HERE/('test_depth_models.c' if name=='depth' else 'test_ep9_'+name+'.c')),'-o',exe],check=True)
             results[name]=subprocess.check_output([exe],text=True,env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0")).strip()
     results.update(engine_checks=engine.verify(current,merged),save_checks=save.verify(merged[:END]))
     results["post_ep9"]=generate(revised,merged,full,dest/"after-ep9",IDS,BOUNDS,NAMES,audit)

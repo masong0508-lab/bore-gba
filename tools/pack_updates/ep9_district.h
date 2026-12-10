@@ -3,11 +3,11 @@
    are arranged on a 3x2 block grid; this is not the full PS1 world streamer. */
 static int sb_screen_x(int x,int y,int px,int py){return 120+12*(x-px)+2*(y-py);}
 static int sb_screen_y(int y,int py){return 80+8*(y-py);}
-static void sb_ground(int x,int y,int tex){
+static void sb_ground(U*target,int x,int y,int tex){
  if(x>=240||x<=-12||y>=130||y<=6)return;
  for(int j=0;j<8;j++){
   int yy=y+j;if(yy<14||yy>=130)continue;
-  U *dst=page()+120*yy;
+  U *dst=target+120*yy;
   for(int k=0;k<6;k++){
    int xx=x+2*k;
    if((unsigned)xx<240)dst[xx/2]=districtTile[tex][j*6+k];
@@ -60,7 +60,7 @@ static void district_building(int id,int px,int py){
   int a=x+20+j*18,b=y+49-h;
   if(h>12){rect(a,b+5,11,8,DEEP);rect(a+2,b+6,7,5,SKY);rect(a+6,b+6,1,5,WHITE);}
  }
- rect(x+36,y+35,12,13,DEEP);rect(x+45,y+40,2,2,GOLD);
+ rect(x+48,y+35,12,13,DEEP);rect(x+57,y+40,2,2,GOLD);
  if(h>12)rect(x+25,y+48-h-4,57,4,roof[id]);
 }
 static void district(const Life*s,int px,int py,int t,int walking){
@@ -70,24 +70,29 @@ static void district(const Life*s,int px,int py,int t,int walking){
  for(int i=0;i<8;i++)for(int j=0;j<4;j++)
   PAL[52+i*4+j]=ab_tone(districtPal[i][j],s->phase==3?6:s->phase==2?8:0);
  rect(0,0,240,160,DEEP);
+ U*target=page();
  for(int y=py-9;y<=py+7;y++){
   if((unsigned)y>=SB_H)continue;
   for(int x=px-12;x<=px+12;x++){
    if((unsigned)x>=SB_W)continue;
    int sx=sb_screen_x(x,y,px,py),sy=sb_screen_y(y,py);
-   sb_ground(sx,sy,sb_ground_type(x,y));
+   sb_ground(target,sx,sy,sb_ground_type(x,y));
   }
  }
  /* Painter order is based on the lot's front edge. The active resident
     is never occluded by an unrelated foreground overlay. */
  for(int i=0;i<6;i++)if(sb_door_y(i)<=py)district_building(i,px,py);
- if(s->pet)dog(99,91,t);
+ if(s->pet){
+  int dx=sb_walkable(px-1,py)?-1:sb_walkable(px+1,py)?1:0;
+  int dy=dx?0:sb_walkable(px,py+1)?1:sb_walkable(px,py-1)?-1:0;
+  dog(sb_screen_x(px+dx,py+dy,px,py)+6,sb_screen_y(py+dy,py)+10,t);
+ }
  person(126,91,0,walking?t:0);
  for(int i=0;i<6;i++)if(sb_door_y(i)>py)district_building(i,px,py);
  /* Paint the two UI strips last, even when a tall roof crosses the view. */
  rect(0,0,240,14,INK);txt(5,4,"SAN BOREAS",MINT);
  txt(78,4,timeName[s->phase],GOLD);txt(130,4,"DAY",GRAY);num(154,4,s->day,WHITE);
- txt(185,4,"$",MINT);num(194,4,s->cash*10,MINT);
+ txt(173,4,"CASH",MINT);num(204,4,s->cash*10,MINT);
  rect(0,130,240,30,INK);
  int door=sb_near_door(px,py);
  if(door>=0){txt(6,134,"A ENTER",MINT);txt(65,134,place[door],WHITE);}
