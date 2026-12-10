@@ -10,7 +10,7 @@ static int pad(int d){
 }
 
 static int follow(int id){
- Run p;load(&p,id);int walk=0;
+ Run p;p.worn=initial();load(&p,id);int walk=0;
  while(p.left){
   Guide g;
   assert(!blocked(&p) && guide(&p,&g));
@@ -31,6 +31,14 @@ static int follow(int id){
 }
 
 int main(void){
+ Suit test=initial();
+ for(int r=0;r<6;r++){
+  assert(test.v[r]<limits[r]);
+  for(int i=0;i<limits[r];i++){
+   test.v[r]=i;locker(test,r);
+   worker(224,144,-1,1,test);worker(0,0,1,1,test);
+  }
+ }
  int steps=0,hinted=0,warnings=0;
  assert(COUNT==24 && COUNT<32);
  for(int i=0;i<COUNT;i++){
@@ -40,11 +48,11 @@ int main(void){
    if(j/10==0 || j/10==6 || j%10==0 || j%10==9)assert(rooms[i][j]=='#');
    seats+=rooms[i][j]=='@';pads+=rooms[i][j]=='.';
   }
-  Run p;load(&p,i);
+  Run p;p.worn=initial();load(&p,i);
   int start=p.pos,remain=p.left;
   assert(seats==1 && p.left==pads && p.left>0);
   B old[70];memcpy(old,p.has,sizeof(old));
-  title(i,0,0);title(i,(1u<<COUNT)-1,(1u<<COUNT)-1);
+  title(i,0,0,p.worn);title(i,(1u<<COUNT)-1,(1u<<COUNT)-1,p.worn);
   board(&p,i,1);modal(&p,i,1);
   for(const char *s=paths[i];*s;s++){
    Guide g;

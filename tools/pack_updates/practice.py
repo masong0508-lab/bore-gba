@@ -1,10 +1,10 @@
-"""Add a separate one-round training option after any installed Night Shift."""
+"""Five fixed choices, including EP4's own copy of Night Shift."""
 from pathlib import Path
 import tempfile
 import re
 import subprocess
 import struct
-from . import ep4
+from . import ep4,fitting
 
 AT=0x19cc900
 MARK=0x02001840
@@ -27,18 +27,18 @@ def apply(rom):
                         (0x18e7a2e,bytes.fromhex('6b6c012b'),'leave_ballz')]:
         assert rom[addr:addr+4]==exp,hex(addr)
         rom[addr:addr+4]=ep4._bl(addr,entry[s])
-    return dict(practice_rivals=9,practice_modes=2,practice_bytes=len(buf))
+    return dict(practice_rivals=9,practice_modes=2,practice_bytes=len(buf),**fitting.apply(rom))
 
 
 def verify(rom):
-    """Run the actual Thumb menu with both layouts and eight damaged EP5 signatures."""
+    """Run the actual Thumb menu with blank, old and damaged external EP5 slots."""
     from unicorn import Uc,UC_ARCH_ARM,UC_MODE_THUMB,UC_HOOK_CODE
     from unicorn.arm_const import (UC_ARM_REG_SP,UC_ARM_REG_LR,UC_ARM_REG_PC,
                                    UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R4)
     base=ep4.GBA
     stop=0x08010000
     modes=base+ep4.MENU
-    routes=[0x098e226c,0x098e7420,base+ep4.BONUS+8]
+    routes=[0x098e226c,0x098e7420,0x099b8008]
     uc=Uc(UC_ARCH_ARM,UC_MODE_THUMB)
     for start,size in [(base,0x2000000),(0x02000000,0x40000),(0x03000000,0x8000)]:
         uc.mem_map(start,size)
@@ -61,6 +61,9 @@ def verify(rom):
             else:
                 assert title=='BORTUA FIGHTER' and labels==expected,(title,labels)
             value=inputs.pop(0)
+        elif addr==base+fitting.START:
+            seen.append('editor')
+            value=0
         elif addr in routes:
             seen.append(routes.index(addr))
             value=0
@@ -74,12 +77,11 @@ def verify(rom):
     count=0
     for mark in [b'\xff'*8,sig]+[sig[:i]+b'?'+sig[i+1:] for i in range(8)]:
         uc.mem_write(base+ep4.BONUS,mark)
-        expected=['ARCADE MODE   2D','BALLZ MODE   3D']
-        if mark==sig:
-            expected.append('EP5 NIGHT SHIFT')
+        expected=['ARCADE MODE   2D','BALLZ MODE   3D','EP5 NIGHT SHIFT','CREATE A BORE']
         key=len(expected)
         expected.append('RIVAL PRACTICE')
-        tests=[([i],[] if i<0 else [i],0) for i in range(-1,key)]
+        tests=[([i],[] if i<0 else [i],0) for i in range(-1,key-1)]
+        tests.extend([([key-1,-1],["editor"],0),([key-1,1],["editor",1],0)])
         tests.extend([([key,-1,-1],[],0),([key,1,-1,0],[0],0)])
         tests.extend(([key,m,i],[m],i+1) for m in range(2) for i in range(9))
         for inputs,want,stage in tests:
@@ -88,7 +90,7 @@ def verify(rom):
             uc.reg_write(UC_ARM_REG_SP,0x03007800)
             uc.reg_write(UC_ARM_REG_LR,stop+1)
             uc.reg_write(UC_ARM_REG_R4,123456)
-            uc.emu_start(0x098e8341,stop,count=5000)
+            uc.emu_start(0x098e8341,stop,count=10000)
             assert uc.reg_read(UC_ARM_REG_PC)==stop and uc.reg_read(UC_ARM_REG_SP)==0x03007800
             assert uc.reg_read(UC_ARM_REG_R4)==123456
             assert not inputs and seen==want and uc.mem_read(MARK,1)[0]==stage

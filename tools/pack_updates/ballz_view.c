@@ -326,18 +326,313 @@ static HOT void material(u16 *p,u16 c,u16 light){
     p[4]=c;p[5]=mix(c,RGB(31,31,31),6);
     p[6]=mix(c,light,20);p[7]=mix(c,RGB(31,31,31),21);
 }
-static void face(const Lens*l,const Bz*f,int x,int y,int r){
-    int a=f->yaw+f->spin-l->yaw;
-    int dx=fsin(a),dz=fcos(a),h=MAX(1,r/4);
-    if(r<4||f->st==BS_THROWN||f->st==BS_KO||f->flash>0||dz>115)return;
-    for(int i=-1;i<=1;i+=2){
-        if(dz*2>i*dx)continue;
-        int u=x+((dx*r*5-i*dz*r*3)>>11),v=y+1+((r*l->sp)>>9);
-        box(u-1,v-1,2,h+1,RGB(3,2,5),l->top);
-        pixel(u,v-1,RGB(31,31,30),l->top);
-    }
-    if(r>6)box(x+(dx*r>>9)-1,y+h+1,3,1,RGB(10,4,6),l->top);
+/* Two shaded 32x32 decals per fighter. The same little local-space
+   model is projected for the live OBJ path and the software cards.
+   Coordinates are in tenths of a joint radius. +Z is the nose. */
+enum { HERO,AKIRA,PAI,LAU,WOLF,JEFFRY,KAGE,SARAH,JACKY,BORAL };
+#ifdef HOST
+static u8 look[108],badges[2];
+static u32 stamp[128];
+#else
+#define badges ((const u8*)0x02001890)
+#define look ((const u8*)0x020235f0)
+#define stamp ((u32*)0x020018b0)  /* after the practice byte in bzHW */
+#endif
+static int identity(void){
+    for(int i=0;i<9;i++)if(pair[1].pw==roster[i])return i+1;
+    return AKIRA;
 }
+typedef struct {int r,a,b,c,d,e,f;} Axes;
+typedef struct {int x,y;} Dot;
+#define SMALL __attribute__((optimize("Os"),noinline))
+static inline __attribute__((always_inline)) Dot xyz(const Axes*m,int x,int y,int z){
+    Dot p={16+((m->a*x+m->b*y+m->c*z+2048)>>12),
+           16+((m->d*x+m->e*y+m->f*z+2048)>>12)};
+    return p;
+}
+static HOT void dab(int x,int y,int r,int ink){
+    if(!r){
+        if((unsigned)(x|y)<32){
+            u32 *q=stamp+(y>>3)*32+(x>>3)*8+(y&7);
+            int sh=(x&7)*4;
+            *q=(*q&~(15u<<sh))|((u32)ink<<sh);
+        }
+        return;
+    }
+    for(int v=-r;v<=r;v++){
+        if((unsigned)(y+v)>=32)continue;
+        int hw=halfspan[starts[r]+r+v];
+        u32 *q=stamp+((y+v)>>3)*32+((y+v)&7);
+        int l=MAX(0,x-hw),h=MIN(x+hw,31);
+        while(l<=h){
+            int k=MIN(h,l|7);
+            u32 mask=(~0u<<((l&7)*4))&(~0u>>((7-(k&7))*4));
+            u32 *p=q+((l>>3)*8);
+            *p=(*p&~mask)|((ink*0x11111111u)&mask);
+            l=k+1;
+        }
+    }
+}
+static SMALL void seam(const Axes*m,int x,int y,int z,int X,int Y,int Z,int c){
+    Dot p=xyz(m,x,y,z),q=xyz(m,X,Y,Z);
+    int dx=ab(q.x-p.x),dy=-ab(q.y-p.y),err=dx+dy;
+    int k=m->r>=8 ? c>>4 : 0;
+    for(;;){
+        dab(p.x,p.y,k,c&15);
+        if(p.x==q.x&&p.y==q.y)break;
+        int t=2*err;
+        if(t>=dy){err+=dy;p.x+=p.x<q.x?1:-1;}
+        if(t<=dx){err+=dx;p.y+=p.y<q.y?1:-1;}
+    }
+}
+static SMALL void bead(const Axes*m,int x,int y,int z,int r,int c){
+    Dot p=xyz(m,x,y,z);
+    int k=((m->r*r+5)*410)>>12;
+    if(c<0){
+        c=-c;
+        dab(p.x,p.y,k,9);
+        if(k>0)dab(p.x,p.y,k-1,c);
+        if(k>1)dab(p.x-1,p.y-1,(k-2)>>1,7);
+    }else dab(p.x,p.y,k,c);
+}
+/* 1..8 are shaded hair or cloth. 9 ink, 10 pearl, 11 trim,
+   12 complexion, 13 hem, 14 brim, 15 eye. */
+#define P(x,y,z,r,c) bead(m,x,y,z,r,c)
+#define S(x,y,z,X,Y,Z,c) seam(m,x,y,z,X,Y,Z,c)
+static SMALL void haircut(const Axes*m,int who,int hair,int hat,int z){
+    if(hair==3 && !hat)return;
+    int band=who==AKIRA||hat==3;
+    int cap=hat&&hat!=3?14:5;
+    int bare=hair==3;
+    if(!bare){
+        if(hair==2||hair==9||hair==1||who==KAGE||z>50){
+            P(0,0,-4,9,3);
+            for(int h=-1;h<=1;h+=2)P(h*6,hair==2?5:0,-4,5,4);
+        }
+        if(hair==2)P(0,8,-8,7,-5);
+        if(hair==8||who==LAU){
+            P(0,-11,-5,3,11);P(0,-14,-6,4,-5);
+        }
+        if(hair==7||hair==10||who==SARAH){
+            int x=hair==7?7:0;
+            P(x,-8,-8,3,11);
+            S(x,-10,-10,x,8,-14,0x25);
+            P(x,-7,-12,4,-5);P(x,0,-13,4,5);P(x,7,-14,3,4);
+            S(x,-4,-13,x,7,-15,6);
+            S(x,7,-14,x,12,-11,4);
+        }
+        if(hair==11||who==PAI){
+            for(int h=-1;h<=1;h+=2){
+                P(h*8,-6,-3,3,11);
+                P(h*11,-9,-4,4,-5);
+                S(h*10,-6,-3,h*11,2,-6,11);
+            }
+        }
+        if(who==KAGE)P(0,-4,-1,10,-4);
+        else if(hair==5)P(0,-6,-4,12,-5);
+        else{
+            P(0,-5,-1,7,3);
+            P(0,-6,-3,6,5);
+            P(-3,-9,-2,2,6);
+            for(int h=-1;h<=1;h+=2){
+                P(h*6,-4,-2,4,4);
+                S(h*6,-8,1,h*7,-7,3,6);
+                if(hair==13||hair==9)P(h*8,-1,1,3,4);
+            }
+        }
+        if(!hat||hat==3){
+            if(hair==14||who==JEFFRY){
+                for(int i=-2;i<=2;i++)P(i*4,-10+i*i,1,4,-5);
+                for(int i=-1;i<=1;i++)P(i*4,-6,5,3,-4);
+            }
+            if(hair==4||who==AKIRA){
+                for(int i=-2;i<=2;i++){
+                    int tip=-15+(i&1)*3;
+                    P(i*2,-8,i*4,3,4);
+                    S(i*2,-9,i*4,i*3,tip+1,i*4-1,0x15);
+                    S(i*2,-9,i*4+1,i*3,tip,i*4-3,6);
+                    P(i*3,tip,i*4-3,0,8);
+                }
+            }
+            if(hair==12||who==WOLF){
+                for(int i=-2;i<=1;i++)P(0,-12+i*i,i*5,4,5);
+                S(0,-12,-7,0,-14,3,6);
+                S(0,-11,-3,0,-14,3,7);
+                S(0,-9,-6,0,-14,-13,0x15);
+            }
+            if(who==JACKY){
+                P(0,-10,5,6,5);
+                S(0,-12,8,0,-16,-7,0x15);
+                S(0,-14,7,0,-16,-4,7);
+            }
+        }
+    }
+    if(hat&&hat!=3){
+        P(0,-5,-1,8,cap);
+        if(hat==1)S(0,-4,4,0,-4,15,0x1e);
+        if(hat==2)P(0,-13,0,3,11);
+        if(hat==4)S(0,-8,0,0,-15,0,0x3e);
+        if(hat==5){P(-7,-2,0,5,14);P(7,-2,0,5,14);}
+    }
+    if(hair==6&&!hat)S(0,-10,-8,0,-10,7,0x25);
+    if(band){
+        S(0,-4,-10,0,-1,-16,0x1b);
+        S(0,-4,-10,0,4,-13,11);
+    }
+}
+/* Small portrait cut-ins keep thin strokes legible even at 1x. Project
+   the anchor point and mirror the design on the two sides of a head. */
+#define ICON(a,b,c,d,e) ((a)|((b)<<5)|((c)<<10)|((d)<<15)|((e)<<20))
+static SMALL void glyph(const Axes*m,int x,int y,int z,int dx,u32 bits,int c){
+    Dot p=xyz(m,x,y,z);
+    int d=dx<0?-1:1;
+    for(int j=-2;bits;j++){
+        u32 row=bits&31;bits>>=5;
+        for(int i=-2;row;i++,row>>=1)if(row&1)dab(p.x+i*d,p.y+j,0,c);
+    }
+}
+static SMALL void eye(const Axes*m,int h,int dx,int style,int brow,int glasses){
+    static const u32 eyes[]={
+        ICON(0,0,31,14,0), ICON(0,14,31,31,14), ICON(0,14,17,0,0), ICON(14,31,31,31,14),
+        ICON(0,3,30,14,0), ICON(15,30,30,30,12), ICON(0,17,14,4,0), ICON(0,0,4,0,0),
+        ICON(5,3,30,12,0), ICON(4,31,14,31,17), ICON(0,31,14,0,14), ICON(0,0,31,0,0),
+        ICON(17,10,4,10,17),ICON(14,31,31,31,31),ICON(0,14,7,6,0), ICON(0,12,14,14,12)
+    };
+    static const u32 brows[]={
+        0,ICON(0,0,31,0,0), ICON(0,31,31,0,0), ICON(0,3,12,16,0),
+        ICON(0,24,6,1,0),ICON(0,0,31,31,16),ICON(0,14,17,0,0), ICON(0,0,14,0,0), ICON(5,31,31,31,0)
+    };
+    static const u32 lens[]={
+        0,ICON(14,31,31,31,14),ICON(31,31,31,31,31),ICON(0,31,31,14,0),
+        ICON(1,31,30,28,8),ICON(14,31,31,31,14)
+    };
+    if(m->r<7){
+        P(h*5,1,7,glasses?3:2,9);P(h*5,0,7,0,10);
+        return;
+    }
+    if(brow>0&&brow<9)glyph(m,h*5,-3,7,dx,brows[brow],9);
+    if(glasses>0&&glasses<=6){
+        S(h*9,0,0,h*6,0,7,9);
+        S(h*6,0,7,0,0,10,9);
+        if(glasses==6){
+            S(h*8,0,5,0,0,10,0x19);
+            S(h*6,0,6,0,0,10,15);
+            P(h*5,0,7,1,15);
+            P(h*5,0,7,0,10);
+            return;
+        }
+        if(glasses==5)P(h*5,0,7,4,11);
+        glyph(m,h*5,0,7,dx,lens[glasses],9);
+        if(glasses==1||glasses==2||glasses==5)
+            glyph(m,h*5,0,7,dx,ICON(0,14,6,6,0),glasses==5?11:10);
+        else glyph(m,h*5,0,7,dx,ICON(0,6,0,0,0),10);
+        return;
+    }
+    glyph(m,h*5,1,7,dx,eyes[style&15],9);
+    if(style==1||style==3||style==5||style==13||style==15)
+        glyph(m,h*5,1,7,dx,style==3?ICON(0,14,2,2,0):ICON(0,4,0,0,0),10);
+}
+static SMALL void lips(const Axes*m,int dx,int style){
+    static const u32 mouths[]={
+        ICON(0,0,31,0,0),ICON(0,17,14,0,0),ICON(0,14,14,14,0),ICON(0,31,31,14,0),
+        ICON(0,1,30,0,0),ICON(0,0,14,17,0),ICON(0,0,31,14,14),ICON(0,0,31,10,0),
+        ICON(0,21,10,0,0),ICON(0,31,31,31,14),ICON(0,10,21,0,0),ICON(0,4,12,4,0),
+        ICON(0,0,31,14,0),ICON(0,3,4,24,0),ICON(14,31,31,31,14)
+    };
+    glyph(m,0,6,8,dx,mouths[style<15?style:0],9);
+    if(style==3||style==12)glyph(m,0,6,8,dx,style==3?ICON(0,0,14,0,0):ICON(0,0,0,6,0),10);
+    if(style==6||style==9||style==14)glyph(m,0,6,8,dx,ICON(0,0,0,14,4),15);
+}
+static SMALL void detail(const Axes*m,int h,int dx,int chest){
+    static const u32 marks[2][4]={
+        {ICON(10,5,10,0,0),ICON(4,10,17,10,4),ICON(0,3,12,3,0),ICON(14,17,17,14,16)},
+        {ICON(31,21,31,17,31),ICON(21,31,31,0,31),ICON(10,31,31,14,4),ICON(14,21,29,17,14)}
+    };
+    int n=badges[chest];
+    if(n<1||n>4||m->r<7)return;
+    int monocle=!chest&&n==4;
+    int x=h*(monocle?5:8), z=monocle?7:chest?5:2, y=monocle?1:chest?-2:4;
+    if(chest)P(x,y,z,3,9);
+    glyph(m,x,y,z,dx,marks[chest][n-1],chest?(n==3?15:10):monocle?11:9);
+}
+static SMALL void features(const Axes*m,int who,int dx,int dz){
+    static const u8 styles[]={0,4,11,8,12,14,0,10,0,3};
+    int hair=who?styles[who]:look[5],hat=who?0:look[15];
+    int beard=who?(who==LAU?2:who==JEFFRY):look[17];
+    int glasses=who?(who==BORAL?6:0):look[24];
+    haircut(m,who,hair,hat,dz);
+    if(dz>135)return;
+    if(who==KAGE){
+        P(0,2,3,8,3);
+        S(-7,0,5,7,0,5,0x19);
+        S(0,8,-5,0,9,-15,0x1b);
+        S(0,8,-5,0,5,-15,11);
+        S(-5,4,6,5,4,6,4);
+    }else if(who!=BORAL){
+        P(0,3,5,6,12);
+        P(0,2,10,2,12);
+        if(beard){
+            P(0,6,6,5,-5);
+            if(beard==2)S(0,7,7,0,14,9,0x24);
+        }
+        if(!who&&m->r>=7)lips(m,dx,look[3]);
+        else S(-3,6,8,3,6,8,9);
+    }else{
+        P(0,-3,2,8,12);
+        S(0,-8,4,0,-4,9,10);
+        S(-3,6,7,3,6,7,9);
+    }
+    for(int h=-1;h<=1;h+=2){
+        if(dz*2>h*dx)continue;
+        if(who==WOLF||who==JEFFRY)S(h*8,-2,3,h*7,6,4,0x14);
+        if(who==AKIRA||hat==3||hat==2)
+            S(h*9,-4,-4,h*9,-4,5,0x1b);
+        if(who==AKIRA||hat==3)S(h*9,-4,5,0,-4,10,0x1b);
+        if(who==KAGE){
+            S(h*9,0,3,h*3,0,9,0x19);
+            S(h*7,-1,5,h*3,0,9,10);
+            S(h*6,0,5,h*3,0,9,10);
+            P(h*5,0,7,0,9);
+        }else{
+            static const u8 eyes[]={0,4,8,11,4,1,0,8,6,0};
+            static const u8 brows[]={0,3,1,8,2,3,0,6,3,0};
+            eye(m,h,dx,who?eyes[who]:look[2],who?brows[who]:look[21],glasses);
+            if(!who&&badges[0])detail(m,h,dx,0);
+        }
+    }
+}
+static SMALL void uniform(const Axes*m,int who,int dx,int dz){
+    int top=who?0:look[18];
+    if(!who&&top==3)P(0,-6,-5,5,-5);
+    if(who==PAI)S(-5,-6,6,5,-6,6,0x1b);
+    for(int h=-1;h<=1;h+=2){
+        if(dz*2>h*dx)continue;
+        if(who==WOLF||who==JEFFRY||top==2){
+            P(h*7,-4,1,4,12);
+            S(h*5,-8,1,h*5,-2,8,0x15);
+            S(h*4,-7,1,h*4,-3,8,11);
+        }else if(who==KAGE){
+            S(h*8,-4,3,-h*5,6,4,0x19);
+            S(h*7,-5,3,-h*5,6,5,11);
+        }else if(who==JACKY||who==BORAL){
+            P(h*6,-4,2,4,-5);
+            S(h*7,-5,-1,h*7,-5,5,0x1b);
+        }else if(who==AKIRA||who==LAU||who==SARAH||top==3){
+            S(h*6,-7,2,0,1,9,0x19);
+            S(h*5,-6,2,0,1,9,11);
+        }else S(h*5,-7,3,0,-4,9,11);
+        if(!who&&badges[1])detail(m,h,dx,1);
+    }
+    if(dz>55)return;
+    if(who==PAI){
+        for(int i=-3;i<=3;i+=3)S(-3,i,8,3,i,8,11);
+    }
+    if(who==SARAH||who==JACKY||top==3)S(0,0,9,0,7,6,10);
+    if(who==BORAL){P(0,0,8,5,-3);P(0,0,8,2,15);}
+    if(who==LAU||who==AKIRA)S(-5,6,4,5,6,4,0x1d);
+}
+#undef P
+#undef S
 /* Shaded sprites in live play. Reuse the retired bzSp draw list and
    bzHW disc table for the pending OAM and palettes, respectively.
    The initial preview, round call and result keep the CPU composition
@@ -359,6 +654,88 @@ static inline void dma(u32 to,u32 from,u32 size){
     volatile u32 *d=(volatile u32*)0x040000d4;
     d[0]=from;d[1]=to;d[2]=0x84000000u|(size>>2);
 }
+#endif
+/* Cache key encodes the relative view, scale and body roll. A new
+   fight always invalidates it, so two styles cannot share a cache. */
+#ifndef HOST
+#define tags ((u32*)0x02001ab0)
+#define banks ((u32*)0x02001ac0)
+#define decalBase (512+sizeof(obj)/32)
+_Static_assert(sizeof(obj)+8*512<=10240,"decal banks collide with strip");
+#endif
+static SMALL int portrait(int w,int head,const Lens*l,int x,int y,int r,u16 pal[2][6][8],u16 *tint){
+    static const u16 trim[]={RGB(31,27,14),RGB(30,4,4),RGB(31,26,8),RGB(19,3,4),RGB(7,5,12),
+        RGB(31,27,10),RGB(27,6,10),RGB(31,25,14),RGB(31,25,9),RGB(3,24,31)};
+    int who=w?identity():HERO;
+    const Bz*f=pair+w;
+    u16 *p=pal[w][head?3:1];
+    u16 accent=trim[who],brim=pal[w][1][4];
+    if(!w){
+        static const u16 hats[]={0,0,RGB(30,30,30),RGB(3,3,5),RGB(26,3,5),RGB(30,23,4)};
+        if(look[16]==1)brim=pal[w][2][4];
+        else if(look[16]>=2 && look[16]<6)brim=hats[look[16]];
+        if(look[15])accent=brim;
+    }
+    for(int k=0;k<8;k++)tint[1+k]=p[k];
+    tint[9]=RGB(2,2,5);tint[10]=RGB(31,31,30);tint[11]=accent;
+    tint[12]=pal[w][0][4];tint[13]=pal[w][2][2];tint[14]=brim;tint[15]=RGB(31,4,3);
+    int a=(f->yaw+f->spin-l->yaw+4)&248;
+    /* Angle the guard toward the audience so the two profiles read
+       in side view. Chase and High keep the full turn around the ring. */
+    int bias=ab((a&127)-64);
+    int bend=(MAX(0,48-bias)*(head?19:24)+32)>>6;
+    a+=a<128?bend:-bend;
+    int rot=f->st==BS_KO?MIN(f->t,14)*64/14:
+        f->st==BS_THROWN&&f->stun>0?((f->stun-f->t)*256/f->stun)&255:0;
+#ifndef HOST
+    int ix=2*w+head;
+    u32 key=1+r+(a<<5)+(rot<<13)+((u32)(l->sp>>2)<<21);
+    if(enabled&&tags[ix]==key)return decalBase+(ix*2+banks[ix])*16;
+#endif
+    int dx=fsin(a),dz=fcos(a),u=fsin(rot),v=fcos(rot);
+    int h=l->sp,c=l->cp;
+    r=MIN(r,15);
+    int q=r*410;
+    Axes axes={r,(q*dz)>>8,0,0,0,0,0};
+    axes.b=q*u*dx>>16;
+    axes.c=q*v*dx>>16;
+    axes.d=q*((h*dx)>>8)>>8;
+    axes.e=q*((c*v>>8)-((h*dz>>8)*u>>8))>>8;
+    axes.f=q*((-c*u>>8)-((h*dz>>8)*v>>8))>>8;
+    for(int i=0;i<128;i++)((volatile u32*)stamp)[i]=0;
+    if(head)features(&axes,who,dx,dz);else uniform(&axes,who,dx,dz);
+#ifndef HOST
+    if(enabled){
+        tags[ix]=key;
+        banks[ix]^=1;
+        int tile=decalBase+(ix*2+banks[ix])*16;
+        dma(0x06010000+tile*32,(u32)stamp,512);
+        return tile;
+    }
+#endif
+    for(int yy=0;yy<32;yy++){
+        int sy=y+yy-16;
+        if(sy<l->top||sy>=160)continue;
+        for(int tx=0;tx<4;tx++){
+            u32 row=stamp[(yy>>3)*32+tx*8+(yy&7)];
+            for(int sx=x-16+tx*8;row;sx++,row>>=4)
+                if((row&15)&&(unsigned)sx<240)screen[sy*240+sx]=tint[row&15];
+        }
+    }
+    return 0;
+}
+static int materialOf(int w,int j,int who){
+    static const u8 body[21]={0,3,1,1,2,1,1,0,0,0,0,5,5,2,2,2,2,2,2,4,4};
+    if(j>=5&&j<=10){
+        if(who==WOLF||who==JEFFRY||(!w&&look[18]==2))return 0;
+        if(who==KAGE||who==JACKY||(!w&&(look[18]==1||look[18]==3)))return 1;
+        if(who==LAU&&j>=9)return 3;
+    }
+    if(j>=15&&j<=18&&(!w&&(look[19]==1||look[19]==2)))return 0;
+    if(j>=17&&j<=18&&(who==WOLF||who==SARAH||who==KAGE))return 4;
+    return body[j];
+}
+#ifndef HOST
 static HOT void put(int slot,int x,int y,int radius,int pal){
     int sz=radius==16?0:radius==17?1:radius<4?0:radius<8?1:2;
     int half=4<<sz;
@@ -375,29 +752,17 @@ static HOT void submit(Orb*list,u8*order,int count,u16 pal[2][6][8],const Lens*l
             if(p.scale && p.y>=34 && p.y<160 && (unsigned)p.x<240)put(slot++,p.x,p.y,17,0);
         }
     }
-    static const u8 code[21]={0,3,1,1,2,1,1,0,0,0,0,5,5,2,2,2,2,2,2,4,4};
+    int foe=identity();
     for(int i=count-1;i>=0;i--){
         Orb*s=list+order[i];int w=s->id>>5,j=s->id&31;
         int r=MIN(15,s->r),x=s->x,y=MAX(26+r,s->y+(shake&1));
-        const Bz*f=&pair[w];
-        if(j==0 && r>=4 && f->st!=BS_THROWN && f->st!=BS_KO && !f->flash){
-            int a=f->yaw+f->spin-l->yaw,dx=fsin(a),dz=fcos(a);
-            for(int h=-1;h<=1;h+=2)if(dz*2<=h*dx){
-                int sx=x+((dx*r*5-h*dz*r*3)>>11),sy=y+1+((r*l->sp)>>9);
-                put(slot,sx,sy,16,w*6);
-                if(dx<0)shadowOam[slot][1]|=1<<12;
-                slot++;
-            }
-            if(r>=8 && dz<=100){
-                put(slot,x+((dx*r)>>9),y+((r*l->sp)>>9)+r/2,16,w*6);
-                shadowOam[slot++][2]=tiles[33]|((w*6)<<12);
-            }
+        if((!j||j==2)&&!pair[w].flash){
+            int bank=w*6+(j?1:3);
+            int tile=portrait(w,!j,l,x,y,r,pal,colors[bank]);
+            u16 *o=shadowOam[slot++];
+            o[0]=(y-16)&255;o[1]=((x-16)&511)|(2<<14);o[2]=tile|(bank<<12);
         }
-        if(!j){
-            put(slot,x,y,r,6*w+3);
-            shadowOam[slot++][2]=tiles[17+r]|((6*w+3)<<12);
-        }
-        put(slot++,x,y,r,6*w+code[j]);
+        put(slot++,x,y,r,6*w+materialOf(w,j,w?foe:0));
     }
     /* Two affine shadow sprites keep the stage cache free of moving
        pixels. Entries 0..7 carry the two scale matrices in word 3. */
@@ -418,7 +783,7 @@ static HOT void submit(Orb*list,u8*order,int count,u16 pal[2][6][8],const Lens*l
         colors[bank][9]=RGB(2,2,6);
         colors[bank][10]=i?RGB(18,3,7):RGB(1,11,19);
         colors[bank][11]=edge?RGB(31,24,4):i?RGB(31,9,10):RGB(5,26,31);
-        o[2]=tiles[34]|(bank<<12);
+        o[2]=tiles[18]|(bank<<12);
         shadowOam[4*i][3]=15*256/r;shadowOam[4*i+1][3]=0;
         shadowOam[4*i+2][3]=0;shadowOam[4*i+3][3]=15*256/h;
     }
@@ -445,8 +810,20 @@ static void actors(const Lens*l,int n,const Light*k){
     for(int w=0;w<n;w++){
         Bz*f=pair+w;
         BzBall joint[21];bzBalls(f,joint);
+        int id=w?identity():HERO;
+        if(!w&&look[19]==2){
+            joint[4].r+=48;
+            joint[13].r+=48;joint[14].r+=48;
+        }
+        if(id==WOLF){joint[2].r+=36;joint[4].r-=22;}
+        if(id==JEFFRY){joint[2].r+=26;joint[4].r+=20;}
+        if(id==PAI||id==SARAH)joint[2].r-=18;
+        if(id==KAGE||(!w&&look[18]==3))joint[0].r+=12;
+        if(id==JACKY||id==BORAL){joint[5].r+=30;joint[6].r+=30;}
         for(int i=0;i<6;i++){
             u16 color=i==5?(w?RGB(29,5,6):RGB(3,20,31)):cloth[w][i][1];
+            if(i==3&&id==KAGE)color=RGB(7,5,15);
+            if(i==3&&id==LAU)color=RGB(26,26,29);
             if(i==1&&w&&ab((color&31)-(cloth[0][1][1]&31))<6 &&
                   ab(((color>>5)&31)-((cloth[0][1][1]>>5)&31))<6 &&
                   ab((color>>10)-(cloth[0][1][1]>>10))<6)
@@ -483,14 +860,14 @@ static void actors(const Lens*l,int n,const Light*k){
 #ifndef HOST
     if(enabled){submit(list,order,count,pal,l);return;}
 #endif
-    static const u8 codes[21]={0,3,1,1,2,1,1,0,0,0,0,5,5,2,2,2,2,2,2,4,4};
+    int foe=identity();
     for(int i=0;i<count;i++){
         Orb*s=list+order[i];int w=s->id>>5,j=s->id&31;
         int y=s->y+(shake&1);
-        orb(s->x,y,s->r,pal[w][codes[j]],l->top,0);
-        if(!j){
-            orb(s->x,y,s->r,pal[w][3],l->top,1);
-            face(l,pair+w,s->x,y,s->r);
+        orb(s->x,y,s->r,pal[w][materialOf(w,j,w?foe:0)],l->top,0);
+        if((!j||j==2)&&!pair[w].flash){
+            u16 tint[16];
+            portrait(w,!j,l,s->x,y,s->r,pal,tint);
         }
     }
 }
@@ -541,6 +918,7 @@ void live(int phase){
     enabled=phase==1;
     if(enabled && !(lcd&0x1000)){
         dma(0x06014000,(u32)obj,sizeof obj);
+        for(int i=0;i<4;i++)banks[i]=tags[i]=0;
     }
     draw(26,1);
 }

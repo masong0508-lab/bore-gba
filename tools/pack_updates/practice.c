@@ -5,20 +5,21 @@
    10, column 34 is above the triangle written on the first BALLZ launch. */
 #define trial (*(volatile unsigned char*)0x02001840)
 #define menu ((int(*)(const char*,const char*const*,int))0x098e8469)
-#define sig ((const volatile unsigned*)0x099eb000)
 #define ladder ((const char*const*)0x098e3d58)
 __attribute__((section(".entry")))
 int choose_mode(const char *title,const char *const *modes,int count){
-    const char *picks[4]={modes[0],modes[1],"RIVAL PRACTICE","RIVAL PRACTICE"};
+    const char *picks[5]={modes[0],modes[1],"EP5 NIGHT SHIFT","CREATE A BORE","RIVAL PRACTICE"};
     trial=0;
-    int night=sig[0]==0x45524f42 && sig[1]==0x41424735;
-    if(night)picks[2]="EP5 NIGHT SHIFT";
     for(;;){
-        int choice=menu(title,picks,3+night);
+        int choice=menu(title,picks,5);
         if(choice<2)return choice;
-        if(night && choice==2){
-            ((void(*)(void))0x099eb009)();
+        if(choice==2){
+            ((void(*)(void))0x099b8009)();
             return -1;
+        }
+        if(choice==3){
+            ((void(*)(void))0x0999f001)();
+            continue;
         }
         int mode=menu("PRACTICE / NO RECORDS",modes,count);
         if(mode<0)continue;

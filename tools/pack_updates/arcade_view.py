@@ -7,34 +7,23 @@ ART = ROOT / 'source' / 'art'
 FIGHTERS = 0x18E8490
 ARENA = 0x19D3578
 FX = 0x19E6178
-RESERVED_3D = (0x19C2000, 0x19CC000)
+RESERVED_3D = (0x19BD000, 0x19CC000)
 FRAME_COUNT = 837
 
 
 def dedup(rom):
-    """Reuse identical compressed frame streams. bfTiles reads absolute
-    offsets indexed by pose and needs no next-offset length. Each BIOS
-    stream has its own output size and four-byte alignment. Never merge
-    different animations, crop anchors, frame numbers or palette entries.
+    """Each unique pose keeps a word-aligned independent BIOS stream.
+    See lz_tiles for the per-pose zero margins and optional art callback.
     """
-    data = (ART / 'bortua_fighters.lz').read_bytes()
-    assert data == rom[FIGHTERS:ARENA]
-    fmt = f'<{FRAME_COUNT+1}I'
-    offsets = unpack_from(fmt, data)
-    assert offsets[0] == 4*len(offsets) and offsets[-1] == len(data)
-    shared = {}
-    frames, stream = [], bytearray()
-    for start, end in zip(offsets, offsets[1:]):
-        raw = data[start:end]
-        assert (start | end) % 4 == 0 and raw[:4] == b'\x10\x00\x10\x00'
-        if raw not in shared:
-            shared[raw] = offsets[0] + len(stream)
-            stream += raw
-        frames.append(shared[raw])
-    used = offsets[0] + len(stream)
-    assert FIGHTERS + used <= RESERVED_3D[0]
-    rom[FIGHTERS:ARENA] = (pack(fmt, *frames, used) + stream).ljust(len(data), b'\xff')
-    return {'unique_lz_frames':len(shared), 'bytes_recovered':len(data)-used}
+    from . import lz_tiles
+    data=(ART/'bortua_fighters.lz').read_bytes()
+    raw=(ART/'bortua_fighters.bin').read_bytes()
+    assert data==rom[FIGHTERS:ARENA] and len(raw)==FRAME_COUNT*4096
+    index,stream,unique=lz_tiles.encode(rom,raw)
+    used=4*(FRAME_COUNT+1)+len(stream)
+    assert FIGHTERS+used<=min(RESERVED_3D[0],0x19a1000)
+    rom[FIGHTERS:ARENA]=(pack(f'<{FRAME_COUNT+1}I',*index,used)+stream).ljust(len(data),b'\xff')
+    return {'unique_lz_frames':unique,'bytes_recovered':len(data)-used}
 
 
 def apply(rom):
@@ -42,15 +31,9 @@ def apply(rom):
 
 
 def verify(rom):
-    data = (ART / 'bortua_fighters.lz').read_bytes()
-    fmt = f'<{FRAME_COUNT+1}I'
-    offsets = unpack_from(fmt, data)
-    frames = unpack_from(fmt, rom, FIGHTERS)
-    for start,end,off in zip(offsets, offsets[1:], frames):
-        assert off % 4 == 0 and offsets[0] <= off < off+(end-start) <= frames[-1]
-        assert rom[FIGHTERS+off:FIGHTERS+off+(end-start)] == data[start:end]
-    assert FIGHTERS + frames[-1] <= RESERVED_3D[0]
-    return {'matched_original_frames':FRAME_COUNT, **verify_native(rom)}
+    from . import lz_tiles
+    stats=lz_tiles.verify(rom,ART,FIGHTERS,FRAME_COUNT)
+    return {**stats,**verify_native(rom)}
 
 # Match the standing plane to the simulation. At row 137 a free fighter
 # stops at 29/210 and momentum takes them off the slab beyond 17/222.

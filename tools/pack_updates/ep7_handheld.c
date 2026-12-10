@@ -1,5 +1,5 @@
 /* Six-game edition, linked inside the December 9 EP7 window.
-   Only the original display cache, message timer and framebuffer are writable.
+   Use the original display cache, its alignment padding and the framebuffer.
    Pet data is read-only. The existing PLAY handler scores completed games. */
 typedef unsigned char u8;
 typedef unsigned short u16;
@@ -13,6 +13,7 @@ typedef unsigned int u32;
 #define PALE RGB(29,31,31)
 
 #define pet ((const u8 *)0x02002038)
+#define owner ((const u8 *)0x020235f0)
 #define dots ((u32 *)0x02001ff8)
 #define valid (*(u8 *)0x02001fb4)
 #define rect ((void (*)(int,int,int,int,u16))0x03000420)
@@ -32,6 +33,45 @@ static void bevel(int x,int y,int w,int h,u16 c){
     rect(x+2,y,w-4,h,c);
     rect(x+1,y+1,w-2,h-2,c);
     rect(x,y+2,w,h-4,c);
+}
+/* A small portrait on the case stays with the player through every game.
+   The pet itself can wear different parts without changing the owner. */
+static void portrait(void){
+    static const u8 shades[24]={1,2,3,4,5,5,5,1,0,1,2,2,3,3,4,4,0,1,2,5,5,5,3,0};
+    static const u16 skin[]={RGB(31,27,22),RGB(31,21,14),RGB(25,16,11),
+                             RGB(19,12,7),RGB(12,7,5),RGB(12,25,21)};
+    static const u8 styles[15]={0,1,2,3,4,5,1,6,7,2,6,6,4,0,5};
+    u16 face=skin[shades[owner[1]%24]],hair=RGB(10,5,9);
+    int style=styles[owner[5]%15];
+    bevel(16,18,24,23,DARK);
+    bevel(18,20,20,19,RGB(11,12,22));
+    if(style==2||style==6)bevel(19,23,18,15,hair);
+    if(style>=6){bevel(18,21,6,6,hair);bevel(32,21,6,6,hair);}
+    bevel(20,23,16,14,face);
+    if(style!=3){
+        rect(20,24,16,2,hair);rect(22,22,12,2,hair);
+        if(!style)rect(22,26,3,2,hair);
+        if(style==1)rect(20,26,16,2,hair);
+        if(style==4)for(int i=22;i<36;i+=4)rect(i,20,2,3,hair);
+        if(style==5){rect(20,22,16,2,hair);rect(23,20,10,2,hair);}
+        if(style==7)rect(26,20,4,3,hair);
+    }
+    if(owner[15]){
+        bevel(20,20,16,6,AQUA);
+        rect(20,24,18,2,PALE);
+    }
+    if(owner[24])rect(20,28,16,2,DARK);
+    for(int i=22;i<=30;i+=8){
+        if(owner[24]){
+            rect(i-1,27,6,5,DARK);
+            rect(i,28,3,2,AQUA);
+        }else{
+            rect(i,28,4,owner[2]%3==1?1:3,PALE);
+            rect(i+2,28,2,owner[2]%3==1?1:3,DARK);
+        }
+    }
+    if(owner[17]){rect(21,32,14,4,hair);rect(24,36,8,2,hair);}
+    rect(26,33,4,owner[3]%3==2?2:1,owner[17]?PALE:DARK);
 }
 static void meters(void){
     static const u8 badges[2][8]={{12,4,54,127,127,127,62,20},
@@ -58,6 +98,9 @@ void care_icons(int selected){
     rect(48,20,144,21,FRAME);
     rect(48,120,144,20,FRAME);
     icons(selected);
+    bevel(199,18,31,22,DARK);
+    text(201,21,"SELECT",WARM,1);
+    text(203,31,"LOOK",PALE,1);
     meters();
 }
 
@@ -86,9 +129,11 @@ void shell(void){
             rect(x+6,y+1,16,2,RGB(31,15,20));
             rect(x+6,y,16,2,RGB(10,3,12));
         }
-        bevel(x+9,27,10,10,RGB(14,5,13));
-        bevel(x+10,28,8,8,RGB(24,17,22));
-        rect(x+11,31,6,2,RGB(8,4,10));
+        if(side){
+            bevel(x+9,27,10,10,RGB(14,5,13));
+            bevel(x+10,28,8,8,RGB(24,17,22));
+            rect(x+11,31,6,2,RGB(8,4,10));
+        }else portrait();
     }
     bevel(45,16,150,136,RGB(31,19,21));
     bevel(45,15,150,136,DARK);
@@ -101,6 +146,131 @@ void shell(void){
        The action icons cover this area on the regular pet screen. */
     text(76,27,"B O R E A G O T C H I",AQUA,1);
     text(82,126,"B  OR  START  EXIT",PALE,1);
+}
+
+/* This halfword is alignment padding between goLcdValid and goDrawn
+   in the pinned build. Nothing is serialized. Reset on each goRun. */
+#define costume (*(volatile u16*)0x02001fb6)
+#define original ((void(*)(int,int))0x09a20011)
+
+void open_case(void){
+    costume=0;
+    shell();
+}
+
+/* Bit zero of each stamp is the leftmost dot. The pose occupies columns
+   6..25 so the two guessing games have room for their direction cues. */
+static void dressed(int frame,int facing,u16 kit,int demo){
+    static const u16 head[6][3]={
+        {0x020,0x010,0x1fc}, {0x404,0x60c,0x7fc},
+        {0x208,0x104,0x1fc}, {0x000,0x1fe,0x7ff},
+        {0x104,0x154,0x1fc}, {0x1fc,0x3fe,0x7ff}};
+    static const u16 eyes[6][2]={
+        {0x088,0x088},{0x000,0x18c},{0x1dc,0x154},
+        {0x088,0x154},{0x1fc,0x0d8},{0x104,0x088}};
+    static const u16 mouth[6][2]={
+        {0x000,0x070},{0x088,0x070},{0x070,0x070},
+        {0x020,0x050},{0x050,0x020},{0x0f8,0x088}};
+    static const u16 body[6][4]={
+        {0x088,0x088,0x088,0x0f8},{0x18c,0x104,0x104,0x1fc},
+        {0x104,0x202,0x202,0x1fc},{0x104,0x1fc,0x088,0x0f8},
+        {0x1fc,0x124,0x174,0x1fc},{0x088,0x0f8,0x104,0x1fc}};
+    static const u16 feet[6][2]={
+        {0x050,0x0d8},{0x088,0x38e},{0x888,0x707},
+        {0x0a8,0x154},{0x104,0x38e},{0x104,0x1fc}};
+    int h=kit&7,e=(kit>>3)&7,m=(kit>>6)&7,b=(kit>>9)&7,f=(kit>>12)&7;
+    int flip=facing?facing<0:(frame&2)!=0, bob=frame&1;
+    int x=demo?10:facing?10:8+2*((unsigned)frame/2%3);
+    int n=demo?4:pet[0]==1?1:pet[0]==2?2:pet[0]==3?3:4;
+    int y=5-n-bob;
+    u16 mask[15];
+    for(int i=0;i<3;i++)mask[i]=head[h][i];
+    mask[3]=0x202;
+    for(int i=0;i<2;i++){
+        mask[4+i]=0x401|(eyes[e][i]<<1);
+        mask[6+i]=0x401|mouth[m][i];
+    }
+    mask[8]=0x3fe;
+    for(int i=0;i<n;i++)mask[9+i]=body[b][i==n-1?3:i];
+    mask[9]|=bob?0x606:0x003;
+    mask[9+n]=feet[f][0];
+    mask[10+n]=feet[f][1];
+    for(int i=0;i<16;i++)dots[i]=0;
+    for(int i=0;i<11+n;i++){
+        for(int k=0;k<12;k++)if(mask[i]>>k&1)
+            dots[y+i]|=1u<<(x+(flip?11-k:k));
+    }
+    if(demo)return;
+    static const u8 signs[3][5]={{2,4,7,15,0},{14,21,31,14,10},{7,4,2,1,7}};
+    for(int i=0;i<pet[8]&&i<4;i++)
+        for(int j=0;j<4;j++)dots[12-5*(i>>1)+j]|=(u32)signs[0][j]<<(28-4*(i&1));
+    if(pet[9]&1)for(int j=0;j<5;j++)dots[1+j]|=signs[1][j]<<1;
+    if(pet[9]&2)for(int j=0;j<5;j++)dots[1+j]|=signs[2][j]<<24;
+}
+void pet_scene(int frame,int facing){
+    u16 kit=costume;
+    if(!(kit&0x8000) || pet[0]==0 || !(pet[9]&32) || (pet[9]&6)==6)
+        original(frame,facing);
+    else dressed(frame,facing,kit,0);
+}
+static void parts(u16 kit,int row){
+    static const char *const labels[]={"HEAD","EYES","MOUTH","BODY","FEET"};
+    static const char *const names[5][6]={
+        {"CURL","CAT","FEELERS","CAP","CROWN","BOB"},
+        {"BRIGHT","SLEEPY","SPECS","HAPPY","SHADES","FIERCE"},
+        {"LINE","GRIN","GASP","POUT","BEAK","FANGS"},
+        {"SLIM","SQUARE","ROUND","VEST","ROBOT","BELL"},
+        {"TINY","BOOTS","SKATES","TENTACLES","WIDE","WHEEL"}};
+    rect(0,0,240,160,DARK);
+    text(10,9,"POCKET PARTS",AQUA,2);
+    bevel(9,35,89,87,ROSE);
+    bevel(11,37,85,83,RGB(17,26,21));
+    dressed(0,1,kit,1);
+    for(int y=0;y<16;y++)for(int x=8;x<24;x++)
+        rect(14+(x-8)*5,39+y*5,4,4,(dots[y]>>x)&1?DARK:RGB(20,28,23));
+    for(int i=0;i<5;i++){
+        int y=40+17*i;
+        if(row==i)bevel(103,y-4,130,15,RGB(9,11,18));
+        text(108,y,labels[i],i==row?AQUA:PALE,1);
+        text(152,y,names[i][kit>>(3*i)&7],i==row?WARM:PALE,1);
+    }
+    text(12,129,"A WEAR    B CANCEL    SELECT REMOVE",WARM,1);
+    text(12,143,"AFTER HATCH    THIS VISIT ONLY",PALE,1);
+}
+/* Intercept SELECT only in the care loop. The game menus, stats screens,
+   movement games and original action handling retain their key reader. */
+int care_keys(void){
+    int prev=keys();
+    if(!(prev&4))return prev;
+    int row=0,dirty=1;
+    u16 kit=costume;
+    if(!kit){
+        static const u8 hair[15]={0,5,5,0,4,5,3,1,1,5,0,1,4,0,0};
+        kit=(owner[15]?3:hair[owner[5]%15])|((owner[24]?2:owner[2]%6)<<3)|
+            ((owner[3]%6)<<6)|((owner[0]%6)<<9)|((owner[20]%6)<<12);
+    }
+    for(;;){
+        if(dirty){parts(kit,row);present();dirty=0;}else wait();
+        int now=keys(),pr=now&~prev;
+        prev=now;
+        if(pr&(A|BACK|4)){
+            if(pr&A)costume=kit|0x8000;
+            else if(pr&4)costume=0;
+            break;
+        }
+        if(pr&(UP|DOWN))row=(row+((pr&UP)?4:1))%5;
+        else if(pr&(LEFT|RIGHT)){
+            int shift=row*3;
+            int part=(((kit>>shift)&7)+(pr&LEFT?5:1))%6;
+            kit=(kit&~(7<<shift))|(part<<shift);
+        }else continue;
+        dirty=1;
+        sfx(9);
+    }
+    while(keys())wait();
+    shell();
+    /* Left and Right together repaint without moving the icon cursor. */
+    return LEFT|RIGHT;
 }
 
 static void clear(void){for(int i=0;i<16;i++)dots[i]=0;}

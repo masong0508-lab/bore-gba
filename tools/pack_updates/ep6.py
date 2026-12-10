@@ -452,6 +452,111 @@ def _backpacks(data):
                             _pixel(data, base, 4, 14 + x, top + 2 + y, 15)
 
 
+def _workers(data):
+    """All four Nubbin banks share six tilesets. Use spare indices 10..15
+    as optional design details. Mapping a feature back to skin or cloth
+    removes it without touching the fixed OAM allocation in the engine."""
+    for bank, roles in enumerate(((5, 2, 2, 9, 6, 7),   # cap piping and buttons
+                                   (4, 1, 3, 6, 9, 7),   # glasses and apron
+                                   (5, 2, 8, 6, 7, 9),   # beard and sash
+                                   (9, 8, 2, 9, 6, 9)), 1):  # goggle strap and piping
+        for dst, src in enumerate(roles, 10):
+            tab = OBJ + 32 * bank
+            data[tab+dst*2:tab+dst*2+2] = data[tab+src*2:tab+src*2+2]
+    faces = (
+        ("00011100", "00155410", "015aa441", "01444411", "01222231", "012bb1b1",
+         "01222131", "0012ccc1", "00013310", "0016d710", "0126ee10", "0136f710", "00166710"),
+        ("00111100", "01555410", "15aaaa41", "14444441", "12222231", "1b1bb1b1",
+         "12122131", "01cccc10", "00133100", "016dd710", "126ee731", "136ff731", "01666710"),
+        ("00111100", "01555410", "15aaaa41", "14444441", "14444441", "14888881",
+         "18888881", "01888810", "00133100", "01666710", "12fddf31", "136ee731", "01666710"),
+    )
+    for frame in range(6):
+        rows = faces[frame//2]
+        # The cap bobs independently of the boots.
+        _stamp(data, 0xE67C + frame*64, 1, 0, 0,
+               (("00000000",) + rows[:12]) if frame & 1 else rows)
+
+
+def _giant_wardrobe(data):
+    # Perspective follows the old tile order. The engine mirrors the right
+    # view to obtain left. The fourth direction therefore needs no new tile.
+    hats = (
+        ("......11111......", "....11dddc711....", "...1ddc6c6cc71...",
+         "..1dc6667c7c771..", ".1dc66666777cc71.", "1dccccceecccccc71",
+         ".111111111111111."),
+        (".....11...11....", "...11d11.1d1.11.", "..1dd54115511d1.",
+         "..1545454554541.", ".15544454444441.", "1ddccccccccccc71",
+         "1cccccccccccccc1", ".11111111111111."),
+        ("....11111111....", "..11ff22222311..", ".1ff22222223331.",
+         ".15222222223341.", "1552222222233441"),
+        ("......1111......", "....11dccc11....", "..11ddcdcc7c11..",
+         ".1ddcccdcc7ccc1.", ".1dcc111111ccc1.", ".1dcc1ffed1ccc1.",
+         "1dddd111111cccc1", "1ceeeeeeeeeeee71", ".11111111111111."),
+    )
+    front = (
+        ("322222222223", "25ff5225ff52", "21f112211f12", "221222222123",
+         "322222332223", ".22f1111f23.", "..322ff223.."),
+        ("245222222542", "222522225223", "22f12222f123", "222222322223",
+         "322222222123", ".2222111123.", "..32222233.."),
+        ("155552255551", "144452254441", "22f12222f123", "522233332245",
+         "554444444455", "544551155444", "154444444441", ".1554e45441.",
+         "..154e4e41..", "...114411..."),
+        ("222222222223", "211112211112", "1f6d111f6d11", "1d6d122d6d11",
+         "211113311113", "224444444423", "244441144442", ".4422222244."),
+    )
+    side = (
+        ("2222223.", "2225552.", "2221f121", "22221231", "22222331", "222f113."),
+        ("2224223.", "2222422.", "2222f12.", "22222231", "32222221", "2221113."),
+        ("2225555.", "2224444.", "5222f12.", "55222231", "55444441", "55445141",
+         "54444441", "1544441.", ".15441..", "..1441.."),
+        ("2222223.", "2111111.", "11f6d11.", "21d6d131", "21111131", "22444441",
+         "22444144", ".2441.14"),
+    )
+    tunic = (
+        ("83333338", "6e3333e6", "66eeee66", "66e66e66", "66e66e66", "6e6d6e66", "e66666e6"),
+        ("ce666667", "6ce66667", "66cf6667", "666cf667", "6666ce67", "66666ce7", "866666ce"),
+        ("66cc6cc6", "6ec777ce", "ee76777e", "76776767", "76776767", "76e66767", "66e66e66"),
+        ("d99999d9", "e99999e9", "99ffff99", "9a9999a9", "9a9dd9a9", "99aaaa99", "9aaaaaa9"),
+    )
+    patterns = set()
+    for i, start in enumerate(GIANTS):
+        for frame in range(9):
+            base = start + frame*1024
+            view, step = divmod(frame,3)
+            y = 27 - int(step==1)
+            def draw(x,dy,rows):
+                _require(0<=x and x+max(map(len,rows))<=32 and 0<=y+dy and y+dy+len(rows)<=64,
+                         "giant clothing bounds")
+                _stamp(data,base,4,x,y+dy,rows)
+            # Hat edges, profile brims and the runner's tied sash.
+            draw(8,-(8,12,7,10)[i],hats[i])
+            if i==0:
+                draw(6,-10,("..11", ".1d1", "1d51", "151.", ".1.."))
+                if view==1:draw(20,-3,("ccccc1","11111."))
+            elif i==1:
+                draw(4 if view==1 else 22,-5+int(step==2),
+                     ("1111.", "1cdc1", ".1cc1", "1cc1.", "111.."))
+            elif i==2:
+                draw(6,-3,("111", "1e5", "1e4", "111"))
+                if view!=1:draw(22,-3,("111","4e1","4e1","111"))
+            elif view==1:
+                draw(21,-4,("cccccc1","eeeeee1","111111."))
+            if view==0:
+                draw(10,-2,front[i])
+                draw(12,9,tunic[i])
+            elif view==1:
+                draw(16,-2,side[i])
+                draw(14+3*(1 if step==1 else -1 if step==2 else 0),9,
+                     (("ddd7","ce77","ce77"),("cc71","fc71","cc71"),
+                      ("ee71","cc71","ee71"),("dd71","9e71","9971"))[i])
+            else:
+                draw(11,2,(("5454454444","5544444444"),("454444cc44","4444444cc4"),
+                           ("5544444444","4444444444"),("4444444444","eeeeeeeeee"))[i])
+            patterns.add(data[base:base+1024].hex())
+    _require(len(patterns)==36,"distinct giant walk frames")
+
+
 def apply(rom: bytearray):
     old = rom[START:START + SIZE]
     _require(hashlib.sha256(old).hexdigest() == DIGEST, "wrong December 9 slot")
@@ -459,6 +564,8 @@ def apply(rom: bytearray):
     heights = _campaign(data)
     _map(data)
     _backpacks(data)
+    _workers(data)
+    _giant_wardrobe(data)
     for i, (_, a, b, intro, ending) in enumerate(CHAPTERS):
         at = MISSIONS + i * STRIDE
         _require(data[at+28:at+268] == _fit(a, 120) + _fit(b, 120), "brief readback")
@@ -483,5 +590,5 @@ def apply(rom: bytearray):
                             "12": "12 cloth and 60 deliveries per visit"},
                 survey_pages=len(SURVEYS), tasks=48, rewards={str(i+1): cash*100 for i, (_, cash) in PAY.items()},
                 art="4 forest silhouettes, meadow flowers, gentler grass, two-frame surf, paved roads, violet crystals, "
-                    "8 workplace signs, castle stage lights and crown, 4 Nubbin outfits, gold cursor and 4 giant backpacks",
+                    "8 workplace signs, castle stage lights and crown, 4 Nubbin outfits, gold cursor and 4 giant backpacks, new faces and work gear across 36 giant frames",
                 saved_task_positions_preserved=47)

@@ -1,4 +1,17 @@
 # BORE 1 current build and continuation
+## December 10, 2026 • BORE 1.5 and Fighter with built-in EP5
+
+[The Last Tram guide, compatibility and checks](docs/GBA_LAST_TRAM.md)
+covers the isolated `tools/build_pack_updates.py` and `tools/build_ep9.py`
+builders. EP4 alone launches the new Night Shift and a fixed-page
+fighter editor. EP9 adds the title episode, shared drawing optimizations
+and realm-save repair. The EP9 installer defaults to leaving every pack
+alone. Two local builds matched. The complete seven-slot package check
+passed with the original Creator. The next check is physical hardware,
+particularly repeated realm writes and the new title detour. The
+legacy release workflow would replace the existing uploads and remains
+outside this update.
+
 ## December 10, 2026 • GBA expansion updates for EP4 through EP8
 
 [Install, controls, tests and hashes](docs/GBA_PACKS_PLUS.md) cover the

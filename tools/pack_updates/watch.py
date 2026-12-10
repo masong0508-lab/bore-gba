@@ -94,7 +94,7 @@ def apply(rom):
     assert rom[HOOK:HOOK+4]==_bl(HOOK,ep8.START+0x782)
     rom[ENTRY:ENTRY+len(block)]=block
     rom[HOOK:HOOK+4]=_bl(HOOK,ENTRY)
-    return dict(watch_puzzles=20,watch_bytes=len(block),open='Hold R in the active EP8 mission journal')
+    return dict(watch_puzzles=20,watch_cameo=True,watch_rows=6,watch_bytes=len(block),open='Hold R in the active EP8 mission journal')
 
 def verify(rom):
     from .ep4 import _bl

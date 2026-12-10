@@ -9,12 +9,12 @@ OFFSET=0x19eb000
 END=0x1a20000
 HEADER=b'BORE5GBA'
 
-def compile_game(solo,original):
+def compile_game(solo,original,placement=OFFSET):
     with tempfile.TemporaryDirectory() as d:
         temp=Path(d)
         # Keep all literals inside this region. Avoid any writable globals in
         # the embedded mode, which shares only the game's existing framebuffer.
-        addr=0x080000c0 if solo else 0x8000000+OFFSET+8
+        addr=0x080000c0 if solo else 0x8000000+placement+8
         link=temp/'link.ld'
         link.write_text('SECTIONS { . = '+hex(addr)+'; .code : { *(.startup) KEEP(*(.entry)) *(.text*) *(.rodata*) } .vars : { *(.data*) *(.bss*) *(COMMON) } ASSERT(SIZEOF(.vars)==0, "No writable globals") }')
         args=['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-Os','-fno-unwind-tables','-ffreestanding','-fno-builtin','-nostdlib','-Wl,-T,link.ld','-o','game.elf',str(HERE/'night_shift.c')]
@@ -38,7 +38,7 @@ def apply(rom):
     b=compile_game(False,rom)
     assert rom[OFFSET:END]==b'\xff'*(END-OFFSET) and len(b)<END-OFFSET-4
     rom[OFFSET:OFFSET+len(b)]=b
-    return dict(bays=24,zones=4,guide=True,blocked_warnings=True,bytes=len(b),requires='Revised EP4 for the in-game menu',standalone=True)
+    return dict(locker_parts=[6,8,6,6,4,5],locker_key="SELECT on bay preview",bays=24,zones=4,guide=True,blocked_warnings=True,bytes=len(b),requires='Revised EP4 for the in-game menu',standalone=True)
 
 def verify_gameplay(rom):
     assert rom[OFFSET:OFFSET+8]==HEADER

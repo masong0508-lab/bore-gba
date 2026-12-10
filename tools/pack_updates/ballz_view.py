@@ -10,7 +10,7 @@ from . import ep4
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-BEGIN, LIMIT = 0x19c2000, 0x19cc000
+BEGIN, LIMIT = 0x19bd000, 0x19cc000
 
 def headers(d,rom):
     # Compile the shipped pose interpolator using the expansion timing tables.
@@ -72,21 +72,10 @@ static inline int rnd8(void){return 0;}
             if abs(x)>dx:return 0
             return lit[offset[row]+x+dx]//2+1
         tile(w,sample)
-    tiles.append(512+len(obj)//32)
-    tile(8,lambda x,y: (8 if y==3 and x==4 else 1) if (x in (3,4) and 2<=y<=5) or (x==2 and y in (1,2)) or (x==5 and y in (2,3)) else 0)
+    tiles.append(0) # retain spark's original index 17
     tiles.append(512+len(obj)//32)
     tile(16,lambda x,y: 8 if x==8 or y==8 or (abs(x-8)==abs(y-8)<5) else 0)
-    # A hair cap shares the skin silhouette without masking the eyes.
-    for r in range(1,16):
-        w=8 if r<4 else 16 if r<8 else 32
-        tiles.append(512+len(obj)//32)
-        def hair(x,y):
-            fringe=((x*3)%5==0) + (abs(x-w//2)*3>=r*2)
-            if y-w//2>-(r//4)+fringe:return 0
-            return sample(x,y)
-        tile(w,hair)
-    tiles.append(512+len(obj)//32)
-    tile(8,lambda x,y: 1 if y==4 and 2<=x<=5 else 0)
+    out+=array('u8','roster',[row[1] for row in ep4.RIVALS])
     # A shadow with its own palette range in each fighter's glove bank.
     # Keep the contact patch dark and the ID band readable at high angles.
     tiles.append(512+len(obj)//32)
@@ -94,7 +83,7 @@ static inline int rnd8(void){return 0;}
         rr=(x-16)**2+(y-16)**2
         return 0 if rr>240 else 11 if rr>173 else 10 if rr>132 else 9
     tile(32,ring)
-    assert len(tiles)==35 and len(obj)<=10240
+    assert len(tiles)==19 and len(obj)+4096<=10240
     out+=array('u16','tiles',tiles)+array('u8 __attribute__((aligned(4)))','obj',obj)
     (d/'view_tables.h').write_text(out+array('u16','starts',start)+array('u16','offsets',offset)+array('u8','halfspan',span)+array('u8','lightmap',lit))
 
@@ -110,7 +99,9 @@ def build(d,rom):
     .vars : { *(.bss*) *(.data*) *(COMMON) }
     ASSERT(SIZEOF(.vars)==0,"no persistent data allowed")
     }''')
-    cmd=['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-O2','-fomit-frame-pointer','-ffreestanding','-fno-builtin','-fno-strict-aliasing','-fno-unwind-tables','-fstack-usage','-nostdlib','-I.',str(HERE/'ballz_view.c'),'-Wl,-T,view.ld','-o','view.elf','-lgcc']
+    # Thumb helpers may use r1 to return via bx. Do not reuse that register
+    # across calls even when the compiler sees both sides of the call.
+    cmd=['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-O2','-fno-ipa-ra','-fomit-frame-pointer','-ffreestanding','-fno-builtin','-fno-strict-aliasing','-fno-unwind-tables','-fstack-usage','-nostdlib','-I.',str(HERE/'ballz_view.c'),'-Wl,-T,view.ld','-o','view.elf','-lgcc']
     subprocess.run(cmd,cwd=d,check=True)
     subprocess.run(['arm-none-eabi-objcopy','-O','binary','view.elf','view.bin'],cwd=d,check=True)
     nm=subprocess.check_output(['arm-none-eabi-nm','view.elf'],cwd=d,text=True)
@@ -150,7 +141,8 @@ def apply(rom,folder=None):
     assert rom[p:p+4]==ep4._bl(p,0x18e5768)
     assert rom[0x18e7222:0x18e7226]==ep4._bl(0x18e7222,0x18e5cc0)
     rom[p:p+8]=struct.pack('<H',0x980d)+ep4._bl(p+2,syms['card'])+struct.pack('<H',0xe00b)
-    return dict(renderer_bytes=len(image),cameras=['Side','Chase','High'],lighting=4,angles='pitched camera, dynamic framing, orbiting stage card',ground_rings=2,edge_warning_mm=500)
+    return dict(renderer_bytes=len(image),cameras=['Side','Chase','High'],lighting=4,angles='pitched camera, dynamic framing, orbiting stage card',ground_rings=2,edge_warning_mm=500,
+                fighter_profiles=len(ep4.RIVALS),creator_hairstyles=15,session_marks=4,session_pins=4)
 
 def verify(rom):
     with tempfile.TemporaryDirectory() as td:

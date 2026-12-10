@@ -207,7 +207,51 @@ static void raster(void){
         }
     }
 }
+/* Compare the actual projected artwork before applying any colours.
+   Use exactly the same body and pose across the whole ladder. */
+static u32 inkhash(int who,int head){
+    Axes axes={10,-1370,0,3863,554,4052,197};
+    for(int i=0;i<128;i++)stamp[i]=0;
+    if(head)features(&axes,who,241,-86);
+    else uniform(&axes,who,241,-86);
+    u32 hash=2166136261u;
+    for(int i=0;i<128;i++)hash=(hash^stamp[i])*16777619u;
+    return hash;
+}
+static void identities(void){
+    u32 hashes[16];
+    for(int i=0;i<9;i++){
+        pair[1].pw=roster[i];
+        int who=identity();
+        REQUIRE(who==i+1);
+        hashes[i]=inkhash(who,1);
+        for(int j=0;j<i;j++)REQUIRE(hashes[i]!=hashes[j]);
+    }
+    const int keys[]={5,15,17,24,2,3,21};
+    const int leaves[]={15,6,3,7,16,15,9};
+    for(int k=0;k<7;k++){
+        for(int i=0;i<leaves[k];i++){
+            look[keys[k]]=i;
+            hashes[i]=inkhash(HERO,1);
+            for(int j=0;j<i;j++){
+                if(hashes[i]==hashes[j])fprintf(stderr,"Duplicate key %d styles %d %d\n",keys[k],i,j);
+                REQUIRE(hashes[i]!=hashes[j]);
+            }
+        }
+        look[keys[k]]=0;
+    }
+    for(int k=0;k<2;k++){
+        for(int i=0;i<5;i++){
+            badges[k]=i;
+            hashes[i]=inkhash(HERO,!k);
+            for(int j=0;j<i;j++)REQUIRE(hashes[i]!=hashes[j]);
+        }
+        badges[k]=0;
+    }
+    puts("9 rival heads with identical palette and pose, 15 haircuts, 6 hat settings, 3 beards, 7 eyewear settings, 16 eye, 15 mouth, 9 brow, 5 mark and 5 pin settings");
+}
 int main(void){
+    identities();
     /* Clinch, standard start, zoom breakpoints and opposite boundaries. */
     const int widths[]={BZ_SEP/2+2, 450, 900, 1040, 1599, 1600, 1601, EDGE-1};
     for(heading=0;heading<256;heading++){

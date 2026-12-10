@@ -7,7 +7,7 @@ import hashlib
 import json
 import sys
 import zlib
-from pack_updates import ep4,ep5,ep6,ep7,ep8,test_ep6,arcade_view,ballz_view,test_ballz_native,practice,watch
+from pack_updates import ep4,ep5,ep6,ep7,ep8,test_ep6,arcade_view,ballz_view,test_ballz_native,practice,watch,atelier
 from make_packs import bps_make,bps_apply,cancel,check_pack_header,FILES,SLOTS,TITLES,ROM0
 
 HERE=Path(__file__).resolve().parent
@@ -38,6 +38,14 @@ PREVIOUS_EP4='05be6916d8e1d9307c9882f72bcbf6887efaefa9fe02d3fe729595f7cc03c69f'
 PREVIOUS_FULL='49fa1d07f6dacc13ade00bcfe400a313bb9e58c993c1cde590c8e95480c385b3'
 PERSPECTIVE_FULL='e516696fee84c48667b6b6d58ea9b2bce2dd6955ba8b792af84a248e53d41575'
 PERSPECTIVE='6c28a62cbd7d244726b23a15b5b24a1036172763009d68e95e4969151681643a'
+PLUS_FULL='e721db0a7b47f9c8b2aaf64cd41a07e380c1b80662d90c816688ec37fdd87a26'
+PLUS={
+    4:'29d98965b1566c932ec5e4f44bcfe3b8523dae98d9dfe11cca300547d60dd39c',
+    5:'9c136235bdd8caacb2c3821cfb1566dc3183100c9e5b82d79f87d43e607db0b9',
+    6:'12bef5a653e43851678885043daea669b3c54913eee4a1a8db2b0dc88fcd441a',
+    7:'923617cb16a7639fcbc92a3ccbb7941a3e8ff8bdf3860098cdc6773fc2ddd900',
+    8:'a3c78657b6df21c7aa3d18a90e8c29fad761cfffddd89ebb026f68548d968070',
+}
 DEC10={
     4:PREVIOUS_EP4,
     5:'ff59b54c3315ed36c0b0750750665c4c0fa47af6d67bf85c4f165d232c01a524',
@@ -109,13 +117,13 @@ def verify(base,old,new,oldbp,patch,prev4,installed):
     previous=new[:lo]+prev4+new[hi:]
     for image in installed:
         digest=sha(image)
-        assert digest in (PREVIOUS_FULL,PERSPECTIVE_FULL), 'Unknown prior installation'
+        assert digest in (PREVIOUS_FULL,PERSPECTIVE_FULL,PLUS_FULL), 'Unknown prior installation'
         assert image[:ep4.START]==old[:ep4.START]
         upgraded=image
         for n in UPDATES:
             a,b=BOUNDS[n]
             region=image[a:b]
-            assert sha(region)==(PERSPECTIVE if digest==PERSPECTIVE_FULL and n==4 else DEC10[n])
+            assert sha(region)==(PLUS[n] if digest==PLUS_FULL else PERSPECTIVE if digest==PERSPECTIVE_FULL and n==4 else DEC10[n])
             if region not in variants[n]:
                 variants[n].append(region)
             assert bps_apply(patch[n],image)==image[:a]+new[a:b]+image[b:]
@@ -164,6 +172,8 @@ def verify(base,old,new,oldbp,patch,prev4,installed):
     assert cursor==len(base) and prefix==crc
     if {sha(r) for r in installed}=={PREVIOUS_FULL,PERSPECTIVE_FULL}:
         assert count==7680
+    if {sha(r) for r in installed}=={PREVIOUS_FULL,PERSPECTIVE_FULL,PLUS_FULL}:
+        assert count==24000
     for n in UPDATES:
         lo,hi=BOUNDS[n]
         alternate=old[:lo]+new[lo:hi]+old[hi:]
@@ -202,14 +212,14 @@ def main():
             prev4=bytes(compensate(single[lo:hi]))
             assert sha(prev4)==PREVIOUS_EP4
             changes[n].update(arcade=arcade_view.apply(single),ballz=ballz_view.apply(single),
-                              practice=practice.apply(single))
+                              practice=practice.apply(single),atelier=atelier.apply(single))
         if n==8:changes[n].update(watch.apply(single))
         assert len(single)==len(old) and single[:lo]==old[:lo] and single[hi:]==old[hi:]
         if n!=5:assert single[lo:lo+16]==old[lo:lo+16]
         new[lo:hi]=compensate(single[lo:hi])
         meta=f'BORE EP{n} {TITLES[n]} for Dec 9 2026, f5f8463.'
-        if n==4:meta+=' Perspective and practice. Keeps EP5 intact.'
-        if n==5:meta+=' Install revised EP4 for the menu.'
+        if n==4:meta+=' Fighter includes a local copy of Night Shift. Keeps the external slot intact.'
+        if n==5:meta+=' Optional external copy. Fighter has a built-in copy.'
         patch[n]=bps_make(len(base),lo,hi,new,crc,meta.encode())
     new=bytes(new)
     assert new[:ep4.START]==old[:ep4.START] and zlib.crc32(new)==crc
@@ -229,7 +239,7 @@ def main():
         lo,hi=BOUNDS[n]
         regions.append(dict(id=n,title=TITLES[n],lo=lo,hi=hi,blank=sha(base[lo:hi]),original=sha(old[lo:hi]),
                        revised=sha(new[lo:hi]) if n in UPDATES else None))
-        if n in UPDATES:regions[-1]['previous']=DEC10[n]
+        if n in UPDATES:regions[-1].update(previous=DEC10[n],plus=PLUS[n])
         if n==4:regions[-1]['perspective']=PERSPECTIVE
     manifest=dict(source=RELEASE,base_sha256=BASE,original_full_sha256=FULL,
                   updated_full_sha256=sha(new),crc32=f'{crc:08x}',size=len(base),

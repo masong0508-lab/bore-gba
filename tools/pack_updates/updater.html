@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>BORE · GBA expansion packs 4–8</title>
+<title>BORE · Bortua Fighter and expansion packs 4–8</title>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#090e1c;--card:#131d33;--ink:#f5f8ff;--muted:#bac8e5;--line:#354565;--mint:#6df4c4;--sun:#ffdc82;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
@@ -45,10 +45,19 @@ button,.file,.download{font:inherit;font-weight:700;cursor:pointer;display:flex;
 .pack input{appearance:auto;flex:none;margin:0;width:23px;height:23px;accent-color:var(--mint);cursor:pointer}
 .pack .name{font-weight:680;line-height:1.3}
 .pack .state{display:block;font-size:14px;color:var(--muted);margin-top:3px}
-.pack .state.previous,.pack .state.perspective,.pack .state.original{color:var(--sun)}
+.pack .state.plus,.pack .state.previous,.pack .state.perspective,.pack .state.original{color:var(--sun)}
 .pack .state.revised{color:var(--mint)}
 .pack .id{display:inline-block;min-width:38px;margin-right:4px}
-#dependency{color:var(--sun);margin:13px 0 8px}
+#dependency{color:var(--sun);margin:12px 0 8px;font-size:14px}
+#dependency.info{color:var(--muted)}
+#dependency.info::before{content:"";display:inline-block;width:6px;height:6px;margin:0 8px 2px 0;background:var(--mint)}
+#choices{flex-wrap:wrap}
+#total{letter-spacing:0}
+.route span{white-space:nowrap}
+#guide .modes{margin-top:8px}
+#guide .modes p{font-size:14px}
+#guide .modes strong{display:inline-block;margin-right:5px}
+#guide .keys{font-size:14px}
 #build{color:#071c23;background:var(--mint);width:100%;margin-top:16px;min-height:54px;box-shadow:0 4px #28947e}
 #build:hover{background:#a1ffde}
 button:disabled,#build:disabled{opacity:.55;cursor:default;box-shadow:none}
@@ -156,8 +165,8 @@ footer p{font-size:14px}
       <path d="M0 0h11v1h2v6h-2v2h2v6h-2v1H0zm4 3v3h5V3zm0 7v3h5v-3zm13-10h10v2h2v12h-2v2H17v-2h-2V2h2zm2 3v10h6V3zm12-3h11v1h2v8h-3v2h2v2h2v3h-5v-2h-2v-2h-2v-2h-1v6h-4zm4 3v4h5V3zm12-3h13v3h-9v3h7v4h-7v3h9v3H47z"/>
     </g>
   </svg>
-  <h1><span class="issue">EP4–8</span>Expansion packs</h1>
-  <p>All five updates are selected when you open your game. The base game and EP1–3 stay unchanged.</p>
+  <h1><span class="issue">EP4–8</span>Bortua Fighter</h1>
+  <p><strong>Only EP4 starts selected.</strong> Get the fighter creator and Night Shift together. Your base game and every unchecked pack stay unchanged.</p>
 </header>
 <div class="columns"><div>
 <noscript><section>Open this file in a browser with JavaScript enabled.</section></noscript>
@@ -170,16 +179,16 @@ footer p{font-size:14px}
   </label>
   <div id="filename"></div>
   <p id="status" role="status"></p>
-  <p id="hint">Use the December 9 BORE release or an updated copy, including Bortua Perspective. Extract ZIP files first. Your game stays on this device.</p>
+  <p id="hint">Choose the December 9 BORE game or a compatible update, including Perspective and Plus. Extract ZIP files first. Your file stays on this device.</p>
 </section>
 <section hidden id="options" aria-labelledby="choices">
   <h2 id="choices" class="line"><span class="num">02</span> Choose packs <span id="total" class="small"></span></h2>
   <div class="tools">
-    <button id="all">All five packs</button><button id="only">EP4 only</button><button id="clear">Clear</button>
+    <button id="only">EP4 only</button><button id="all">All five packs</button><button id="clear">Clear</button>
   </div>
   <div id="packs"></div>
   <p id="dependency" role="status"></p>
-  <p>Unchecked packs stay as they are. The download creates a new copy.</p>
+  <p>Download a new copy with just the selected updates.</p>
   <button id="build" disabled>Download updated ROM</button>
   <p id="result" role="status"></p>
   <a class="download" id="download" hidden>Download again</a>
@@ -189,7 +198,10 @@ footer p{font-size:14px}
   <h2>What’s new and how to play</h2>
   <details class="guide" open>
     <summary><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#art4"/></svg><span><span class="id">EP4</span>Bortua Fighter</span></summary>
-    <p>Choose <strong>Fight Modes</strong> and then <strong>Rival Practice</strong>. Pick 2D or 3D and any of the nine rivals for a single round. Practice leaves your records alone.</p>
+    <p class="route">Fight Modes <span>›</span> Create a Bore</p>
+    <p>Start with your saved look. Pick from 15 hairstyles, change your eyes and expression, then choose a build, outfit and pin. Your changes last for this session and leave your saved Bore alone.</p>
+    <p class="keys">Switch between <strong>Style</strong>, <strong>Face</strong> and <strong>Gear</strong> with <kbd>L</kbd> or <kbd>R</kbd>. Use <kbd>↑</kbd> <kbd>↓</kbd> to pick a feature and <kbd>←</kbd> <kbd>→</kbd> to change it. <kbd>A</kbd> applies, <kbd>B</kbd> cancels and <kbd>Select</kbd> resets the preview.</p>
+    <p><strong>Rival Practice</strong> lets you face any of the nine fighters for one round in either mode. Look for Akira’s tied headband, Pai’s twin buns and Boral’s visor. Practice leaves your records alone.</p>
     <div class="modes">
       <p><strong>2D Arcade</strong>Use <kbd>↑</kbd> to jump, <kbd>↓</kbd> to crouch and <kbd>L</kbd> or <kbd>R</kbd> to guard.</p>
       <p><strong>3D BALLZ</strong>Press <kbd>Select</kbd> to switch between Side, Chase and High. Use <kbd>L</kbd> to jump and <kbd>R</kbd> to guard.</p>
@@ -199,23 +211,25 @@ footer p{font-size:14px}
   <details class="guide">
     <summary><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#art5"/></svg><span><span class="id">EP5</span>Night Shift</span></summary>
     <p class="route">Bortua Fighter <span>›</span> Fight Modes <span>›</span> EP5 Night Shift</p>
+    <p>The updated EP4 always includes Night Shift. The optional EP5 checkbox writes a separate copy for older Fight Modes menus.</p>
+    <p class="keys">Press <kbd>Select</kbd> on a bay preview to open the <strong>Shift Locker</strong>. Customize your worker’s face, hair, hat, build and gear. Press <kbd>A</kbd> to wear the outfit.</p>
     <p>Push the orange crates onto green pads in 24 bays across four zones. Match par for gold. Your medals last for the session.</p>
     <p class="keys">Use <kbd>←</kbd> <kbd>→</kbd> to preview a bay or <kbd>↑</kbd> <kbd>↓</kbd> to switch zones. Press <kbd>A</kbd> to start. Move with the <kbd>D-pad</kbd>.</p>
     <p class="keys"><kbd>L</kbd> shows the way to the next push on a par route. Follow the dots, then push in the direction of the gold arrow. If you leave that route, try <kbd>A</kbd> to undo or <kbd>R</kbd> to retry. Press <kbd>Start</kbd> for help or <kbd>B</kbd> to go back.</p>
   </details>
   <details class="guide">
     <summary><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#art6"/></svg><span><span class="id">EP6</span>The Land Borefore Time</span></summary>
-    <p>Press <kbd>Select</kbd> on an open chapter and turn to page two. Pip and Kit give you clues about roads, resources and settlement goals. Look for the new building art as the town grows.</p>
+    <p>Press <kbd>Select</kbd> on an open chapter and turn to page two. Pip and Kit give you clues about roads, resources and settlement goals. Look for four Nubbin outfits and the giants’ new faces, packs and work gear as the town grows.</p>
     <p class="keys">Back up your battery save first. In our mGBA libretro test, a third kingdom save failed and the second stayed intact. gpSP saved and reloaded successfully.</p>
   </details>
   <details class="guide">
     <summary><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#art7"/></svg><span><span class="id">EP7</span>BOREagotchi!</span></summary>
-    <p>Check your pet’s live meters and try two new games.</p>
+    <p>On the care screen, press <kbd>Select</kbd> to pick a head, eyes, mouth, body and feet for your pet. Each part has six options. Press <kbd>A</kbd> to wear your choices.</p>
     <p class="keys">Press <kbd>A</kbd> just before a rock reaches your feet in <strong>Moon Hop</strong>. In <strong>Fruit Trail</strong>, use the <kbd>D-pad</kbd> to collect all the diamonds before you run out of steps.</p>
   </details>
   <details class="guide">
     <summary><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#art8"/></svg><span><span class="id">EP8</span>BOREpilogue</span></summary>
-    <p class="keys">Hold <kbd>R</kbd> in an active mission journal to open <strong>The Gold Watch</strong>. Each of the 20 optional puzzles ends when all the dials point up.</p>
+    <p class="keys">Hold <kbd>R</kbd> in an active mission journal to open <strong>The Gold Watch</strong>. Press <kbd>Select</kbd> in the watch to change your portrait for this run. Each of the 20 optional puzzles ends when all the dials point up.</p>
     <p class="keys">Select a dial with <kbd>←</kbd> <kbd>→</kbd>. Press <kbd>A</kbd> to turn the linked gold dials a quarter turn clockwise, <kbd>↑</kbd> to undo or <kbd>↓</kbd> to reset. Change pages with <kbd>L</kbd> or <kbd>R</kbd>. Press <kbd>B</kbd> to return to the journal.</p>
   </details>
 </aside>
@@ -233,10 +247,10 @@ const shortcuts = ['only','all','clear'];
 const regions = new Map(catalog.regions.map(r => [Number(r.id), r]));
 const box = id => $('ep' + id);
 let source = null, installed, inputName, busy = false, url = '';
-// All EP4 releases since the first December 10 update include the EP5 menu.
-const hasMenu = () => ['previous', 'perspective', 'revised'].includes(installed.get(4));
-const blocked = () => !hasMenu() && !box(4).checked &&
-  (box(5).checked || ['previous','revised'].includes(installed.get(5)));
+// The current EP4 includes its own Night Shift. Older revised menus
+// can launch the optional EP5 slot. Never change a checkbox implicitly.
+const olderMenu = () => ['previous', 'perspective', 'plus'].includes(installed.get(4));
+const embedded = () => box(4).checked || installed.get(4) === 'revised';
 
 function message(el, text, bad = false) {
   el.textContent = text;
@@ -254,7 +268,7 @@ function lock(flag) {
   picker.disabled = flag;
   for (const id of shortcuts) $(id).disabled = flag;
   for (const item of $('packs').querySelectorAll('input')) item.disabled = flag;
-  build.disabled = flag || !source || blocked() || !ids.some(id => box(id).checked);
+  build.disabled = flag || !source || !ids.some(id => box(id).checked);
 }
 function validateCatalog() {
   let next = start;
@@ -266,7 +280,7 @@ function validateCatalog() {
     if (!Number.isInteger(id) || id < 1 || id > 8 || r.lo !== next || !Number.isInteger(r.hi) ||
         r.hi <= r.lo || !sha256(r.blank) || !sha256(r.original) ||
         (ids.includes(id) ? !r.bytes || !sha256(r.revised) : r.bytes || r.revised) ||
-        (ids.includes(id) ? !sha256(r.previous) : r.previous) ||
+        (ids.includes(id) ? !sha256(r.previous) || !sha256(r.plus) : r.previous || r.plus) ||
         (id === 4 ? !sha256(r.perspective) : r.perspective)) {
       throw Error('The updater data is incomplete. Open a fresh copy of this updater.');
     }
@@ -286,35 +300,38 @@ async function inspect(data) {
   for (const [id, r] of regions) {
     const digest = await hash(data.subarray(r.lo, r.hi));
     const state = digest === r.blank ? 'blank' : digest === r.revised ? 'revised' :
-      digest === r.previous ? 'previous' : digest === r.perspective ? 'perspective' :
+      digest === r.plus ? 'plus' : digest === r.previous ? 'previous' : digest === r.perspective ? 'perspective' :
       digest === r.original ? 'original' : null;
     if (!state) throw Error('EP' + id + ' contains unrecognized data. Choose the December 9 release or a copy with supported updates.');
     states.set(id, state);
   }
   return states;
 }
-function sync(changed) {
+function sync() {
   resetLink();
-  if (!hasMenu() && changed === 4 && !box(4).checked) box(5).checked = false;
-  if (!hasMenu() && box(5).checked) box(4).checked = true;
-  const warning = blocked() ? 'Night Shift is already installed. Select EP4 to give it a launch menu.' :
-    !hasMenu() && box(5).checked ? 'Night Shift needs the EP4 menu. Clearing EP4 also clears EP5.' : '';
-  $('dependency').textContent = warning;
-  $('dependency').hidden = !warning;
+  const slot = box(5).checked;
+  const note = embedded() ? (slot
+    ? 'EP4 plays its built-in Night Shift. You also selected the separate EP5 slot.'
+    : 'Night Shift is included in EP4. The separate EP5 slot stays unchanged.') :
+    slot && olderMenu() ? 'Your existing Fight Modes menu can open the updated EP5 slot.' :
+    slot ? 'This copy has no Night Shift menu. Select EP4 as well to play it in BORE.' : '';
+  $('dependency').textContent = note;
+  $('dependency').hidden = !note;
+  $('dependency').classList.toggle('info', embedded() || olderMenu());
   for (const id of ids) box(id).parentElement.classList.toggle('on', box(id).checked);
   const count = ids.filter(id => box(id).checked).length;
   $('total').textContent = count + ' / 5';
   const changes = ids.some(id => box(id).checked && installed.get(id) !== 'revised');
-  build.textContent = blocked() ? 'Select EP4 to continue' :
+  build.textContent =
     !count ? 'Select a pack to continue' : !changes ? 'Download verified copy' :
     count === 1 ? 'Download ROM with EP' + ids.find(id => box(id).checked) : 'Download updated ROM';
-  build.disabled = !count || blocked();
+  build.disabled = !count;
 }
 function showPacks() {
   const states = {
     blank:'Ready to install', original:'December 9 · Update available',
     previous:'December 10 · Update available', perspective:'Perspective · Update available',
-    revised:'Already up to date'
+    plus:'Plus · Update available', revised:'Already up to date'
   };
   for (const id of ids) {
     const row = document.createElement('label');
@@ -322,14 +339,14 @@ function showPacks() {
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.id = 'ep' + id;
-    input.checked = true;
-    input.addEventListener('change', () => sync(id));
+    input.checked = id === 4;
+    input.addEventListener('change', sync);
     const title = document.createElement('span'), num = document.createElement('span');
     const name = document.createElement('span'), state = document.createElement('span');
     num.className = 'id';
     num.textContent = 'EP' + id;
     name.className = 'name';
-    name.textContent = regions.get(id).title;
+    name.textContent = regions.get(id).title + (id === 5 ? ' · Optional slot' : '');
     state.className = 'state ' + installed.get(id);
     state.textContent = states[installed.get(id)];
     title.append(num, name, state);
@@ -388,7 +405,6 @@ build.onclick = async () => {
   resetLink();
   lock(true);
   try {
-    if (blocked()) throw Error('Select the EP4 update to include EP5.');
     message($('result'), 'Preparing and checking your new copy…');
     const output = source.slice();
     for (const id of selected) {
@@ -402,7 +418,7 @@ build.onclick = async () => {
       const target = selected.includes(id) ? 'revised' : installed.get(id);
       if (finalStates.get(id) !== target || !r[target]) throw Error('EP' + id + ' did not pass the final check.');
     }
-    const packs = selected.length === ids.length ? '4-8' : selected.join('-');
+    const packs = selected.length === ids.length ? '4-8' : selected.join('-EP');
     let filename = 'BORE-EP' + packs + '-Updated.gba';
     if (filename.toLowerCase() === inputName.toLowerCase()) filename = filename.slice(0, -4) + '-copy.gba';
     url = URL.createObjectURL(new Blob([output], {type:'application/octet-stream'}));
@@ -410,7 +426,8 @@ build.onclick = async () => {
     link.href = url;
     link.textContent = 'Download ' + filename + ' again';
     link.hidden = false;
-    message($('result'), 'Verified your new ROM. If the download didn’t start, use the link below.');
+    const scope = selected.map(id => 'EP' + id).join(', ');
+    message($('result'), 'Verified ' + scope + '. All other packs match your input. Use the link below if needed.');
     link.click();
   } catch (e) {
     message($('result'), e.message || 'Could not build this copy. Your original is unchanged.', true);

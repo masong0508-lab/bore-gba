@@ -82,20 +82,96 @@ static void crate(int x,int y,int ok){
  box(x+2,y+2,1,9,hi);box(x+13,y+2,1,9,hi);
  if(ok){box(x+4,y+3,8,6,MATTE);for(int k=0;k<3;k++)box(x+5+k,y+5+k,1,1,PAPER);for(int k=0;k<4;k++)box(x+7+k,y+7-k,1,1,PAPER);}
 }
-static void worker(int x,int y,int dir){
- int f=dir<0?-1:1;
- box(x+1,y+13,14,3,MATTE);
- box(x+4,y+11,3,4,LINE);box(x+9,y+11,3,4,LINE);box(x+3,y+9,10,4,C(4,12,20));
- box(x+3,y+9,10,2,MINT);box(x+2,y+10,2,3,SUN);box(x+12,y+10,2,3,SUN);
- box(x+3,y+3,10,6,C(12,5,3));box(x+4+f,y+4,8,5,C(31,21,14));
- box(x+6+2*f,y+5,1,2,MATTE);box(x+9+2*f,y+5,1,2,MATTE);
- box(x+3,y,10,4,C(31,14,1));box(x+4,y,7,2,SUN);box(x+2+f,y+3,12,1,C(31,27,7));
- box(x+7,y,2,3,PAPER);
+/* The work uniform is a session-local copy. Its six pieces move with
+ * the same sprite on the bay preview, in the locker and on the floor. */
+typedef struct {B v[6];} Suit;
+static const B limits[]={6,8,6,6,4,5};
+static Suit initial(void){
+#if defined(HOST)||defined(SOLO)
+ Suit a={{1,0,5,0,1,4}};
+#else
+ const B *l=(const B*)0x020235f0;
+ static const B hair[15]={0,1,2,3,4,5,1,6,7,2,6,6,4,0,5};
+ static const B build[30]={1,2,3,3,0,2,0,2,1,0,2,3,2,2,0,2,1,2,1,0,2,2,0,2,3,0,1,3,2,1};
+ static const B skin[24]={1,2,3,4,5,5,5,1,0,1,2,2,3,3,4,4,0,1,2,5,5,5,3,0};
+ Suit a={{skin[l[1]%24],hair[l[5]%15],l[15]%6,
+          l[24]?2:l[17]?3:l[2]%2,build[l[0]%30],l[18]%5}};
+#endif
+ return a;
+}
+static void worker(int x,int y,int dir,int scale,Suit w){
+ static const U skin[]={C(31,27,22),C(31,21,14),C(25,16,11),C(19,12,7),C(12,7,5),C(12,25,21)};
+ static const U coat[]={MINT,C(10,18,31),SUN,C(29,9,17),C(31,15,3)};
+ int f=dir<0?-1:1,h=w.v[1],hat=w.v[2],face=w.v[3],build=w.v[4],top=w.v[5],s=build==0?4:build==2?2:3;
+ U body=skin[w.v[0]],cap=coat[top],hair=C(8,4,7),light=C(18,10,10);
+ #define P(a,b,c,d,e) box(x+(a)*scale,y+(b)*scale,(c)*scale,(d)*scale,e)
+ P(1,14,14,2,MATTE);
+ P(s+1,12,3,3,LINE);P(12-s,12,3,3,LINE);
+ P(s,14,4,1,PAPER);P(12-s,14,4,1,PAPER);
+ P(s,9,16-2*s,build==3?5:4,cap);
+ P(s-1,10,2,3,top==2?body:cap);P(15-s,10,2,3,top==2?body:cap);
+ P(s-1,12,2,1,body);P(15-s,12,2,1,body);
+ if(top==4){P(s+1,9,1,4,PAPER);P(14-s,9,1,4,PAPER);P(s,11,16-2*s,1,SUN);}
+ if(top==1)P(s,11,16-2*s,1,PAPER);
+ if(top==3){P(7,9,2,2,PAPER);P(6,12,4,1,MATTE);P(s,7,16-2*s,3,cap);}
+ if(top==2)P(6,9,4,1,body);
+ if(h==2||h==5||h==6)P(2,3,12,h==5?4:8,hair);
+ if(h==6||h==7){P(1,2,4,3,hair);P(11,2,4,3,hair);}
+ P(3,3,10,5,body);P(4,2,8,7,body);P(5,8,6,1,body);
+ if(h!=3){
+  P(3,2,10,2,hair);P(4,1,8,2,hair);P(3,3,2,3,hair);P(11,3,2,3,hair);
+  P(5,1,5,1,light);
+  if(h==1)P(3,3,10,2,hair);
+  if(h==4)for(int i=3;i<13;i+=3)P(i,0,2,3,hair);
+  if(h==5){P(2,1,12,3,hair);P(4,0,8,1,light);P(1,2,14,2,hair);}
+  if(h==7){P(6,0,4,2,hair);P(7,0,2,1,PINK);}
+  if(h==0)P(5,4,2,1,hair);
+ }
+ for(int e=5;e<11;e+=4){
+  int k=e+f;
+  P(k,5,2,2,face==1?MATTE:PAPER);
+  P(k+(f>0),5,1,2,MATTE);
+  if(face==2||face==4){P(k-1,4,4,3,MATTE);P(k,5,2,1,face==4?MINT:PAPER);}
+  if(face==5){P(k,4,2,1,MATTE);P(k+(e==5),5,1,1,MATTE);}
+ }
+ if(face==2||face==4)P(7+f,5,2,1,MATTE);
+ if(face==3){P(4,7,8,2,hair);P(6,9,4,1,hair);}
+ P(7+f,7,2,1,face==3?PAPER:MATTE);
+ if(hat==1||hat==5){
+  P(3,1,10,3,hat==5?SUN:cap);P(5,0,6,1,hat==5?SUN:cap);P(2+f,3,12,1,hat==5?C(31,15,3):PAPER);
+  P(7,1,2,2,PAPER);
+ }else if(hat==2){P(4,1,8,3,PINK);P(3,3,10,1,PAPER);P(7,0,2,1,PAPER);}
+ else if(hat==3){P(2,3,12,1,SUN);P(1,4,2,2,PINK);}
+ else if(hat==4){P(4,0,8,4,C(10,15,28));P(4,3,8,1,SUN);P(11,1,2,2,PAPER);}
+ #undef P
+}
+static void locker(Suit w,int row){
+ static const char *const names[]={"SKIN","HAIR","HAT","FACE","BUILD","GEAR"};
+ static const char *const item[6][8]={
+  {"PEACH","HONEY","TAN","BRONZE","UMBER","MINT"},
+  {"CROP","BOWL","LONG","BALD","SPIKES","AFRO","PIGTAILS","BUNS"},
+  {"NONE","CAP","BEANIE","BAND","FEZ","HARD HAT"},
+  {"BRIGHT","DOTS","SPECS","BEARD","VISOR","BROWS"},
+  {"LEAN","REGULAR","BROAD","SHORT"},
+  {"TEE","STRIPE","TANK","HOODIE","SAFETY"}};
+ box(0,0,240,160,MATTE);
+ say(10,10,"SHIFT LOCKER",PAPER,2);
+ box(9,37,82,85,LINE);box(11,39,78,81,C(4,6,13));
+ for(int i=0;i<6;i++){
+  int y=38+14*i;
+  if(row==i)box(97,y-3,135,13,C(5,11,17));
+  say(101,y,names[i],row==i?MINT:PAPER,1);
+  say(151,y,item[i][w.v[i]],row==i?SUN:PAPER,1);
+  if(row==i){say(141,y,"<",SUN,1);say(221,y,">",SUN,1);}
+ }
+ worker(18,48,1,4,w);
+ say(10,132,"A WEAR    B CANCEL    SELECT RESET",MINT,1);
+ say(10,145,"THIS SHIFT ONLY",SUN,1);
 }
 /* During load, pull each pad backwards through wall-free cells, ignoring
  * other boxes. Any square this cannot reach is unsafe even in an empty bay. */
 static const int delta[4]={1,-1,10,-10};
-typedef struct{B pos,wall[70],goal[70],has[70],safe[70],marks[70],hist[128];int first,n,shoved,face,left,id;} Run;
+typedef struct{B pos,wall[70],goal[70],has[70],safe[70],marks[70],hist[128];int first,n,shoved,face,left,id;Suit worn;} Run;
 static void load(Run *p,int id){
  B q[70];int end=0;
  p->n=p->first=p->shoved=p->left=0;p->face=1;p->id=id;
@@ -193,7 +269,7 @@ static void tile(Run *p,int i){
   box(x+2,y+2,12,12,MINT);box(x+3,y+3,10,10,C(2,12,12));
   box(x+5,y+7,6,2,MINT);box(x+7,y+5,2,6,MINT);
  }
- if(p->has[i])crate(x,y,p->goal[i]);else if(i==p->pos)worker(x,y,p->face);
+ if(p->has[i])crate(x,y,p->goal[i]);else if(i==p->pos)worker(x,y,p->face,1,p->worn);
 }
 static void board(Run *p,int id,int full){
  /* Restore only squares covered by the previous hint or warning. Redrawing
@@ -228,7 +304,7 @@ static void modal(Run *p,int id,int help){
   say(26,91,id+1==COUNT?"A  FINISH SHIFT":"A  NEXT BAY",MINT,1);say(26,104,"R  TRY FOR GOLD",PAPER,1);
  }
 }
-static void title(int id,unsigned won,unsigned gold){
+static void title(int id,unsigned won,unsigned gold,Suit suit){
  int z=id/6;
  U light=accent[z];
  for(int i=0;i<16;i++)box(0,10*i,240,10,C(2+i/2+z*2,3+i/3,10+i));
@@ -240,7 +316,7 @@ static void title(int id,unsigned won,unsigned gold){
  }
  box(0,83,240,77,MATTE);box(0,81,240,2,light);
  say(10,8,"BORE / EP5",SUN,1);say(11,25,"NIGHT SHIFT",MATTE,2);say(10,23,"NIGHT SHIFT",PAPER,2);
- crate(15,65,0);crate(31,65,0);crate(23,51,0);worker(53,64,1);
+ crate(15,65,0);crate(31,65,0);crate(23,51,0);worker(47,48,1,2,suit);
  box(168,25,64,46,light);box(169,26,62,44,MATTE);
  for(int i=0;i<70;i++){
   int x=170+i%10*6,y=27+i/10*6;
@@ -267,7 +343,7 @@ static void title(int id,unsigned won,unsigned gold){
  say(139,119,"UP/DOWN ZONE",light,1);
  box(10,133,220,1,LINE);
  say(10,142,gs==COUNT?"PERFECT SHIFT!":ws==COUNT?"ALL BAYS CLEAR":"A  CLOCK IN",SUN,1);
- say(160,142,"START HELP",PAPER,1);
+ say(99,142,"SELECT LOOK",MINT,1);say(170,142,"START HELP",PAPER,1);
 #ifndef SOLO
  say(180,8,"B  BACK",PAPER,1);
 #endif
@@ -312,16 +388,29 @@ __attribute__((section(".entry"),used)) void night(void){
  RAM(0x4000000)=0x403;RAM(0x4000084)=128;RAM(0x4000080)=0x2277;RAM(0x4000082)=2;
 #endif
  Run p;int hints=0,id=0,mode=0,old=keys(),again=0,dirty=1,full=1;unsigned won=0,gold=0;
+ p.worn=initial();Suit edit=p.worn;int row=0;
  load(&p,id);
  for(;;){
   if(dirty){
-   if(!mode)title(id,won,gold);
+   if(!mode)title(id,won,gold,p.worn);
+   else if(mode==4)locker(edit,row);
    else {board(&p,id,full);cue(&p,hints&&mode==1);if(mode>1)modal(&p,id,mode==2);}
    dirty=full=0;show();
   }else wait();
   int k=keys(),press=k&~old;old=k;
   if(!(k&DIR))again=0;
+  if(mode==4){
+   if(press&(BACK|A)){if(press&A)p.worn=edit;mode=0;}
+   else if(press&SEL)edit=initial();
+   else if(press&(UP|DOWN))row=(row+(press&UP?5:1))%6;
+   else if(press&(LEFT|RIGHT)){
+    int n=limits[row];
+    edit.v[row]=(edit.v[row]+(press&LEFT?n-1:1))%n;
+   }else continue;
+   dirty=1;fx(9);continue;
+  }
   if(!mode){
+   if(press&SEL){edit=p.worn;row=0;mode=4;dirty=1;fx(9);continue;}
 #ifndef SOLO
    if(press&BACK)return;
 #endif

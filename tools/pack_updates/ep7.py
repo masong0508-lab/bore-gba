@@ -211,11 +211,11 @@ def _star_catch(string, extra):
     return t.finish()
 
 
-def _arrows():
+def _arrows(scene):
     """Only the three forced looks get arrows. Neutral poses have none."""
     t = _Thumb(ARROW)
     t.op(0xB510, 0x000C)                   # push r4,lr and save look
-    t.call(SCENE)
+    t.call(scene)
     t.literal(0, DOT + 6*4)
     t.op(0x2C00)
     t.branch('left', 11)                    # blt
@@ -371,6 +371,7 @@ def apply(rom: bytearray):
     def point(at, addr):
         struct.pack_into('<I', slot, at, addr)
 
+    assert (word(0x5c0), word(0x5c8), word(0x5d0))==(DOT-68,DOT-72,DOT)
     assert (word(0x300), word(0x159C), word(0x15A8), word(0x15AC)) == (DOT, SEED, 1664525, 1013904223)
     assert slot[0x12EC:0x12EE] == b'\x03\x22' and slot[0x1314:0x1318] == _bl(0x1314, KEY)
     menu = word(0x1594) - 0x08000000
@@ -384,7 +385,10 @@ def apply(rom: bytearray):
     slot[0x10000:0x10000+len(data)] = data
     assert (word(0x780),word(0x784),word(0x96c),word(0xa58))==(0x02001fb4,0x03000420,DOT+64,0x0300072d)
     assert word(0xae0)==0x0203c4d8
-    for old,target,sites in ((0x5e8,'shell',(0xb78,0xd42,0x105e,0x10f4,0x12fa,0x1492,0x164a,0x197c)),
+    for old,target,sites in ((0x5e8,'open_case',(0xb78,)),
+                             (KEY,'care_keys',(0xbd0,)),
+                             (SCENE,'pet_scene',(0xb9a,0xc3c,0xce2,0xd4a,0x17a4,0x189a,0x1a76)),
+                             (0x5e8,'shell',(0xd42,0x105e,0x10f4,0x12fa,0x1492,0x164a,0x197c)),
                              (0x7b8,'care_icons',(0xba6,0xc54,0xcfa,0xd56))):
         for site in sites:
             assert slot[site:site+4]==_bl(site,old)
@@ -396,7 +400,7 @@ def apply(rom: bytearray):
         assert word(addr)==old
         point(addr,color)
     game = _star_catch(string,syms['extra_play'])
-    arrows = _arrows()
+    arrows = _arrows(syms["pet_scene"])
     assert STAR + len(game) < ARROW and ARROW + len(arrows) < 0x4600
     assert all(b == 255 for b in slot[STAR:0x4600])
     slot[STAR:STAR+len(game)] = game
@@ -435,7 +439,8 @@ def apply(rom: bytearray):
     assert cursor<0x10000
     assert len(slot) == SIZE and slot[:16] == rom[OFFSET:OFFSET+16]
     rom[OFFSET:OFFSET+SIZE] = slot
-    return {'new_game': 'STAR CATCH', 'rounds': 5, 'games': 6, 'extra_games': games[1:],
+    return {'pocket_parts':['HEAD','EYES','MOUTH','BODY','FEET'],'choices_per_part':6,
+            'editor_key':'SELECT on care screen','new_game': 'STAR CATCH', 'rounds': 5, 'games': 6, 'extra_games': games[1:],
             'live_meters': ['HUNGER','HAPPY'], 'shell_and_games_bytes': len(data),
             'direction_cues': ['COPY CAT', 'WHICH WAY?'],
             'lcd_poses': len(ART), 'care_and_control_hints': len(HINTS),
@@ -590,6 +595,28 @@ def verify_gameplay(rom):
         assert sum(r.bit_count() for r in rows())>=29
         looks+=1
     assert looks == 42
-    return {'game_routes': runs, 'star_catch_win_masks': 32, 'moon_hop_win_masks': 32,
+    # Every individual pocket part must produce distinct LCD pixels, even
+    # with identical facing and animation state. Preserve both arrow lanes.
+    for row in range(5):
+        variants=set()
+        for value in range(6):
+            for look in (-1,1):
+                init()
+                state=bytes([4,0])+bytes(7)+bytes([32])+bytes(6)
+                uc.mem_write(DOT+64,state)
+                uc.mem_write(0x02001fb6,struct.pack('<H',0x8000|(value<<(3*row))))
+                uc.reg_write(R0,1)
+                uc.reg_write(R1,look&0xffffffff)
+                done=0
+                uc.emu_start(BASE+0x175d,0,count=30000)
+                assert done==0x1760 and uc.reg_read(SP)==fp
+                assert uc.mem_read(DOT-4,4)==b'\x55'*4
+                assert uc.mem_read(DOT+64,len(state))==state
+                arrow=[8,4,31,4,8] if look<0 else [2,4,31,4,2]
+                for y,v in enumerate(arrow):
+                    assert ((rows()[6+y]>>(0 if look<0 else 27))&31)==v
+                if look>0:variants.add(rows())
+        assert len(variants)==6
+    return {'game_routes': runs, 'pocket_part_cases': 60, 'star_catch_win_masks': 32, 'moon_hop_win_masks': 32,
             'fruit_trail_win_masks': 32, 'lanes': len(lanes),
             'basket_positions': len(basket), 'scene_arrow_cases': looks}
