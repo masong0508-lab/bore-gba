@@ -3,6 +3,9 @@
 typedef unsigned short U;
 typedef unsigned char B;
 #include "coast.h"
+#include "active_bore.h"
+#include "bore_depth.h"
+#include "ep9_district_art.h"
 enum {INK,DEEP,BLUE,SKY,ICE,WHITE,GOLD,ORANGE,RED,PINK,PURPLE,TEAL,MINT,GREEN,SKIN,BROWN,GRAY,SLATE};
 #define IO(x) (*(volatile U*)(0x04000000+(x)))
 #define PAL ((volatile U*)0x05000000)
@@ -85,33 +88,46 @@ static void num(int x,int y,int n,int c){
 static int len(const char*s){int n=0;while(s[n])n++;return n;}
 static void center(int y,const char*s,int c){txt(120-3*len(s),y,s,c);}
 static void person(int x,int y,int look,int step){
- int hair=look==1?BROWN:INK,coat=look==2?ORANGE:look==1?PINK:43;
+ const unsigned char *lk=ab_look();
+ int hair=look==1?BROWN:look==2?INK:46,coat=look==2?ORANGE:look==1?PINK:47;
+ int skin=look?SKIN:45,bottom=look?INK:48;
  int f=(step>>2)&3,l=f==1,r=f==3;
  rect(x-7,y-2,14,2,DEEP);
  rect(x-5,y-8,10,4,DEEP);
- rect(x-5-l,y-5,4,4-l,INK);rect(x+1+r,y-5,4,4-r,INK);
+ rect(x-5-l,y-5,4,4-l,bottom);rect(x+1+r,y-5,4,4-r,bottom);
  rect(x-6-l,y-2-l,5,2,WHITE);rect(x+1+r,y-2-r,5,2,WHITE);
  y-=l|r;
  rect(x-7,y-16,14,10,INK);rect(x-5,y-15,10,8,coat);
  rect(x-7,y-12+l,2,5,coat);rect(x+5,y-12+r,2,5,coat);
- rect(x-7,y-8+l,2,3,SKIN);rect(x+5,y-8+r,2,3,SKIN);
+ rect(x-7,y-8+l,2,3,skin);rect(x+5,y-8+r,2,3,skin);
  rect(x-2,y-13,4,3,WHITE);rect(x-1,y-12,2,2,GOLD);
  rect(x-7,y-23,13,9,hair);rect(x-5,y-25,9,2,hair);
- rect(x-4,y-21,10,7,look==1?ORANGE:SKIN);
+ rect(x-4,y-21,10,7,look==1?ORANGE:skin);
  rect(x-5,y-22,5,3,hair);rect(x-5,y-20,2,3,hair);
  rect(x-1,y-19,1,2,INK);rect(x+4,y-19,1,2,INK);
- rect(x+1,y-16,3,1,BROWN);rect(x-6,y-18,2,2,SKIN);
+ rect(x+1,y-16,3,1,BROWN);rect(x-6,y-18,2,2,skin);
  if(look==1){rect(x-8,y-25,5,5,BROWN);rect(x-6,y-23,3,2,GOLD);}
  else if(look==2){rect(x-6,y-24,11,4,RED);rect(x-4,y-22,13,2,ORANGE);}
  else {
-  int face=PAL[44]&3,cut=PAL[44]>>2;
+  int face=lk[24]?1:lk[17]?2:lk[23]?3:0,cut=lk[18]%4;
+  int style=lk[5]%15,hat=lk[15]%6;
+  if(style==3){rect(x-7,y-25,13,4,BLUE);rect(x-5,y-23,9,3,skin);}
+  if(style==2||style==7||style==9||style==10||style==11){rect(x-7,y-22,3,12,hair);if(style==11)rect(x+6,y-21,3,10,hair);}
+  if(style==4||style==12||style==13)for(int j=0;j<4;j++)rect(x-5+j*3,y-27+(j&1),2,4,hair);
+  if(style==5||style==14){rect(x-8,y-24,15,5,hair);rect(x-5,y-27,10,4,hair);}
+  if(style==8||style==11){rect(x-8,y-27,4,4,hair);if(style==11)rect(x+5,y-27,4,4,hair);}
+  if(style==1||style==6)rect(x-6,y-22,12,2,hair);
+  if(hat){int c=hat==5?GOLD:hat==3?RED:coat;rect(x-7,y-26,13,4,c);rect(x-8,y-22,16,2,c);}
+  if(lk[2]==4){rect(x-2,y-21,2,1,INK);rect(x+3,y-21,2,1,INK);}
   if(face==1){rect(x-2,y-20,9,2,INK);rect(x-1,y-20,2,1,ICE);rect(x+4,y-20,2,1,ICE);}
-  if(face==2){rect(x-4,y-17,10,4,BROWN);rect(x,y-16,4,1,SKIN);}
+  if(face==2){rect(x-4,y-17,10,4,BROWN);rect(x,y-16,4,1,skin);}
   if(face==3){rect(x-3,y-17,1,1,BROWN);rect(x-1,y-17,1,1,BROWN);rect(x-2,y-16,1,1,BROWN);rect(x+4,y-17,1,1,BROWN);}
   if(cut==1){rect(x-8,y-13,16,5,43);rect(x-8,y-11,16,1,DEEP);rect(x-1,y-13,2,6,WHITE);}
   if(cut==2){rect(x-3,y-13,6,6,BLUE);rect(x-1,y-13,1,6,SKY);rect(x-7,y-12,2,2,WHITE);rect(x+5,y-12,2,2,WHITE);}
-  if(cut==3){rect(x-7,y-12,3,6,SKIN);rect(x+4,y-12,3,6,SKIN);rect(x-3,y-12,6,2,INK);}
-  rect(x-5,y-24,7,1,SLATE);rect(x-4,y-25,3,2,INK);rect(x-2,y-22,7,1,SLATE);}
+  if(cut==3){rect(x-7,y-12,3,6,skin);rect(x+4,y-12,3,6,skin);rect(x-3,y-12,6,2,INK);}
+  if(style!=3&&!hat){rect(x-5,y-24,7,1,hair);rect(x-2,y-22,7,1,hair);}
+  if(lk[3]==1||lk[3]==3)rect(x+1,y-16,3,1,WHITE);
+ }
 }
 static void dog(int x,int y,int t){
  int f=(t>>2)&1;
@@ -143,6 +159,8 @@ static void light(int phase,int coat){
  PAL[39]=phase==3?colors[SLATE]:colors[BLUE];PAL[40]=phase>=2?colors[GOLD]:colors[ICE];
  PAL[41]=phase>=2?colors[BLUE]:colors[TEAL];PAL[42]=phase>=2?colors[PINK]:colors[SKY];
  PAL[43]=colors[clothes[coat&7]];
+ U resident[4];ab_colors(ab_look(),resident);
+ for(int i=0;i<4;i++)PAL[45+i]=resident[i];
 }
 static void dma(const void*src,void*dst,int words){
  volatile unsigned*reg=(volatile unsigned*)0x40000d4;
@@ -161,34 +179,56 @@ static void panel(int x,int y,int w,int h){
  rect(x+2,y+3,w,h,INK);rect(x,y,w,h,ICE);rect(x+1,y+1,w-2,h-2,DEEP);
  rect(x+2,y+2,w-4,1,BLUE);
 }
-/* Title detour. Replay both loads displaced by the eight-byte jump. */
+/* Title entry retains the two original displaced loads. The second
+   entry is fixed at +32 and replaces the original Stories and Packs
+   menu call, compare and conditional branch. Original return paths
+   are kept for every old selection and cancel. */
 __asm__(".section .entry,\"ax\"\n.thumb\n.balign 4\n"
         "bl visit\n ldr r3,[sp,#48]\n ldr r2,=0xa9f0\n"
-        "ldr r0,=0x080d2bad\n bx r0\n .ltorg\n .text\n");
+        "ldr r0,=0x080d2bad\n bx r0\n .ltorg\n"
+        ".balign 32\n.global ep9_story_entry\n.thumb_func\nep9_story_entry:\n"
+        "bl tram_menu\n cmp r0,#0\n bge 1f\n"
+        "ldr r3,=0x080c3785\n bx r3\n"
+        "1: ldr r3,=0x080c3789\n bx r3\n .ltorg\n .text\n");
 static void trip(void);
+static void run_visit(void){
+ wait();
+ U display=IO(0),pal[84];for(int i=0;i<84;i++)pal[i]=PAL[i];
+ IO(0)=0x484;
+ light(2,0);
+ rect(0,0,240,160,INK);wait();IO(0)=0x414;
+ trip();
+ while(keys())wait();
+ IO(0)=0x483;
+ for(int i=0;i<84;i++)PAL[i]=pal[i];
+ dma((void*)0x02027270,(void*)0x06000000,19200);
+ wait();IO(0)=display;
+}
+/* Called ONLY from the active-life Stories and Packs menu. Never read
+   a title-screen look or create a replacement resident. */
+int tram_menu(const char* title,const char*const*items,int count){
+ int (*menu)(const char*,const char*const*,int)=(void*)0x0804870d;
+ if(count<2||count>4)return menu(title,items,count);
+ const char *rows[5];
+ for(int i=0;i<count;i++)rows[i]=items[i];
+ rows[count]="EP9 / THE LAST TRAM";
+ for(;;){
+  int n=menu(title,rows,count+1);
+  if(n!=count)return n>=count?-1:n;
+  run_visit();
+ }
+}
 void visit(void){
  wait();
  U*v=(U*)0x06000000;
- if(keys()&4){
-  U display=IO(0),pal[45];for(int i=0;i<45;i++)pal[i]=PAL[i];
-  IO(0)=0x484;
-  light(2,0);
-  rect(0,0,240,160,INK);wait();IO(0)=0x414;
-  trip();
-  while(keys())wait();
-  IO(0)=0x483;
-  for(int i=0;i<45;i++)PAL[i]=pal[i];
-  dma((void*)0x02027270,v,19200);
-  wait();IO(0)=display;
- }
- /* Inline prompt stays outside the animated strip in the old framebuffer. */
- const char*s="SELECT EP9";
- for(int y=0;y<13;y++)for(int x=0;x<68;x++)
+ const char*s="EP9 IN STORY";
+ for(int y=0;y<13;y++)for(int x=0;x<80;x++)
   v[240*(138+y)+8+x]=y==0||y==12?RGB(13,29,24):RGB(2,3,7);
- for(int i=0;i<10;i++){
+ for(int i=0;i<12;i++){
   int ch=s[i];if(ch==32)continue;
   for(int x=0;x<5;x++)for(int y=0;y<7;y++)
-   if(glyph[ch>=65?ch-65:ch-48+26][x]&(1<<y))v[240*(141+y)+12+i*6+x]=i<6?0x7fff:RGB(31,24,4);
+   if(glyph[ch>=65?ch-65:ch-48+26][x]&(1<<y))
+    v[240*(141+y)+12+i*6+x]=i<3?0x7fff:RGB(31,24,4);
  }
 }
 static void title(void){
@@ -200,7 +240,7 @@ static void title(void){
  center(71,"A BORE 2 PRELUDE",ICE);
  person(119,123,0,0);dog(100,123,0);
  center(134,"A NEW TRIP   SELECT ENTER CODE",MINT);
- center(147,"B BACK TO BORE",GRAY);
+ center(147,"B BACK TO YOUR LIFE",GRAY);
 }
 static int readkey(void){
  int before=keys();present();

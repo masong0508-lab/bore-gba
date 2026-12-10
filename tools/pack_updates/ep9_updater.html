@@ -220,21 +220,21 @@ footer p{font-size:14px}
 </section>
 </div>
 <aside id="guide" aria-label="Pack guides">
-  <h2>At the title screen</h2>
+  <h2>From your saved life</h2>
   <div class="modes">
-    <p><kbd>Select</kbd> <strong>The Last Tram</strong><br>Start a visit to San Boreas. The new game runs separately from your regular BORE save.</p>
+    <p><strong>The Last Tram</strong><br>Load your resident normally. Open Pause → Story → EP9 / The Last Tram. The active resident's saved appearance is used automatically.</p>
     <p><kbd>Start</kbd> <strong>BORE</strong><br>Open the regular game with faster drawing and the save fix. Use your existing battery save.</p>
   </div>
   <h2 class="subhead">Your trip to San Boreas</h2>
   <div class="guide trip">
     <p class="keys">On the EP9 title screen, press <kbd>A</kbd> for a new trip or <kbd>Select</kbd> to enter a travel code.</p>
-    <p class="keys">Walk with the <kbd>D-pad</kbd>, jump between stops with <kbd>L</kbd> or <kbd>R</kbd> and press <kbd>A</kbd> to enter.</p>
+    <p class="keys">Walk in all four directions through the 3×2 San Boreas district. Jump between stops with <kbd>L</kbd> or <kbd>R</kbd>. Press <kbd>A</kbd> near a front door.</p>
     <p class="keys">On the waterfront, press <kbd>Start</kbd> to see your goals. <strong>Keep your travel code</strong> to resume later. Press <kbd>Select</kbd> on that screen to return to BORE.</p>
   </div>
   <h2 class="subhead">Optional pack guides</h2>
   <details class="guide">
     <summary><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#art4"/></svg><span><span class="id">EP4</span>Bortua Fighter</span></summary>
-    <p class="route">Fight Modes <span>›</span> Create a Bore</p>
+    <p class="route">Fight Modes <span>›</span> Fighter Creator (optional)</p>
     <p>Start with your saved look. Pick from 15 hairstyles, change your eyes and expression, then choose a build, outfit and pin. Your changes last for this session and leave your saved Bore alone.</p>
     <p class="keys">Switch between <strong>Style</strong>, <strong>Face</strong> and <strong>Gear</strong> with <kbd>L</kbd> or <kbd>R</kbd>. Use <kbd>↑</kbd> <kbd>↓</kbd> to pick a feature and <kbd>←</kbd> <kbd>→</kbd> to change it. <kbd>A</kbd> applies, <kbd>B</kbd> cancels and <kbd>Select</kbd> resets the preview.</p>
     <p><strong>Rival Practice</strong> lets you face any of the nine fighters for one round in either mode. Look for Akira’s tied headband, Pai’s twin buns and Boral’s visor. Practice leaves your records alone.</p>
@@ -248,7 +248,7 @@ footer p{font-size:14px}
     <summary><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#art5"/></svg><span><span class="id">INCLUDED IN EP4</span>Night Shift</span></summary>
     <p class="route">Bortua Fighter <span>›</span> Fight Modes <span>›</span> EP5 Night Shift</p>
     <p>Choose EP4 to play this version from Fight Modes. Your separate EP5 slot stays unchanged.</p>
-    <p class="keys">Press <kbd>Select</kbd> on a bay preview to open the <strong>Shift Locker</strong>. Customize your worker’s face, hair, hat, build and gear. Press <kbd>A</kbd> to wear the outfit.</p>
+    <p class="keys">Night Shift uses your active resident. Press <kbd>Select</kbd> inside a bay to switch between depth and overhead views.</p>
     <p>Push the orange crates onto green pads in 24 bays across four zones. Match par for gold. Your medals last for the session.</p>
     <p class="keys">Use <kbd>←</kbd> <kbd>→</kbd> to preview a bay or <kbd>↑</kbd> <kbd>↓</kbd> to switch zones. Press <kbd>A</kbd> to start. Move with the <kbd>D-pad</kbd>.</p>
     <p class="keys"><kbd>L</kbd> shows the way to the next push on a par route. Follow the dots, then push in the direction of the gold arrow. If you leave that route, try <kbd>A</kbd> to undo or <kbd>R</kbd> to retry. Press <kbd>Start</kbd> for help or <kbd>B</kbd> to go back.</p>
@@ -279,7 +279,7 @@ const $ = id => document.getElementById(id);
 const picker = $('rom'), build = $('build'), link = $('download');
 const start = 0x1800000;
 const ids = [4, 6, 7, 8];
-const nine = catalog.nine;
+const nine = catalog.nine, prior = catalog.priorNine;
 const regions = new Map(catalog.regions.map(r => [Number(r.id), r]));
 const box = id => $('ep' + id);
 let source = null, installed, inputName, busy = false, url = '', tail, spans;
@@ -338,20 +338,23 @@ function equal(a,b) {
   return true;
 }
 async function inspect(data) {
-  const expanded = data.length === nine.size;
-  if (!expanded && data.length !== catalog.size) throw Error('Choose a full BORE .gba file.');
-  if (await hash(data.subarray(0,start)) !== (expanded ? nine.prefix : catalog.prefix))
-    throw Error('This base game does not match the December 9 release or the supported BORE 1.5 build.');
-  if (expanded && !equal(data.subarray(catalog.size),tail))
-    throw Error('The Last Tram data differs from this release. Your input is unchanged.');
+  const prefix=await hash(data.subarray(0,start));
+  const expanded=data.length===nine.size && prefix===nine.prefix;
+  const oldExpanded=data.length===prior.size && prefix===prior.prefix;
+  if(!expanded&&!oldExpanded&&(data.length!==catalog.size||prefix!==catalog.prefix))
+    throw Error('Choose a supported December 9 or BORE 1.5 ROM.');
+  if(expanded&&!equal(data.subarray(catalog.size),tail))
+    throw Error('The current EP9 tail differs from this release.');
+  if(oldExpanded&&await hash(data.subarray(catalog.size))!==prior.tail)
+    throw Error('The previous EP9 tail differs from its release.');
   const states = new Map();
   for (const [id,r] of regions) {
     const digest = await hash(data.subarray(r.lo,r.hi));
-    const key = ['blank','revised','plus','perspective','previous','original'].find(k => r[k] === digest);
+    const key = ['blank','revised','crew','plus','perspective','previous','original'].find(k => r[k] === digest);
     if (!key) throw Error('EP' + id + ' contains unrecognized data. Choose a compatible BORE ROM.');
     states.set(id,key);
   }
-  if (crc32(data) !== (expanded ? nine.crc : 'f38ed581')) throw Error('The whole-game checksum does not match.');
+  if (crc32(data) !== (expanded ? nine.crc : oldExpanded ? prior.crc : 'f38ed581')) throw Error('The whole-game checksum does not match.');
   return states;
 }
 function message(el,s,bad=false) {
@@ -377,11 +380,11 @@ function sync() {
   for (const id of ids) box(id).parentElement.classList.toggle('on',box(id).checked);
   $('total').textContent = selected.length + ' / 4';
   build.textContent = selected.length ? 'Download EP9 with ' + selected.map(i => 'EP'+i).join(', ') :
-    source.length === nine.size ? 'Download verified copy' : 'Download BORE 1.5 with EP9';
+    'Download BORE 1.5 with EP9';
 }
 function showPacks() {
   const labels = {blank:'Ready to install',previous:'Earlier update',perspective:'Perspective',
-                  original:'December 9',plus:'Plus',revised:'Already up to date'};
+                  original:'December 9',plus:'Plus',crew:'Previous 1.5',revised:'Already up to date'};
   for (const id of ids) {
     const row = $('pack').content.firstElementChild.cloneNode(true);
     const input = row.querySelector('input');
@@ -414,7 +417,7 @@ picker.addEventListener('change',async () => {
   lock(true);
   try {
     if (!/\.gba$/i.test(inputName)) throw Error('Choose a .gba file. Extract ZIP files first.');
-    if (file.size !== catalog.size && file.size !== nine.size)
+    if (file.size !== catalog.size && file.size !== nine.size && file.size !== prior.size)
       throw Error('This file has a different size. Choose the December 9 base game, full game or a supported update.');
     if (!window.crypto || !crypto.subtle || !file.arrayBuffer) throw Error('Open this file in a current browser with Web Crypto support.');
     message($('status'),'Checking the game and installed packs…');
@@ -423,8 +426,7 @@ picker.addEventListener('change',async () => {
     installed = await inspect(data);
     source = data;
     showPacks();
-    message($('status'),source.length === nine.size ?
-      'Verified BORE 1.5. EP9 is already installed.' : 'Verified your ROM. Ready to add EP9.');
+    message($('status'),'Verified your ROM. Ready to install or upgrade EP9.');
   } catch (e) {
     source = null;
     message($('status'),e.message || 'Could not open this ROM.',true);
@@ -442,11 +444,9 @@ build.onclick = async () => {
   try {
     message($('result'),'Preparing and checking your new copy…');
     const out = new Uint8Array(nine.size);
-    out.set(source);
-    if (source.length === catalog.size) {
-      for (const [off,bytes] of spans) out.set(bytes,off);
-      out.set(tail,catalog.size);
-    }
+    out.set(source.subarray(0,catalog.size));
+    for(const [off,bytes] of spans)out.set(bytes,off);
+    out.set(tail,catalog.size);
     for (const id of selected) {
       const r = regions.get(id), bytes = decode(r.bytes);
       if (bytes.length !== r.hi-r.lo) throw Error(invalid);

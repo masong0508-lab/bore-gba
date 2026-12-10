@@ -59,7 +59,9 @@ static void tick(Life*s,int wage){
  s->cash=cap((int)s->cash+wage,63);
 }
 #ifndef TRIP_TEST
-static void look(const Life*s){light(s->phase,s->coat);PAL[44]=s->face+4*s->cut;}
+/* Legacy travel-code cosmetic bits are preserved for compatibility but never override the active resident. */
+static void look(const Life*s){light(s->phase,ab_look()[7]);}
+#include "ep9_district.h"
 static void street(const Life*s,int x,int t,int walking){
  int id=x/120;
  look(s);panorama(x,t);
@@ -114,27 +116,6 @@ static void home(const Life*s){
  }
  person(85,119,0,0);if(s->pet)dog(54,121,0);
 }
-static void edit(Life*s){
- Life temp=*s;int j=0;
- static const char*const names[]={"FACE","JACKET","COLOR"};
- static const char*const faces[]={"CLASSIC","GLASSES","BEARD","FRECKLES"};
- static const char*const styles[]={"SPORT","PUFFER","DENIM","VEST"};
- for(;;){
-  street(&temp,60,0,0);home(&temp);panel(116,18,119,83);
-  txt(124,26,"CREATE A BORE",GOLD);
-  for(int i=0;i<3;i++){
-   int y=43+17*i,c=j==i?INK:WHITE;
-   if(i==j)rect(119,y-4,112,15,MINT);
-   txt(123,y,names[i],c);
-   if(i<2)txt(169,y,i?styles[temp.cut]:faces[temp.face],c);
-   else{rect(170,y-1,32,9,43);num(211,y,temp.coat+1,c);}
-  }
-  rect(0,130,240,30,INK);center(135,"UP DOWN PICK    LEFT RIGHT EDIT",ICE);center(148,"A APPLY    B CANCEL",MINT);
-  int k=readkey();if(k&2)return;if(k&1){*s=temp;return;}
-  if(k&192)j=(j+(k&128?1:2))%3;
-  if(k&48){unsigned*p=j==0?&temp.face:j==1?&temp.cut:&temp.coat;*p=(*p+(k&16?1:7))&(j==2?7:3);}
- }
-}
 static int notes(const Life*s){
  char code[9];ticket(s,code);
  rect(0,0,240,160,INK);txt(9,7,s->end?"ENCORE / TRAVEL CODE":"SAN BOREAS / TRAVEL CODE",GOLD);letters(10,20,code,MINT,2);
@@ -148,7 +129,7 @@ static int notes(const Life*s){
  }
  rect(8,116,224,1,SLATE);
  center(124,"A OR B RETURN TO THE WATERFRONT",MINT);
- center(141,"SELECT EXIT TO BORE TITLE",PINK);
+ center(141,"SELECT RETURN TO YOUR LIFE",PINK);
  int k=readkey();return (k&4)!=0;
 }
 static void ending(Life*s,int route){
@@ -199,7 +180,7 @@ static void visitStop(Life*s,int id){
   int rank=id==2||id==4||(id==3&&s->pet);
   const char*rows[3]={"EASY","NORMAL","EXPERT"};
   const char*hint=s->end?"ENCORE / EXTRA 50 PER WIN":"BEAT ANY LEVEL TO EARN CASH.";
-  if(!id){rows[0]="CREATE A BORE";rows[1]=furniture[s->flat];rows[2]="SLEEP";hint=furnitureMsg[s->flat];}
+  if(!id){rows[0]="HOME CHECK";rows[1]=furniture[s->flat];rows[2]="SLEEP";hint=furnitureMsg[s->flat];}
   if(id==1){rows[0]="TALK TO JO";rows[1]="WORK / 50";rows[2]="COOK / 20";hint="A MEAL BRINGS YOU CLOSER.";}
   if(id==3&&!s->pet){rows[0]="ADOPT / 150";rows[1]="FOSTER FREE";rows[2]="VISIT REX";hint="BOTH HOMES UNLOCK FETCH.";}
   if(id==5){rows[0]="MOVE IN";rows[1]="ON TOUR";rows[2]="KEY RUN";hint=unlocked(s,row)?"READY TO BOARD. A TO LEAVE.":needs[row];}
@@ -225,7 +206,9 @@ static void visitStop(Life*s,int id){
   if(!(k&1))continue;
   if(rank){challenge(s,id,row);return;}
   if(id==0){
-   if(!row){edit(s);return;}
+   if(!row){
+    notice(s,0,"YOUR BORE / HOME","YOUR CURRENT LOOK COMES WITH YOU.","PLAN A TRIP OR WALK THE DISTRICT.");return;
+   }
    if(row==2){s->day=cap(s->day+1,31);s->phase=0;return;}
    if(s->flat==3)continue;
    if(s->cash<4+s->flat*2){notice(s,0,"FURNITURE SHOP","YOU NEED A LITTLE MORE CASH.","TRY A SHIFT AT JO'S CAFE.");return;}
@@ -256,19 +239,35 @@ static void trip(void){
  for(;;){
   Life s;for(unsigned j=0;j<sizeof(s);j++)((volatile B*)&s)[j]=0;
   s.cash=6;s.day=1;
-  light(2,0);PAL[44]=0;title();int k=readkey();
+  light(2,ab_look()[7]);title();int k=readkey();
   if(k&2)return;
   if(k&4){if(!enter(&s))continue;}
   else if(k&1)notice(&s,0,"A NOTE FROM JO","THE LAST TRAM IS STILL RUNNING.","FIND ME AT THE CAFE.  R NEXT STOP.");
   else continue;
-  int x=60,t=0,prev=keys();
+  int x=sb_door_x(0),y=sb_door_y(0),t=0,prev=keys(),dirty=1,repeat=0;
   for(;;){
    int held=keys(),press=held&~prev;prev=held;
-   if(press&768)x=60+120*((x/120+(press&256?1:5))%6);
-   else if(held&48){x+=(held&16)?4:-4;if(x<4)x=4;if(x>716)x=716;}
-   if(press&1){visitStop(&s,x/120);prev=keys();}
-   else if(press&14){if(notes(&s))return;prev=keys();}
-   street(&s,x,t++,held&48);present();
+   int walking=0;
+   if(press&768){
+    int stop=(sb_stop(x,y)+(press&256?1:5))%6;
+    x=sb_door_x(stop);y=sb_door_y(stop);dirty=1;
+   }else if(held&240){
+    if((press&240)||repeat<=0){
+     int dx=held&16?1:held&32?-1:0;
+     int dy=dx?0:held&128?1:-1;
+     walking=sb_move(&x,&y,dx,dy);
+     dirty|=walking;repeat=6;
+    }else repeat--;
+   }else repeat=0;
+   if(press&1){
+    int stop=sb_near_door(x,y);
+    if(stop>=0){visitStop(&s,stop);prev=keys();dirty=1;}
+   }else if(press&14){
+    if(notes(&s))return;
+    prev=keys();dirty=1;
+   }
+   if(dirty){district(&s,x,y,t++,walking);present();dirty=0;}
+   else wait();
   }
  }
 }

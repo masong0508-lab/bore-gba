@@ -46,6 +46,14 @@ PLUS={
     7:'923617cb16a7639fcbc92a3ccbb7941a3e8ff8bdf3860098cdc6773fc2ddd900',
     8:'a3c78657b6df21c7aa3d18a90e8c29fad761cfffddd89ebb026f68548d968070',
 }
+CREW_FULL='67642d7c3d28e11d00d94d4649c77a4fbdfddcc0789ad0853ce58b8ae942d540'
+CREW={
+    4:'6e916635ddb1282ed64eca10e24e440e2d3fdf83d1c62b605ad9aac246cda312',
+    5:'fb8554435812ffcfdab145c27a22b6ae5dab9d5bec19dfd54684478159d35130',
+    6:'ae76af1a056651d0eb463e23f08156073d9f6c0d409712a88ee6d68e40074fd5',
+    7:'fb772fa68a1d27b101ea7e627cf2b385a1734a8d637aa3ae5167b4316c91776f',
+    8:'17eb8cb4455763238bc1984cdd617013a089cd0029e0dbafdf09742144fc8ef1',
+}
 DEC10={
     4:PREVIOUS_EP4,
     5:'ff59b54c3315ed36c0b0750750665c4c0fa47af6d67bf85c4f165d232c01a524',
@@ -117,13 +125,13 @@ def verify(base,old,new,oldbp,patch,prev4,installed):
     previous=new[:lo]+prev4+new[hi:]
     for image in installed:
         digest=sha(image)
-        assert digest in (PREVIOUS_FULL,PERSPECTIVE_FULL,PLUS_FULL), 'Unknown prior installation'
+        assert digest in (PREVIOUS_FULL,PERSPECTIVE_FULL,PLUS_FULL,CREW_FULL), 'Unknown prior installation'
         assert image[:ep4.START]==old[:ep4.START]
         upgraded=image
         for n in UPDATES:
             a,b=BOUNDS[n]
             region=image[a:b]
-            assert sha(region)==(PLUS[n] if digest==PLUS_FULL else PERSPECTIVE if digest==PERSPECTIVE_FULL and n==4 else DEC10[n])
+            assert sha(region)==(CREW[n] if digest==CREW_FULL else PLUS[n] if digest==PLUS_FULL else PERSPECTIVE if digest==PERSPECTIVE_FULL and n==4 else DEC10[n])
             if region not in variants[n]:
                 variants[n].append(region)
             assert bps_apply(patch[n],image)==image[:a]+new[a:b]+image[b:]
@@ -239,7 +247,7 @@ def main():
         lo,hi=BOUNDS[n]
         regions.append(dict(id=n,title=TITLES[n],lo=lo,hi=hi,blank=sha(base[lo:hi]),original=sha(old[lo:hi]),
                        revised=sha(new[lo:hi]) if n in UPDATES else None))
-        if n in UPDATES:regions[-1].update(previous=DEC10[n],plus=PLUS[n])
+        if n in UPDATES:regions[-1].update(previous=DEC10[n],plus=PLUS[n],crew=CREW[n])
         if n==4:regions[-1]['perspective']=PERSPECTIVE
     manifest=dict(source=RELEASE,base_sha256=BASE,original_full_sha256=FULL,
                   updated_full_sha256=sha(new),crc32=f'{crc:08x}',size=len(base),
