@@ -1,0 +1,48 @@
+"""Build an independent Game Boy Advance game and a BORE-loaded edition."""
+import os
+import struct
+import subprocess
+import tempfile
+from pathlib import Path
+HERE=Path(__file__).resolve().parent
+OFFSET=0x19eb000
+END=0x1a20000
+HEADER=b'BORE5GBA'
+
+def compile_game(solo,original):
+    with tempfile.TemporaryDirectory() as d:
+        temp=Path(d)
+        # Keep all literals inside this region. Avoid any writable globals in
+        # the embedded mode, which shares only the game's existing framebuffer.
+        addr=0x080000c0 if solo else 0x8000000+OFFSET+8
+        link=temp/'link.ld'
+        link.write_text('SECTIONS { . = '+hex(addr)+'; .code : { *(.startup) KEEP(*(.entry)) *(.text*) *(.rodata*) } .vars : { *(.data*) *(.bss*) *(COMMON) } ASSERT(SIZEOF(.vars)==0, "No writable globals") }')
+        args=['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-Os','-fno-unwind-tables','-ffreestanding','-fno-builtin','-nostdlib','-Wl,-T,link.ld','-o','game.elf',str(HERE/'night_shift.c')]
+        if solo:
+            (temp/'start.s').write_text('.section .startup,"ax"\n.arm\nldr sp,=0x03007e00\nldr r0,=night\nbx r0\n.ltorg\n')
+            args.extend(['-DSOLO','start.s'])
+        subprocess.run(args+['-lgcc'],check=True,cwd=temp)
+        subprocess.run(['arm-none-eabi-objcopy','-O','binary','game.elf','game.bin'],cwd=temp,check=True)
+        game=(temp/'game.bin').read_bytes()
+        if not solo:return HEADER+game
+        header=bytearray(192)
+        struct.pack_into('<I',header,0,0xea00002e)
+        header[4:160]=original[4:160]
+        header[160:178]=b'BORENIGHT   BN5E00'
+        header[178]=0x96
+        header[189]=(-0x19-sum(header[160:189]))&255
+        assert len(header)==192 and (sum(header[160:190])+0x19)&255==0
+        return bytes(header+game).ljust(32768,b'\xff')
+
+def apply(rom):
+    b=compile_game(False,rom)
+    assert rom[OFFSET:END]==b'\xff'*(END-OFFSET) and len(b)<END-OFFSET-4
+    rom[OFFSET:OFFSET+len(b)]=b
+    return dict(bays=12,bytes=len(b),requires='Revised EP4 for the in-game menu',standalone=True)
+
+def verify_gameplay(rom):
+    assert rom[OFFSET:OFFSET+8]==HEADER
+    with tempfile.TemporaryDirectory() as d:
+        exe=Path(d)/'test'
+        subprocess.run(['cc','-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie',str(HERE/'test_night.c'),'-o',exe],check=True)
+        return dict(host=subprocess.check_output([exe],text=True,env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0")).strip())

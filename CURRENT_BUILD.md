@@ -1,6 +1,21 @@
 # BORE 1 current build and continuation
 
-## Authoritative current status — December 9, 2026
+## December 10, 2026 • Optional GBA expansion updates
+
+[EP4 through EP8](docs/GBA_PACK_UPDATES_2026-12-10.md) are built separately
+with `tools/build_pack_updates.py` from the December 9 release. The base ROM,
+Creator, first three expansions, seven shelf IDs, existing save layouts,
+standard build and SNES stay unchanged. Night Shift is a new optional EP5
+inside the updated Bortua Fighter menu, also playable standalone. Keep
+these five BPS files separate from the historical seven-file release.
+
+Two local builds matched. The compatibility matrix, pack tests, emulator
+routes and browser checks are recorded in the linked notes. The mGBA
+libretro kingdom save issue remains reproducible on the old and new ROMs.
+Next check repeated kingdom saves on hardware and preserve the split
+EP4/EP5 regions in any future pack rebuild.
+
+## Original seven-pack baseline — December 9, 2026
 
 **Current GBA BOREZIES / WORLD WAR BORE checkpoint:** root `source/` continues
 freshly fetched `98fe55c4f9b1b3010357a909faa4c629bd3fce57`, with no open Bore 1

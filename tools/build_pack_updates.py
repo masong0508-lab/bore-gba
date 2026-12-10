@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Build isolated BORE updates from an extracted Dec 9 release. Never edit an input."""
+from pathlib import Path
+import argparse
+import base64
+import hashlib
+import itertools
+import json
+import sys
+import zlib
+from pack_updates import ep4,ep5,ep6,ep7,ep8,test_ep6
+from make_packs import bps_make,bps_apply,cancel,check_pack_header,FILES,SLOTS,TITLES,ROM0
+
+HERE=Path(__file__).resolve().parent
+RELEASE='f5f84638c1bb99205d2cbb5703d7a1089afe533d'
+BASE='9792cf2ecb0ddf7585e0e8c8af82c5e411ab11a91b92ca353f95f313b172baee'
+FULL='91f08f5d87fb09f145754b7e79e381f5c6d01a23476bb5696b75d8796a1dc6e3'
+ORIGINALS={
+    'BORE-EP1-BORE-OUT-MAN.bps': '5ea6d9fe538b9e7611dff027111eeeb6bc28073fac9bf104733d5bdb8203fd93',
+    'BORE-EP2-BOREZIES.bps': '6971c1ea98572ba7ce94726cdbfc8bc4a50c29cf9cabfd18cec676aa482ae267',
+    'BORE-EP3-WORLD-WAR-BORE.bps': 'd22f4f1c8ae1026771e9d7b6891301d0cf4574b3782a1846f9c67e0a64d55672',
+    'BORE-EP4-BORTUA-FIGHTER.bps': '1b0f8734a924d1fb8dba7faf212bddccac864502193dbc42849ac122e76569e7',
+    'BORE-EP6-BOREFORE-TIME.bps': 'e664ea8b7c5f281e8d76451abdeb1c26a444a89e01a3e868045a37fe9cd61dc2',
+    'BORE-EP7-BOREAGOTCHI.bps': '7902fe850994cc7cfff53e781cfd95eb886f9876c58700e90e42a8d503b78a48',
+    'BORE-EP8-BOREPILOGUE.bps': '5a85855f6eaaa16fef587393d7e31f706b86fb7927802bb19e95cfe176855cc9',
+}
+IDS=(1,2,3,4,7,8,6)
+UPDATES={4:ep4,5:ep5,6:ep6,7:ep7,8:ep8}
+BOUNDS={i:(a-ROM0,a-ROM0+n) for i,(a,n) in zip(IDS,SLOTS)}
+BOUNDS[4]=(ep4.START,ep5.OFFSET)
+BOUNDS[5]=(ep5.OFFSET,ep5.END)
+TITLES=dict(zip(IDS,TITLES))
+TITLES[5]='NIGHT SHIFT'
+NAMES=dict(zip(IDS,FILES))
+NAMES[5]='BORE-EP5-NIGHT-SHIFT.bps'
+SOLO='BORE-EP5-Night-Shift.gba'
+SITE='BORE-EP4-8-Updater.html'
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+def read(path,expected):
+    data=path.read_bytes()
+    if sha(data)!=expected:raise ValueError(f'Unexpected Dec 9 source hash for {path.name}.')
+    return data
+
+def compensate(slot):
+    # XOR compensation can be calculated just on this span. Equal local CRCs
+    # remain equal when any identical prefix or suffix is attached.
+    assert slot[-4:]==b'\xff'*4
+    delta=slot.translate(bytes(reversed(range(256))))
+    x=cancel(len(slot),len(slot)-4,0,delta)
+    slot[-4:]=bytes(i^255 for i in x)
+    assert zlib.crc32(slot)==zlib.crc32(b'\xff'*len(slot))
+    return slot
+
+def audit(bp,lo,hi,total,expected):
+    """Independently decode every BPS operation. No literal, copy source or
+    destination may straddle a boundary. Only SourceRead may touch neighbors."""
+    pos=4
+    def num():
+        nonlocal pos
+        val=0;shift=1
+        while True:
+            b=bp[pos];pos+=1
+            val+=(b&127)*shift
+            if b&128:return val
+            shift<<=7;val+=shift
+    assert bp[:4]==b'BPS1' and num()==total and num()==total
+    meta=num();pos+=meta
+    t=tr=0
+    raw=bytearray()
+    while pos<len(bp)-12:
+        w=num();cmd=w&3;n=1+(w>>2)
+        if cmd==0:
+            assert t+n<=lo or t>=hi
+        else:
+            assert lo<=t and t+n<=hi and t==lo+len(raw)
+            if cmd==1:
+                raw+=bp[pos:pos+n];pos+=n
+            else:
+                assert cmd==3
+                d=num();tr+=-(d>>1) if d&1 else d>>1
+                assert lo<=tr<t and tr+n<=hi
+                segment=raw[tr-lo:]
+                raw+=(segment*((n+len(segment)-1)//len(segment)))[:n]
+                tr+=n
+        t+=n
+    assert pos==len(bp)-12 and t==total and expected==raw
+
+def verify(base,old,new,oldbp,patch):
+    crc=zlib.crc32(base)
+    variants={}
+    for n,(lo,hi) in BOUNDS.items():
+        variants[n]=list(dict.fromkeys((base[lo:hi],old[lo:hi],new[lo:hi])))
+        assert len(variants[n])==(2 if n in (1,2,3,5) else 3)
+    # Decode all twelve published and replacement BPS files with full CRC checks.
+    for sets,ref in [(oldbp,old),(patch,new)]:
+        for n,bp in sets.items():
+            lo,hi=BOUNDS[n]
+            if n==4 and sets is oldbp:hi=ep5.END
+            audit(bp,lo,hi,len(base),ref[lo:hi])
+            r=bps_apply(bp,base)
+            assert r==base[:lo]+ref[lo:hi]+base[hi:]
+            if n!=5:check_pack_header(r,IDS.index(n))
+    for order in [(1,2,3,4,5,6,7,8),(8,7,6,5,4,3,2,1),(6,2,5,1,4,8,3,7)]:
+        r=base
+        for n in order:
+            r=bps_apply((oldbp|patch)[n],r)
+            assert bps_apply((oldbp|patch)[n],r)==r
+        assert r==new
+    # Upgrade all 128 original configurations in memory, verifying every result.
+    source=bytearray(base)
+    for mask in range(128):
+        for j,n in enumerate(IDS):
+            lo,hi=BOUNDS[n]
+            source[lo:hi]=(old if mask&(1<<j) else base)[lo:hi]
+        assert zlib.crc32(source)==crc
+        r=bytes(source)
+        for n in UPDATES:r=bps_apply(patch[n],r)
+        assert r==source[:ep4.START]+new[ep4.START:]
+    # All region combinations, including old/new/blank, and EP5 before EP4.
+    # audit() proves these are the literal spans emitted by actual BPS commands.
+    count=0
+    prefix=zlib.crc32(base[:0x1800000])
+    for choice in itertools.product(*(variants[n] for n in sorted(BOUNDS,key=BOUNDS.get))):
+        assert zlib.crc32(b''.join(choice),prefix)==crc
+        count+=1
+    assert count==1296
+    for n in UPDATES:
+        lo,hi=BOUNDS[n]
+        alternate=old[:lo]+new[lo:hi]+old[hi:]
+        assert bps_apply(patch[n],old)==alternate and bps_apply(patch[n],new)==new
+    return dict(original_installations_upgraded=128,mixed_layout_crc_checks=count,
+                independently_audited_bps=len(oldbp)+len(patch),orders=3,repeat_application=True,
+                base_and_first_three_unchanged=True)
+
+def main():
+    a=argparse.ArgumentParser(description=__doc__)
+    a.add_argument('gba',type=Path,help='Extracted December 9 GBA directory')
+    a.add_argument('out',type=Path,help='New output directory')
+    a.add_argument('--test-rom',type=Path,help='Optional new combined test ROM, never packaged')
+    args=a.parse_args()
+    if not __debug__:raise RuntimeError('Run without -O for mandatory verifications')
+    base=read(args.gba/'bore-base.gba',BASE)
+    old=read(args.gba/'bore.gba',FULL)
+    oldbp={n:read(args.gba/'packs'/s,ORIGINALS[s]) for n,s in zip(IDS,FILES)}
+    assert len(old)==len(base)==28704768
+    crc=zlib.crc32(base)
+    assert zlib.crc32(old)==crc==0xf38ed581
+    assert base[:0x1800000]==old[:0x1800000]
+    assert all(x==255 for x in base[0x1800000:])
+    assert tuple(sorted(BOUNDS.values()))==tuple(zip([0x1800000]+sorted(b for _,b in BOUNDS.values())[:-1],sorted(b for _,b in BOUNDS.values())))
+    assert max(b for _,b in BOUNDS.values())==len(old)
+    new=bytearray(old)
+    changes={}
+    patch={}
+    for n,mod in UPDATES.items():
+        lo,hi=BOUNDS[n]
+        single=bytearray(old)
+        changes[n]=mod.apply(single)
+        assert len(single)==len(old) and single[:lo]==old[:lo] and single[hi:]==old[hi:]
+        if n!=5:assert single[lo:lo+16]==old[lo:lo+16]
+        new[lo:hi]=compensate(single[lo:hi])
+        meta=f'BORE EP{n} {TITLES[n]} for Dec 9 2026, f5f8463.'
+        if n==5:meta+=' Install revised EP4 for the menu.'
+        patch[n]=bps_make(len(base),lo,hi,new,crc,meta.encode())
+    new=bytes(new)
+    assert new[:ep4.START]==old[:ep4.START] and zlib.crc32(new)==crc
+    for k in range(7):check_pack_header(new,k)
+    print('Checking actual game paths',flush=True)
+    gameplay={n:(test_ep6 if n==6 else m).verify_gameplay(new) for n,m in UPDATES.items()}
+    gameplay[4].update(ep4.verify_gate(new))
+    print('Checking BPS and compatibility',flush=True)
+    matrix=verify(base,old,new,oldbp,patch)
+    print(matrix,flush=True)
+    regions=[];files={'packs/'+NAMES[n]:patch[n] for n in patch}
+    files[SOLO]=ep5.compile_game(True,old)
+    for n in sorted(BOUNDS):
+        lo,hi=BOUNDS[n]
+        regions.append(dict(id=n,title=TITLES[n],lo=lo,hi=hi,blank=sha(base[lo:hi]),original=sha(old[lo:hi]),
+                       revised=sha(new[lo:hi]) if n in UPDATES else None))
+    manifest=dict(source=RELEASE,base_sha256=BASE,original_full_sha256=FULL,
+                  updated_full_sha256=sha(new),crc32=f'{crc:08x}',size=len(base),
+                  prefix=sha(base[:0x1800000]),regions=regions,
+                  changes=changes,gameplay=gameplay,compatibility=matrix)
+    output=args.out
+    output.mkdir(parents=True,exist_ok=False)
+    (output/'packs').mkdir()
+    for name,data in files.items():(output/name).write_bytes(data)
+    (output/'verification.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
+    if args.test_rom:
+        with args.test_rom.open('xb') as f:f.write(new)
+    template=HERE/'pack_updates/updater.html'
+    if template.exists():make_site(manifest,new,output)
+
+def make_site(manifest,new,output):
+    data={k:manifest[k] for k in ('size','prefix','regions')}
+    for r in data['regions']:
+        r['bytes']=base64.b64encode(new[r['lo']:r['hi']]).decode() if r['revised'] else None
+    template=(HERE/'pack_updates/updater.html').read_text()
+    assert template.count('__CATALOG__')==1 and sha(new)==manifest['updated_full_sha256']
+    (output/SITE).write_text(template.replace('__CATALOG__',json.dumps(data,separators=(',',':'))))
+
+if __name__=='__main__':main()
