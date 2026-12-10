@@ -1,5 +1,16 @@
 # BORE 1 current build and continuation
 
+## December 10, 2026 • Bortua Fighter perspective update
+
+[EP4 gameplay, builder and checks](docs/GBA_BORTUA_PERSPECTIVE.md) cover
+the new 2D Arcade pier and three 3D BALLZ views. Use the isolated
+`tools/build_pack_updates.py` with the December 9 inputs. The updater
+recognizes the first December 10 set and selects EP4 alone by default.
+The combined test ROM matched across two local builds. EP5–8, the base
+and all other regions matched the first December 10 installation.
+Both ladders reached champion in mGBA. Next measure camera transitions
+and close-up attacks on hardware. Keep the original releases intact.
+
 ## December 10, 2026 • Optional GBA expansion updates
 
 [EP4 through EP8](docs/GBA_PACK_UPDATES_2026-12-10.md) are built separately

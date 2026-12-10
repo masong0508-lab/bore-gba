@@ -8,7 +8,7 @@ import itertools
 import json
 import sys
 import zlib
-from pack_updates import ep4,ep5,ep6,ep7,ep8,test_ep6
+from pack_updates import ep4,ep5,ep6,ep7,ep8,test_ep6,arcade_view,ballz_view,test_ballz_native
 from make_packs import bps_make,bps_apply,cancel,check_pack_header,FILES,SLOTS,TITLES,ROM0
 
 HERE=Path(__file__).resolve().parent
@@ -35,6 +35,8 @@ NAMES=dict(zip(IDS,FILES))
 NAMES[5]='BORE-EP5-NIGHT-SHIFT.bps'
 SOLO='BORE-EP5-Night-Shift.gba'
 SITE='BORE-EP4-8-Updater.html'
+PREVIOUS_EP4='05be6916d8e1d9307c9882f72bcbf6887efaefa9fe02d3fe729595f7cc03c69f'
+PREVIOUS_FULL='49fa1d07f6dacc13ade00bcfe400a313bb9e58c993c1cde590c8e95480c385b3'
 
 def sha(b):
     return hashlib.sha256(b).hexdigest()
@@ -88,12 +90,17 @@ def audit(bp,lo,hi,total,expected):
         t+=n
     assert pos==len(bp)-12 and t==total and expected==raw
 
-def verify(base,old,new,oldbp,patch):
+def verify(base,old,new,oldbp,patch,prev4):
     crc=zlib.crc32(base)
     variants={}
     for n,(lo,hi) in BOUNDS.items():
         variants[n]=list(dict.fromkeys((base[lo:hi],old[lo:hi],new[lo:hi])))
-        assert len(variants[n])==(2 if n in (1,2,3,5) else 3)
+        if n==4:variants[n].append(prev4)
+        assert len(set(variants[n]))==(2 if n in (1,2,3,5) else 4 if n==4 else 3)
+    lo,hi=BOUNDS[4]
+    previous=new[:lo]+prev4+new[hi:]
+    assert sha(previous)==PREVIOUS_FULL
+    assert bps_apply(patch[4],previous)==new
     # Decode all twelve published and replacement BPS files with full CRC checks.
     for sets,ref in [(oldbp,old),(patch,new)]:
         for n,bp in sets.items():
@@ -126,14 +133,14 @@ def verify(base,old,new,oldbp,patch):
     for choice in itertools.product(*(variants[n] for n in sorted(BOUNDS,key=BOUNDS.get))):
         assert zlib.crc32(b''.join(choice),prefix)==crc
         count+=1
-    assert count==1296
+    assert count==1728
     for n in UPDATES:
         lo,hi=BOUNDS[n]
         alternate=old[:lo]+new[lo:hi]+old[hi:]
         assert bps_apply(patch[n],old)==alternate and bps_apply(patch[n],new)==new
     return dict(original_installations_upgraded=128,mixed_layout_crc_checks=count,
                 independently_audited_bps=len(oldbp)+len(patch),orders=3,repeat_application=True,
-                base_and_first_three_unchanged=True)
+                base_and_first_three_unchanged=True,previous_ep4_only_upgrade=True)
 
 def main():
     a=argparse.ArgumentParser(description=__doc__)
@@ -159,10 +166,15 @@ def main():
         lo,hi=BOUNDS[n]
         single=bytearray(old)
         changes[n]=mod.apply(single)
+        if n==4:
+            prev4=bytes(compensate(single[lo:hi]))
+            assert sha(prev4)==PREVIOUS_EP4
+            changes[n].update(arcade=arcade_view.apply(single),ballz=ballz_view.apply(single))
         assert len(single)==len(old) and single[:lo]==old[:lo] and single[hi:]==old[hi:]
         if n!=5:assert single[lo:lo+16]==old[lo:lo+16]
         new[lo:hi]=compensate(single[lo:hi])
         meta=f'BORE EP{n} {TITLES[n]} for Dec 9 2026, f5f8463.'
+        if n==4:meta+=' Perspective update. Keeps EP5 intact.'
         if n==5:meta+=' Install revised EP4 for the menu.'
         patch[n]=bps_make(len(base),lo,hi,new,crc,meta.encode())
     new=bytes(new)
@@ -171,8 +183,10 @@ def main():
     print('Checking actual game paths',flush=True)
     gameplay={n:(test_ep6 if n==6 else m).verify_gameplay(new) for n,m in UPDATES.items()}
     gameplay[4].update(ep4.verify_gate(new))
+    gameplay[4].update(arcade=arcade_view.verify(new),ballz=ballz_view.verify(new))
+    gameplay[4]['ballz_native']=test_ballz_native.verify(new)
     print('Checking BPS and compatibility',flush=True)
-    matrix=verify(base,old,new,oldbp,patch)
+    matrix=verify(base,old,new,oldbp,patch,prev4)
     print(matrix,flush=True)
     regions=[];files={'packs/'+NAMES[n]:patch[n] for n in patch}
     files[SOLO]=ep5.compile_game(True,old)
@@ -180,6 +194,7 @@ def main():
         lo,hi=BOUNDS[n]
         regions.append(dict(id=n,title=TITLES[n],lo=lo,hi=hi,blank=sha(base[lo:hi]),original=sha(old[lo:hi]),
                        revised=sha(new[lo:hi]) if n in UPDATES else None))
+        if n==4:regions[-1]['previous']=sha(prev4)
     manifest=dict(source=RELEASE,base_sha256=BASE,original_full_sha256=FULL,
                   updated_full_sha256=sha(new),crc32=f'{crc:08x}',size=len(base),
                   prefix=sha(base[:0x1800000]),regions=regions,
