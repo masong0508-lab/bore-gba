@@ -4,6 +4,7 @@ typedef unsigned short U;
 typedef unsigned char B;
 #include "coast.h"
 #include "active_bore.h"
+#include "ep9_life_link.h"
 #include "bore_depth.h"
 #include "ep9_district_art.h"
 enum {INK,DEEP,BLUE,SKY,ICE,WHITE,GOLD,ORANGE,RED,PINK,PURPLE,TEAL,MINT,GREEN,SKIN,BROWN,GRAY,SLATE};
@@ -87,6 +88,21 @@ static void num(int x,int y,int n,int c){
 }
 static int len(const char*s){int n=0;while(s[n])n++;return n;}
 static void center(int y,const char*s,int c){txt(120-3*len(s),y,s,c);}
+/* Verified against the pinned December 9 game's purse addition and
+   spending routines, and its save-confirmation dirty-flag paths. */
+#define GAME_WALLET ((volatile EpMoney*)0x0203d068u)
+#define GAME_DIRTY ((volatile B*)0x02023660u)
+#define GAME_RESIDENT (*(volatile B*)0x0201b44cu)
+static int has_resident(void){return GAME_RESIDENT && *GAME_WALLET<=EP9_MONEY_CAP;}
+static int wallet(int delta,int *applied){
+ return ep9_wallet_commit(GAME_WALLET,GAME_DIRTY,GAME_RESIDENT,delta,applied);
+}
+static void wallet_label(int right,int y,int label){
+ char balance[13];int n=ep9_money_text(*GAME_WALLET,balance);
+ int x=right-6*n;
+ txt(x,y,balance,MINT);
+ if(label&&x>=182)txt(x-30,y,"CASH",GRAY);
+}
 static void person(int x,int y,int look,int step){
  const unsigned char *lk=ab_look();
  int hair=look==1?BROWN:look==2?INK:46,coat=look==2?ORANGE:look==1?PINK:47;
@@ -213,11 +229,12 @@ int tram_menu(const char* title,const char*const*items,int count){
  if(count<2||count>4)return menu(title,items,count);
  const char *rows[5];
  for(int i=0;i<count;i++)rows[i]=items[i];
- rows[count]="EP9 / THE LAST TRAM";
+ rows[count]=has_resident()?"EP9 / THE LAST TRAM":"EP9 / LOAD A BORE FIRST";
  for(;;){
   int n=menu(title,rows,count+1);
   if(n!=count)return n>=count?-1:n;
-  run_visit();
+  if(has_resident())run_visit();
+  else {const char*back[]={"RETURN"};menu("LOAD A SAVED BORE FIRST",back,1);}
  }
 }
 void visit(void){

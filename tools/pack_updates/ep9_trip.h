@@ -1,4 +1,4 @@
-/* City, apartment, character editor, relationships and resumable travel cards. */
+/* City, apartment, active resident, relationships and resumable travel cards. */
 typedef struct {unsigned day,phase,cash,bond,pet,flat,coat,won[3],end,face,cut;} Life;
 static const char alphabet[]="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 static const char*const place[]={"APARTMENT","JO'S CAFE","NEON STAGE","PIER PARK","DISPATCH","LAST TRAM"};
@@ -54,10 +54,12 @@ static int enter(Life*s){
 static int unlocked(const Life*s,int i){
  return !i?(s->flat&&s->bond==3&&s->pet):i==1?(s->won[0]&&s->bond>=1):(s->won[1]&&s->won[2]);
 }
-static void tick(Life*s,int wage){
+static void tick(Life*s){
  if(++s->phase>=4){s->phase=0;s->day=cap(s->day+1,31);}
- s->cash=cap((int)s->cash+wage,63);
 }
+/* Old ticket bits remain decodable but cannot restore a balance or
+   override the resident. Only new actions call the live-wallet adapter. */
+static void retire_legacy_look(Life*s){s->cash=s->coat=s->face=s->cut=0;}
 #ifndef TRIP_TEST
 /* Legacy travel-code cosmetic bits are preserved for compatibility but never override the active resident. */
 static void look(const Life*s){light(s->phase,ab_look()[7]);}
@@ -69,7 +71,7 @@ static void street(const Life*s,int x,int t,int walking){
  txt(91,4,"JO",PINK);
  for(int j=0;j<3;j++){rect(108+6*j,5,4,5,(unsigned)j<s->bond?PINK:SLATE);}
  txt(136,4,s->pet?"REX":"---",s->pet?MINT:SLATE);
- txt(169,4,"CASH",GRAY);num(202,4,s->cash*10,MINT);
+ wallet_label(235,4,1);
  if(x<310)person(321-x,118,1,t/4);
  if(x>427)person(753-x,118,2,t/6);
  if(!s->pet&&x>318&&x<550)dog(561-x,120,t);
@@ -116,10 +118,10 @@ static void home(const Life*s){
  }
  person(85,119,0,0);if(s->pet)dog(54,121,0);
 }
-static int notes(const Life*s){
+static int notes(const Life*s,const EpDelivery*job){
  char code[9];ticket(s,code);
  rect(0,0,240,160,INK);txt(9,7,s->end?"ENCORE / TRAVEL CODE":"SAN BOREAS / TRAVEL CODE",GOLD);letters(10,20,code,MINT,2);
- txt(10,42,"KEEP THIS CODE TO RESUME YOUR TRIP.",WHITE);
+ txt(10,42,"CODE SAVES TRIP GOALS, NOT MONEY.",WHITE);
  rect(8,55,224,1,SLATE);txt(10,62,"TRAM ROUTES",ICE);txt(178,62,"BEST LV",ICE);
  static const char*const goals[]={"SOFA / REX / JO AT 3","BEAT STAGE / MEET JO","BEAT FETCH / COURIER"};
  for(int i=0;i<3;i++){
@@ -128,7 +130,7 @@ static int notes(const Life*s){
   txt(178,76+12*i,jobs[i],GOLD);num(221,76+12*i,s->won[i],WHITE);
  }
  rect(8,116,224,1,SLATE);
- center(124,"A OR B RETURN TO THE WATERFRONT",MINT);
+ center(124,job->active?"ACTIVE ROUTE ENDS IF YOU LEAVE":"A/B BACK - SAVE GAME IN BORE",MINT);
  center(141,"SELECT RETURN TO YOUR LIFE",PINK);
  int k=readkey();return (k&4)!=0;
 }
@@ -161,11 +163,15 @@ static void challenge(Life*s,int id,int rank){
  if(j==2&&s->flat>=2)pay+=2;
  if(j==0&&s->flat==3)pay+=3;
  if(s->won[j]<(unsigned)rank+1)s->won[j]=rank+1;
- pay=cap(pay,63-s->cash);tick(s,pay);
+ int credited=0;
+ if(!wallet(pay*10,&credited)){
+  notice(s,id,"WALLET UNAVAILABLE","RETURN TO YOUR SAVED LIFE.","NO REWARD WAS WRITTEN.");return;
+ }
+ tick(s);
  street(s,id*120+60,0,0);
  panel(6,91,228,64);
  txt(14,100,points==2?"GREAT RUN!":"CLEARED!",GOLD);
- txt(14,114,"PAY",ICE);num(42,114,pay*10,MINT);
+ txt(14,114,"PAY",ICE);num(42,114,credited,MINT);
  txt(14,127,j==0?"JO SAVED THE RECORDING.":j==1?"REX DOES A VICTORY LAP.":"THE BOSS ADDS YOU TO THE ROSTER.",WHITE);
  txt(14,140,"A NEXT",MINT);readkey();
 }
@@ -211,44 +217,97 @@ static void visitStop(Life*s,int id){
    }
    if(row==2){s->day=cap(s->day+1,31);s->phase=0;return;}
    if(s->flat==3)continue;
-   if(s->cash<4+s->flat*2){notice(s,0,"FURNITURE SHOP","YOU NEED A LITTLE MORE CASH.","TRY A SHIFT AT JO'S CAFE.");return;}
-   tick(s,-4-2*(int)s->flat);s->flat++;
+   int paid;
+   if(!wallet(-40-20*(int)s->flat,&paid)){notice(s,0,"FURNITURE SHOP","NOT ENOUGH HOUSEHOLD FUNDS.","TRY A SHIFT AT JO'S CAFE.");return;}
+   tick(s);s->flat++;
    street(s,60,0,0);home(s);story("HOME DELIVERY","YOU FOUND THE PERFECT SPOT.",s->flat==1?"NOW THERE IS ROOM FOR JO.":s->flat==2?"ROUTE PAY GOES UP BY 20.":"STAGE PAY GOES UP BY 30.");return;
   }
   if(id==1){
    if(row==1){
-    if(s->cash>58){notice(s,1,"JO","YOUR WALLET IS FULL.","BUY SOMETHING FOR THE APARTMENT.");return;}
-    tick(s,5);notice(s,1,"JO","YOU CLEARED THE BREAKFAST RUSH.","HERE'S YOUR 50 FOR THE SHIFT.");return;
+    int paid;
+    if(!wallet(50,&paid)){notice(s,1,"JO","WALLET UNAVAILABLE.","RETURN TO YOUR SAVED LIFE.");return;}
+    tick(s);street(s,180,0,0);panel(6,91,228,64);
+    txt(14,100,"BREAKFAST RUSH CLEARED",GOLD);
+    txt(14,114,"PAID TO HOUSEHOLD",ICE);num(145,114,paid,MINT);
+    txt(14,140,"A NEXT",MINT);readkey();return;
    }
-   if(row==2&&s->cash<2){notice(s,1,"JO","WE NEED 20 FOR GROCERIES.","A SHIFT HERE PAYS 50.");return;}
+   int paid;
+   if(row==2&&!wallet(-20,&paid)){notice(s,1,"JO","WE NEED 20 FOR GROCERIES.","A SHIFT HERE PAYS 50.");return;}
    int was=s->bond;
-   s->bond=cap(3,s->bond+(row==2?2:1));tick(s,row==2?-2:0);
+   s->bond=cap(3,s->bond+(row==2?2:1));tick(s);
    notice(s,1,"JO",jo1[was],jo2[was]);return;
   }
   if(id==3){
    if(row==2){notice(s,3,"PIER PARK","REX BRINGS OVER A FRISBEE.","FOSTER OR ADOPT HIM TO PLAY.");return;}
-   if(!row&&s->cash<15){notice(s,3,"ADOPTION DESK","ADOPTION COSTS 150.","FOSTERING IS FREE. REX CAN STAY.");return;}
-   s->pet=1;tick(s,row?0:-15);
+   int paid;
+   if(!row&&!wallet(-150,&paid)){notice(s,3,"ADOPTION DESK","ADOPTION COSTS 150.","FOSTERING IS FREE. REX CAN STAY.");return;}
+   s->pet=1;tick(s);
    if(!row)s->bond=cap(3,s->bond+1);
    notice(s,3,row?"FOSTER FAMILY":"ADOPTION DAY","REX WILL WALK HOME WITH YOU.",row?"COME BACK TO THE PARK FOR FETCH.":"JO HELPED WITH THE PAPERWORK.");return;
   }
   if(id==5&&unlocked(s,row)){ending(s,row);return;}
  }
 }
+/* Local jobs remain active only during this district visit; no separate
+   player or saved purse. Completing a route gives a single real wage. */
+static int dispatch_offer(const Life*s,EpDelivery*job){
+ int row=0;
+ EpDelivery offer={0};
+ ep9_delivery_start(&offer,s->won[2],4*s->day+s->phase);
+ for(;;){
+  street(s,540,0,0);panel(8,20,224,103);
+  center(29,"DISPATCH / CHOOSE A SHIFT",GOLD);
+  static const char*const rows[]={"COURIER ARCADE","WALK DISTRICT DELIVERIES","RETURN"};
+  for(int j=0;j<3;j++){
+   if(j==row)rect(15,42+j*17,210,15,MINT);
+   txt(22,46+j*17,rows[j],j==row?INK:WHITE);
+  }
+  txt(18,103,"STOPS",ICE);num(54,103,offer.length,WHITE);
+  txt(94,103,"PAY",ICE);num(119,103,ep9_delivery_pay(&offer),MINT);
+  rect(0,130,240,30,INK);center(136,"UP/DOWN   A ACCEPT   B BACK",WHITE);
+  center(148,"DELIVERIES USE THE REAL DISTRICT",GOLD);
+  int k=readkey();if(k&2)return 0;
+  if(k&192)row=(row+(k&128?1:2))%3;
+  if(k&1){if(row==1){*job=offer;return 1;}return row==0?2:0;}
+ }
+}
+static void delivery_drop(Life*s,EpDelivery*job,int stop,int px,int py){
+ int result=ep9_delivery_mark(job,stop);
+ if(result==1){
+  district(s,px,py,0,0,job);
+  story("PARCEL DELIVERED","FOLLOW THE NEXT GOLD MARKER.","A TO RETURN TO THE DISTRICT.");
+ }else if(result==2){
+  int paid;
+  if(wallet(ep9_delivery_pay(job),&paid)){
+   unsigned rank=job->tier+1;
+   if(s->won[2]<rank)s->won[2]=rank;
+   tick(s);
+   district(s,px,py,0,0,job);panel(6,91,228,64);
+   txt(14,100,"DISTRICT ROUTE COMPLETE",GOLD);
+   txt(14,114,"HOUSEHOLD PAY",ICE);num(106,114,paid,MINT);
+   txt(14,127,"SAVE IN YOUR LIFE TO KEEP PAY.",WHITE);
+   txt(14,140,"A NEXT",MINT);readkey();
+  }else notice(s,4,"WALLET UNAVAILABLE","NO REWARD WAS WRITTEN.","RETURN TO YOUR SAVED LIFE.");
+ }else{
+  district(s,px,py,0,0,job);
+  story("CHECK DELIVERY","THIS IS NOT THE NEXT ADDRESS.","SELECT OPENS THE DISTRICT MAP.");
+ }
+}
 static void trip(void){
  for(;;){
   Life s;for(unsigned j=0;j<sizeof(s);j++)((volatile B*)&s)[j]=0;
-  s.cash=6;s.day=1;
+  s.day=1;
   light(2,ab_look()[7]);title();int k=readkey();
   if(k&2)return;
-  if(k&4){if(!enter(&s))continue;}
+  if(k&4){if(!enter(&s))continue;retire_legacy_look(&s);}
   else if(k&1)notice(&s,0,"A NOTE FROM JO","THE LAST TRAM IS STILL RUNNING.","FIND ME AT THE CAFE.  R NEXT STOP.");
   else continue;
+  EpDelivery job={0};
   int x=sb_door_x(0),y=sb_door_y(0),t=0,prev=keys(),dirty=1,repeat=0;
   for(;;){
    int held=keys(),press=held&~prev;prev=held;
    int walking=0;
-   if(press&768){
+   if((press&768)&&!job.active){
     int stop=(sb_stop(x,y)+(press&256?1:5))%6;
     x=sb_door_x(stop);y=sb_door_y(stop);dirty=1;
    }else if(held&240){
@@ -261,12 +320,26 @@ static void trip(void){
    }else repeat=0;
    if(press&1){
     int stop=sb_near_door(x,y);
-    if(stop>=0){visitStop(&s,stop);prev=keys();dirty=1;}
-   }else if(press&14){
-    if(notes(&s))return;
+    if(stop>=0){
+     if(job.active)delivery_drop(&s,&job,stop,x,y);
+     else if(stop==4){int d=dispatch_offer(&s,&job);if(d==2)visitStop(&s,stop);}
+     else visitStop(&s,stop);
+     prev=keys();dirty=1;
+    }
+   }else if(press&4){
+    district_map(&s,&job,x,y);prev=keys();dirty=1;
+   }else if((press&2)&&job.active){
+    district(&s,x,y,t,0,&job);panel(8,38,224,72);
+    center(47,"CANCEL CURRENT DELIVERY?",GOLD);
+    center(70,"NO PAY FOR AN INCOMPLETE ROUTE.",WHITE);
+    center(94,"A CANCEL   B KEEP WALKING",MINT);
+    if(readkey()&1)job.active=0;
+    prev=keys();dirty=1;
+   }else if(press&10){
+    if(notes(&s,&job))return;
     prev=keys();dirty=1;
    }
-   if(dirty){district(&s,x,y,t++,walking);present();dirty=0;}
+   if(dirty){district(&s,x,y,t++,walking,&job);present();dirty=0;}
    else wait();
   }
  }

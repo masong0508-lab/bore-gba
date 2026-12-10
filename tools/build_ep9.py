@@ -41,6 +41,15 @@ def enhance(base):
     # December 9 release. Reject a different binary before touching it.
     assert base[STORY_HOOK:STORY_HOOK+12]==bytes.fromhex('84f7c6ff002801dafff7c6f8')
     assert base[0xc3a10:0xc3a14]==pack('<I',0x08f80288)
+    # Pinned wallet and save ownership: exact original debit and credit
+    # instructions, their literal pool, sgPid and sgDirty references.
+    assert base[0x3c086:0x3c0a8]==bytes.fromhex('264cd91722686368121a8b41002b01da00220023e82b26dc22d00cc40122214b1a70')
+    assert base[0x3c120:0x3c124]==pack('<I',0x0203d068)
+    assert base[0x90ca0:0x90cc6]==bytes.fromhex('5346002517495b441c7b0a684b6812196b41002b01da00220023e82b00dceae2e823114a0cc1')
+    assert base[0x90d04:0x90d08]==pack('<I',0x0203d068)
+    assert base[0x561e8:0x561f8]==bytes.fromhex('4cb40102385b0003c48ff70860360202')
+    assert base[0x561bc:0x561c4]==bytes.fromhex('231e0cd10c4b1c70')
+    assert base[0x561ca:0x561d8]==bytes.fromhex('0a4b1b78002bf8d00020fff768ff')
     rom=bytearray(base)
     results=dict(renderer=engine.apply(rom),saves=save.apply(rom))
     rom[HOOK:HOOK+8]=pack('<HHI',0x4b00,0x4718,0x09b60001)
@@ -122,7 +131,7 @@ def main():
     assert template.count('__CATALOG__')==1
     (dest/SITE).write_text(template.replace('__CATALOG__',catalog(meta,current,revised)))
     with tempfile.TemporaryDirectory() as tmp:
-        for name in ('games','travel','depth'):
+        for name in ('games','travel','depth','life_link'):
             exe=Path(tmp)/name
             subprocess.run(['cc','-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie',
                             str(HERE/('test_depth_models.c' if name=='depth' else 'test_ep9_'+name+'.c')),'-o',exe],check=True)

@@ -63,7 +63,7 @@ static void district_building(int id,int px,int py){
  rect(x+48,y+35,12,13,DEEP);rect(x+57,y+40,2,2,GOLD);
  if(h>12)rect(x+25,y+48-h-4,57,4,roof[id]);
 }
-static void district(const Life*s,int px,int py,int t,int walking){
+static void district(const Life*s,int px,int py,int t,int walking,const EpDelivery*job){
  look(s);
  /* Four original colors for each outdoor texture, darkened at dusk and
     night. The UI and resident palettes retain their separate indices. */
@@ -91,15 +91,39 @@ static void district(const Life*s,int px,int py,int t,int walking){
  for(int i=0;i<6;i++)if(sb_door_y(i)>py)district_building(i,px,py);
  /* Paint the two UI strips last, even when a tall roof crosses the view. */
  rect(0,0,240,14,INK);txt(5,4,"SAN BOREAS",MINT);
- txt(78,4,timeName[s->phase],GOLD);txt(130,4,"DAY",GRAY);num(154,4,s->day,WHITE);
- txt(173,4,"CASH",MINT);num(204,4,s->cash*10,MINT);
+ txt(78,4,timeName[s->phase],GOLD);txt(112,4,"D",GRAY);num(124,4,s->day,WHITE);
+ wallet_label(235,4,1);
  rect(0,130,240,30,INK);
  int door=sb_near_door(px,py);
- if(door>=0){txt(6,134,"A ENTER",MINT);txt(65,134,place[door],WHITE);}
+ int target=ep9_delivery_target(job);
+ if(target>=0){
+  txt(6,134,door==target?"A DROP":"NEXT",GOLD);txt(65,134,place[target],WHITE);
+  num(145,134,job->next+1,MINT);txt(157,134,"/",ICE);num(169,134,job->length,MINT);
+ }else if(door>=0){txt(6,134,"A ENTER",MINT);txt(65,134,place[door],WHITE);}
  else txt(6,134,"WALK TO A FRONT DOOR",WHITE);
  for(int j=0;j<6;j++){
   int a=194+(j%3)*13,b=134+(j/3)*8;
-  rect(a,b,11,6,j==sb_stop(px,py)?MINT:SLATE);
+  rect(a,b,11,6,j==target?GOLD:j==sb_stop(px,py)?MINT:SLATE);
  }
- txt(6,148,"L/R STOP",GOLD);txt(82,148,"START NOTES",ICE);txt(171,148,"D-PAD",GRAY);
+ txt(6,148,job->active?"B CANCEL":"L/R STOP",GOLD);
+ txt(74,148,"SEL MAP",ICE);txt(150,148,"START NOTES",GRAY);
+}
+static void district_map(const Life*s,const EpDelivery*job,int px,int py){
+ rect(0,0,240,160,INK);txt(8,7,"SAN BOREAS / DISTRICT",GOLD);wallet_label(235,7,0);
+ int target=ep9_delivery_target(job);
+ for(int i=0;i<6;i++){
+  int x=7+(i%3)*77,y=22+(i/3)*53;
+  rect(x,y,72,48,SLATE);rect(x+1,y+1,70,46,DEEP);
+  if(i==target)rect(x+1,y+1,70,2,GOLD);
+  if(i==sb_stop(px,py))rect(x+1,y+44,70,3,MINT);
+  txt(x+4,y+5,place[i],i==target?GOLD:WHITE);
+  if(i==target)txt(x+4,y+24,"DELIVER",GOLD);
+  else if(i==sb_stop(px,py))txt(x+4,y+24,"YOU",MINT);
+  else if(i==4)txt(x+4,y+24,"JOBS",ICE);
+  else txt(x+4,y+24,"VISIT",GRAY);
+ }
+ if(target>=0){txt(8,132,"WALK TO THE GOLD ADDRESS",GOLD);}
+ else txt(8,132,"L/R FAST TRAVEL IN DISTRICT",WHITE);
+ center(148,"PRESS A OR B TO RETURN",MINT);
+ readkey();
 }

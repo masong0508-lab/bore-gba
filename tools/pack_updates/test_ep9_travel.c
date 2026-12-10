@@ -22,9 +22,10 @@ int main(void){
  }
  a=(Life){.cash=60,.phase=3,.day=1};
  for(int i=0;i<3;i++)assert(!unlocked(&a,i));
- tick(&a,5);assert(a.cash==63&&a.day==2&&a.phase==0);
+ tick(&a);assert(a.cash==60&&a.day==2&&a.phase==0);
+ a.coat=7;a.face=3;a.cut=3;retire_legacy_look(&a);assert(!a.cash&&!a.coat&&!a.face&&!a.cut);
  a.flat=a.pet=1;a.bond=3;assert(unlocked(&a,0));
  a.won[0]=a.won[1]=1;assert(unlocked(&a,1)&&!unlocked(&a,2));
  a.won[2]=2;assert(unlocked(&a,2));
- puts("8192 round trips, 65536 single-symbol typos, time, cash and three routes passed");
+ puts("8192 round trips, 65536 single-symbol typos, time, retired cosmetic and cash bits, and three routes passed");
 }
