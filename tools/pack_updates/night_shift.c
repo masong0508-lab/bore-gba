@@ -5,7 +5,7 @@ typedef unsigned short U;
 typedef unsigned char B;
 #include "rooms.h"
 #include "active_bore.h"
-#include "bore_depth.h"
+#include "night_projection.h"
 #define C(r,g,b) ((r)|((g)<<5)|((b)<<10))
 #define MATTE C(2,3,7)
 #define LINE C(7,10,15)
@@ -61,19 +61,33 @@ static const B glyph[][5]={
 {24,20,18,127,16},{39,69,69,69,49},{62,73,73,73,50},{1,113,9,5,3},
 {54,73,73,73,54},{38,73,73,73,62},{32,16,8,4,2},{8,8,8,8,8},
 {8,28,62,8,8},{8,8,62,28,8},{0,0,95,0,0},{0,54,54,0,0}};
+#ifdef HOST
+static unsigned long ns_pixels;
+#endif
 static void box(int x,int y,int w,int h,U c){
+ if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}
+ if(x+w>240)w=240-x;
+ if(y+h>160)h=160-y;
+ if(w<=0||h<=0)return;
+#ifdef HOST
+ ns_pixels+=(unsigned long)w*h;
+#endif
  U *p=FB+240*y+x;
  /* Align once per row, then fill two pixels at a time. The alias
     type lets the host sanitizer test the same path as ARM. */
  typedef unsigned int Fill32 __attribute__((may_alias));
  unsigned int both=c|((unsigned int)c<<16);
- for(;h;--h,p+=240){
-  U*q=p;int n=w;
+ for(int row=0;row<h;row++){
+  U*q=p+row*240;int n=w;
   if(n>0&&((unsigned long)q&2)){*q++=c;n--;}
   Fill32*d=(Fill32*)q;
   for(;n>=2;n-=2)*d++=both;
   if(n)*(U*)d=c;
  }
+}
+static void ns_fill(NsRect clip,int x,int y,int w,int h,U c){
+ NsRect a=ns_intersect(clip,(NsRect){x,y,x+w,y+h});
+ if(ns_valid(a))box(a.x0,a.y0,a.x1-a.x0,a.y1-a.y0,c);
 }
 static void say(int x,int y,const char *s,U c,int scale){
  for(;*s;s++,x+=6*scale){
@@ -94,8 +108,7 @@ static void crate(int x,int y,int ok){
  box(x+2,y+2,1,9,hi);box(x+13,y+2,1,9,hi);
  if(ok){box(x+4,y+3,8,6,MATTE);for(int k=0;k<3;k++)box(x+5+k,y+5+k,1,1,PAPER);for(int k=0;k<4;k++)box(x+7+k,y+7-k,1,1,PAPER);}
 }
-/* The work uniform is a session-local copy. Its six pieces move with
- * the same sprite on the bay preview, in the locker and on the floor. */
+/* The worker inherits the active resident; no independent editor. */
 typedef struct {B v[6];U colors[4];B glass,beard,brow,mouth;} Suit;
 static const B limits[]={6,8,6,6,4,5};
 static Suit initial(void){
@@ -106,14 +119,14 @@ static Suit initial(void){
  ab_colors(l,a.colors);
  return a;
 }
-static void worker(int x,int y,int dir,int scale,Suit w){
- int f=dir<0?-1:1,h=w.v[1],hat=w.v[2],face=w.v[3],build=w.v[4],top=w.v[5],s=build==0?4:build==2?2:3;
+static void worker_clip(int x,int y,int dir,int scale,Suit w,NsRect clip,int stride){
+ int f=dir==1?-1:dir==0?1:0,h=w.v[1],hat=w.v[2],face=w.v[3],build=w.v[4],top=w.v[5],s=build==0?4:build==2?2:3;
  U body=w.colors[0],cap=w.colors[2],hair=w.colors[1],light=ab_tone(hair,2);
- #define P(a,b,c,d,e) box(x+(a)*scale,y+(b)*scale,(c)*scale,(d)*scale,e)
+ #define P(a,b,c,d,e) ns_fill(clip,x+(a)*scale,y+(b)*scale,(c)*scale,(d)*scale,e)
  P(1,14,14,2,MATTE);
- P(s+1,12,3,3,w.colors[3]);P(12-s,12,3,3,w.colors[3]);
- P(s,14,4,1,PAPER);P(12-s,14,4,1,PAPER);
- P(s,9,16-2*s,build==3?5:4,cap);
+ P(s+1,12,3,3-stride,w.colors[3]);P(12-s,12,3,2+stride,w.colors[3]);
+ P(s,14-stride,4,1,PAPER);P(12-s,13+stride,4,1,PAPER);
+ P(s,9,16-2*s,build==3?5:4,cap);P(15-s,9,1,4,ab_tone(cap,8));
  P(s-1,10,2,3,top==2?body:cap);P(15-s,10,2,3,top==2?body:cap);
  P(s-1,12,2,1,body);P(15-s,12,2,1,body);
  if(top==4){P(s+1,9,1,4,PAPER);P(14-s,9,1,4,PAPER);P(s,11,16-2*s,1,SUN);}
@@ -132,6 +145,8 @@ static void worker(int x,int y,int dir,int scale,Suit w){
   if(h==7){P(6,0,4,2,hair);P(7,0,2,1,PINK);}
   if(h==0)P(5,4,2,1,hair);
  }
+ if(dir==3){P(3,3,10,6,h==3?body:hair);if(top==3)P(4,8,8,3,cap);}
+ else {
  for(int e=5;e<11;e+=4){
   int k=e+f;
   P(k,5,2,2,face==1?MATTE:PAPER);
@@ -143,6 +158,7 @@ static void worker(int x,int y,int dir,int scale,Suit w){
  if(w.beard){P(4,7,8,2,hair);if(w.beard==2)P(6,9,4,1,hair);}
  if(w.brow){P(5+f,4,2,1,hair);P(9+f,4,2,1,hair);}
  P(7+f,7,2,1,w.beard||w.mouth==1||w.mouth==3?PAPER:MATTE);
+ }
  if(hat==1||hat==5){
   P(3,1,10,3,hat==5?SUN:cap);P(5,0,6,1,hat==5?SUN:cap);P(2+f,3,12,1,hat==5?C(31,15,3):PAPER);
   P(7,1,2,2,PAPER);
@@ -151,13 +167,19 @@ static void worker(int x,int y,int dir,int scale,Suit w){
  else if(hat==4){P(4,0,8,4,C(10,15,28));P(4,3,8,1,SUN);P(11,1,2,2,PAPER);}
  #undef P
 }
+static void worker(int x,int y,int dir,int scale,Suit w){
+ worker_clip(x,y,dir<0?1:0,scale,w,(NsRect){0,0,240,160},0);
+}
 /* During load, pull each pad backwards through wall-free cells, ignoring
  * other boxes. Any square this cannot reach is unsafe even in an empty bay. */
 static const int delta[4]={1,-1,10,-10};
-typedef struct{B pos,wall[70],goal[70],has[70],safe[70],marks[70],hist[128];int first,n,shoved,face,left,id,depth;Suit worn;} Run;
+typedef struct{B pos,wall[70],goal[70],has[70],safe[70],marks[70],hist[128];int first,n,shoved,face,left,id,depth;Suit worn;NsRect damage;} Run;
+static void invalidate(Run*p,int cell){
+ if((unsigned)cell<70)p->damage=ns_join(p->damage,ns_cell_bounds(cell,p->depth));
+}
 static void load(Run *p,int id){
  B q[70];int end=0;
- p->n=p->first=p->shoved=p->left=0;p->face=1;p->id=id;p->depth=1;
+ p->n=p->first=p->shoved=p->left=0;p->face=2;p->id=id;p->depth=1;p->damage=ns_empty();
  for(int i=0;i<70;i++){
   p->marks[i]=0;
   char a=rooms[id][i];p->wall[i]=a=='#';p->safe[i]=p->goal[i]=a=='.';p->has[i]=a=='B';
@@ -218,20 +240,27 @@ static int play(Run *p,int k){
  if(k==A){
   if(!p->n)return 0;
   int e=p->hist[(p->first+ --p->n)&127],d=delta[e&3],a=p->pos;
-  if(e&4){p->has[a+d]=0;p->has[a]=1;p->shoved--;p->left+=p->goal[a+d]-p->goal[a];}
-  p->pos-=d;p->face=(e&8)?-1:1;return 9;
+  invalidate(p,a);invalidate(p,a-d);
+  if(e&4){invalidate(p,a+d);p->has[a+d]=0;p->has[a]=1;p->shoved--;p->left+=p->goal[a+d]-p->goal[a];}
+  p->pos-=d;p->face=(e>>3)&3;return 9;
  }
  int j=k&RIGHT?0:k&LEFT?1:k&DOWN?2:3,d=delta[j],a=p->pos+d,ret=9;
  if(p->wall[a])return 0;
  if(p->has[a]){
   if(p->wall[a+d]||p->has[a+d])return 0;
-  p->has[a]=0;p->has[a+d]=1;p->shoved++;p->left+=p->goal[a]-p->goal[a+d];
+  invalidate(p,a+d);p->has[a]=0;p->has[a+d]=1;p->shoved++;p->left+=p->goal[a]-p->goal[a+d];
   j|=4;ret=p->goal[a+d]?12:10;
  }
- if(p->face<0)j|=8;
- if(d==1||d==-1)p->face=d;
+ invalidate(p,p->pos);invalidate(p,a);
+ int nextFace=j&3;j|=p->face<<3;p->face=nextFace;
  if(p->n==128){p->first=(p->first+1)&127;p->n--;}
  p->hist[(p->first+p->n++)&127]=j;p->pos=a;return ret;
+}
+static int screen_action(const Run*p,int k){
+ if(k&A)return A;
+ static const int pads[]={RIGHT,LEFT,DOWN,UP};
+ int dir=k&RIGHT?0:k&LEFT?1:k&DOWN?2:3;
+ return pads[ns_world_dir(p->depth,dir)];
 }
 static const char *const zones[4]={"DOCKS","DEPOT","VAULT","TOWER"};
 static const U accent[4]={MINT,C(11,24,31),C(31,16,21),C(30,23,7)};
@@ -252,47 +281,25 @@ static void tile(Run *p,int i){
   box(x+2,y+2,12,12,MINT);box(x+3,y+3,10,10,C(2,12,12));
   box(x+5,y+7,6,2,MINT);box(x+7,y+5,2,6,MINT);
  }
- if(p->has[i])crate(x,y,p->goal[i]);else if(i==p->pos)worker(x,y,p->face,1,p->worn);
+ if(p->has[i])crate(x,y,p->goal[i]);else if(i==p->pos)worker_clip(x,y,p->face,1,p->worn,ns_stage(),p->n&1);
 }
-/* Oblique floor plane, raised shelves and crates. World directions and
-   all existing puzzle rules remain unchanged. Full redraw only on a move,
-   undo, hint or camera change, not every idle video frame. */
-static void depth_floor(Run*p,int i){
- int x=ns_x(i,1),y=ns_y(i,1);
- U floor=p->wall[i]?C(5,8,11):((i+i/10)&1)?C(7,11,15):C(9,13,18);
- for(int j=0;j<15;j++)box(x-4*j/15,y+j,14,1,j==14?LINE:floor);
- if(p->goal[i]){
-  box(x+1,y+4,10,8,accent[p->id/6]);box(x+3,y+6,6,4,C(3,10,9));
+static int move(Run*p,int action){
+ int before=p->pos;
+ int pushes=p->shoved;
+ int ret=play(p,action);
+ if(ret&&!p->depth){
+  int d=p->pos-before;
+  tile(p,before);tile(p,p->pos);
+  if(action==A){if(pushes!=p->shoved)tile(p,before-d);}
+  else if(ret!=9)tile(p,p->pos+d);
  }
+ return ret;
 }
-static void depth_block(int x,int y,int w,int h,U front,U top,U side){
- for(int j=0;j<4;j++)box(x+4-j,y-h-4+j,w,1,top);
- box(x,y-h,w,h,front);
- for(int j=0;j<4;j++)box(x+w+j,y-h-j-1,1,h,side);
- box(x,y-1,w,1,MATTE);
-}
-static void depth_object(Run*p,int i){
- int x=ns_x(i,1)-2,y=ns_y(i,1)+12;
- if(p->wall[i]){
-  int h=i/10==6?3:i/10==0?13:8;
-  depth_block(x,y,11,h,C(10,14,19),C(17,21,25),C(5,8,12));
-  if(h>5){box(x+1,y-h+2,9,1,accent[p->id/6]);box(x+1,y-3,9,1,LINE);}
- }else if(p->has[i]){
-  int ok=p->goal[i];
-  box(x-1,y-1,15,2,MATTE);
-  depth_block(x,y,10,11,ok?C(8,22,13):C(27,15,3),ok?MINT:SUN,ok?C(3,12,8):C(16,7,2));
-  box(x+1,y-10,8,1,ok?PAPER:SUN);
-  for(int j=0;j<7;j++)box(x+1+j,y-9+j,1,1,ok?PAPER:C(14,7,2));
- }else if(i==p->pos){
-  worker(x-1,y-15,p->face,1,p->worn);
- }
-}
+#include "night_depth.h"
 static void board(Run *p,int id,int full){
- if(p->depth)full=1;
- /* Restore only squares covered by the previous hint or warning. Redrawing
-  * all seventy tiles on each step can drop short presses during music. */
+ /* Restore old cues and the damaged geometry before drawing new cues. */
  for(int i=0;i<70;i++)if(p->marks[i]){
-  if(!full)tile(p,i);
+  if(!full){if(p->depth)invalidate(p,i);else tile(p,i);}
   p->marks[i]=0;
  }
  if(full){
@@ -300,15 +307,14 @@ static void board(Run *p,int id,int full){
   say(44,5,"/",PAPER,1);num(51,5,COUNT,PAPER);
   say(78,5,titles[id],PAPER,1);say(199,5,zones[id/6],accent[id/6],1);
   box(8,22,162,114,LINE);
-  if(p->depth){
-   for(int i=0;i<70;i++)depth_floor(p,i);
-   for(int i=0;i<70;i++)depth_object(p,i);
-  }else for(int i=0;i<70;i++)tile(p,i);
+  if(p->depth)depth_scene(p,ns_stage());else for(int i=0;i<70;i++)tile(p,i);
   say(178,27,"CRATES",MINT,1);say(178,57,"PUSHES",PAPER,1);say(178,87,"PAR",SUN,1);
   num(178,99,pars[id],SUN);
-  say(178,117,"R RETRY",PINK,1);say(178,128,"B EXIT",PAPER,1);
+  static const char*const views[]={"PLAN","NORTH","EAST","SOUTH","WEST"};
+  say(178,112,"VIEW",PAPER,1);say(178,124,views[p->depth],MINT,1);
   box(8,141,224,1,LINE);
- }
+ }else if(p->depth)depth_scene(p,p->damage);
+ p->damage=ns_empty();
  box(178,38,55,10,MATTE);num(178,39,p->left,MINT);say(193,39,"LEFT",PAPER,1);
  box(178,68,54,10,MATTE);num(178,69,p->shoved,p->shoved>pars[id]?PINK:PAPER);
 }
@@ -316,7 +322,7 @@ static void modal(Run *p,int id,int help){
  box(14,40,150,80,MATTE);box(16,42,146,76,help?MINT:SUN);box(17,43,144,74,MATTE);
  if(help){
   say(23,47,"D-PAD MOVES THE WORKER",PAPER,1);say(23,58,"PUSH CRATES ONTO PADS",MINT,1);
-  say(23,69,"MATCH PAR FOR GOLD",SUN,1);say(23,80,"L GUIDE   SEL VIEW",PAPER,1);say(23,91,"A  UNDO     R  RETRY",PAPER,1);
+  say(23,69,"MATCH PAR FOR GOLD",SUN,1);say(23,80,"SELECT ROTATES / PLAN",PAPER,1);say(23,91,"A  UNDO     R  RETRY",PAPER,1);
   say(23,104,"A / START  BACK",PAPER,1);
  }else{
   say(25,50,p->shoved<=pars[id]?"GOLD SHIFT!":"BAY CLEAR!",SUN,2);
@@ -363,7 +369,7 @@ static void title(int id,unsigned won,unsigned gold,Suit suit){
  say(139,119,"UP/DOWN ZONE",light,1);
  box(10,133,220,1,LINE);
  say(10,142,gs==COUNT?"PERFECT SHIFT!":ws==COUNT?"ALL BAYS CLEAR":"A  CLOCK IN",SUN,1);
- say(99,142,"2 VIEWS",MINT,1);say(170,142,"START HELP",PAPER,1);
+ say(99,142,"5 VIEWS",MINT,1);say(170,142,"START HELP",PAPER,1);
 #ifndef SOLO
  say(180,8,"B  BACK",PAPER,1);
 #endif
@@ -373,7 +379,7 @@ static void cue(Run *p,int hints){
  int jam=blocked(p);
  if(jam){
   p->marks[jam]=1;
-  int x=ns_x(jam,p->depth),y=ns_y(jam,p->depth)-(p->depth?4:0);
+  NsCell c=ns_cell(jam,p->depth);int x=c.x+c.w/2-7,y=c.y+c.h/2-7;
   box(x+3,y+3,10,10,MATTE);say(x+5,y+4,"!",PINK,1);
   say(10,147,"CRATE STUCK",PINK,1);say(99,147,"A UNDO",MINT,1);say(160,147,"R RETRY",PAPER,1);return;
  }
@@ -386,20 +392,21 @@ static void cue(Run *p,int hints){
  }
  for(int i=g.stand;i!=p->pos;i=g.from[i]){
   p->marks[i]=1;
-  int x=ns_x(i,p->depth),y=ns_y(i,p->depth);
+  NsCell c=ns_cell(i,p->depth);int x=c.x+c.w/2-7,y=c.y+c.h/2-7;
   int a=i==g.stand?4:2;
   box(x+7-a,y+7-a,2*a+2,2*a+2,MATTE);
   box(x+8-a,y+8-a,a*2,a*2,i==g.stand?SUN:PAPER);
  }
  p->marks[g.crate]=1;
- int x=ns_x(g.crate,p->depth),y=ns_y(g.crate,p->depth)-(p->depth?4:0);
+ NsCell c=ns_cell(g.crate,p->depth);int x=c.x+c.w/2-7,y=c.y+c.h/2-7;
  box(x+2,y+2,12,12,MATTE);
- int d=g.d,dx=d==1?1:d==-1?-1:0,dy=d==10?1:d==-10?-1:0;
+ int world=g.d==1?0:g.d==-1?1:g.d==10?2:3;
+ int dir=ns_screen_dir(p->depth,world),dx=dir==0?1:dir==1?-1:0,dy=dir==2?1:dir==3?-1:0;
  for(int j=-4;j<=4;j++){
   int a=j>0?4-j:0;
   box(x+7+j*dx-a*(dy!=0),y+7+j*dy-a*(dx!=0),2+2*a*(dy!=0),2+2*a*(dx!=0),SUN);
  }
- say(9,147,"PUSH",PAPER,1);say(42,147,d==1?"RIGHT":d==-1?"LEFT":d==10?"DOWN":"UP",SUN,1);
+ say(9,147,"PUSH",PAPER,1);say(42,147,dir==0?"RIGHT":dir==1?"LEFT":dir==2?"DOWN":"UP",SUN,1);
  say(91,147,"A UNDO",MINT,1);say(163,147,"L HIDE",PAPER,1);
 }
 #ifndef HOST
@@ -407,7 +414,7 @@ __attribute__((section(".entry"),used)) void night(void){
 #ifdef SOLO
  RAM(0x4000000)=0x403;RAM(0x4000084)=128;RAM(0x4000080)=0x2277;RAM(0x4000082)=2;
 #endif
- Run p;int hints=0,id=0,mode=0,old=keys(),again=0,dirty=1,full=1;unsigned won=0,gold=0;
+ Run p;int hints=0,id=0,mode=0,old=keys(),again=0,dirty=1,full=1,camera=1;unsigned won=0,gold=0;
  p.worn=initial();
  load(&p,id);
  for(;;){
@@ -427,34 +434,29 @@ __attribute__((section(".entry"),used)) void night(void){
     if(id>=COUNT)id-=COUNT;
     if(id<0)id+=COUNT;
     dirty=1;fx(9);
-   }else if(press&(A|START)){mode=(press&START)?2:1;load(&p,id);full=dirty=1;fx(10);}
+   }else if(press&(A|START)){mode=(press&START)?2:1;load(&p,id);p.depth=camera;full=dirty=1;fx(10);}
    continue;
   }
   if(mode==2){if(press&(A|START|BACK)){mode=1;full=dirty=1;}continue;}
   if(press&BACK){hints=0;mode=0;dirty=1;continue;}
-  if(press&R){mode=1;load(&p,id);full=dirty=1;fx(10);continue;}
+  if(press&R){mode=1;load(&p,id);p.depth=camera;full=dirty=1;fx(10);continue;}
   if(mode==3){
    if(press&(A|START)){
     hints=0;
     if(++id==COUNT)id=mode=0;else mode=1;
-    full=dirty=1;load(&p,id);
+    full=dirty=1;load(&p,id);p.depth=camera;
    }
    continue;
   }
-  if(press&SEL){p.depth^=1;full=dirty=1;fx(9);continue;}
+  if(press&SEL){camera=(camera+1)%5;p.depth=camera;full=dirty=1;fx(9);continue;}
   if(press&START){mode=2;full=dirty=1;continue;}
   if(press&L){hints=!hints;full=dirty=1;continue;}
   if(again>0)again--;
   if(press&A||((k&DIR)&&((press&DIR)||!again))){
-   int before=p.pos,action=press&A?A:k&DIR;
+   int action=screen_action(&p,press&A?A:k&DIR);
    again=press&DIR?13:6;
-   int s=play(&p,action);
+   int s=move(&p,action);
    if(!s){if(press&(A|DIR))fx(0);continue;}
-   int d=p.pos-before;
-   if(!p.depth){
-    tile(&p,before);tile(&p,p.pos);
-    if(action==A)tile(&p,before-d);else if(s!=9)tile(&p,p.pos+d);
-   }
    if(!p.left){mode=3;full=1;won|=1u<<id;if(p.shoved<=pars[id])gold|=1u<<id;}
    fx(s);dirty=1;
   }

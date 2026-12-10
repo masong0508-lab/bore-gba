@@ -38,7 +38,7 @@ def apply(rom):
     b=compile_game(False,rom)
     assert rom[OFFSET:END]==b'\xff'*(END-OFFSET) and len(b)<END-OFFSET-4
     rom[OFFSET:OFFSET+len(b)]=b
-    return dict(active_resident=True,camera_views=["Depth","Overhead"],camera_key="SELECT in a bay",bays=24,zones=4,guide=True,blocked_warnings=True,bytes=len(b),requires='Revised EP4 for the in-game menu',standalone=True)
+    return dict(active_resident=True,camera_views=["Plan","North","East","South","West"],camera_key="SELECT in a bay; screen-relative controls",bays=24,zones=4,guide=True,blocked_warnings=True,bytes=len(b),requires='Revised EP4 for the in-game menu',standalone=True)
 
 def verify_gameplay(rom):
     assert rom[OFFSET:OFFSET+8]==HEADER
