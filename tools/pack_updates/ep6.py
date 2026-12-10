@@ -27,7 +27,7 @@ GIANTS = (0x796C, 0x556C, 0xC17C, 0x9D7C)
 # are accessible to returning players with SELECT on a completed mission.
 CHAPTERS = [
     ("BIG FEET, SMALL FIELD",
-     "Open KINGDOM MODE. A new realm starts with a storehouse and two hut sites. Let the haulers finish them.",
+     "Open KINGDOM MODE. Haulers finish the two huts by the storehouse. On this shelf, SELECT opens an optional wagon order.",
      "Pick ROAD with L or R. Hold A on fresh grass and walk to extend the six starting road cells. Save and return to life.",
      "A tiny person in one blue boot raps on your ankle. 'Pip. Surveyor. You are standing in our new town.' You lift a foot. Four Nubbins peer into the print. Pip draws a street down the middle.",
      "Pip reads out eight names at supper. The ninth place is a thimble on its side. 'For my sister Kit. She lives across the water.'"),
@@ -42,7 +42,7 @@ CHAPTERS = [
      "The new pier stands up beautifully until the tide comes in. By lunch it is a raft. By tea it is a rumour. 'Perhaps,' says Pip, 'we should weigh it down.'",
      "The mason cuts a square block, ties it to the pier and stands back. The pier stays put. Everyone cheers, including the ducks."),
     ("FLUFF",
-     "Look for flowers. Build a sheep pen beside the meadow and leave some flowers for the sheep.",
+     "Build a sheep pen beside a meadow. Leave flowers for grazing. On this shelf, SELECT opens an optional sail order.",
      "Reach ten wool before you build the weaver. The pen keeps grazing the same meadow. Two wool make one cloth.",
      "Pip orders a sail. The sheep take a vote. Three approve, two eat the ballot and one follows you home. The weaver has agreed to work on credit.",
      "The sail goes up. On it, in red thread, is an excellent portrait of the sheep who followed you home."),
@@ -63,7 +63,7 @@ CHAPTERS = [
      "Pip finishes the housing list. You offer your spare sock. Someone has already moved in."),
     ("THE FAR BANK",
      "Prepare a ferry landing on dry ground. Keep four cut stone ready, finish two storehouses and reach 16 buildings.",
-     "The mason cuts two stone into one block. Keep both depots on the road network. Stay on land for this job.",
+     "A mason cuts two stone into one block. Connect both depots by road. SELECT on this shelf opens a mooring order.",
      "The current is too strong for your boots. Pip measures the bank with a bit of string. 'Good news. We only have to build our half of the landing. Kit has done hers.'",
      "The first ferry bumps the landing. Kit steps off carrying a parcel. Inside is a blue boot. 'You left this at my house,' she says."),
     ("FOUNDATIONS",
@@ -93,7 +93,7 @@ CHAPTERS = [
      "Pip comes back by the east road. He adds a stroke, sighs, and orders a new sign. The old one sells out as a souvenir."),
     ("THE FULL LARDER",
      "Pause new builds. For 60 planks, 40 cut stone and 20 cloth from scratch, process 120 wood, 80 stone and 40 wool.",
-     "Check the stock with SELECT twice. Save trading until the task ticks. HAND and A near the wagon opens sales.",
+     "SELECT twice on the map checks stock. Trade after the tasks tick. SELECT on this shelf opens the lantern order.",
      "Winter has a way of making the storeroom look smaller. Kit asks you to count the shelves. Halfway through, one of them bleats.",
      "The winter stores are in. The sheep has been promoted to keeper of the wool. She sleeps on the job."),
     ("STANDING ROOM ONLY",
@@ -128,8 +128,40 @@ SURVEYS = (
     "Pip's seating chart. Twelve full houses hold 96. If you still have the two huts and four founders, eighteen full houses are enough for 150 guests. The band can sit on the roof.",
     "Kit's last survey. Leave room for twelve busy workshops and the castle. Thirty seven houses hold 296. Add the four who stood in your footprint and I make that a full town.",
 )
-CHAPTERS = [(name, a, b, start + "|" + note, end)
-            for (name, a, b, start, end), note in zip(CHAPTERS, SURVEYS)]
+# The caravan issues one combined receipt when the player closes its stock
+# list. These optional orders use all eight goods and four different premiums.
+# They are played on the actual realm map and never occupy a mission task bit.
+DISPATCHES = {
+    1: ("Road markers", "Pip needs posts to mark the lane and stones to keep them upright.",
+        "wood", "stone", 575,
+        "Set aside the hut supplies first. Stone fetches extra on days 2 to 5, then every 64 days."),
+    4: ("Storm sails", "Kit needs cloth for the sails and loose wool to pack the seams.",
+        "wool", "cloth", 2400,
+        "A weaver uses two wool per cloth. Allow 30 wool for this load. Cloth fetches extra on days 58 to 61, then every 64 days."),
+    8: ("Loose moorings", "The ferry needs new decking and blocks for its mooring posts.",
+        "planks", "cut stone", 1650,
+        "Mill 20 wood and cut 20 stone. Planks fetch extra on days 10 to 13, then every 64 days."),
+    14: ("Winter lanterns", "Kit wants rough crystal for the lamp bases and polished gems to catch the light.",
+         "crystal", "polished", 4200,
+         "Allow 30 raw crystal. The cutter needs 20 of them for the polished lot. Polished fetches extra on days 18 to 21, then every 64 days."),
+}
+
+
+def _survey(chapter, story, survey):
+    pages = [story, survey]
+    if chapter in DISPATCHES:
+        title, request, first, second, pay, hint = DISPATCHES[chapter]
+        pages.extend((
+            f"Optional dispatch. {title}. {request} Load 10 {first} and 10 {second}. "
+            f"Match one wagon receipt for 20 goods and {pay} simoleons. A for a trading hint.",
+            f"{hint} With empty hands, use L/R for HAND and press A by the wagon at the first storehouse. "
+            "Check WANTED. Sell each row once with A. Press B for the total.",
+        ))
+    return "|".join(pages)
+
+
+CHAPTERS = [(name, a, b, _survey(i, start, note), end)
+            for i, ((name, a, b, start, end), note) in enumerate(zip(CHAPTERS, SURVEYS), 1)]
 
 # Index, task bit -> checked source and replacement. Existing tasks never
 # change position. Two bridge targets required walking onto open water, which
@@ -588,7 +620,8 @@ def apply(rom: bytearray):
                 controls="SELECT on an open mission replays its introduction. Completed entries include the ending.",
                 objectives={"8": "4 cut stone for the landing", "9": "36 road cells",
                             "12": "12 cloth and 60 deliveries per visit"},
-                survey_pages=len(SURVEYS), tasks=48, rewards={str(i+1): cash*100 for i, (_, cash) in PAY.items()},
+                survey_pages=len(SURVEYS), dispatches={str(i): row[0] for i, row in DISPATCHES.items()},
+                tasks=48, rewards={str(i+1): cash*100 for i, (_, cash) in PAY.items()},
                 art="4 forest silhouettes, meadow flowers, gentler grass, two-frame surf, paved roads, violet crystals, "
                     "8 workplace signs, castle stage lights and crown, 4 Nubbin outfits, gold cursor and 4 giant backpacks, new faces and work gear across 36 giant frames",
                 saved_task_positions_preserved=47)

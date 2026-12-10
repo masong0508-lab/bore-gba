@@ -30,17 +30,65 @@ static int follow(int id){
  return walk+p.shoved;
 }
 
-int main(void){
+/* Select rewinds the newest push together with subsequent walking. Only
+ * recorded history may be consumed, even after the ring has wrapped. */
+static void rewind_push(void){
+ Run p;
+ load(&p,0);
+ int start=p.pos;
+ assert(play(&p,RIGHT)==10);
+ assert(play(&p,RIGHT)==10);
+ assert(play(&p,LEFT)==9);
+ assert(play(&p,SEL) && p.pos==start+1 && p.shoved==1 && p.n==1);
+ assert(play(&p,SEL) && p.pos==start && !p.shoved && !p.n);
+ assert(!play(&p,SEL) && p.pos==start);
+ assert(play(&p,RIGHT)==10);
+ for(int i=0;i<70;i++){
+  assert(play(&p,LEFT)==9);
+  assert(play(&p,RIGHT)==9);
+ }
+ assert(p.n==128 && !play(&p,SEL));
+ assert(p.n==128 && p.shoved==1 && p.pos==start+1);
+}
+static void expect_text(int x,int y,const char *s,U color){
+ static U before[240*160];
+ memcpy(before,buffer,sizeof(before));
+ say(x,y,s,color,1);
+ assert(!memcmp(before,buffer,sizeof(before)));
+}
+
+int main(int argc,char **argv){
+ if(argc==2 && !strcmp(argv[1],"--annex")){
+  for(int i=24;i<COUNT;i++)printf("%s\t%d\n",rooms[i],pars[i]);
+  return 0;
+ }
+ rewind_push();
+ Run counter;
+ counter.worn=initial();
+ load(&counter,0);
+ counter.shoved=123;
+ board(&counter,0,1);
+ expect_text(178,62,"123",PINK);
+ counter.shoved=1000;
+ board(&counter,0,0);
+ expect_text(178,62,">999",PINK);
+ board(&counter,0,1);cue(&counter,0);modal(&counter,0,0);
+ for(int y=145;y<157;y++)for(int x=8;x<232;x++)assert(buffer[240*y+x]==MATTE);
+ unsigned all=(1u<<COUNT)-1;
+ title(0,all,all,0,counter.worn);
+ expect_text(78,8,"PERFECT SHIFT!",SUN);
+ title(0,all,all,all,counter.worn);
+ expect_text(78,8,"ALL CLEAN!",SUN);
  Suit test=initial();
  for(int r=0;r<6;r++){
   assert(test.v[r]<limits[r]);
   for(int i=0;i<limits[r];i++){
-   test.v[r]=i;locker(test,r);
+   test.v[r]=i;locker(&test,r);
    worker(224,144,-1,1,test);worker(0,0,1,1,test);
   }
  }
  int steps=0,hinted=0,warnings=0;
- assert(COUNT==24 && COUNT<32);
+ assert(COUNT==30 && COUNT<32);
  for(int i=0;i<COUNT;i++){
   assert(strlen(rooms[i])==70 && strlen(paths[i])<=128 && strlen(titles[i])<=18);
   int seats=0,pads=0;
@@ -51,8 +99,9 @@ int main(void){
   Run p;p.worn=initial();load(&p,i);
   int start=p.pos,remain=p.left;
   assert(seats==1 && p.left==pads && p.left>0);
+  if(i>=24)assert(pads>=4 && pars[i]>pars[i-1]);
   B old[70];memcpy(old,p.has,sizeof(old));
-  title(i,0,0,p.worn);title(i,(1u<<COUNT)-1,(1u<<COUNT)-1,p.worn);
+  title(i,0,0,0,p.worn);title(i,(1u<<COUNT)-1,(1u<<COUNT)-1,(1u<<COUNT)-1,p.worn);
   board(&p,i,1);modal(&p,i,1);
   for(const char *s=paths[i];*s;s++){
    Guide g;

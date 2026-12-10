@@ -121,7 +121,9 @@ static void dog(int x,int y,int t){
  rect(x+4,y-10,5,3,WHITE);rect(x+5,y-12,1,2,INK);rect(x+8,y-10,2,2,INK);
 }
 #ifdef EP9_SMOKE
-static int game(int id,int difficulty){return 1;}
+static int game(int id,int difficulty,unsigned timetable,int *score,int *total){
+ (void)id;(void)difficulty;(void)timetable;*score=*total=1;return 1;
+}
 #else
 #include "ep9_games.h"
 #endif

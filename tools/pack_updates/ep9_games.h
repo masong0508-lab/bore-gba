@@ -6,30 +6,37 @@ typedef struct {
     int flash, event, streak, best, misses, lane;
     int jump, lives, disc, jumpBuffer;
     int x, y, dx, dy, move, seconds, budget, cooldown;
+    int points, timetable;
 } MgRound;
 
 static int mg_abs(int x){return x<0?-x:x;}
 static void mg_common(const MgRound *g,int id){
-    static const char *const labels[]={"STAGE","FETCH","COURIER"};
-    static const char *const tips[]={"D PAD OR A ON THE LINE","A OR UP  JUMP","D PAD  MOVE TO GOLD"};
+    static const char *const labels[]={"STAGE","FETCH","COURIER","SIGNALS"};
+    static const char *const tips[]={"LEFT/UP/RIGHT/A ON LINE","A OR UP  JUMP","D PAD  MOVE TO GOLD","UP MAIN  LEFT/RIGHT BRANCH"};
+    static const char *const scores[]={"HITS","DISCS","DROPS","SENT"};
     rect(0,0,240,17,INK);
     rect(0,17,240,1,id==0?PINK:id==1?MINT:GOLD);
     txt(6,5,labels[id],WHITE);
-    txt(66,5,id==0?"HITS":id==1?"DISCS":"DROPS",ICE);
+    txt(66,5,scores[id],ICE);
     num(103,5,g->score,GOLD);
     txt(119,5,"OF",SLATE);
     num(137,5,g->total,WHITE);
-    txt(175,5,id==2?"TIME":"GOAL",ICE);
-    num(208,5,id==2?g->seconds:g->goal,id==2&&g->seconds<=5?RED:MINT);
+    if(id==3){
+        txt(164,5,"ERRORS",ICE);num(207,5,g->misses,g->misses?PINK:MINT);
+        txt(216,5,"/2",GRAY);
+    }else{
+        txt(175,5,id==2?"TIME":"GOAL",ICE);
+        num(208,5,id==2?g->seconds:g->goal,id==2&&g->seconds<=5?RED:MINT);
+    }
     rect(0,144,240,16,INK);
     txt(7,149,tips[id],WHITE);
     txt(195,149,"B BACK",GRAY);
 }
 static void mg_intro(int id){
-    static const char *const name[]={"STAGE","FETCH","COURIER"};
-    static const char *const first[]={"MATCH THE FALLING ARROW OR A","JUMP THE FENCES WITH A OR UP","FOLLOW THE ROADS WITH THE D PAD"};
-    static const char *const second[]={"TAP AT THE STRIPE FOR A HIT","CATCH HIGH AND LOW DISCS","REACH EACH GOLD MAILBOX"};
-    static const char *const third[]={"CHAIN HITS FOR A GREAT SHOW","THREE CRASHES END YOUR RUN","CARS COST TIME   BLUE NEXT"};
+    static const char *const name[]={"STAGE","FETCH","COURIER","SIGNAL BOX / ROUTE TO WANTED"};
+    static const char *const first[]={"MATCH THE FALLING ARROW OR A","JUMP THE FENCES WITH A OR UP","FOLLOW THE ROADS WITH THE D PAD","UP FLIPS THE MAIN SWITCH"};
+    static const char *const second[]={"TAP AT THE STRIPE FOR A HIT","CATCH HIGH AND LOW DISCS","REACH EACH GOLD MAILBOX","LEFT/RIGHT FLIP THE SIDE POINTS"};
+    static const char *const third[]={"CHAIN HITS FOR A GREAT SHOW","THREE CRASHES END YOUR RUN","CARS COST TIME   BLUE NEXT","A SENDS EARLY. TWO ERRORS END IT"};
     int c=id==0?PINK:id==1?MINT:GOLD;
     rect(16,40,212,94,INK);
     rect(13,36,212,94,c);
@@ -301,8 +308,66 @@ static int mg_ride(MgRound *g,int held){
     return MG_PLAY;
 }
 
-static int game(int id,int difficulty){
-    if((unsigned)id>2||(unsigned)difficulty>2)return MG_CANCEL;
+/* Signal Box. The three point levers stay where the driver leaves them.
+   The first point picks a branch. Each branch serves two platforms. */
+static int mg_platform(const MgRound *g,int train){
+    static const unsigned char timetable[]={2,0,3,1,2,3,0,1,3,2,1,0};
+    return timetable[(g->timetable+3*g->level+train)%12];
+}
+static int mg_signal_period(int level){return 120-24*level;}
+static int mg_destination(const MgRound *g){
+    int side=g->points&1;
+    return side*2+((g->points>>(1+side))&1);
+}
+static void mg_track(int x,int y,int dx,int color){
+    for(int i=0;i<8;i++)rect(x-3+i*dx,y+3*i,7,4,color);
+}
+static void mg_signals(const MgRound *g){
+    int train=g->score+g->misses, target=mg_platform(g,train), destination=mg_destination(g);
+    rect(0,0,240,160,DEEP);
+    rect(4,20,232,24,BLUE);
+    txt(11,28,"WANTED",WHITE);num(57,28,target+1,GOLD);
+    if(train+1<g->total){txt(81,28,"NEXT",ICE);num(113,28,mg_platform(g,train+1)+1,WHITE);}
+    txt(163,28,"A SEND EARLY",MINT);
+    rect(117,44,7,16,GOLD);
+    for(int side=0;side<2;side++){
+        int sign=side?1:-1,x=120+48*sign, selected=side==(g->points&1);
+        mg_track(120,59,6*sign,selected?GOLD:SLATE);
+        for(int branch=0;branch<2;branch++){
+            int platform=2*side+branch;
+            int dir=branch?1:-1,stop=x+24*dir;
+            mg_track(x,83,3*dir,destination==platform?GOLD:SLATE);
+            rect(stop-11,106,23,16,target==platform?MINT:BLUE);
+            num(stop-3,111,platform+1,target==platform?INK:ICE);
+        }
+        rect(x-4,80,9,6,selected?WHITE:GRAY);
+        int lever=(g->points&(2<<side))?1:-1;
+        rect(x+lever*5-2,86,5,3,selected?WHITE:ICE);
+        txt(side?x+9:x-33,76,side?"RIGHT":"LEFT",ICE);
+    }
+    rect(116,55,9,7,WHITE);txt(132,52,"UP",ICE);
+    txt(9,130,"DEPARTS",ICE);
+    rect(59,131,100,5,SLATE);
+    rect(59,131,100*g->budget/mg_signal_period(g->level),5,g->budget<=24?RED:MINT);
+    if(g->flash)txt(172,130,g->event?"ON TRACK":"WRONG STOP",g->event?MINT:PINK);
+}
+static int mg_dispatch(MgRound *g,int press){
+    if(g->flash)g->flash--;
+    if(press&64)g->points^=1;
+    if(press&32)g->points^=2;
+    if(press&16)g->points^=4;
+    if(--g->budget && !(press&1))return MG_PLAY;
+    int train=g->score+g->misses;
+    g->event=mg_destination(g)==mg_platform(g,train);
+    if(g->event)g->score++;
+    else if(++g->misses==2)return MG_MISS;
+    if(train+1==g->total)return g->misses?MG_CLEAR:MG_GREAT;
+    g->budget=mg_signal_period(g->level);g->flash=20;
+    return MG_PLAY;
+}
+
+static int game(int id,int difficulty,unsigned timetable,int *score,int *total){
+    if((unsigned)id>3||(unsigned)difficulty>2)return MG_CANCEL;
     MgRound g;
     /* Keep the freestanding image free of libc initialization calls. */
     for(unsigned k=0;k<sizeof g;k++)((volatile unsigned char *)&g)[k]=0;
@@ -311,11 +376,16 @@ static int game(int id,int difficulty){
     g.goal=id==2?g.total:(g.total*2+2)/3;
     g.lives=id==1?3:0;
     g.seconds=18+7*difficulty;g.budget=g.seconds*30;
+    if(id==3){
+        g.timetable=timetable%12;
+        g.total=6+2*difficulty;g.goal=g.total-1;g.budget=mg_signal_period(difficulty);
+    }
     int previous=keys(),ready=0;
     for(;;){
         if(!id)mg_stage(&g);
         else if(id==1)mg_fetch(&g);
-        else mg_city(&g);
+        else if(id==2)mg_city(&g);
+        else mg_signals(&g);
         /* Sample between draw passes too. A short tap can start and end
            while an instruction panel and the next frame are being drawn. */
         int mid=keys();
@@ -329,8 +399,9 @@ static int game(int id,int difficulty){
         previous=held;
         if((held|press)&2)return MG_CANCEL;
         if(!ready){if(press&1)ready=1;continue;}
-        int result=id==0?mg_tap(&g,press):id==1?mg_run(&g,press):mg_ride(&g,held|press);
-        if(result!=MG_PLAY)return result;
+        int result=id==0?mg_tap(&g,press):id==1?mg_run(&g,press):
+                   id==2?mg_ride(&g,held|press):mg_dispatch(&g,press);
+        if(result!=MG_PLAY){*score=g.score;*total=g.total;return result;}
         g.frame++;
     }
 }

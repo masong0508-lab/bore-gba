@@ -1,4 +1,31 @@
 # BORE 1 current build and continuation
+## December 10, 2026 • Overtime for GBA packs 4–9
+
+The [player guide](docs/GBA_OVERTIME.md) covers the standalone Night Shift
+cartridge, the two offline updaters, optional BPS files and all six challenges.
+The source starts at `52c1299992d4a5cdf9ecf84047ccc68b2ddad01e`. The
+isolated builders are `tools/build_pack_updates.py` and `tools/build_ep9.py`.
+
+Night Shift adds the six-bay Annex, Clean Shift medals, push rewind and
+walking directions. Fighter adds 25-HP Comeback rounds in both modes.
+Four kingdom surveys add optional cargo orders for the caravan. The pet
+gains Firefly Flip. The Gold Watch gains six Appointments and optimal
+turn hints. The Last Tram gains Signal Box and individual boarding hints.
+
+The standalone cartridge SHA-256 is
+`bed39d56f182e10396a90500eb77a3a66f8472f30c3a92d1338c9c83ddf330e5`.
+The full test installation with both Night Shift copies has SHA-256
+`740fb3de13f0dabac979509bf0cf33c13c5a87822dd83e0f62cf412babe21fa2`.
+
+The pinned December 9 cartridges, original seven pack gates and previous
+Last Tram build are the compatibility fixtures. Verification covers 128
+legacy installations, 256 EP9 layouts, mixed pack upgrades, repeat installs,
+the 54 original voice offsets, previous travel codes and browser downloads
+compared byte for byte. Gameplay coverage includes independent minimum-push
+checks for the Annex, native controller tests and mGBA play from the menus.
+Physical flash-cartridge timing and a complete human playthrough of every
+difficulty remain open. Use the optional-update workflow for this package.
+
 ## December 10, 2026 • BORE 1.5 and Fighter with built-in EP5
 
 [The Last Tram guide, compatibility and checks](docs/GBA_LAST_TRAM.md)

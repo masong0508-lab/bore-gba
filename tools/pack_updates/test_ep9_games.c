@@ -1,4 +1,4 @@
-/* Host replay tests for the three EP9 rounds. Run with
+/* Host replay tests for the EP9 rounds. Run with
    cc -O2 -Wall -Wextra -Werror test_ep9_games.c -o /tmp/test_ep9_games */
 #include <assert.h>
 #include <stdio.h>
@@ -7,15 +7,23 @@ enum { INK,DEEP,BLUE,SKY,ICE,WHITE,GOLD,ORANGE,RED,PINK,PURPLE,TEAL,
        MINT,GREEN,SKIN,BROWN,GRAY,SLATE };
 static int frames,calls,buttons[2400],checks,draws;
 static int tap,samples;
+static unsigned char signalView[160][240];
+static int capture,errorColumn,shownErrors;
 static void rect(int x,int y,int w,int h,int c){
     if(!calls++)assert(!x&&!y&&w==240&&h==160);
     assert(w>=0&&h>=0&&c>=INK&&c<=SLATE);
+    if(capture){
+        assert(x>=0&&x+w<=240&&y>=0&&y+h<=160);
+        for(int j=y;j<y+h;j++)memset(signalView[j]+x,c,w);
+    }
 }
 static void txt(int x,int y,const char *s,int c){
     assert(x>=0&&y>=0&&x+6*(int)strlen(s)<=240&&y+7<=160&&c>=INK&&c<=SLATE);
+    if(capture&&y==5&&!strcmp(s,"ERRORS"))errorColumn=x+36;
 }
 static void num(int x,int y,int n,int c){
     assert(x>=0&&y>=0&&x+12<=240&&y+7<=160&&n>=0&&n<=99&&c>=INK&&c<=SLATE);
+    if(capture&&y==5&&errorColumn&&x>=errorColumn&&x<=errorColumn+12)shownErrors=n;
 }
 static void person(int x,int y,int look,int step){
     assert(x>=8&&x<=232&&y>=25&&y<160&&look>=0&&look<=2&&step>=0);
@@ -40,10 +48,11 @@ static void setup(void){
     buttons[2]=1; /* explicit press after release */
 }
 static void check(int id,int level,int want){
-    int got=game(id,level);
+    int score=0,total=0,got=game(id,level,0,&score,&total);
     if(got!=want)fprintf(stderr,"game %d level %d got %d instead of %d at frame %d\n",
                          id,level,got,want,frames);
     assert(got==want);
+    if(got>=0)assert(score>=0&&score<=total&&total>0);
     checks++;
 }
 /* Breadth-first search for the next delivery. Confirm the entire
@@ -63,9 +72,26 @@ static int step(int start,int goal){
     assert(tail==28&&first[goal]>0);
     return first[goal];
 }
+static void check_inactive_turnout(void){
+    /* Both levers can be set before selecting that side of the junction.
+       Check that changing the inactive right lever changes its diagram. */
+    MgRound g={.total=6,.budget=120};
+    unsigned char right[40][80];
+    capture=1;calls=0;mg_signals(&g);
+    for(int y=0;y<40;y++)memcpy(right[y],signalView[72+y]+136,80);
+    assert(mg_dispatch(&g,16)==MG_PLAY);mg_signals(&g);
+    int changed=0;
+    for(int y=0;y<40;y++)changed|=memcmp(right[y],signalView[72+y]+136,80)!=0;
+    assert(changed);
+    assert(mg_dispatch(&g,1)==MG_PLAY); /* platform 1, timetable asked for 3 */
+    for(int i=0;i<21;i++)assert(mg_dispatch(&g,0)==MG_PLAY);
+    shownErrors=-1;mg_common(&g,3);assert(shownErrors==1);
+    capture=0;calls=0;
+}
 int main(void){
+    check_inactive_turnout();
     for(int level=0;level<3;level++){
-        for(int id=0;id<3;id++){
+        for(int id=0;id<4;id++){
             setup();buttons[1]=2;check(id,level,-1);
             setup();buttons[45]=2;check(id,level,-1);
             setup();tap=1;check(id,level,-1);assert(frames==28);
@@ -98,7 +124,40 @@ int main(void){
             }
             check(2,level,2-partial);
         }
+        /* Read the opening timetable as a driver would. Platform 1 is the
+           outer left rail, platform 4 the outer right rail. */
+        static const int platform[3][10]={
+            {3,1,4,2,3,4}, {2,3,4,1,2,4,3,2}, {1,2,4,3,2,1,3,1,4,2}
+        };
+        for(int mistakes=0;mistakes<=2;mistakes++){
+            setup();
+            int side=0,point[2]={0,0};
+            for(int i=0;i<6+2*level;i++){
+                int target=platform[level][i]-1;
+                if(i<mistakes)target^=1;
+                int wantedSide=target/2,wantedPoint=target%2;
+                int t=5+i*24;
+                if(side!=wantedSide)buttons[t]=64;
+                if(point[wantedSide]!=wantedPoint)buttons[t+2]=wantedSide?16:32;
+                side=wantedSide;point[side]=wantedPoint;
+                buttons[t+4]=1;
+            }
+            check(3,level,2-mistakes);
+        }
+        setup();
+        int side=0,point[2]={0,0},total=6+2*level;
+        int period=(int[]){120,96,72}[level];
+        for(int i=0;i<total;i++){
+            int t=2+(1+i)*period,target=platform[level][i]-1;
+            int branch=target/2;
+            if(point[branch]!=target%2)buttons[t-2]=buttons[t-1]=branch?16:32;
+            if(side!=branch)buttons[t]=64; /* last instant before auto-departure */
+            side=branch;point[branch]=target%2;
+        }
+        check(3,level,2);assert(frames==2+total*period);
     }
+    setup();check(4,0,-1);assert(!frames);
+    setup();check(3,3,-1);assert(!frames);
     printf("EP9 rounds: %d controller replays, %d complete frames\n",checks,draws);
     return 0;
 }

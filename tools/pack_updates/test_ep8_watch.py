@@ -1,0 +1,217 @@
+"""Gold Watch route checks, including shortest solutions independent of the generator."""
+from itertools import product
+import unittest
+
+from . import watch
+
+
+# Hands run clockwise from 12. The appointments have individually marked dials.
+TARGETS = ((0, 1, 2), (3, 0, 1), (1, 3, 2, 0), (2, 1, 3, 0),
+           (0, 2, 1, 3), (3, 2, 0, 1))
+
+
+def read_hands(code, count):
+    return tuple(code >> (2 * i) & 3 for i in range(count))
+
+
+def turn_hands(hands, mask):
+    return tuple((hand + ((mask >> i) & 1)) % 4 for i, hand in enumerate(hands))
+
+
+def minimum_turns(hands, masks, target):
+    # Four identical turns cancel and moves commute. Enumerating the count of
+    # turns of each dial therefore covers every possible shortest solution.
+    best = None
+    for counts in product(range(4), repeat=len(masks)):
+        if best is not None and sum(counts) >= best:
+            continue
+        final = hands
+        for moves, mask in zip(counts, masks):
+            for _ in range(moves):
+                final = turn_hands(final, mask)
+        if final == target:
+            best = sum(counts)
+    return best
+
+
+class AppointmentTests(unittest.TestCase):
+    def test_six_appointments_follow_the_twenty_chapters_at_solvable_par(self):
+        levels = watch.make_levels()
+        self.assertEqual(len(levels), 20 + len(TARGETS))
+        for page, (start, masks, path) in enumerate(levels):
+            hands = read_hands(start, len(masks))
+            goal = TARGETS[page - 20] if page >= 20 else (0,) * len(masks)
+            with self.subTest(page=page + 1):
+                self.assertNotEqual(hands, goal)
+                self.assertEqual(len(path), minimum_turns(hands, masks, goal))
+                for index in path:
+                    hands = turn_hands(hands, masks[index])
+                self.assertEqual(hands, goal)
+
+
+class WatchJournal:
+    """Drive the installed Thumb journal hook. Stub only BIOS/game services."""
+    key = 0x080279c4
+    draw_return = watch.ep8.CART + watch.HOOK + 4
+
+    def __init__(self, rom, chapter):
+        from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_PROT_READ, UC_PROT_EXEC
+        from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R2, UC_ARM_REG_LR,
+                                       UC_ARM_REG_PC, UC_ARM_REG_SP)
+
+        self.cpu = cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
+        read_exec = UC_PROT_READ | UC_PROT_EXEC
+        cpu.mem_map(0x08020000, 0x10000, read_exec)
+        region = watch.ep8.START
+        cpu.mem_map(watch.ep8.CART + region, 0x40000, read_exec)
+        cpu.mem_write(watch.ep8.CART + region, bytes(rom[region:region+0x40000]))
+        cpu.mem_map(0x02000000, 0x40000, UC_PROT_READ)  # resident data
+        cpu.mem_map(0x03000000, 0x1000, read_exec)      # journal text
+        cpu.mem_map(0x03006000, 0x2000)                 # stack
+        cpu.mem_map(0x04000000, 0x1000, UC_PROT_READ)
+        cpu.mem_map(0x06000000, 0x13000)                # mode 3 screen
+        for fn in (0x0300072c, 0x08027e08, 0x0802f1f8):
+            cpu.mem_write(fn, b'\x70\x47')  # bx lr
+        cpu.mem_write(0x04000130, (1023 ^ 256).to_bytes(2, 'little'))
+        self.r0, self.lr, self.pc = UC_ARM_REG_R0, UC_ARM_REG_LR, UC_ARM_REG_PC
+        cpu.reg_write(UC_ARM_REG_SP, 0x03007e00)
+        cpu.reg_write(UC_ARM_REG_R2, watch.ep8.CART + watch.ep8.STRINGS + 53 + 848*chapter)
+        self.run(watch.ep8.CART + watch.HOOK + 1)
+        self.frame(256)  # journal's R
+        self.frame(256)  # Watch opens with R held
+        self.frame(0)
+
+    def run(self, address, until=None):
+        target = self.key if until is None else until
+        self.cpu.emu_start(address, target, count=1200000)
+        assert self.cpu.reg_read(self.pc) == target, 'Watch did not reach its next input'
+
+    def frame(self, keys, until=None):
+        self.cpu.reg_write(self.r0, keys)
+        self.run(self.cpu.reg_read(self.lr), until)
+
+    def tap(self, keys):
+        self.frame(keys)
+        self.frame(0)
+
+    def hint(self):
+        # Shoulders can physically arrive and release on different frames.
+        for keys in (512, 768, 256, 0):
+            self.frame(keys)
+
+    def leave(self):
+        self.frame(2)
+        self.frame(0, self.draw_return)
+
+    def pixel(self, x, y):
+        return int.from_bytes(self.cpu.mem_read(0x06000000 + 2*(240*y+x), 2), 'little')
+
+    def region(self, x, y, width, height):
+        return b''.join(self.cpu.mem_read(0x06000000 + 2*(row*240+x), 2*width)
+                        for row in range(y, y+height))
+
+    def dial_xs(self, count):
+        return (52, 120, 188) if count == 3 else (36, 92, 148, 204)
+
+    def hands(self, count):
+        colors = {31 | 29<<5 | 24<<10, 11 | 30<<5 | 24<<10}
+        directions = ((0,-9), (9,0), (0,9), (-9,0))
+        return tuple(next((i for i,(dx,dy) in enumerate(directions)
+                           if self.pixel(x+dx,72+dy) in colors), None)
+                     for x in self.dial_xs(count))
+
+    def marks(self, count):
+        mint = 11 | 30<<5 | 24<<10
+        directions = ((0,-16), (16,0), (0,16), (-16,0))
+        return tuple(next((i for i,(dx,dy) in enumerate(directions)
+                           if self.pixel(x+dx,72+dy) == mint), None)
+                     for x in self.dial_xs(count))
+
+    def cursor(self, count):
+        gold = 31 | 23<<5 | 8<<10
+        return next((i for i,x in enumerate(self.dial_xs(count))
+                     if self.pixel(x,98) == gold), None)
+
+
+def verify_native(rom):
+    levels = watch.make_levels()
+    for chapter, (start, masks, _) in enumerate(levels[:20]):
+        game = WatchJournal(rom, chapter)
+        assert game.hands(len(masks)) == read_hands(start, len(masks)), chapter
+        game.leave()
+    game = WatchJournal(rom, 19)
+    game.tap(256)  # R from the last original chapter
+    hints = 0
+    for page, goal in enumerate(TARGETS, 20):
+        start, masks, _ = levels[page]
+        count = len(masks)
+        initial = read_hands(start, count)
+        assert game.hands(count) == initial, f'Chapter navigation missed appointment {page - 19}'
+        assert game.marks(count) == goal, f'Wrong target marks on appointment {page - 19}'
+        game.tap(16)
+        game.tap(1)
+        assert game.hands(count) == turn_hands(initial, masks[1])
+        game.tap(64)  # Up restores the real hand positions
+        assert game.hands(count) == initial
+        game.tap(1)
+        game.tap(128)
+        assert game.hands(count) == initial and game.cursor(count) == 0
+        game.tap(4)  # enter and cancel the portrait editor
+        game.tap(2)
+        assert game.hands(count) == initial
+
+        for distance in range(minimum_turns(initial, masks, goal), 0, -1):
+            before = game.hands(count)
+            game.hint()
+            assert game.hands(count) == before, 'A hint spent a turn or changed the board'
+            selected = game.cursor(count)
+            assert selected is not None
+            game.tap(1)
+            after = game.hands(count)
+            assert after == turn_hands(before, masks[selected])
+            assert minimum_turns(after, masks, goal) == distance - 1, 'Hint is off the shortest path'
+            hints += 1
+        assert game.hands(count) == goal and game.cursor(count) is None
+        game.tap(64)  # undo the winning turn, replay it, then move on
+        assert game.hands(count) != goal
+        game.tap(1)
+        assert game.hands(count) == goal
+        game.tap(1)
+    assert game.hands(3) == read_hands(levels[0][0], 3), 'Final A must wrap to the first chapter'
+    game.tap(512)
+    assert game.hands(4) == read_hands(levels[-1][0], 4), 'L must wrap to the last appointment'
+    game.leave()
+
+    # A long wrong route hits the original 99-turn cap. The same hint works
+    # from a detour. At the limit, the Watch directs the player to undo/retry.
+    game = WatchJournal(rom, 0)
+    _, masks, _ = levels[0]
+    game.tap(1)
+    before = game.hands(3)
+    distance = minimum_turns(before, masks, (0, 0, 0))
+    nonzero_score = game.region(170, 105, 12, 7)
+    game.hint()
+    assert game.hands(3) == before and game.region(170, 105, 12, 7) == nonzero_score
+    game.tap(1)
+    assert minimum_turns(game.hands(3), masks, (0, 0, 0)) == distance-1
+    game.tap(128)
+    assert game.region(170, 105, 12, 7) != nonzero_score
+    for _ in range(99):
+        game.tap(1)
+    before = game.hands(3)
+    locked_hud = game.region(0, 103, 240, 20)
+    game.tap(1)
+    assert game.hands(3) == before
+    game.hint()
+    assert game.region(0, 103, 240, 20) == locked_hud, 'The limit must show only valid moves'
+    game.tap(64)
+    assert game.hands(3) != before
+    game.tap(128)
+    assert game.hands(3) == read_hands(levels[0][0], 3)
+    game.leave()
+    return dict(native_journal_entries=20, native_appointments=6, native_hint_turns=hints,
+                native_off_route_hint=True, native_turn_limit_retry=True)
+
+
+if __name__ == '__main__':
+    unittest.main()

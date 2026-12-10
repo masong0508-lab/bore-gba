@@ -13,6 +13,7 @@ typedef unsigned char B;
 #define PINK C(31,11,14)
 #define RAM(x) (*(volatile U*)(x))
 #ifdef HOST
+#include <assert.h>
 static U buffer[240*160];
 #define FB buffer
 #elif defined(SOLO)
@@ -60,6 +61,9 @@ static const B glyph[][5]={
 {54,73,73,73,54},{38,73,73,73,62},{32,16,8,4,2},{8,8,8,8,8},
 {8,28,62,8,8},{8,8,62,28,8},{0,0,95,0,0},{0,54,54,0,0}};
 static void box(int x,int y,int w,int h,U c){
+#ifdef HOST
+ assert(x>=0 && y>=0 && w>=0 && h>=0 && x+w<=240 && y+h<=160);
+#endif
  U *p=FB+240*y+x;
  for(;h;--h,p+=240)for(int i=0;i<w;i++)p[i]=c;
 }
@@ -71,7 +75,11 @@ static void say(int x,int y,const char *s,U c,int scale){
  }
 }
 static void num(int x,int y,int n,U col){
- if(n>99)n=99;
+ if(n>999){say(x,y,">999",col,1);return;}
+ if(n>=100){
+  char hundreds[2]={'0'+n/100,0};
+  say(x,y,hundreds,col,1);x+=6;n%=100;
+ }
  char t[3]={'0'+n/10,'0'+n%10,0};say(x,y,t,col,1);
 }
 static void crate(int x,int y,int ok){
@@ -145,7 +153,7 @@ static void worker(int x,int y,int dir,int scale,Suit w){
  else if(hat==4){P(4,0,8,4,C(10,15,28));P(4,3,8,1,SUN);P(11,1,2,2,PAPER);}
  #undef P
 }
-static void locker(Suit w,int row){
+static void locker(const Suit *w,int row){
  static const char *const names[]={"SKIN","HAIR","HAT","FACE","BUILD","GEAR"};
  static const char *const item[6][8]={
   {"PEACH","HONEY","TAN","BRONZE","UMBER","MINT"},
@@ -161,20 +169,21 @@ static void locker(Suit w,int row){
   int y=38+14*i;
   if(row==i)box(97,y-3,135,13,C(5,11,17));
   say(101,y,names[i],row==i?MINT:PAPER,1);
-  say(151,y,item[i][w.v[i]],row==i?SUN:PAPER,1);
+  say(151,y,item[i][w->v[i]],row==i?SUN:PAPER,1);
   if(row==i){say(141,y,"<",SUN,1);say(221,y,">",SUN,1);}
  }
- worker(18,48,1,4,w);
+ worker(18,48,1,4,*w);
  say(10,132,"A WEAR    B CANCEL    SELECT RESET",MINT,1);
  say(10,145,"THIS SHIFT ONLY",SUN,1);
 }
 /* During load, pull each pad backwards through wall-free cells, ignoring
  * other boxes. Any square this cannot reach is unsafe even in an empty bay. */
 static const int delta[4]={1,-1,10,-10};
-typedef struct{B pos,wall[70],goal[70],has[70],safe[70],marks[70],hist[128];int first,n,shoved,face,left,id;Suit worn;} Run;
+enum Notice { QUIET, EMPTY_HISTORY, NO_PUSH, SHELF_AHEAD, NO_PUSH_SPACE };
+typedef struct{B pos,assisted,notice,wall[70],goal[70],has[70],safe[70],marks[70],hist[128];int first,n,shoved,face,left,id;Suit worn;} Run;
 static void load(Run *p,int id){
  B q[70];int end=0;
- p->n=p->first=p->shoved=p->left=0;p->face=1;p->id=id;
+ p->assisted=p->notice=0;p->n=p->first=p->shoved=p->left=0;p->face=1;p->id=id;
  for(int i=0;i<70;i++){
   p->marks[i]=0;
   char a=rooms[id][i];p->wall[i]=a=='#';p->safe[i]=p->goal[i]=a=='.';p->has[i]=a=='B';
@@ -232,16 +241,25 @@ static int guide(const Run *p,Guide *g){
  return 0;
 }
 static int play(Run *p,int k){
- if(k==A){
-  if(!p->n)return 0;
-  int e=p->hist[(p->first+ --p->n)&127],d=delta[e&3],a=p->pos;
-  if(e&4){p->has[a+d]=0;p->has[a]=1;p->shoved--;p->left+=p->goal[a+d]-p->goal[a];}
-  p->pos-=d;p->face=(e&8)?-1:1;return 9;
+ p->notice=QUIET;
+ if(k==A||k==SEL){
+  int keep=p->n-1;
+  if(k==SEL){
+   while(keep>=0 && !(p->hist[(p->first+keep)&127]&4))keep--;
+  }
+  if(keep<0){p->notice=k==A?EMPTY_HISTORY:NO_PUSH;return 0;}
+  while(p->n>keep){
+   int e=p->hist[(p->first+ --p->n)&127],d=delta[e&3],a=p->pos;
+   if(e&4){p->has[a+d]=0;p->has[a]=1;p->shoved--;p->left+=p->goal[a+d]-p->goal[a];}
+   p->pos-=d;p->face=(e&8)?-1:1;
+  }
+  p->assisted=1;
+  return 9;
  }
  int j=k&RIGHT?0:k&LEFT?1:k&DOWN?2:3,d=delta[j],a=p->pos+d,ret=9;
- if(p->wall[a])return 0;
+ if(p->wall[a]){p->notice=SHELF_AHEAD;return 0;}
  if(p->has[a]){
-  if(p->wall[a+d]||p->has[a+d])return 0;
+  if(p->wall[a+d]||p->has[a+d]){p->notice=NO_PUSH_SPACE;return 0;}
   p->has[a]=0;p->has[a+d]=1;p->shoved++;p->left+=p->goal[a]-p->goal[a+d];
   j|=4;ret=p->goal[a+d]?12:10;
  }
@@ -250,8 +268,8 @@ static int play(Run *p,int k){
  if(p->n==128){p->first=(p->first+1)&127;p->n--;}
  p->hist[(p->first+p->n++)&127]=j;p->pos=a;return ret;
 }
-static const char *const zones[4]={"DOCKS","DEPOT","VAULT","TOWER"};
-static const U accent[4]={MINT,C(11,24,31),C(31,16,21),C(30,23,7)};
+static const char *const zones[]={"DOCKS","DEPOT","VAULT","TOWER","ANNEX"};
+static const U accent[]={MINT,C(11,24,31),C(31,16,21),C(30,23,7),C(22,18,31)};
 static void shelf(int i,int z){
  int x=9+(i%10)*16,y=23+(i/10)*16;
  box(x,y,16,16,MATTE);box(x+1,y+1,15,12,C(8,12,17));box(x+1,y+1,15,2,C(14,18,22));
@@ -284,27 +302,37 @@ static void board(Run *p,int id,int full){
   say(78,5,titles[id],PAPER,1);say(199,5,zones[id/6],accent[id/6],1);
   box(8,22,162,114,LINE);
   for(int i=0;i<70;i++)tile(p,i);
-  say(178,27,"CRATES",MINT,1);say(178,57,"PUSHES",PAPER,1);say(178,87,"PAR",SUN,1);
-  num(178,99,pars[id],SUN);
+  say(178,27,"CRATES",MINT,1);say(178,51,"PUSHES",PAPER,1);say(178,75,"PAR",SUN,1);
+  num(178,86,pars[id],SUN);
   say(178,117,"R RETRY",PINK,1);say(178,128,"B EXIT",PAPER,1);
   box(8,141,224,1,LINE);
  }
  box(178,38,55,10,MATTE);num(178,39,p->left,MINT);say(193,39,"LEFT",PAPER,1);
- box(178,68,54,10,MATTE);num(178,69,p->shoved,p->shoved>pars[id]?PINK:PAPER);
+ box(178,61,54,10,MATTE);num(178,62,p->shoved,p->shoved>pars[id]?PINK:PAPER);
+ box(178,101,60,10,MATTE);
+ if(p->shoved>pars[id])say(178,102,"OVER PAR",PINK,1);
+ else say(178,102,p->assisted?"ASSISTED":"CLEAN RUN",p->assisted?PAPER:SUN,1);
 }
 static void modal(Run *p,int id,int help){
- box(14,40,150,80,MATTE);box(16,42,146,76,help?MINT:SUN);box(17,43,144,74,MATTE);
+ box(0,18,240,142,MATTE);box(8,24,224,114,help?MINT:SUN);box(9,25,222,112,MATTE);
  if(help){
-  say(23,47,"D-PAD MOVES THE WORKER",PAPER,1);say(23,58,"PUSH CRATES ONTO PADS",MINT,1);
-  say(23,69,"MATCH PAR FOR GOLD",SUN,1);say(23,80,"L  SHOW NEXT PUSH",PAPER,1);say(23,91,"A  UNDO     R  RETRY",PAPER,1);
-  say(23,104,"A / START  BACK",PAPER,1);
+  say(23,31,"SHIFT MANUAL",SUN,1);
+  say(23,44,"D-PAD  PUSH ALL CRATES ONTO PADS",PAPER,1);
+  say(23,54,"L  GUIDE: FOLLOW DOTS THEN PUSH",MINT,1);
+  say(23,64,"A  UNDO STEP    SELECT  UNDO PUSH",PAPER,1);
+  say(23,74,"R  RETRY BAY    B  LEAVE BAY",PAPER,1);
+  say(23,89,"GOLD   FINISH AT PAR OR BETTER",SUN,1);
+  say(23,99,"CLEAN  GOLD WITHOUT GUIDE OR UNDO",PAPER,1);
+  say(23,119,"A / B / START  CLOSE",MINT,1);
  }else{
-  say(25,50,p->shoved<=pars[id]?"GOLD SHIFT!":"BAY CLEAR!",SUN,2);
+  const char *result=p->shoved>pars[id]?"BAY CLEAR!":p->assisted?"GOLD SHIFT!":"CLEAN SHIFT!";
+  say(25,50,result,SUN,2);
   say(26,74,"PUSHES",PAPER,1);num(68,74,p->shoved,MINT);say(103,74,"PAR",PAPER,1);num(129,74,pars[id],SUN);
-  say(26,91,id+1==COUNT?"A  FINISH SHIFT":"A  NEXT BAY",MINT,1);say(26,104,"R  TRY FOR GOLD",PAPER,1);
+  say(26,95,id+1==COUNT?"A  FINISH SHIFT":"A  NEXT BAY",MINT,1);
+  say(26,110,"R  RETRY BAY     B  BAY SELECT",PAPER,1);
  }
 }
-static void title(int id,unsigned won,unsigned gold,Suit suit){
+static void title(int id,unsigned won,unsigned gold,unsigned clean,Suit suit){
  int z=id/6;
  U light=accent[z];
  for(int i=0;i<16;i++)box(0,10*i,240,10,C(2+i/2+z*2,3+i/3,10+i));
@@ -330,20 +358,25 @@ static void title(int id,unsigned won,unsigned gold,Suit suit){
  say(10,90,"< BAY",light,1);num(48,90,id+1,PAPER);say(65,90,">",light,1);
  say(79,90,titles[id],PAPER,1);
  say(188,90,"PAR",SUN,1);num(214,90,pars[id],SUN);
- int gs=0,ws=0;
+ int gs=0,ws=0,cs=0;
  for(int i=0;i<COUNT;i++){
-  int x=10+i*9+2*(i/6);
+  int x=10+i*7+2*(i/6);
   int g=gold>>i&1,w=won>>i&1;
-  gs+=g;ws+=w;
-  box(x,103,7,6,g?SUN:w?MINT:LINE);
-  if(i==id)box(x,111,7,2,PAPER);
+  int c=clean>>i&1;
+  gs+=g;ws+=w;cs+=c;
+  box(x,103,6,6,g?SUN:w?MINT:LINE);
+  if(c)box(x+2,104,2,4,PAPER);
+  if(i==id)box(x,111,6,2,PAPER);
  }
+ if(cs==COUNT)say(78,8,"ALL CLEAN!",SUN,1);
+ else if(gs==COUNT)say(78,8,"PERFECT SHIFT!",SUN,1);
+ else if(ws==COUNT)say(78,8,"ALL BAYS CLEAR",SUN,1);
  say(10,119,"CLEAR",MINT,1);num(45,119,ws,PAPER);
  say(71,119,"GOLD",SUN,1);num(101,119,gs,PAPER);
- say(139,119,"UP/DOWN ZONE",light,1);
- box(10,133,220,1,LINE);
- say(10,142,gs==COUNT?"PERFECT SHIFT!":ws==COUNT?"ALL BAYS CLEAR":"A  CLOCK IN",SUN,1);
- say(99,142,"SELECT LOOK",MINT,1);say(170,142,"START HELP",PAPER,1);
+ say(129,119,"CLEAN",PAPER,1);num(167,119,cs,PAPER);
+ say(10,132,"LEFT/RIGHT BAY",light,1);say(129,132,"UP/DOWN ZONE",light,1);
+ say(10,147,"A  CLOCK IN",SUN,1);
+ say(99,147,"SELECT LOOK",MINT,1);say(170,147,"START HELP",PAPER,1);
 #ifndef SOLO
  say(180,8,"B  BACK",PAPER,1);
 #endif
@@ -357,15 +390,20 @@ static void cue(Run *p,int hints){
   box(x+3,y+3,10,10,MATTE);say(x+5,y+4,"!",PINK,1);
   say(10,147,"CRATE STUCK",PINK,1);say(99,147,"A UNDO",MINT,1);say(160,147,"R RETRY",PAPER,1);return;
  }
+ if(p->notice){
+  static const char *const message[]={"","NO MOVES TO UNDO","NO PUSH TO UNDO","SHELF AHEAD","NO ROOM TO PUSH"};
+  say(9,147,message[p->notice],PINK,1);say(154,147,"START HELP",PAPER,1);return;
+ }
  if(!hints){
   say(9,147,"A UNDO",MINT,1);say(69,147,"L GUIDE",SUN,1);say(153,147,"START HELP",PAPER,1);return;
  }
  Guide g;
  if(!guide(p,&g)){
-  say(9,147,"OFF ROUTE",SUN,1);say(82,147,"A UNDO",MINT,1);say(155,147,"L HIDE",PAPER,1);return;
+  say(9,147,"OFF ROUTE",SUN,1);say(82,147,"SELECT UNDO PUSH",MINT,1);say(191,147,"L HIDE",PAPER,1);return;
  }
+ int next=g.stand;
  for(int i=g.stand;i!=p->pos;i=g.from[i]){
-  p->marks[i]=1;
+  next=i;p->marks[i]=1;
   int x=9+i%10*16,y=23+i/10*16;
   int a=i==g.stand?4:2;
   box(x+7-a,y+7-a,2*a+2,2*a+2,MATTE);
@@ -379,7 +417,9 @@ static void cue(Run *p,int hints){
   int a=j>0?4-j:0;
   box(x+7+j*dx-a*(dy!=0),y+7+j*dy-a*(dx!=0),2+2*a*(dy!=0),2+2*a*(dx!=0),SUN);
  }
- say(9,147,"PUSH",PAPER,1);say(42,147,d==1?"RIGHT":d==-1?"LEFT":d==10?"DOWN":"UP",SUN,1);
+ int walk=p->pos!=g.stand;
+ if(walk)d=next-p->pos;
+ say(9,147,walk?"WALK":"PUSH",SUN,1);say(39,147,d==1?"RIGHT":d==-1?"LEFT":d==10?"DOWN":"UP",SUN,1);
  say(91,147,"A UNDO",MINT,1);say(163,147,"L HIDE",PAPER,1);
 }
 #ifndef HOST
@@ -387,14 +427,15 @@ __attribute__((section(".entry"),used)) void night(void){
 #ifdef SOLO
  RAM(0x4000000)=0x403;RAM(0x4000084)=128;RAM(0x4000080)=0x2277;RAM(0x4000082)=2;
 #endif
- Run p;int hints=0,id=0,mode=0,old=keys(),again=0,dirty=1,full=1;unsigned won=0,gold=0;
+ Run p;int hints=0,id=0,mode=0,old=keys(),again=0,dirty=1,full=1;unsigned won=0,gold=0,clean=0;int help_return=0;
  p.worn=initial();Suit edit=p.worn;int row=0;
  load(&p,id);
  for(;;){
   if(dirty){
-   if(!mode)title(id,won,gold,p.worn);
-   else if(mode==4)locker(edit,row);
-   else {board(&p,id,full);cue(&p,hints&&mode==1);if(mode>1)modal(&p,id,mode==2);}
+   if(!mode)title(id,won,gold,clean,p.worn);
+   else if(mode==4)locker(&edit,row);
+   else if(mode==1){board(&p,id,full);cue(&p,hints);}
+   else modal(&p,id,mode==2);
    dirty=full=0;show();
   }else wait();
   int k=keys(),press=k&~old;old=k;
@@ -419,12 +460,15 @@ __attribute__((section(".entry"),used)) void night(void){
     if(id>=COUNT)id-=COUNT;
     if(id<0)id+=COUNT;
     dirty=1;fx(9);
-   }else if(press&(A|START)){mode=(press&START)?2:1;load(&p,id);full=dirty=1;fx(10);}
+   }else if(press&(A|START)){
+    if(press&START){help_return=0;mode=2;}else {mode=1;load(&p,id);}
+    full=dirty=1;fx(10);
+   }
    continue;
   }
-  if(mode==2){if(press&(A|START|BACK)){mode=1;full=dirty=1;}continue;}
+  if(mode==2){if(press&(A|START|BACK)){mode=help_return;full=dirty=1;}continue;}
   if(press&BACK){hints=0;mode=0;dirty=1;continue;}
-  if(press&R){mode=1;load(&p,id);full=dirty=1;fx(10);continue;}
+  if(press&R){mode=1;hints=0;load(&p,id);full=dirty=1;fx(10);continue;}
   if(mode==3){
    if(press&(A|START)){
     hints=0;
@@ -433,18 +477,25 @@ __attribute__((section(".entry"),used)) void night(void){
    }
    continue;
   }
-  if(press&START){mode=2;full=dirty=1;continue;}
-  if(press&L){hints=!hints;full=dirty=1;continue;}
+  if(press&START){help_return=1;mode=2;full=dirty=1;continue;}
+  if(press&L){hints=!hints;if(hints)p.assisted=1;p.notice=QUIET;dirty=1;continue;}
   if(again>0)again--;
-  if(press&A||((k&DIR)&&((press&DIR)||!again))){
-   int before=p.pos,action=press&A?A:k&DIR;
+  if((press&(A|SEL))||((k&DIR)&&((press&DIR)||!again))){
+   int before=p.pos,action=press&A?A:press&SEL?SEL:k&DIR;
    again=press&DIR?13:6;
    int s=play(&p,action);
-   if(!s){if(press&(A|DIR))fx(0);continue;}
+   if(!s){if(press&(A|SEL|DIR)){fx(0);dirty=1;}continue;}
    int d=p.pos-before;
-   tile(&p,before);tile(&p,p.pos);
-   if(action==A)tile(&p,before-d);else if(s!=9)tile(&p,p.pos+d);
-   if(!p.left){mode=3;full=1;won|=1u<<id;if(p.shoved<=pars[id])gold|=1u<<id;}
+   if(action==SEL)full=1;
+   else {
+    tile(&p,before);tile(&p,p.pos);
+    if(action==A)tile(&p,before-d);else if(s!=9)tile(&p,p.pos+d);
+   }
+   if(!p.left){
+    unsigned bit=1u<<id;
+    mode=3;full=1;won|=bit;
+    if(p.shoved<=pars[id]){gold|=bit;if(!p.assisted)clean|=bit;}
+   }
    fx(s);dirty=1;
   }
  }

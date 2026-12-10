@@ -3,8 +3,9 @@
    Returning to exJournal finishes and presents that same page. */
 typedef unsigned short U;
 typedef unsigned char B;
-typedef struct {B start,n,par,m[4]; const char *title,*note;} Watch;
+typedef struct {B start,goal,n,par,m[4]; const char *title,*note; const B *hint;} Watch;
 #include "watches.h"
+enum { CHAPTERS=20, WATCHES=sizeof decks/sizeof decks[0] };
 #define RGB(r,g,b) ((r)|((g)<<5)|((b)<<10))
 #define VR ((volatile U*)0x06000000)
 #define INK RGB(2,3,7)
@@ -30,14 +31,14 @@ static const B glyph[][5]={
 {62,81,73,69,62},{0,66,127,64,0},{98,81,73,73,70},{34,65,73,73,54},
 {24,20,18,127,16},{39,69,69,69,49},{62,73,73,73,50},{1,113,9,5,3},
 {54,73,73,73,54},{38,73,73,73,62},{32,16,8,4,2},{8,8,8,8,8},
-{8,28,62,8,8},{8,8,62,28,8},{0,0,95,0,0},{0,54,54,0,0}};
+{8,28,62,8,8},{8,8,62,28,8},{0,0,95,0,0},{0,54,54,0,0},{8,8,62,8,8}};
 static void box(int x,int y,int w,int h,U c){
     volatile U*p=VR+y*240+x;
     for(int i=0;i<h;i++,p+=240)for(int j=0;j<w;j++)p[j]=c;
 }
 static void text(int x,int y,const char*s,U c){
     for(;*s;s++,x+=6){
-        int k=*s>='A'&&*s<='Z'?*s-'A':*s>='0'&&*s<='9'?26+*s-'0':*s=='/'?36:*s=='-'?37:-1;
+        int k=*s>='A'&&*s<='Z'?*s-'A':*s>='0'&&*s<='9'?26+*s-'0':*s=='/'?36:*s=='-'?37:*s=='+'?42:-1;
         if(k<0)continue;
         for(int i=0;i<5;i++)for(int j=0;j<7;j++)
             if((glyph[k][i]>>j)&1)VR[(y+j)*240+x+i]=c;
@@ -60,23 +61,23 @@ static void disc(int x,int y,int r,U c){
         if(i)box(x-w,y+i,2*w+1,1,c);
     }
 }
-static void face(int x,int value,int active,int linked){
+static void face(int x,int value,int goal,int active,int linked){
     int y=72;
     U rim=linked?GOLD:SLATE;
     box(x-4,y-25,9,5,rim);box(x-3,y-25,5,1,LIGHT);
     disc(x,y+2,22,INK);
     disc(x,y,22,rim);disc(x,y,20,RGB(11,7,6));disc(x,y,19,INK);
-    disc(x,y,17,value?OCEAN:RGB(3,11,13));
+    disc(x,y,17,value==goal?RGB(3,11,13):OCEAN);
     static const signed char ticks[12][2]={{0,-16},{8,-14},{14,-8},{16,0},{14,8},{8,14},{0,16},{-8,14},{-14,8},{-16,0},{-14,-8},{-8,-14}};
     for(int i=0;i<12;i++){
         int u=x+ticks[i][0],v=y+ticks[i][1];
-        if(!i)box(u-2,v-1,5,3,MINT);
+        if(i==goal*3)box(u-2,v-2,5,5,MINT);
         else if(i%3==0)box(u-1,v-1,3,3,DUST);
         else box(u,v,1,1,DUST);
     }
     int dx=value==1?1:value==3?-1:0;
     int dy=value==0?-1:value==2?1:0;
-    for(int i=-3;i<=12;i++)box(x+dx*i-1,y+dy*i-1,3,3,value?LIGHT:MINT);
+    for(int i=-3;i<=12;i++)box(x+dx*i-1,y+dy*i-1,3,3,value==goal?MINT:LIGHT);
     disc(x,y,3,GOLD);disc(x,y,1,INK);
     if(active) for(int i=0;i<5;i++)box(x-i,96+i,2*i+1,1,GOLD);
 }
@@ -217,34 +218,36 @@ static void fitting(B *v){
         dirty=1;
     }
 }
-static void draw(int page,int cursor,int z,int steps,unsigned solved,int full,const B *look){
+static void draw(int page,int cursor,int z,int steps,unsigned solved,int full,int hinted,const B *look){
     const Watch*d=decks+page;
+    int fixed=z==d->goal;
     if(full){
         box(0,0,240,160,INK);
         box(0,0,240,18,RGB(10,5,10));box(0,17,240,1,ORANGE);
-        text(8,5,"THE GOLD WATCH",GOLD);portrait(214,0,1,look);
-        text(144,5,"L/R",DUST);num(173,5,page+1,LIGHT);text(185,5,"/20",LIGHT);
-        for(int i=0;i<20;i++)box(11+11*i,20,9,2,page==i?GOLD:solved>>i&1?MINT:SLATE);
+        text(8,5,page<CHAPTERS?"THE GOLD WATCH":"THE APPOINTMENTS",GOLD);portrait(214,0,1,look);
+        text(144,5,"L/R",DUST);num(170,5,page+1,LIGHT);text(182,5,"/",LIGHT);num(188,5,WATCHES,LIGHT);
+        for(int i=0;i<WATCHES;i++)box(10+220*i/WATCHES,20,220/WATCHES-2,2,page==i?GOLD:solved>>i&1?MINT:SLATE);
         mid(27,d->title,LIGHT);
         box(0,126,240,1,SLATE);
-        text(10,134,"LEFT/RIGHT PICK",LIGHT);text(122,134,"UP UNDO",MINT);text(180,134,"DOWN RESET",DUST);
-        mid(147,"SELECT BORE   L/R WATCH   B JOURNAL",DUST);
+        mid(134,"LEFT/RIGHT PICK   UP UNDO   DOWN RETRY",LIGHT);
+        mid(147,"L/R PAGE  L+R HINT  SELECT LOOK  B BACK",DUST);
     }
     box(0,37,240,88,INK);
-    mid(38,z?"POINT EVERY HAND UP":"RIGHT ON TIME",z?DUST:MINT);
+    mid(38,fixed?"RIGHT ON TIME":d->goal?"MATCH EACH HAND TO ITS MINT MARK":"POINT EVERY HAND UP",fixed?MINT:DUST);
     for(int i=0;i<d->n;i++){
         int x=120+(2*i-d->n+1)*(d->n==3?34:28);
-        face(x,(z>>(i*2))&3,z&&cursor==i,z&&(d->m[cursor]>>i&1));
+        face(x,(z>>(i*2))&3,(d->goal>>(i*2))&3,!fixed&&cursor==i,!fixed&&(d->m[cursor]>>i&1));
     }
-    if(z){
-        text(12,105,"A TURNS GOLD DIALS",GOLD);
+    if(!fixed){
+        text(12,105,steps==99?"OUT OF TURNS":hinted?"HINT  A TURN HERE":"A TURNS GOLD DIALS",GOLD);
         text(135,105,"TURNS",DUST);num(170,105,steps,LIGHT);
         text(194,105,"PAR",DUST);num(217,105,d->par,MINT);
-        mid(116,"EACH TURN MOVES ONE QUARTER RIGHT",DUST);
+        mid(116,steps==99?"TURN LIMIT   UP UNDO OR DOWN RETRY":
+            steps>d->par?"OVER PAR   DOWN TO TRY AGAIN":"EACH TURN MOVES ONE QUARTER RIGHT",DUST);
     }else{
         mid(103,d->note,LIGHT);
-        mid(115,steps==d->par?"PERFECT    A NEXT WATCH":"FIXED    A NEXT WATCH",GOLD);
-        box(11+11*page,20,9,2,MINT);
+        mid(115,steps==d->par?"PERFECT   A NEXT   DOWN RETRY":"FIXED   A NEXT   DOWN RETRY",GOLD);
+        box(10+220*page/WATCHES,20,220/WATCHES-2,2,MINT);
     }
 }
 static void play(int page){
@@ -252,32 +255,46 @@ static void play(int page){
     resident(look);
     unsigned solved=0;
     int cursor=0,steps=0,have=0,head=0,prev=key(),full=1,dirty=1;
+    int shoulders=0,hinted=0;
     int z=decks[page].start;
     for(;;){
         vsync();
-        if(dirty){draw(page,cursor,z,steps,solved,full,look);dirty=full=0;}
+        if(dirty){draw(page,cursor,z,steps,solved,full,hinted,look);dirty=full=0;}
         int now=key(),pr=now&~prev;prev=now;
-        if(!pr)continue;
         if(pr&(2|8)){
             while(key()&(2|8|256|512))vsync();
             return;
         }
-        if(pr&4){fitting(look);prev=key();full=dirty=1;continue;}
+        if(pr&4){fitting(look);prev=key();shoulders=0;full=dirty=1;continue;}
         const Watch*d=decks+page;
-        if((pr&(256|512|128))||(!z&&(pr&1))){
-            if(!(pr&128))page=(page+((pr&512)?19:1))%20;
+        /* Wait for both shoulders to lift. A staggered chord gives one hint,
+           and the R already held on journal entry cannot skip its chapter. */
+        shoulders|=pr&768;
+        if(now&768)continue;
+        int browse=shoulders;
+        shoulders=0;
+        if(browse==768){
+            if(z!=d->goal&&steps<99){
+                cursor=(d->hint[z/4]>>(2*(z%4)))&3;
+                hinted=dirty=1;
+            }
+            continue;
+        }
+        if(!pr&&!browse)continue;
+        if(browse||(pr&128)||(z==d->goal&&(pr&1))){
+            if(!(pr&128))page=(page+(browse==512?WATCHES-1:1))%WATCHES;
             z=decks[page].start;cursor=steps=have=head=0;
-            dirty=full=1;
+            hinted=0;dirty=full=1;
         }else if((pr&64)&&have){
             head=(head+63)&63;
-            z=history[head];have--;steps--;dirty=1;
-        }else if(z&&(pr&48)){
-            cursor=(cursor+((pr&16)?1:d->n-1))%d->n;dirty=1;
-        }else if(z&&(pr&1)){
+            z=history[head];have--;steps--;hinted=0;dirty=1;
+        }else if(z!=d->goal&&(pr&48)){
+            cursor=(cursor+((pr&16)?1:d->n-1))%d->n;hinted=0;dirty=1;
+        }else if(z!=d->goal&&(pr&1)){
             if(steps==99)continue;
             history[head]=z;head=(head+1)&63;if(have<64)have++;
-            z=turn(z,d->m[cursor]);steps++;dirty=1;
-            if(!z){solved|=1u<<page;sfx(12);}
+            z=turn(z,d->m[cursor]);steps++;hinted=0;dirty=1;
+            if(z==d->goal){solved|=1u<<page;sfx(12);}
             else sfx(9);
         }
     }
@@ -290,6 +307,6 @@ void watch(int x,int y,const char*line,U c,int scale){
        keeps its usual latch for travel, give up, and return. */
     if((~*(volatile U*)0x04000130)&768 && (key()&256)){
         unsigned chapter=((unsigned)line-0x09a65100u-53)/848;
-        if(chapter<20)play(chapter);
+        if(chapter<CHAPTERS)play(chapter);
     }
 }

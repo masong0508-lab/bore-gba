@@ -4,6 +4,7 @@ static const char alphabet[]="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 static const char*const place[]={"APARTMENT","JO'S CAFE","NEON STAGE","PIER PARK","DISPATCH","LAST TRAM"};
 static const char*const timeName[]={"DAWN","NOON","DUSK","NIGHT"};
 static const char*const jobs[]={"STAGE","FETCH","ROUTE"};
+static const char*const routes[]={"MOVE IN","ON TOUR","KEY RUN"};
 static int cap(int a,int b){return a<b?a:b;}
 /* 32 bits of progress. The first symbol stores just two bits and the eighth
  * detects transcription errors. No access to main game battery storage. */
@@ -35,7 +36,8 @@ static int restore(Life*s,const char*t){
 #ifndef TRIP_TEST
 static int enter(Life*s){
  int cur=0,err=0;char t[9];
- for(int i=0;i<8;i++)t[i]='2';t[8]=0;
+ for(int i=0;i<8;i++)t[i]='2';
+ t[8]=0;
  for(;;){
   title();panel(8,33,224,95);center(43,"RESUME WITH A TRAVEL CODE",GOLD);
   for(int j=0;j<8;j++){char h[2]={t[j],0};rect(24+j*24,60,22,24,j==cur?MINT:BLUE);
@@ -51,9 +53,28 @@ static int enter(Life*s){
  }
 }
 #endif
-static int unlocked(const Life*s,int i){
- return !i?(s->flat&&s->bond==3&&s->pet):i==1?(s->won[0]&&s->bond>=1):(s->won[1]&&s->won[2]);
+/* A route with no remaining errand is ready to board. Use exactly the
+   same condition for the desk, notes, and actual departure. */
+static const char* nextStop(const Life*s,int route){
+ switch(route){
+ case 0:
+  if(!s->flat)return "BUY A SOFA AT HOME";
+  if(!s->pet)return "FOSTER REX AT PIER PARK";
+  if(s->bond<3)return "VISIT JO'S CAFE TO BOND";
+  break;
+ case 1:
+  if(!s->won[0])return "WIN A SET AT NEON STAGE";
+  if(!s->bond)return "TALK TO JO AT THE CAFE";
+  break;
+ case 2:
+  if(!s->won[1])return s->pet?"WIN FETCH AT PIER PARK":"FOSTER REX AT PIER PARK";
+  if(!s->won[2])return "WIN COURIER AT DISPATCH";
+  break;
+ default:return "NO BOARDING ROUTE";
+ }
+ return 0;
 }
+static int unlocked(const Life*s,int i){return !nextStop(s,i);}
 static void tick(Life*s,int wage){
  if(++s->phase>=4){s->phase=0;s->day=cap(s->day+1,31);}
  s->cash=cap((int)s->cash+wage,63);
@@ -139,14 +160,14 @@ static int notes(const Life*s){
  char code[9];ticket(s,code);
  rect(0,0,240,160,INK);txt(9,7,s->end?"ENCORE / TRAVEL CODE":"SAN BOREAS / TRAVEL CODE",GOLD);letters(10,20,code,MINT,2);
  txt(10,42,"KEEP THIS CODE TO RESUME YOUR TRIP.",WHITE);
- rect(8,55,224,1,SLATE);txt(10,62,"TRAM ROUTES",ICE);txt(178,62,"BEST LV",ICE);
- static const char*const goals[]={"SOFA / REX / JO AT 3","BEAT STAGE / MEET JO","BEAT FETCH / COURIER"};
+ rect(8,55,224,1,SLATE);txt(10,60,"ROUTE",ICE);txt(72,60,"NEXT STEP",ICE);
  for(int i=0;i<3;i++){
-  txt(10,76+12*i,unlocked(s,i)?"OPEN":"----",unlocked(s,i)?MINT:SLATE);
-  txt(49,76+12*i,goals[i],WHITE);
-  txt(178,76+12*i,jobs[i],GOLD);num(221,76+12*i,s->won[i],WHITE);
+  const char *errand=nextStop(s,i);
+  txt(10,72+11*i,routes[i],GOLD);
+  txt(72,72+11*i,errand?errand:"READY TO BOARD",errand?WHITE:MINT);
+  txt(60+58*i,109,jobs[i],ICE);num(95+58*i,109,s->won[i],WHITE);
  }
- rect(8,116,224,1,SLATE);
+ txt(10,109,"BEST LV",GRAY);rect(8,120,224,1,SLATE);
  center(124,"A OR B RETURN TO THE WATERFRONT",MINT);
  center(141,"SELECT EXIT TO BORE TITLE",PINK);
  int k=readkey();return (k&4)!=0;
@@ -170,39 +191,49 @@ static void ending(Life*s,int route){
  street(s,633,0,0);story("BORE 2  /  SAN BOREAS","THE TRAM DOORS SLIDE OPEN.","YOUR NEW NEIGHBORS ARE WAITING.");
 }
 static void challenge(Life*s,int id,int rank){
- int j=id-2,points=game(j,rank);
+ static const char *const scores[]={"HITS","DISCS","DROPS","SENT"};
+ static const char *const clear[]={"JO SAVED THE RECORDING.","REX DOES A VICTORY LAP.","THE BOSS ADDS YOU TO THE ROSTER.","THE CONDUCTOR SIGNS YOUR TIMECARD."};
+ static const char *const retry[]={"TAP THE SHOWN KEY AT THE STRIPE.","JUMP FOR HIGH DISCS. RUN FOR LOW.","FOLLOW GOLD. BLUE MARKS THE NEXT.","TRACE THE GOLD RAIL TO WANTED."};
+ int j=id-2,score,total;
+ int points=game(j,rank,(s->day-1)*4+s->phase,&score,&total);
  if(points<0)return;
- if(!points){
-  notice(s,id,"TRY AGAIN","NO TIME OR CASH LOST.","PICK A LEVEL TO TAKE ANOTHER RUN.");return;
+ int pay=0;
+ if(points){
+  pay=(points==2?9:6)+rank*3;
+  if(s->end)pay+=5;
+  if(j==2&&s->flat>=2)pay+=2;
+  if(j==0&&s->flat==3)pay+=3;
+  if(j<3&&s->won[j]<(unsigned)rank+1)s->won[j]=rank+1;
+  pay=cap(pay,63-s->cash);tick(s,pay);
  }
- int pay=(points==2?9:6)+rank*3;
- if(s->end)pay+=5;
- if(j==2&&s->flat>=2)pay+=2;
- if(j==0&&s->flat==3)pay+=3;
- if(s->won[j]<(unsigned)rank+1)s->won[j]=rank+1;
- pay=cap(pay,63-s->cash);tick(s,pay);
  street(s,id*120+60,0,0);
  panel(6,91,228,64);
- txt(14,100,points==2?"GREAT RUN!":"CLEARED!",GOLD);
- txt(14,114,"PAY",ICE);num(42,114,pay*10,MINT);
- txt(14,127,j==0?"JO SAVED THE RECORDING.":j==1?"REX DOES A VICTORY LAP.":"THE BOSS ADDS YOU TO THE ROSTER.",WHITE);
+ txt(14,100,points==2?"GREAT RUN!":points?"CLEARED!":"TRY AGAIN / NO TIME OR CASH LOST",points?GOLD:PINK);
+ txt(14,114,scores[j],ICE);num(50,114,score,WHITE);txt(67,114,"/",GRAY);num(79,114,total,WHITE);
+ txt(135,114,"PAY",ICE);num(162,114,pay*10,MINT);
+ txt(14,127,points?clear[j]:retry[j],WHITE);
  txt(14,140,"A NEXT",MINT);readkey();
 }
 static void visitStop(Life*s,int id){
- int row=0;
+ int row=0,signalLevels=0;
  static const char*const furniture[]={"SOFA / 40","LAMP / 60","RUG / 80","FULLY FITTED"};
  static const char*const furnitureMsg[]={"COME HOME TO REST.","THE LAMP ADDS 20 TO ROUTE PAY.","THE RUG ADDS 30 TO STAGE PAY.","ALL THREE UPGRADES ARE YOURS."};
  static const char*const jo1[]={"I KEPT YOUR OLD TABLE.","MOVING DAY IS COMING UP FAST.","YOU STILL WANT A ROOMMATE.","THE KEYS ARE IN MY APRON."};
  static const char*const jo2[]={"BRING A SONG TO THE NEON STAGE.","PICK A SOFA. I'LL BRING THE MUGS.","GET REX AND I'LL PACK THE VAN!","MEET ME AT THE LAST TRAM."};
- static const char*const needs[]={"SOFA / REX / JO AT 3","CLEAR STAGE AND MEET JO","CLEAR BOTH FETCH AND COURIER"};
  for(;;){
-  int rank=id==2||id==4||(id==3&&s->pet);
-  const char*rows[3]={"EASY","NORMAL","EXPERT"};
+  int rank=id==2||id==4||(id==3&&s->pet)||signalLevels;
+  int desk=id==5&&!signalLevels,count=desk?4:3;
+  const char*rows[4]={"EASY","NORMAL","EXPERT","SIGNAL BOX"};
   const char*hint=s->end?"ENCORE / EXTRA 50 PER WIN":"BEAT ANY LEVEL TO EARN CASH.";
   if(!id){rows[0]="CREATE A BORE";rows[1]=furniture[s->flat];rows[2]="SLEEP";hint=furnitureMsg[s->flat];}
   if(id==1){rows[0]="TALK TO JO";rows[1]="WORK / 50";rows[2]="COOK / 20";hint="A MEAL BRINGS YOU CLOSER.";}
   if(id==3&&!s->pet){rows[0]="ADOPT / 150";rows[1]="FOSTER FREE";rows[2]="VISIT REX";hint="BOTH HOMES UNLOCK FETCH.";}
-  if(id==5){rows[0]="MOVE IN";rows[1]="ON TOUR";rows[2]="KEY RUN";hint=unlocked(s,row)?"READY TO BOARD. A TO LEAVE.":needs[row];}
+  if(desk){
+   for(int i=0;i<3;i++)rows[i]=routes[i];
+   hint=row==3?"WORK THE PLATFORM SWITCHES FOR PAY.":nextStop(s,row);
+   if(!hint)hint="READY TO BOARD. A TO LEAVE.";
+  }
+  if(signalLevels)hint=row==0?"6 TRAINS / ONE WRONG STOP ALLOWED":row==1?"8 TRAINS / LESS TIME PER TRAIN":"10 TRAINS / FASTEST DEPARTURES";
   street(s,id*120+60,0,0);
   if(!id)home(s);
   else{
@@ -213,16 +244,18 @@ static void visitStop(Life*s,int id){
    if(id==2)txt(131,67,"LIVE",GOLD);
   }
   int px=id?6:112;
-  panel(px,19,121,75);txt(px+8,28,place[id],GOLD);
-  for(int j=0;j<3;j++){
+  panel(px,19,121,desk?91:75);txt(px+8,28,signalLevels?"SIGNAL BOX":place[id],GOLD);
+  for(int j=0;j<count;j++){
    int y=44+j*16;if(j==row)rect(px+4,y-4,113,15,MINT);
    txt(px+8,y,rows[j],row==j?INK:WHITE);
-   if((rank&&s->won[id-2]>(unsigned)j)||(id==5&&unlocked(s,j)))txt(px+103,y,"!",row==j?INK:GOLD);
+   if((rank&&id!=5&&s->won[id-2]>(unsigned)j)||(desk&&j<3&&unlocked(s,j)))txt(px+103,y,"!",row==j?INK:GOLD);
   }
   rect(0,130,240,30,INK);center(135,hint,WHITE);center(148,"UP DOWN PICK   A GO   B BACK",MINT);
-  int k=readkey();if(k&2)return;
-  if(k&192)row=(row+(k&128?1:2))%3;
+  int k=readkey();
+  if(k&2){if(signalLevels){signalLevels=0;row=3;continue;}return;}
+  if(k&192)row=(row+(k&128?1:count-1))%count;
   if(!(k&1))continue;
+  if(desk&&row==3){signalLevels=1;row=0;continue;}
   if(rank){challenge(s,id,row);return;}
   if(id==0){
    if(!row){edit(s);return;}

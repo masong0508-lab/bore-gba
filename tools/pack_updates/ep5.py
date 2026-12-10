@@ -4,6 +4,7 @@ import struct
 import subprocess
 import tempfile
 from pathlib import Path
+from .test_night_par import verify_annex
 HERE=Path(__file__).resolve().parent
 OFFSET=0x19eb000
 END=0x1a20000
@@ -38,11 +39,14 @@ def apply(rom):
     b=compile_game(False,rom)
     assert rom[OFFSET:END]==b'\xff'*(END-OFFSET) and len(b)<END-OFFSET-4
     rom[OFFSET:OFFSET+len(b)]=b
-    return dict(locker_parts=[6,8,6,6,4,5],locker_key="SELECT on bay preview",bays=24,zones=4,guide=True,blocked_warnings=True,bytes=len(b),requires='Revised EP4 for the in-game menu',standalone=True)
+    return dict(locker_parts=[6,8,6,6,4,5],locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='Revised EP4 for the in-game menu',standalone=True)
 
 def verify_gameplay(rom):
     assert rom[OFFSET:OFFSET+8]==HEADER
     with tempfile.TemporaryDirectory() as d:
         exe=Path(d)/'test'
         subprocess.run(['cc','-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie',str(HERE/'test_night.c'),'-o',exe],check=True)
-        return dict(host=subprocess.check_output([exe],text=True,env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0")).strip())
+        env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0")
+        result=subprocess.check_output([exe],text=True,env=env).strip()
+        layouts=subprocess.check_output([exe,'--annex'],text=True,env=env)
+        return dict(host=result,expert_minimum_pushes=verify_annex(layouts))

@@ -1,4 +1,4 @@
-/* Six-game edition, linked inside the December 9 EP7 window.
+/* Seven-game edition, linked inside the December 9 EP7 window.
    Use the original display cache, its alignment padding and the framebuffer.
    Pet data is read-only. The existing PLAY handler scores completed games. */
 typedef unsigned char u8;
@@ -26,7 +26,7 @@ typedef unsigned int u32;
 #define present ((void (*)(void))0x09a21cb5)
 #define sfx ((void (*)(int))0x09a21cd5)
 
-enum { A=1, BACK=2|8, RIGHT=16, LEFT=32, UP=64, DOWN=128 };
+enum { A=1, SELECT=4, BACK=2|8, RIGHT=16, LEFT=32, UP=64, DOWN=128 };
 
 /* The case is repainted only after an overlay or a menu. */
 static void bevel(int x,int y,int w,int h,u16 c){
@@ -278,14 +278,25 @@ static int pause_frames(int frames){
     for(int i=0;i<frames;i++){wait();if(keys()&BACK)return 0;}
     return 1;
 }
-static void counter(int steps){
+/* Preserve immediate taps. A sustained single direction starts repeating
+   after 14 polls, then every five. A key held on entry needs a fresh edge. */
+static int grid_direction(int k,int previous,int *delay){
+    const int pad=LEFT|RIGHT|UP|DOWN;
+    int held=k&pad,pressed=held&~previous;
+    if(pressed){*delay=14;return pressed;}
+    if(!held || (held&(held-1))){*delay=0;return 0;}
+    if(*delay && --*delay==0){*delay=5;return held;}
+    return 0;
+}
+
+static void counter(int steps,int firefly){
     char b[9];
-    for(int i=0;i<9;i++)b[i]="00 STEPS"[i];
+    for(int i=0;i<9;i++)b[i]=(firefly?"00 FLIPS":"00 STEPS")[i];
     b[0]+=(steps/10);b[1]+=(steps%10);
     rect(48,121,144,18,FRAME);
-    text(54,126,b,steps<=4?ROSE:AQUA,1);
+    text(54,126,b,steps<=(firefly?2:4)?ROSE:AQUA,1);
     text(112,126,"B  EXIT",PALE,1);
-    text(150,126,"A  RESET",WARM,1);
+    text(148,126,firefly?"SEL RESET":"A  RESET",WARM,1);
 }
 
 /* Moon Hop. Each input edge starts a jump. Compute the collision on
@@ -347,27 +358,32 @@ static void board(const Trail *m,int pos,u32 left,int steps){
                   (m->walls>>k)&1?0xf9ffu:0;
         for(int i=0;i<4;i++,shape>>=4)dots[y+i]|=(shape&15)<<x;
     }
-    lcd(0);counter(steps);present();
+    lcd(0);counter(steps,0);present();
 }
 static int trail(int r){
     const Trail *m=levels+r;
-    int pos=m->start,steps=m->limit,prev=keys();
+    int pos=m->start,steps=m->limit,prev=keys(),delay=0;
     u32 left=m->berries;
     board(m,pos,left,steps);
     for(;;){
-        wait();
         int k=keys(),edge=k&~prev;
+        int dir=grid_direction(k,prev,&delay);
         prev=k;
         if(k&BACK)return -1;
         if(edge&A){
-            pos=m->start;left=m->berries;steps=m->limit;
+            pos=m->start;left=m->berries;steps=m->limit;delay=0;
+            sfx(9);
         }else{
             int n=pos;
-            if((edge&LEFT)&&(pos&7)>0)n--;
-            else if((edge&RIGHT)&&(pos&7)<7)n++;
-            else if((edge&UP)&&pos>=8)n-=8;
-            else if((edge&DOWN)&&pos<24)n+=8;
-            if(n==pos || ((m->walls>>n)&1))continue;
+            if((dir&LEFT)&&(pos&7)>0)n--;
+            else if((dir&RIGHT)&&(pos&7)<7)n++;
+            else if((dir&UP)&&pos>=8)n-=8;
+            else if((dir&DOWN)&&pos<24)n+=8;
+            if(n==pos || ((m->walls>>n)&1)){
+                if(edge&dir)sfx(0);
+                wait();
+                continue;
+            }
             pos=n;
             if((left>>n)&1)sfx(12);
             left&=~(1u<<n);
@@ -378,15 +394,81 @@ static int trail(int r){
     }
 }
 
+/* Firefly Flip. Each press toggles the chosen lamp and its orthogonal
+   neighbors. Every opening board has a unique solution; round r needs
+   r+1 distinct flips and allows two more to undo a mistaken press. */
+static void firefly_board(unsigned lights,int cursor,int flips){
+    clear();
+    for(int cell=0;cell<9;cell++){
+        int x=2+10*(cell%3),y=5*(cell/3);
+        int lit=(lights>>cell)&1;
+        dots[y+1]|=(lit?14u:4u)<<(x+1);
+        dots[y+2]|=(lit?31u:10u)<<(x+1);
+        dots[y+3]|=(lit?14u:4u)<<(x+1);
+        if(cell==cursor){
+            dots[y]|=99u<<x;
+            dots[y+4]|=99u<<x;
+        }
+    }
+    lcd(0);
+    counter(flips,1);
+    present();
+}
+
+static int firefly(int round){
+    static const u16 opening[]={0x145,0x054,0x011,0x1a2,0x1cd};
+    int cursor=4,flips=round+3,prev=keys(),delay=0;
+    unsigned lights=opening[round];
+    firefly_board(lights,cursor,flips);
+    for(;;){
+        int k=keys(),edge=k&~prev,dir=grid_direction(k,prev,&delay);
+        prev=k;
+        if(k&BACK)return -1;
+        if(edge&SELECT){
+            cursor=4;
+            lights=opening[round];
+            flips=round+3;
+            delay=0;
+            sfx(9);
+        }else if(edge&A){
+            unsigned bit=1u<<cursor;
+            unsigned cross=bit|(bit<<3)|(bit>>3);
+            if(cursor%3>0)cross|=bit>>1;
+            if(cursor%3<2)cross|=bit<<1;
+            lights^=cross&0x1ff;
+            --flips;
+            sfx(9);
+        }else{
+            if((dir&LEFT) && cursor%3>0)--cursor;
+            else if((dir&RIGHT) && cursor%3<2)++cursor;
+            else if((dir&UP) && cursor>=3)cursor-=3;
+            else if((dir&DOWN) && cursor<6)cursor+=3;
+            else{wait();continue;}
+        }
+        firefly_board(lights,cursor,flips);
+        if(lights==0x1ff || flips==0)return lights==0x1ff;
+    }
+}
+
 int extra_play(int pick){
+    static const char *const prompts[]={
+        "MOON HOP  PRESS A TO JUMP",
+        "FRUIT TRAIL  D PAD  GET ALL DIAMONDS",
+        "FIREFLY FLIP  LIGHT ALL 9  A FLIPS A CROSS"
+    };
+    static const char *const results[][2]={
+        {"MIND THE ROCK","OVER THE MOON!"},
+        {"OUT OF STEPS","ALL FRUIT COLLECTED"},
+        {"OUT OF FLIPS","ALL NINE AGLOW!"}
+    };
     int wins=0;
     for(int r=0;r<5;r++){
-        banner(pick==4?"MOON HOP  PRESS A TO JUMP":"FRUIT TRAIL  D PAD  GET ALL DIAMONDS",r,wins);
-        int result=pick==4?hop(r):trail(r);
+        banner(prompts[pick-4],r,wins);
+        int result=pick==4?hop(r):pick==5?trail(r):firefly(r);
         if(result<0)return -1;
         wins+=result;
         sfx(result?12:0);
-        banner(pick==4?(result?"OVER THE MOON!":"MIND THE ROCK"):(result?"ALL FRUIT COLLECTED":"OUT OF STEPS"),r,wins);
+        banner(results[pick-4][result],r,wins);
         present();
         if(!pause_frames(44))return -1;
     }

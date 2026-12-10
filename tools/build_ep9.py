@@ -12,7 +12,13 @@ END=0x1b60000
 HOOK=0xd2ba4
 BASE_END=0x1800000
 SPANS=[(HOOK,HOOK+8),(save.START,save.END)]+[(engine.IMAGE+a,engine.IMAGE+b) for a,b,_ in (engine.RECT,engine.TEXT)]
+# Hashes of the December 10 Last Tram build at 52c1299. Slots are CRC neutral.
+PRIOR_SIZE=28901376
+PRIOR_CRC=0xcb345a48
+PRIOR_TAIL='eccef92076cbabadb04dd014bbd9e95191d31148389c47f7427e416f5c4e8e06'
+PRIOR_PREFIX='4fbe603676146b19dc38f26aea9385fe919a8bae95ccb2d38e3e272d27e810ad'
 PATCH='BORE-EP9-1-5.bps'
+REFRESH='BORE-EP9-Overtime-from-Last-Tram.bps'
 SITE='BORE-1-5-Updater.html'
 
 def program():
@@ -57,12 +63,27 @@ def bps(base,new):
     out.extend(pack('<I',zlib.crc32(out)))
     return bytes(out)
 
+def refresh_patch(new):
+    """Update the earlier EP9 episode while copying all installed slots verbatim."""
+    assert sha(new[:BASE_END]) == PRIOR_PREFIX
+    tail = new[END:]
+    note = b'BORE Overtime / update the original Last Tram episode'
+    out = bytearray(b'BPS1' + num(PRIOR_SIZE) + num(len(new)) + num(len(note)) + note)
+    out.extend(num((END - 1) * 4))
+    out.extend(num((len(tail) - 1) * 4 + 1))
+    out.extend(tail)
+    out.extend(pack('<II', PRIOR_CRC, zlib.crc32(new)))
+    out.extend(pack('<I', zlib.crc32(out)))
+    return bytes(out)
+
+
 def catalog(meta,current,new):
     encode=lambda d:base64.b64encode(d).decode()
     assert sha(current)==meta['updated_full_sha256']
     data={k:meta[k] for k in ('size','prefix','regions')}
     for r in data['regions']:
         r['bytes']=encode(current[r['lo']:r['hi']]) if r['revised'] else None
+    data['priorNine']=dict(size=PRIOR_SIZE,crc=f'{PRIOR_CRC:08x}',tail=PRIOR_TAIL)
     data['nine']=dict(size=len(new),prefix=sha(new[:BASE_END]),crc=f'{zlib.crc32(new):08x}',
         spans=[[a,encode(new[a:b])] for a,b in SPANS],tail=encode(new[END:]))
     return json.dumps(data,separators=(',',':'))
@@ -72,6 +93,7 @@ def main():
     for arg in ('gba','packs','out'):p.add_argument(arg,type=Path)
     p.add_argument('--installed',type=Path,action='append',default=[])
     p.add_argument('--test-rom',type=Path)
+    p.add_argument('--prior-ep9',type=Path,help='Verify migration from an existing Last Tram ROM')
     a=p.parse_args()
     base=read(a.gba/'bore-base.gba',BASE)
     full=read(a.gba/'bore.gba',FULL)
@@ -94,9 +116,17 @@ def main():
     merged=bps_apply(patch,current)
     if a.test_rom:
         with a.test_rom.open('xb') as f:f.write(merged)
+    refresh=refresh_patch(revised)
+    if a.prior_ep9:
+        prior=a.prior_ep9.read_bytes()
+        assert len(prior)==PRIOR_SIZE and sha(prior[END:])==PRIOR_TAIL
+        assert sha(prior[:BASE_END])==PRIOR_PREFIX and zlib.crc32(prior)==PRIOR_CRC
+        assert bps_apply(refresh,prior)==prior[:END]+revised[END:]
+        results['prior_ep9_upgrade']=sha(prior)
     dest=a.out
     dest.mkdir(parents=True,exist_ok=False)
     (dest/PATCH).write_bytes(patch)
+    (dest/REFRESH).write_bytes(refresh)
     template=(HERE/'ep9_updater.html').read_text()
     assert template.count('__CATALOG__')==1
     (dest/SITE).write_text(template.replace('__CATALOG__',catalog(meta,current,revised)))

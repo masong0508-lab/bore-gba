@@ -8,6 +8,7 @@ which the player's movement and ROAD controls cannot do.
 import os
 from pathlib import Path
 import re
+import struct
 import subprocess
 import tempfile
 
@@ -85,6 +86,123 @@ def _campaign():
     return fixture
 
 
+def verify_dispatches(rom):
+    """Play the retail cartridge's kpTrade with the loads printed in the survey.
+
+    Only the display, sound and menu driver are intercepted. The actual Thumb
+    code builds the menus, checks stock, applies the seasonal price, adjusts
+    both ledgers and returns the message that goes on the kingdom map.
+    """
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE
+    from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
+                                   UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC)
+
+    cart = 0x08000000
+    menu = 0x0804870c
+    toast = 0x0803a8e8
+    stop = 0x08010000
+    mem, sim, realm, reply = 0x02018000, 0x02019000, 0x0201a000, 0x0201b000
+    wallet = 0x0203d068
+    goods = ('WOOD', 'STONE', 'WOOL', 'CRYSTAL', 'PLANKS', 'CUT STONE', 'CLOTH', 'POLISHED')
+    cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
+    cpu.mem_map(cart, 0x2000000)
+    cpu.mem_write(cart, bytes(rom))
+    cpu.mem_map(0x02000000, 0x40000)
+    cpu.mem_map(0x03000000, 0x8000)
+    # Bootstrap the same IWRAM image as crt0 (including the division routines).
+    source, iwram, end = struct.unpack_from('<III', rom, 0x1dc)
+    cpu.mem_write(iwram, bytes(rom[source - cart:source - cart + end - iwram]))
+
+    def word(addr):
+        return struct.unpack('<I', cpu.mem_read(addr, 4))[0]
+
+    def string(addr, size=64):
+        return bytes(cpu.mem_read(addr, size)).split(b'\0', 1)[0].decode('ascii')
+
+    selection, notes = [], []
+    visit_wants = None
+
+    def interact(uc, addr, size, _):
+        if addr == menu:
+            title = string(uc.reg_read(UC_ARM_REG_R0))
+            assert title == 'THE CARAVAN WANTS ' + visit_wants
+            table = uc.reg_read(UC_ARM_REG_R1)
+            assert uc.reg_read(UC_ARM_REG_R2) == len(goods)
+            rows = [string(word(table + i * 4), 40) for i in range(8)]
+            assert [row.split('  ')[0] for row in rows] == list(goods)
+            assert [row.split('  ')[0] for row in rows if 'WANTED' in row] == [visit_wants]
+            uc.reg_write(UC_ARM_REG_R0, selection.pop(0) & 0xffffffff)
+        elif addr == toast:
+            notes.append(string(uc.reg_read(UC_ARM_REG_R0)))
+        uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+
+    # Keys in these tests are merchant menu choices. The cartridge's menu()
+    # returns a row for A and -1 for B. Each hook fires only at its entry.
+    for addr in (menu, toast, 0x0802c134, 0x0806d26c, 0x0802f1f8, 0x0806de6c):
+        cpu.hook_add(UC_HOOK_CODE, interact, begin=addr, end=addr)
+
+    def trade(day, wanted, inventory, lines):
+        nonlocal visit_wants
+        selection[:] = [*lines, -1]
+        notes.clear()
+        visit_wants = wanted
+        cpu.mem_write(mem, struct.pack('<II', sim, realm))
+        cpu.mem_write(sim, struct.pack('<I', realm))
+        cpu.mem_write(realm + 12, struct.pack('<I', day))
+        cpu.mem_write(realm + 20, struct.pack('<8H', *inventory))
+        cpu.mem_write(sim + 36, struct.pack('<8i', *inventory))
+        cpu.mem_write(wallet, struct.pack('<Q', 100))
+        cpu.reg_write(UC_ARM_REG_R0, mem)
+        cpu.reg_write(UC_ARM_REG_R1, 0x0201c000)
+        cpu.reg_write(UC_ARM_REG_R2, reply)
+        cpu.reg_write(UC_ARM_REG_SP, 0x03007800)
+        cpu.reg_write(UC_ARM_REG_LR, stop + 1)
+        cpu.emu_start(0x0806d6b9, stop, count=300000)
+        assert cpu.reg_read(UC_ARM_REG_PC) == stop and not selection
+        after = struct.unpack('<8H', cpu.mem_read(realm + 20, 16))
+        assert after == struct.unpack('<8i', cpu.mem_read(sim + 36, 32))
+        paid = struct.unpack('<Q', cpu.mem_read(wallet, 8))[0] - 100
+        return string(word(reply)), paid, sum(inventory) - sum(after)
+
+    # Independently hand-checked market days and receipts. Read both the order
+    # and its target directly from the same story pointer the player opens.
+    commissions = [(1, 2, 'STONE', 575), (4, 58, 'CLOTH', 2400),
+                   (8, 10, 'PLANKS', 1650), (14, 18, 'POLISHED', 4200)]
+    routes = 0
+    for chapter, day, wanted, target in commissions:
+        ptr = word(cart + 0x1aa3610 + (chapter - 1) * 404 + 396)
+        pages = string(ptr, 1600).split('|')
+        order = next((page for page in pages if 'OPTIONAL DISPATCH' in page), '')
+        cargo = re.search(r'LOAD 10 ([A-Z ]+) AND 10 ([A-Z ]+)\.', order)
+        assert cargo, f'chapter {chapter} has no dispatch cargo'
+        goal = re.search(r'(\d+) GOODS AND (\d+) SIMOLEONS', order)
+        assert goal and tuple(map(int, goal.groups())) == (20, target)
+        hint = pages[pages.index(order) + 1]
+        window = re.search(r'([A-Z]+) FETCH(?:ES)? EXTRA ON DAYS (\d+) TO (\d+), THEN EVERY (\d+) DAYS', hint)
+        assert window and window.groups() == (wanted, str(day), str(day + 3), '64')
+        lines = [goods.index(good) for good in cargo.groups()]
+        inventory = [12] * 8
+        receipt = f'SOLD 20 GOODS  +{target} SIMOLEONS'
+        for visit_day, picks in ((day, lines), (day + 3, lines[::-1]), (day + 64, lines)):
+            assert trade(visit_day, wanted, inventory, picks) == (receipt, target, 20)
+            assert len(notes) == 2
+        # A short second load sells what's there. The wrong visit pays the
+        # ordinary price, a different second line and a cancelled sale miss.
+        inventory[lines[1]] = 9
+        note, paid, count = trade(day, wanted, inventory, lines)
+        assert note != receipt and paid < target and count == 19
+        inventory[lines[1]] = 12
+        other = 'STONE' if day != 2 else 'PLANKS'
+        note, paid, count = trade(2 if day != 2 else 10, other, inventory, lines)
+        assert note != receipt and paid < target and count == 20
+        substitute = next(i for i in range(8) if i not in lines)
+        assert trade(day, wanted, inventory, [lines[0], substitute])[0] != receipt
+        assert trade(day, wanted, inventory, []) == ('THE TRADER SHRUGS', 0, 0)
+        routes += 7
+    return dict(dispatch_chapters=[row[0] for row in commissions],
+                dispatch_receipts=[row[3] for row in commissions], thumb_trade_routes=routes)
+
+
 def verify_gameplay(rom):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -107,4 +225,4 @@ def verify_gameplay(rom):
                     chapter_12_starting_loads=0, bridges_in_campaign=0,
                     finish_days=[int(row[1].split()[-1]) for row in results],
                     final_population=[int(row[2]) for row in results],
-                    directional_steps=784, direct_bridge_controls=28)
+                    directional_steps=784, direct_bridge_controls=28, **verify_dispatches(rom))

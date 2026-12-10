@@ -1,10 +1,130 @@
-/* Verify all eight editable travel symbols, complete state, route gates,
- * wallet caps and the day cycle without emulating the display. */
+/* Play the actual stop menus and rounds with a scripted keypad. The host
+ * supplies the GBA drawing primitives and records the visible text. */
 #include <stdio.h>
 #include <assert.h>
 #include <string.h>
-#define TRIP_TEST
+typedef unsigned char B;
+enum { INK,DEEP,BLUE,SKY,ICE,WHITE,GOLD,ORANGE,RED,PINK,PURPLE,TEAL,
+       MINT,GREEN,SKIN,BROWN,GRAY,SLATE };
+static unsigned short PAL[256],back[240*160/2];
+static const B horizon[480*160];
+static char lines[160][42],cards[12][42];
+static unsigned short* page(void){return back;}
+static void rect(int x,int y,int w,int h,int c){
+ (void)c;
+ int left=x<0?0:x/6,right=(x+w)/6;
+ if(right>40)right=40;
+ if(right>left)for(int i=y<0?0:y;i<y+h&&i<160;i++)memset(lines[i]+left,' ',right-left);
+}
+static void light(int phase,int coat){(void)phase;(void)coat;}
+static void panorama(int x,int y){(void)x;(void)y;}
+static void title(void){}
+static void person(int x,int y,int look,int step){(void)x;(void)y;(void)look;(void)step;}
+static void dog(int x,int y,int step){(void)x;(void)y;(void)step;}
+static void dma(const void*src,void*dst,int words){memcpy(dst,src,words*4);}
+static void panel(int x,int y,int w,int h){rect(x,y,w,h,INK);}
+static int len(const char*s){return (int)strlen(s);}
+static void txt(int x,int y,const char*s,int color){
+ (void)color;
+ if(x<0||y<0||y>=160)return;
+ for(int column=x/6;column<40&&*s;column++)lines[y][column]=*s++;
+}
+static void num(int x,int y,int n,int color){char s[16];snprintf(s,sizeof s,"%d",n);txt(x,y,s,color);}
+static void center(int y,const char*s,int c){txt(120-3*len(s),y,s,c);}
+static void letters(int x,int y,const char*s,int c,int z){(void)z;txt(x,y,s,c);}
+static int buttons[2400],frame,menu[12],used,count;
+static int keys(void){return buttons[frame];}
+static void present(void){assert(++frame<2400);}
+static int readkey(void){
+ assert(used<count && "the stop must return after the scripted actions");
+ memcpy(cards[used],lines[100],sizeof cards[used]);
+ return menu[used++];
+}
+#include "ep9_games.h"
 #include "ep9_trip.h"
+
+static void inputs(const int *actions,int n){
+ memcpy(menu,actions,n*sizeof *actions);count=n;used=frame=0;
+ memset(buttons,0,sizeof buttons);buttons[2]=1;
+ for(int y=0;y<160;y++){memset(lines[y],' ',40);lines[y][40]=0;}
+}
+static int screen_has(const char *text){
+ for(int y=0;y<160;y++)if(strstr(lines[y],text))return 1;
+ return 0;
+}
+static void signal_receipt(int score,int total,int pay){
+ int credited,correct,trains;
+ assert(sscanf(lines[114]," SENT %d / %d PAY %d",&correct,&trains,&credited)==3);
+ assert(credited==pay&&correct==score&&trains==total);
+}
+static void send_trains(const int *platform,int n){
+ int side=0,points[2]={0};
+ for(int i=0;i<n;i++){
+  int target=platform[i]-1,t=5+24*i;
+  if(side!=target/2)buttons[t]=64;
+  side=target/2;
+  if(points[side]!=target%2)buttons[t+2]=side?16:32;
+  points[side]=target%2;buttons[t+4]=1;
+ }
+}
+static void tram_shift(void){
+ Life s={.day=1,.cash=6};
+ int play_easy[]={64,1,1,1};
+ inputs(play_easy,4);
+ send_trains((int[]){3,1,4,2,3,4},6);
+ visitStop(&s,5);
+ assert(s.cash==15&&s.phase==1&&used==count);
+ assert(screen_has("GREAT"));signal_receipt(6,6,90);
+ for(int i=0;i<3;i++)assert(!s.won[i]&&!unlocked(&s,i));
+
+ /* The next shift uses the following timetable. A single wrong train
+    pays an ordinary wage, and the capped wallet credits only available space. */
+ s.cash=61;
+ inputs(play_easy,4);
+ send_trains((int[]){2,4,2,3,4,1},6);
+ visitStop(&s,5);
+ assert(s.cash==63&&s.phase==2&&!s.end);
+ assert(screen_has("CLEARED"));signal_receipt(5,6,20);
+ Life before=s;
+ inputs(play_easy,4);visitStop(&s,5); /* clock sends two trains to the wrong stop */
+ assert(!memcmp(&s,&before,sizeof s)&&used==4);
+ inputs(play_easy,3);buttons[10]=2;visitStop(&s,5);
+ assert(!memcmp(&s,&before,sizeof s)&&used==3);
+ inputs((int[]){64,1,2,2},4);visitStop(&s,5); /* leave level picker, then the stop */
+ assert(!memcmp(&s,&before,sizeof s)&&used==4);
+
+ /* Encore at the day cap, with a furnished flat and old ranks already set. */
+ s=(Life){.day=31,.phase=3,.end=1,.flat=3,.won={2,1,3}};
+ inputs((int[]){64,1,64,1,1},5);
+ send_trains((int[]){3,2,1,3,1,4,2,3,4,1},10);
+ visitStop(&s,5);
+ assert(s.day==31&&s.phase==0&&s.cash==20&&s.end==1&&used==5);
+ assert(s.won[0]==2&&s.won[1]==1&&s.won[2]==3);
+ signal_receipt(10,10,200);
+}
+static void board_routes(void){
+ Life s={.day=1,.cash=6};
+ inputs((int[]){1},1);assert(!notes(&s));
+ assert(screen_has("MOVE IN")&&screen_has("ON TOUR")&&screen_has("KEY RUN")&&screen_has("FOSTER"));
+ for(int route=0;route<3;route++){
+  int cmd[4]={128,128,1,2};
+  inputs(cmd+2-route,route+2);visitStop(&s,5);
+  assert(!s.end&&used==count);
+ }
+ s.pet=s.flat=s.won[0]=s.won[1]=1;
+ inputs((int[]){1},1);assert(!notes(&s));
+ assert(screen_has("CAFE")&&screen_has("DISPATCH")&&!screen_has("FOSTER"));
+ s.flat=s.pet=1;s.bond=3;s.won[0]=s.won[1]=s.won[2]=2;
+ assert(!unlocked(&s,-1)&&!unlocked(&s,3));
+ for(int route=0;route<3;route++){
+  s.end=0;
+  int cmd[5]={128,128,1,1,1};
+  inputs(cmd+2-route,route+3);visitStop(&s,5);
+  assert(s.end&&used==count);
+  const char* endingName[]={"THREE TICKETS","OPENING NIGHT","SPECIAL DELIVERY"};
+  assert(strstr(cards[count-2],endingName[route]));
+ }
+}
 int main(void){
  Life a={0},b={0};
  unsigned v=7;
@@ -26,5 +146,11 @@ int main(void){
  a.flat=a.pet=1;a.bond=3;assert(unlocked(&a,0));
  a.won[0]=a.won[1]=1;assert(unlocked(&a,1)&&!unlocked(&a,2));
  a.won[2]=2;assert(unlocked(&a,2));
- puts("8192 round trips, 65536 single-symbol typos, time, cash and three routes passed");
+ char code[9];
+ assert(restore(&a,"22222S3Y")&&a.day==1&&a.cash==6);
+ assert(restore(&a,"5ZZZZZZY")&&a.day==31&&a.cash==63&&a.phase==3&&a.cut==3&&a.won[2]==3);
+ ticket(&a,code);assert(strcmp(code,"5ZZZZZZY")==0);
+ tram_shift();board_routes();
+ inputs((int[]){2},1);trip();assert(used==1);
+ puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts and three boarding routes passed");
 }
