@@ -51,17 +51,16 @@ static void bzBackdrop(int top){   // sky, the crowd's skyline, and the ring: ev
         rect(xc,y,xe-xc,2,mat); rect(xe,y,xf-xe,2,cir); rect(xf,y,xd-xf,2,mat); }
 }
 // Already baked for sphere drawing when BALLZ MODE starts; reuse for ordinary-sized shadows too.
-#define BZ_RMAX 44
-static u8 bzHW[BZ_RMAX+1][BZ_RMAX+1] EWRAM_BSS;
-static u8 bzHWok;
+#include "bortua3dvisual.h"
 static void bzShadow(const Bz*f){
     const BzCam*c=&bzCam; int sx,sy,iv; if(f->fall||!bzProjI(c,bzCamS,bzCamC,f->x,0,f->z,&sx,&sy,&iv)) return;
     int k=256-f->y*256/2600; if(k<40) k=40;
     int rx=(520*iv>>16)*k>>8, ry=rx*c->h*(iv>>8)/(c->f*256); if(ry<1) ry=1; if(rx<2) return;
-    for(int dy=-ry;dy<=ry;dy++){ int ad=dy<0?-dy:dy; int rad=ry<=BZ_RMAX?(ad==ry?0:bzHW[ry][ad]):bzSqrt(ry*ry-ad*ad); int hw=rx*rad/ry; rect(sx-hw,sy+dy,hw*2+1,1,RGB(1,2,6)); }
+    const u8*widths=ry<=BZ_RMAX?bzHalfWidths(ry):0;
+    for(int dy=-ry;dy<=ry;dy++){ int ad=dy<0?-dy:dy; int rad=widths?(ad==ry?0:widths[ad]):bzSqrt(ry*ry-ad*ad); int hw=rx*rad/ry; rect(sx-hw,sy+dy,hw*2+1,1,RGB(1,2,6)); }
 }
-// bzHW is shared by discs and shadows (allocated above), and filled once at BALLZ MODE entry.
-static void bzDisc(int cx,int cy,int r,u16 col){ if(r<1) r=1; if(r>BZ_RMAX) r=BZ_RMAX; discLut(cx,cy,r,col,bzHW[r]); }   // (discLut: main.c, in IWRAM)
+// Discs and shadows share the exact immutable ROM lookup; no entry-time bake.
+static void bzDisc(int cx,int cy,int r,u16 col){ if(r<1) r=1; if(r>BZ_RMAX) r=BZ_RMAX; discLut(cx,cy,r,col,bzHalfWidths(r)); }   // (discLut: main.c, in IWRAM)
 static void bzBallDraw(int x,int y,int r,const u16*m){   // a sphere: a dark rim, the body, a lit patch
     if(r<=4){ bzDisc(x,y,r,m[1]); return; }
     if(r>BZ_RMAX) r=BZ_RMAX;
@@ -76,7 +75,7 @@ static void bzSpark(const BzSpark*k){
 static void bzAddBalls(int w){   // fighter w's balls into the draw list
     BzBall bl[BZ_NBALL]; bzBalls(&bzF[w],bl);
     for(int i=0;i<BZ_NBALL;i++){ int sx,sy,iv; if(bl[i].r<=0||!bzProjI(&bzCam,bzCamS,bzCamC,bl[i].x,bl[i].y,bl[i].z,&sx,&sy,&iv)) continue;
-        BzSp*q=&bzSp[bzNSp]; q->x=(s16)sx; q->y=(s16)sy; q->z=(s16)(iv>>5); q->r=(s16)((bl[i].r*iv)>>16); q->who=(u8)w; q->ball=bl[i].col; bzNSp++; }   // reciprocal depth: bigger = nearer, so ascending order draws far first
+        BzSp*q=&bzSp[bzNSp]; q->x=(s16)sx; q->y=(s16)sy; q->z=(s16)(iv>>5); q->r=(s16)((bzVisualRadius(bl[i].r,i)*iv)>>16); q->who=(u8)w; q->ball=bl[i].col; bzNSp++; }   // reciprocal depth: bigger = nearer, so ascending order draws far first
 }
 static void bzDrawList(void){   // far to near: an insertion sort of indices (no structs move)
     for(int i=0;i<bzNSp;i++){ int j=i; while(j>0&&bzSp[bzOrd[j-1]].z>bzSp[i].z){ bzOrd[j]=bzOrd[j-1]; j--; } bzOrd[j]=(u8)i; }
@@ -197,7 +196,6 @@ static int bzCard(const char*t1,const char*t2,const char*t3,int both,int frames,
 XPF static int bz3dRun(void){
     objHideAll(); zoomOff(); u16 al=R_BLDAL; REG_DISPCNT=0x0403; R_BLDCNT=0; R_BLDY=0;
     bfLoad(); bzMoveSel=xo[XO_BZMOVE];
-    if(!bzHWok){ for(int r=1;r<=BZ_RMAX;r++) for(int d=0;d<=r;d++) bzHW[r][d]=(u8)bzSqrt(r*r+r-d*d); bzHWok=1; }
     int stage=0, won=0;
     bfSetYou(&bfF[0]);
     for(;;){
