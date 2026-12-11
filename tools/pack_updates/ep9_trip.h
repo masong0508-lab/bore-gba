@@ -77,6 +77,33 @@ static int enter(Life*s){
 #endif
 /* A route with no remaining errand is ready to board. Use exactly the
    same condition for the desk, notes, and actual departure. */
+#ifdef BORE_RESIDENT_TRIP
+/* Single source of truth for both map destination and story objective. */
+typedef struct {int stop;const char *task;} RouteStep;
+static RouteStep routeStep(const Life*s,int route){
+ switch(route){
+ case 0:
+  if(!s->flat){
+   if(s->cash<4)return (RouteStep){1,"WORK AT JO'S CAFE"};
+   return (RouteStep){0,"BUY A SOFA AT HOME"};
+  }
+  if(!s->pet)return (RouteStep){3,"FOSTER REX AT PIER PARK"};
+  if(s->bond<3)return (RouteStep){1,"VISIT JO'S CAFE TO BOND"};
+  break;
+ case 1:
+  if(!s->won[0])return (RouteStep){2,"WIN A SET AT NEON STAGE"};
+  if(!s->bond)return (RouteStep){1,"TALK TO JO AT THE CAFE"};
+  break;
+ case 2:
+  if(!s->won[1])return (RouteStep){3,s->pet?"WIN FETCH AT PIER PARK":"FOSTER REX AT PIER PARK"};
+  if(!s->won[2])return (RouteStep){4,"FINISH A DISPATCH ROUTE"};
+  break;
+ default:return (RouteStep){-1,"NO BOARDING ROUTE"};
+ }
+ return (RouteStep){5,0};
+}
+static const char* nextStop(const Life*s,int route){return routeStep(s,route).task;}
+#else
 static const char* nextStop(const Life*s,int route){
  switch(route){
  case 0:
@@ -100,6 +127,7 @@ static const char* nextStop(const Life*s,int route){
  }
  return 0;
 }
+#endif
 static int unlocked(const Life*s,int i){return !nextStop(s,i);}
 static void tick(Life*s,int wage){
  if(++s->phase>=4){s->phase=0;s->day=cap(s->day+1,31);}
@@ -160,6 +188,31 @@ static void streetFrame(const Life *s,int x,int t,int walking,StreetCache *cache
  streetScene(s,x,t,walking,last->x==x);
  last->x=x;
 }
+#ifdef BORE_RESIDENT_TRIP
+/* Story tracking stays local to the visit, never consumes the travel
+   code's save bits, and uses the same destination as the boarding desk. */
+static int cycleRoute(int route,int press){
+ int index=route+1;
+ index=(index+(press&128?1:3))&3;
+ return index-1;
+}
+static void routeHud(const Life*s,int current,int route){
+ RouteStep step=routeStep(s,route);
+ int right=(step.stop-current+6)%6,left=(current-step.stop+6)%6;
+ rect(0,130,240,30,INK);
+ txt(6,133,routes[route],GOLD);
+ if(current==step.stop)txt(84,133,"A ENTER",MINT);
+ else{
+  txt(84,133,right==left?"L/R":right<left?"R":"L",MINT);
+  num(105,133,right<left?right:left,GOLD);
+  txt(123,133,place[step.stop],WHITE);
+ }
+ txt(6,142,step.task?step.task:"READY TO BOARD",WHITE);
+ for(int i=0;i<6;i++)
+  rect(6+i*14,152,11,4,i==current?MINT:i==step.stop?GOLD:SLATE);
+ txt(96,151,"UP/DOWN ROUTE  START",ICE);
+}
+#endif
 static void story(const char*who,const char*a,const char*b){
  panel(6,91,228,64);txt(14,100,who,GOLD);txt(14,114,a,WHITE);txt(14,126,b,ICE);txt(14,140,"A NEXT",MINT);
  readkey();
@@ -225,7 +278,11 @@ static int notes(const Life*s){
   txt(60+58*i,109,jobs[i],ICE);num(95+58*i,109,s->won[i],WHITE);
  }
  txt(10,109,"BEST LV",GRAY);rect(8,120,224,1,SLATE);
+#ifdef BORE_RESIDENT_TRIP
+ center(124,"A/B RETURN  STREET UP/DOWN TRACK",MINT);
+#else
  center(124,"A OR B RETURN TO THE WATERFRONT",MINT);
+#endif
  center(141,"SELECT EXIT TO BORE TITLE",PINK);
  int k=readkey();return (k&4)!=0;
 }
@@ -391,13 +448,24 @@ static void trip(void){
    notice(&s,0,"A NOTE FROM JO","THE LAST TRAM IS STILL RUNNING.","FIND ME AT THE CAFE.  R NEXT STOP.");
   }else continue;
   int x=60,t=0,prev=keys();
+#ifdef BORE_RESIDENT_TRIP
+  int route=-1;
+#endif
   StreetCache cache;resetStreet(&cache,&s);
   for(;;){
    int held=keys(),press=held&~prev;prev=held;
    x=streetMove(x,held,press);
    if(press&1){visitStop(&s,x/120);prev=keys();resetStreet(&cache,&s);}
    else if(press&14){if(notes(&s))return;prev=keys();resetStreet(&cache,&s);}
+#ifdef BORE_RESIDENT_TRIP
+   else if(press&192){route=cycleRoute(route,press);resetStreet(&cache,&s);}
+   int previousX=cache.pages[backIndex()].x;
+   streetFrame(&s,x,t++,held&48,&cache);
+   if(route>=0&&(previousX<0||previousX/120!=x/120))routeHud(&s,x/120,route);
+   present();
+#else
    streetFrame(&s,x,t++,held&48,&cache);present();
+#endif
   }
  }
 }
