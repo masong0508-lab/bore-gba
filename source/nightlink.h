@@ -11,8 +11,9 @@ static void nightOpenNative(void){
  if(!sgPid){ toast("PLAY A SAVED LIFE FIRST"); return; }
  if((REG_DISPCNT&7)!=3){ toast("RETURN TO YOUR LIFE FIRST"); return; }
  unsigned char owner=sgPid;
- NightProgress progress={0};
- if(nightRecordPresent(&nightRecord,owner))progress=nightRecord.progress;
+ NightProgress prior={0};
+ if(nightRecordPresent(&nightRecord,owner))prior=nightRecord.progress;
+ NightProgress progress=prior;
  unsigned short display=REG_DISPCNT;
  keyFlush();
  vsync(); REG_DISPCNT=0x0403; /* no base-life OBJ sprites over the shift */
@@ -20,10 +21,12 @@ static void nightOpenNative(void){
  while((~REG_KEYINPUT)&0x3ff) vsync();
  vsync(); REG_DISPCNT=display;
  keyFlush();
- if(owner==sgPid&&nightProgressValid(&progress)&&
-    (nightRecord.owner!=owner||!nightProgressEqual(&progress,&nightRecord.progress))){
-  if(nightRecordStore(&nightRecord,owner,&progress)&&nightRecordPresent(&nightRecord,owner)){
-   sgDirty=1; toast("SHIFT RECORD READY  SAVE GAME");
+ if(owner==sgPid&&!nightProgressEqual(&prior,&progress)){
+  int wage=nightProgressWage(&prior,&progress);
+  if(wage>=0&&nightRecordStore(&nightRecord,owner,&progress)){
+   if(wage){ simMoneyAdd((money_t)wage); simEventV(SE_CASH,simMoneyI()); }
+   sgDirty=1;
+   toast(wage?"SHIFT PAY CREDITED  SAVE GAME":"SHIFT RECORD READY  SAVE GAME");
   }
  }
  liveInvalidate(); camSnap=1;
