@@ -83,6 +83,14 @@ static inline int kaStoreOf(const KSim*S){ for(int i=0;i<S->R->nB;i++){ const KB
 static inline int kaCaravanHere(const KSim*S){ int d=(int)(S->R->day&7u); return d>=2&&d<=5&&kaStoreOf(S)>=0; }
 static inline int kaWanted(const KSim*S){ return (int)((S->R->day>>3)*3u+1u)&7; }   // a different good each visit: every one of the eight comes round in two years
 static inline int kaPay(const KSim*S,int g,int n){ int v=(int)kaPrice[g&7]*n; return g==kaWanted(S)?v+v/2:v; }
+static inline int kaSaleCount(int stock){ return stock<0?0:stock>10?10:stock; }
+/* A premium visit covers four days of its eight-day season, and each good
+   returns every 64 days. Three is its own inverse modulo eight. */
+static inline int kaPremiumWait(u32 day,int g){
+    unsigned first=(((unsigned)(g+7)*3u)&7u)*8u+2u;
+    unsigned elapsed=(day-first)&63u;
+    return elapsed<4?0:64-(int)elapsed;
+}
 // the wagon's cell: two cells off the storehouse's right side, one down (the giant is "at the wagon" anywhere within two cells of it: it is a big fellow)
 static inline int kaWagonCell(const KSim*S,int*wx,int*wy){ int i=kaStoreOf(S); if(i<0) return 0; *wx=S->B[i].x+3; *wy=S->B[i].y+1; return 1; }
 static inline int kaNearWagon(const KSim*S,int cx,int cy){ int wx,wy; if(!kaCaravanHere(S)||!kaWagonCell(S,&wx,&wy)) return 0; return cx>=wx-2&&cx<=wx+2&&cy>=wy-2&&cy<=wy+2; }
