@@ -1,8 +1,12 @@
 # BORE Overtime · GBA expansions 4–9
 
+## Open the expansion set
+
+Extract the ZIP and open **BORE-Expansion-Set.gba** in Pizza Boy A or another GBA emulator. EP1 through EP9 are installed. To carry over a household, give a copy of your battery save the filename stem **BORE-Expansion-Set** and keep its save extension. Start the game from the title screen.
+
 ## Play EP5 · Doin' BorverTime
 
-Install **EP4 Bortua Fighter** and **EP5 Doin' BorverTime** using the updater below. In BORE, open **Expansions**. On the **Expansion Packs** screen, move to **5**, the crate between tiles 4 and 6, and press **A**. Press **B** on the bay list to return to tile 5. If a required pack is missing, the tile names the pack to install.
+Open **Expansions**. The included game already has **EP4 Bortua Fighter** and **EP5 Doin' BorverTime**, the two packs required to play. On the **Expansion Packs** screen, move to **5**, the crate between tiles 4 and 6, and press **A**. Press **B** on the bay list to return to tile 5. If a required pack is missing, the tile names the pack to install.
 
 ![Doin' BorverTime selected as tile 5 on the Expansion Packs screen](ep5-borvertime-shelf.png)
 
@@ -17,7 +21,7 @@ The new **Annex** is the fifth zone. Press Up from the Docks preview to jump str
 | R | Restart the bay. |
 | Start / B | Open help / leave the bay. Closing help returns to the screen that opened it. |
 
-## Install the six-pack update
+## Patch an existing BORE game
 
 1. Extract the kit. Open **BORE-1-5-Updater.html** in a browser on your device.
 2. Choose your December 9 BORE base or full GBA file, a supported partial installation, or a previous Last Tram or Overtime ROM.

@@ -8,6 +8,10 @@ separate EP5 payload. B on the bay list returns to the selected crate.
 EP5 has 30 bays, six expert Annex puzzles and session medals. The two
 offline updaters have a **Select EP4 + EP5** button. [Player guide](docs/GBA_OVERTIME.md)
 
+The downloadable set includes the tested full cartridge as `BORE-Expansion-Set.gba`,
+the two offline updaters and the individual BPS files. The full cartridge has
+SHA-256 `2d49b623e0efb2c085166e2a18c7c3fbe2faba343eb84733c9dd1a9727596a4a`.
+
 The previous Overtime checkpoint is `ddc074d681cfc8f418d8770897c281b6d3b1088b`.
 The native menu is in `tools/pack_updates/ep5_shelf.c`. Both original shelf
 callers use a shared entry hook. The display order keeps the seven native

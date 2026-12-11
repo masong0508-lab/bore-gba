@@ -52,6 +52,8 @@ jobs:
       - name: Gather the player kit
         run: |
           mkdir -p player/manual/pre-EP9 player/checks
+          cp new-tram.gba player/BORE-Expansion-Set.gba
+          (cd player && sha256sum BORE-Expansion-Set.gba > checks/BORE-Expansion-Set.sha256)
           cp docs/GBA_OVERTIME.md player/START-HERE.md
           cp docs/ep5-borvertime-shelf.png player/
           cp new-tram/BORE-1-5-Updater.html player/
