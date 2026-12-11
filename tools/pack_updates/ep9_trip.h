@@ -4,7 +4,7 @@
 #endif
 typedef struct {unsigned day,phase,cash,bond,pet,flat,coat,won[3],end,face,cut;
 #ifdef BORE_RESIDENT_TRIP
- unsigned native;
+ unsigned native,resumeStop; /* 0 legacy/home, 1..6 waterfront stop */
  BoreResidentLook resident;
 #endif
 } Life;
@@ -34,22 +34,41 @@ static void ticket(const Life*s,char*t){
  unsigned v=s->day|s->phase<<5|s->cash<<7|s->bond<<13|s->pet<<15|s->flat<<16|s->coat<<18|
             s->won[0]<<21|s->won[1]<<23|s->won[2]<<25|s->end<<27|s->face<<28|s->cut<<30;
  unsigned check=9;
- for(int j=6;j>=0;j--){t[j]=alphabet[v&31];check=check*13+(v&31);v>>=5;}
+ for(int j=6;j>=0;j--){
+  unsigned digit=v&31;
+#ifdef BORE_RESIDENT_TRIP
+  /* Older cards use only the low two bits of the first digit. Store
+     a return stop in its three spare bits, without lengthening the code. */
+  if(!j&&s->resumeStop<=6)digit|=s->resumeStop<<2;
+#endif
+  t[j]=alphabet[digit];check=check*13+digit;v>>=5;
+ }
  t[7]=alphabet[check&31];t[8]=0;
 }
 static int restore(Life*s,const char*t){
  unsigned v=0,check=9;
+#ifdef BORE_RESIDENT_TRIP
+ unsigned stop=0;
+#endif
  for(int j=6;j>=0;j--){
   unsigned i=0;while(i<32&&alphabet[i]!=t[j])i++;
-  if(i>=32||(!j&&i>3))return 0;
+  if(i>=32)return 0;
+#ifdef BORE_RESIDENT_TRIP
+  if(!j){stop=i>>2;if(stop>6)return 0;}
+#else
+  if(!j&&i>3)return 0;
+#endif
   check=check*13+i;
  }
  if(t[7]!=alphabet[check&31])return 0;
  for(int j=0;j<7;j++){
   unsigned i=0;while(alphabet[i]!=t[j])i++;
-  v=v*32+i;
+  v=v*32+(j?i:i&3);
  }
  if(!(v&31))return 0;
+#ifdef BORE_RESIDENT_TRIP
+ s->resumeStop=stop;
+#endif
  s->day=v&31;s->phase=(v>>5)&3;s->cash=(v>>7)&63;s->bond=(v>>13)&3;s->pet=(v>>15)&1;
  s->flat=(v>>16)&3;s->coat=(v>>18)&7;s->won[0]=(v>>21)&3;s->won[1]=(v>>23)&3;
  s->won[2]=(v>>25)&3;s->end=(v>>27)&1;s->face=(v>>28)&3;s->cut=v>>30;
@@ -71,7 +90,15 @@ static int enter(Life*s){
   err=0;
   if(k&48)cur=(cur+(k&16?1:7))&7;
   if(k&192){int i=0;while(alphabet[i]!=t[cur])i++;
-   t[cur]=alphabet[(i+(k&64?1:31))&(cur?31:3)];}
+ #ifdef BORE_RESIDENT_TRIP
+   int n=cur?32:28;
+   int digit=i+(k&64?1:n-1);
+   if(digit>=n)digit-=n;
+   t[cur]=alphabet[digit];
+ #else
+   t[cur]=alphabet[(i+(k&64?1:31))&(cur?31:3)];
+ #endif
+  }
  }
 }
 #endif
@@ -273,7 +300,14 @@ static void edit(Life*s){
 static int notes(const Life*s){
  char code[9];ticket(s,code);
  rect(0,0,240,160,INK);txt(9,7,s->end?"ENCORE / TRAVEL CODE":"SAN BOREAS / TRAVEL CODE",GOLD);letters(10,20,code,MINT,2);
+#ifdef BORE_RESIDENT_TRIP
+ if(s->resumeStop&&s->resumeStop<=6){
+  txt(10,42,"KEEP CODE / RESUME AT",WHITE);
+  txt(140,42,place[s->resumeStop-1],MINT);
+ }else txt(10,42,"KEEP THIS CODE TO RESUME YOUR TRIP.",WHITE);
+#else
  txt(10,42,"KEEP THIS CODE TO RESUME YOUR TRIP.",WHITE);
+#endif
  rect(8,55,224,1,SLATE);txt(10,60,"ROUTE",ICE);txt(72,60,"NEXT STEP",ICE);
  for(int i=0;i<3;i++){
   const char *errand=nextStop(s,i);
@@ -287,7 +321,11 @@ static int notes(const Life*s){
 #else
  center(124,"A OR B RETURN TO THE WATERFRONT",MINT);
 #endif
+#ifdef BORE_RESIDENT_TRIP
+ center(141,s->native?"SELECT RETURN TO YOUR LIFE":"SELECT EXIT TO BORE TITLE",PINK);
+#else
  center(141,"SELECT EXIT TO BORE TITLE",PINK);
+#endif
  int k=readkey();return (k&4)!=0;
 }
 static void ending(Life*s,int route){
@@ -453,6 +491,7 @@ static void trip(void){
   }else continue;
   int x=60,t=0,prev=keys();
 #ifdef BORE_RESIDENT_TRIP
+  if(s.resumeStop)x=60+120*(s.resumeStop-1);
   int route=-1;
 #endif
   StreetCache cache;resetStreet(&cache,&s);
@@ -460,7 +499,12 @@ static void trip(void){
    int held=keys(),press=held&~prev;prev=held;
    x=streetMove(x,held,press);
    if(press&1){visitStop(&s,x/120);prev=keys();resetStreet(&cache,&s);}
-   else if(press&14){if(notes(&s))return;prev=keys();resetStreet(&cache,&s);}
+   else if(press&14){
+#ifdef BORE_RESIDENT_TRIP
+    s.resumeStop=(unsigned)(x/120)+1;
+#endif
+    if(notes(&s))return;prev=keys();resetStreet(&cache,&s);
+   }
 #ifdef BORE_RESIDENT_TRIP
    else if(press&192){route=cycleRoute(route,press);resetStreet(&cache,&s);}
    int previousX=cache.pages[backIndex()].x;
