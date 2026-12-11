@@ -7,8 +7,15 @@ enum {INK,DEEP,BLUE,SKY,ICE,WHITE,GOLD,ORANGE,RED,PINK,PURPLE,TEAL,MINT,GREEN,SK
 #define IO(x) (*(volatile U*)(0x04000000+(x)))
 #define PAL ((volatile U*)0x05000000)
 #define RGB(r,g,b) ((r)|((g)<<5)|((b)<<10))
+#ifdef BORE_LINKED_TRIP
+extern void ep9NativeWait(void);
+extern unsigned short ep9NativeKeys(void);
+#define wait() ep9NativeWait()
+static int keys(void){return ep9NativeKeys();}
+#else
 #define wait() ((void(*)(void))0x08027e09u)()
 static int keys(void){return (~IO(0x130))&1023;}
+#endif
 static U* page(void){return (U*)((IO(0)&16)?0x06000000:0x0600a000);}
 static int backIndex(void){return (IO(0)&16)!=0;}
 static void present(void){wait();IO(0)^=16;}
@@ -200,6 +207,7 @@ static void panel(int x,int y,int w,int h){
  rect(x+2,y+3,w,h,INK);rect(x,y,w,h,ICE);rect(x+1,y+1,w-2,h-2,DEEP);
  rect(x+2,y+2,w-4,1,BLUE);
 }
+#ifndef BORE_LINKED_TRIP
 /* Title detour. Replay both loads displaced by the eight-byte jump. */
 __asm__(".section .entry,\"ax\"\n.thumb\n.balign 4\n"
         "bl visit\n ldr r3,[sp,#48]\n ldr r2,=0xa9f0\n"
@@ -264,6 +272,7 @@ void visit(void){
    if(glyph[ch>=65?ch-65:ch-48+26][x]&(1<<y))v[240*(141+y)+12+i*6+x]=i<6?0x7fff:RGB(31,24,4);
  }
 }
+#endif
 static void title(void){
  rect(0,0,240,160,INK);panorama(92,0);
  panel(12,10,216,75);
@@ -288,8 +297,29 @@ static int readkey(void){
  }
 }
 #include "ep9_trip.h"
+#ifdef BORE_LINKED_TRIP
+/* Native candidate: no hardcoded EWRAM addresses, no ROM detours and no
+   battery accesses. The game owns the card and its normal save policy. */
+void ep9NativeVisit(const unsigned char *resident,char *card,const unsigned short *frame){
+ if((IO(0)&7)!=3)return;
+ unsigned char snapshot[25];
+ for(int i=0;i<25;i++)snapshot[i]=resident[i];
+ U display=IO(0),pal[47];
+ for(int i=0;i<47;i++)pal[i]=PAL[i];
+ wait();IO(0)=0x484;light(2,0);PAL[45]=0;
+ rect(0,0,240,160,INK);wait();IO(0)=0x414;
+ tripResident(snapshot,card);
+ while(keys())wait();
+ IO(0)=0x483;
+ for(int i=0;i<47;i++)PAL[i]=pal[i];
+ dma(frame,(void*)0x06000000,19200);
+ wait();IO(0)=display;
+}
+#else
 /* GCC may use this for struct assignment on ARM7. */
 void *memcpy(void *out,const void *in,unsigned n){
  B*d=out;const B*s=in;
  for(unsigned j=0;j<n;j++)d[j]=s[j];return out;
 }
+
+#endif
