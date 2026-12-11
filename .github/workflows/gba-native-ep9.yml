@@ -1,0 +1,67 @@
+name: Native Last Tram player-save candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'source/**'
+      - 'tools/pack_updates/ep9*'
+      - 'tools/pack_updates/test_ep9_*'
+      - 'tools/pack_updates/resident_look.h'
+      - 'tools/test_ep9_passport.c'
+      - 'Makefile'
+      - '.github/workflows/gba-native-ep9.yml'
+permissions:
+  contents: read
+concurrency:
+  group: native-ep9-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    container: mirror.gcr.io/devkitpro/devkitarm:latest
+    timeout-minutes: 30
+    env:
+      BORE_HOST_SANITIZER_FLAGS: -fno-pie -no-pie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host regression and audio dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends gcc libc6-dev python3 python3-venv python3-numpy python3-scipy
+          python3 -m venv --system-site-packages /tmp/ep9-venv
+          /tmp/ep9-venv/bin/pip install unicorn==2.1.4
+          echo /tmp/ep9-venv/bin >> "$GITHUB_PATH"
+      - name: Check player-card format, owner isolation and linked gameplay
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/test_ep9_passport.c -o /tmp/ep9-passport
+          ASAN_OPTIONS=detect_leaks=0 /tmp/ep9-passport
+          cc -O2 -DBORE_RESIDENT_TRIP -DBORE_LINKED_TRIP -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/pack_updates/test_ep9_travel.c -o /tmp/ep9-linked-travel
+          ASAN_OPTIONS=detect_leaks=0 /tmp/ep9-linked-travel
+      - name: Check inherited player-save and neighborhood behavior
+        run: |
+          python3 tools/test_skategoals_save.py
+          python3 tools/test_skategap.py
+          python3 tools/test_lineage_save.py
+          python3 tools/test_neighborhood_integrity.py
+          python3 tools/test_expansion_menu.py
+      - name: Build independent source-linked Last Tram candidate
+        run: |
+          export DEVKITPRO=/opt/devkitpro
+          export DEVKITARM=/opt/devkitpro/devkitARM
+          export PATH=$DEVKITARM/bin:$DEVKITPRO/tools/bin:$PATH
+          make native-ep9
+          arm-none-eabi-size -A bore-native-ep9.elf
+          python3 tools/pack_updates/test_ep9_native_link.py bore-native-ep9.gba bore-native-ep9.elf
+      - name: Assemble separately labeled native candidate
+        run: |
+          mkdir -p build/native-ep9-delivery
+          cp bore-native-ep9.gba bore-native-ep9-base.gba build/native-ep9-delivery/
+          cp -r build/native-ep9/packs build/native-ep9-delivery/
+          cp docs/NATIVE_EP9.md build/native-ep9-delivery/START-HERE.md
+          (cd build/native-ep9-delivery && sha256sum *.gba packs/*.bps > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BORE-Native-EP9-Player-Save-Candidate
+          path: build/native-ep9-delivery/
+          if-no-files-found: error
