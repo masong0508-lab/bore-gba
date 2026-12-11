@@ -12,9 +12,9 @@ jobs:
       - name: Install the ARM7 toolchain and test dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates gcc libc6-dev gcc-arm-none-eabi binutils-arm-none-eabi python3 python3-venv python3-pil python3-numpy chromium
+          apt-get install -y --no-install-recommends git ca-certificates gcc libc6-dev gcc-arm-none-eabi binutils-arm-none-eabi python3 python3-venv python3-pil python3-numpy
           python3 -m venv --system-site-packages /tmp/bore-venv
-          /tmp/bore-venv/bin/pip install unicorn==2.1.4 playwright==1.66.0
+          /tmp/bore-venv/bin/pip install unicorn==2.1.4
           echo /tmp/bore-venv/bin >> "$GITHUB_PATH"
       - uses: actions/checkout@v4
       - name: Read the previous released source
@@ -46,25 +46,10 @@ jobs:
           python tools/build_ep9.py ../input ../overtime-packs ../overtime-tram --test-rom ../overtime-tram.gba
       - name: Build and verify the EP5 expansion menu
         run: |
-          python tools/build_pack_updates.py input new-packs --installed previous-packs.gba --installed overtime-packs.gba --test-rom new-packs.gba
-          python tools/build_ep9.py input new-packs new-tram --installed previous-packs.gba --installed overtime-packs.gba --prior-ep9 previous-tram.gba --overtime-ep9 overtime-tram.gba --test-rom new-tram.gba
-          python tools/pack_updates/test_upgrade.py input previous-packs.gba previous-tram.gba new-packs.gba new-tram.gba new-packs/BORE-EP4-8-Updater.html new-tram/BORE-1-5-Updater.html overtime-packs.gba overtime-tram.gba
-      - name: Gather the player kit
-        run: |
-          mkdir -p player/manual/pre-EP9 player/checks
-          cp new-tram.gba player/BORE-Expansion-Set.gba
-          (cd player && sha256sum BORE-Expansion-Set.gba > checks/BORE-Expansion-Set.sha256)
-          cp docs/GBA_OVERTIME.md player/START-HERE.md
-          cp docs/ep5-borvertime-shelf.png player/
-          cp new-tram/BORE-1-5-Updater.html player/
-          cp new-packs/BORE-EP4-8-Updater.html player/manual/
-          cp new-packs/BORE-Expansion-Menu.bps new-packs/packs/*.bps player/manual/pre-EP9/
-          cp new-tram/*.bps player/manual/
-          cp -r new-tram/after-ep9 player/manual/
-          cp new-packs/verification.json player/checks/EP4-8.json
-          cp new-tram/verification.json player/checks/EP9.json
+          python tools/build_pack_updates.py input new-packs --no-installer --installed previous-packs.gba --installed overtime-packs.gba --test-rom new-packs.gba
+          python tools/build_ep9.py input new-packs new-tram --player-patches player --installed previous-packs.gba --installed overtime-packs.gba --prior-ep9 previous-tram.gba --overtime-ep9 overtime-tram.gba --test-rom new-tram.gba
       - uses: actions/upload-artifact@v4
         with:
-          name: BORE-GBA-Overtime-EP4-9
+          name: BORE-EP4-9-Patches
           path: player/
           if-no-files-found: error

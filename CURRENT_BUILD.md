@@ -1,5 +1,14 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • BORE expansions 4 through 9
+
+The player download contains six standard BPS patches, one each for EP4–EP9.
+Apply them in numbered order to a copy of the December 9 BORE base or full ROM.
+EP5 includes its Expansion Packs menu tile and requires EP4 to play. EP9 is
+**Bore 1.5** and includes the Last Tram episode. The patch builder checks all
+eight possible EP1–3 installation states through the full sequence.
+[Player guide](docs/GBA_OVERTIME.md)
+
 ## December 11, 2026 • Doin' BorverTime on the GBA Expansion Packs menu
 
 The main Expansion Packs shelf shows tiles 1 through 8. Selecting 5 opens

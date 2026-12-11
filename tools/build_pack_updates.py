@@ -212,6 +212,7 @@ def main():
     a.add_argument('gba',type=Path,help='Extracted December 9 GBA directory')
     a.add_argument('out',type=Path,help='New output directory')
     a.add_argument('--test-rom',type=Path,help='Optional new combined test ROM, never packaged')
+    a.add_argument('--no-installer',action='store_true',help='Skip the legacy HTML export')
     a.add_argument('--installed',type=Path,action='append',default=[],
                    help='Also verify a December 10 all-packs or Perspective ROM (repeatable)')
     args=a.parse_args()
@@ -286,7 +287,7 @@ def main():
     if args.test_rom:
         with args.test_rom.open('xb') as f:f.write(new)
     template=HERE/'pack_updates/updater.html'
-    if template.exists():make_site(manifest,new,output)
+    if not args.no_installer and template.exists():make_site(manifest,new,output)
 
 def make_site(manifest,new,output):
     data={k:manifest[k] for k in ('size','prefix','regions','shelf')}

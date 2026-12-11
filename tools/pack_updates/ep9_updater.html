@@ -350,6 +350,8 @@ async function inspect(data, output = false) {
     if (data.length === nine.size && equal(episode,tail)) expectedCRC = nine.crc;
     else if (data.length === catalog.priorNine.size && await hash(episode) === catalog.priorNine.tail)
       expectedCRC = catalog.priorNine.crc;
+    else if (data.length === catalog.priorOvertime?.size && await hash(episode) === catalog.priorOvertime.tail)
+      expectedCRC = catalog.priorOvertime.crc;
     else throw Error('This Last Tram episode does not match a supported version.');
   }
   const prefix = await hash(data.subarray(0,start));

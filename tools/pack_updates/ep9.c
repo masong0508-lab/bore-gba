@@ -1,4 +1,4 @@
-/* EP9. The Last Tram. Runs in an isolated title-screen visit. No writable
+/* EP9: Bore 1.5. The Last Tram episode. Runs in an isolated title-screen visit. No writable
  * ROM globals. All player data lives on the stack for the duration of the visit. */
 typedef unsigned short U;
 typedef unsigned char B;
@@ -52,6 +52,8 @@ static void letters(int x,int y,const char*s,int col,int z){
   if(a=='.'){rect(x+z,y+5*z,z*2,z*2,col);continue;}
   if(a=='\''){rect(x+2*z,y,z,2*z,col);continue;}
   int k=a>='A'&&a<='Z'?a-'A':a>='0'&&a<='9'?a-'0'+26:a=='/'?36:a=='-'?37:a=='<'?38:a=='>'?39:a=='!'?40:41;
+  static const B lower_o[5]={56,68,68,56,0}, lower_r[5]={124,8,4,0,0}, lower_e[5]={56,84,84,24,0};
+  const B *columns=a=='o'?lower_o:a=='r'?lower_r:a=='e'?lower_e:glyph[k];
   /* Normal glyphs are vertical bit columns. Fill a column with
      halfword read/modify/write operations instead of a call per dot. */
   if(z==1&&x>=0&&y>=0&&x<=235&&y<=153){
@@ -59,7 +61,7 @@ static void letters(int x,int y,const char*s,int col,int z){
    for(int i=0;i<5;i++){
     U*p=base+((x+i)>>1);
     int sh=((x+i)&1)*8,mask=0xff00>>sh,paint=col<<sh;
-    for(int bits=glyph[k][i];bits;bits>>=1,p+=120)
+    for(int bits=columns[i];bits;bits>>=1,p+=120)
      if(bits&1)*p=(*p&mask)|paint;
    }
    continue;
@@ -68,12 +70,12 @@ static void letters(int x,int y,const char*s,int col,int z){
    U*base=page()+120*y+x/2;
    for(int i=0;i<5;i++){
     U*p=base+i;
-    for(int bits=glyph[k][i];bits;bits>>=1,p+=240)
+    for(int bits=columns[i];bits;bits>>=1,p+=240)
      if(bits&1)p[0]=p[120]=col|(col<<8);
    }
    continue;
   }
-  for(int i=0;i<5;i++)for(int j=0;j<7;j++)if(glyph[k][i]&(1<<j))rect(x+i*z,y+j*z,z,z,col);
+  for(int i=0;i<5;i++)for(int j=0;j<7;j++)if(columns[i]&(1<<j))rect(x+i*z,y+j*z,z,z,col);
  }
 }
 static void txt(int x,int y,const char*s,int c){letters(x,y,s,c,1);}
@@ -196,9 +198,9 @@ void visit(void){
 static void title(void){
  rect(0,0,240,160,INK);panorama(92,0);
  panel(12,10,216,75);
- center(18,"EXPANSION 09   /   BORE 1.5",MINT);
- letters(42,33,"THE LAST TRAM",GOLD,2);
- center(57,"ONE STOP SHORT OF SAN BOREAS",WHITE);
+ center(18,"EXPANSION 09",MINT);
+ letters(72,33,"Bore 1.5",GOLD,2);
+ center(57,"THE LAST TRAM",WHITE);
  center(71,"A BORE 2 PRELUDE",ICE);
  person(119,123,0,0);dog(100,123,0);
  center(134,"A NEW TRIP   SELECT ENTER CODE",MINT);

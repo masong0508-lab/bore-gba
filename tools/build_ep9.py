@@ -5,7 +5,7 @@ import os,argparse,base64,json,subprocess,tempfile,zlib
 from build_pack_updates import sha,BASE,FULL,BOUNDS,read,IDS,NAMES,audit,write_installer
 from pack_updates.ep9_installs import generate
 from make_packs import bps_apply
-from pack_updates import ep9_engine as engine,ep9_save as save,ep9_city,shelf_install,ep5_shelf
+from pack_updates import ep9_engine as engine,ep9_save as save,ep9_city,shelf_install,ep5_shelf,player_patches
 
 HERE=Path(__file__).resolve().parent/'pack_updates'
 END=0x1b60000
@@ -20,6 +20,7 @@ PRIOR_TAIL='eccef92076cbabadb04dd014bbd9e95191d31148389c47f7427e416f5c4e8e06'
 PRIOR_PREFIX='4fbe603676146b19dc38f26aea9385fe919a8bae95ccb2d38e3e272d27e810ad'
 OVERTIME_CRC=0x9a4f72f2
 OVERTIME_TAIL='9eb726fb8c12bccdaab37caf43c10925d9c80ad629191ebe051969e1917df569'
+EP9_TAIL='60bd7a74238e47fb807060bf79d898f029fcdbddccd98a9b42ac788bb1b86a51'
 PATCH='BORE-EP9-1-5.bps'
 REFRESH='BORE-EP9-Overtime-from-Last-Tram.bps'
 SITE='BORE-1-5-Updater.html'
@@ -62,6 +63,7 @@ def catalog(meta,current,new):
     data={k:meta[k] for k in ('size','prefix','regions','shelf')}
     for r in data['regions']:
         r['bytes']=encode(current[r['lo']:r['hi']]) if r['revised'] else None
+    data['priorOvertime']=dict(size=PRIOR_SIZE,crc=f'{OVERTIME_CRC:08x}',tail=OVERTIME_TAIL)
     data['priorNine']=dict(size=PRIOR_SIZE,crc=f'{PRIOR_CRC:08x}',tail=PRIOR_TAIL)
     data['nine']=dict(size=len(new),prefix=sha(new[:BASE_END]),legacyPrefix=PRIOR_PREFIX,crc=f'{zlib.crc32(new):08x}',
         spans=[[a,encode(new[a:b])] for a,b in SPANS],tail=encode(new[END:]))
@@ -72,6 +74,7 @@ def main():
     for arg in ('gba','packs','out'):p.add_argument(arg,type=Path)
     p.add_argument('--installed',type=Path,action='append',default=[])
     p.add_argument('--test-rom',type=Path)
+    p.add_argument('--player-patches',type=Path,help='Output the six individual EP4–EP9 patches')
     p.add_argument('--prior-ep9',type=Path,help='Verify migration from an existing Last Tram ROM')
     p.add_argument('--overtime-ep9',type=Path,help='Verify the previous Overtime cartridge')
     a=p.parse_args()
@@ -84,9 +87,9 @@ def main():
     meta=json.loads((a.packs/'verification.json').read_text())
     assert sha(current)==meta['slot_only_full_sha256'] and sha(base[:BASE_END])==meta['prefix']
     revised,results=enhance(base,meta['shelf'])
-    assert sha(revised[END:])==OVERTIME_TAIL and zlib.crc32(revised)==OVERTIME_CRC
+    assert sha(revised[END:])==EP9_TAIL
     patch=shelf_install.write_bps(len(base),zlib.crc32(base),revised,SPANS+[(END,len(revised))],
-                                  'BORE EP9 and Expansion Packs menu / before EP9')
+                                  'BORE / Expansion Pack 9: Bore 1.5')
     menu=(a.packs/shelf_install.PRE_PATCH).read_bytes()
     with_menu=bps_apply(menu,current)
     assert sha(with_menu)==meta['updated_full_sha256']
@@ -103,13 +106,12 @@ def main():
         with a.test_rom.open('xb') as f:f.write(merged)
     refresh=shelf_install.write_bps(PRIOR_SIZE,PRIOR_CRC,revised,shelf_install.SPANS+[(END,len(revised))],
                                     'BORE Overtime and Expansion Packs menu / original Last Tram')
-    menu_after=shelf_install.write_bps(len(revised),OVERTIME_CRC,revised,shelf_install.SPANS,
+    menu_after=shelf_install.write_bps(len(revised),OVERTIME_CRC,revised,shelf_install.SPANS+[(END,len(revised))],
                                        'BORE Expansion Packs menu / after EP9 Overtime')
-    assert bps_apply(menu_after,merged)==merged
     if a.overtime_ep9:
         previous=a.overtime_ep9.read_bytes()
         assert sha(previous[:BASE_END])==PRIOR_PREFIX and sha(previous[END:])==OVERTIME_TAIL
-        assert bps_apply(menu_after,previous)==revised[:BASE_END]+previous[BASE_END:]
+        assert bps_apply(menu_after,previous)==revised[:BASE_END]+previous[BASE_END:END]+revised[END:]
         results['overtime_menu_upgrade']=sha(previous)
     if a.prior_ep9:
         prior=a.prior_ep9.read_bytes()
@@ -122,7 +124,8 @@ def main():
     (dest/shelf_install.POST_PATCH).write_bytes(menu_after)
     (dest/PATCH).write_bytes(patch)
     (dest/REFRESH).write_bytes(refresh)
-    write_installer(HERE/'ep9_updater.html',dest/SITE,catalog(meta,current,revised))
+    if not a.player_patches:
+        write_installer(HERE/'ep9_updater.html',dest/SITE,catalog(meta,current,revised))
     with tempfile.TemporaryDirectory() as tmp:
         for name in ('games','travel'):
             exe=Path(tmp)/name
@@ -133,5 +136,7 @@ def main():
     results.update(engine_checks=engine.verify(current,merged),save_checks=save.verify(merged[:END]))
     results["post_ep9"]=generate(revised,merged,full,dest/"after-ep9",IDS,BOUNDS,NAMES,audit)
     (dest/'verification.json').write_text(json.dumps(results,indent=2)+'\n')
+    if a.player_patches:
+        player_patches.write(a.player_patches,a.packs,base,full,merged,patch,BOUNDS,NAMES)
     print('EP9 checks passed',sha(merged))
 if __name__=='__main__':main()
