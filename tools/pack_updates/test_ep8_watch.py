@@ -299,6 +299,14 @@ def verify_native(rom):
     assert game.region(0, 103, 240, 20) == locked_hud, 'The limit must show only valid moves'
     game.tap(64)
     assert game.hands(3) != before
+    for remaining in range(97, -1, -1):
+        game.tap(64)
+        assert game.screen_text(170,105,2) == f'{remaining:02}', remaining
+    assert game.hands(3) == read_hands(levels[0][0], 3)
+    initial = game.region(0,37,240,88)
+    game.tap(64)
+    assert game.region(0,37,240,88) == initial
+    game.tap(1)
     game.tap(128)
     assert game.hands(3) == read_hands(levels[0][0], 3)
     game.leave()
@@ -307,7 +315,7 @@ def verify_native(rom):
     return dict(native_journal_entries=20, native_appointments=6, native_hint_turns=hints,
                 native_set_bookmarks=True, **verify_repaint(rom),
                 native_appointment_distance_readouts=hints, native_finish_at_limit=True,
-                native_off_route_hint=True, native_turn_limit_retry=True)
+                native_off_route_hint=True, native_turn_limit_retry=True, native_full_undo_turns=99)
 
 
 if __name__ == '__main__':
