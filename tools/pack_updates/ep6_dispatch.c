@@ -133,10 +133,19 @@ static void draw(const Order *order, int index, const Realm *realm, const Receip
 }
 
 static void preview(const Realm *realm, const Receipt *receipt, const u16 *opening) {
+    /* Prefer an active commission. Otherwise open the next premium
+       window rather than always falling back to the first order. The
+       market cycle wraps every 64 days; the player's receipt stays intact. */
     int index = 0;
-    for (int i=0; i<COUNT; ++i)
-        if (((realm->day - (unsigned)orders[i].day) & 63) < 4)
+    unsigned best = 64;
+    for (int i=0; i<COUNT; ++i) {
+        unsigned elapsed = (realm->day - (unsigned)orders[i].day) & 63;
+        unsigned until = elapsed < 4 ? 0 : 64 - elapsed;
+        if (until < best) {
+            best = until;
             index = i;
+        }
+    }
     u16 previous = KEYS();
     draw(&orders[index],index,realm,receipt,opening);
     for (;;) {
