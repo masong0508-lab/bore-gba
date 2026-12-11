@@ -90,31 +90,61 @@ static void center(int y,const char*s,int c){txt(120-3*len(s),y,s,c);}
 static void person(int x,int y,int look,int step){
  int hair=look==1?BROWN:INK,coat=look==2?ORANGE:look==1?PINK:43;
  int f=(step>>2)&3,l=f==1,r=f==3;
+#ifdef BORE_RESIDENT_TRIP
+ int model=!look&&PAL[45]?(int)PAL[45]-1:-1;
+ int skin=model>=0?46:SKIN;
+ int half=model>=0?((model>>6)==0?4:(model>>6)==2?6:5):5;
+#else
+ #define skin SKIN
+#endif
  rect(x-7,y-2,14,2,DEEP);
  rect(x-5,y-8,10,4,DEEP);
  rect(x-5-l,y-5,4,4-l,INK);rect(x+1+r,y-5,4,4-r,INK);
  rect(x-6-l,y-2-l,5,2,WHITE);rect(x+1+r,y-2-r,5,2,WHITE);
  y-=l|r;
+#ifdef BORE_RESIDENT_TRIP
+ rect(x-half-2,y-16,2*half+4,10,INK);rect(x-half,y-15,2*half,8,coat);
+ rect(x-half-2,y-12+l,2,5,coat);rect(x+half,y-12+r,2,5,coat);
+ rect(x-half-2,y-8+l,2,3,skin);rect(x+half,y-8+r,2,3,skin);
+#else
  rect(x-7,y-16,14,10,INK);rect(x-5,y-15,10,8,coat);
  rect(x-7,y-12+l,2,5,coat);rect(x+5,y-12+r,2,5,coat);
  rect(x-7,y-8+l,2,3,SKIN);rect(x+5,y-8+r,2,3,SKIN);
+#endif
  rect(x-2,y-13,4,3,WHITE);rect(x-1,y-12,2,2,GOLD);
  rect(x-7,y-23,13,9,hair);rect(x-5,y-25,9,2,hair);
- rect(x-4,y-21,10,7,look==1?ORANGE:SKIN);
+ rect(x-4,y-21,10,7,look==1?ORANGE:skin);
  rect(x-5,y-22,5,3,hair);rect(x-5,y-20,2,3,hair);
  rect(x-1,y-19,1,2,INK);rect(x+4,y-19,1,2,INK);
- rect(x+1,y-16,3,1,BROWN);rect(x-6,y-18,2,2,SKIN);
+ rect(x+1,y-16,3,1,BROWN);rect(x-6,y-18,2,2,skin);
  if(look==1){rect(x-8,y-25,5,5,BROWN);rect(x-6,y-23,3,2,GOLD);}
  else if(look==2){rect(x-6,y-24,11,4,RED);rect(x-4,y-22,13,2,ORANGE);}
  else {
   int face=PAL[44]&3,cut=PAL[44]>>2;
   if(face==1){rect(x-2,y-20,9,2,INK);rect(x-1,y-20,2,1,ICE);rect(x+4,y-20,2,1,ICE);}
-  if(face==2){rect(x-4,y-17,10,4,BROWN);rect(x,y-16,4,1,SKIN);}
+  if(face==2){rect(x-4,y-17,10,4,BROWN);rect(x,y-16,4,1,skin);}
   if(face==3){rect(x-3,y-17,1,1,BROWN);rect(x-1,y-17,1,1,BROWN);rect(x-2,y-16,1,1,BROWN);rect(x+4,y-17,1,1,BROWN);}
   if(cut==1){rect(x-8,y-13,16,5,43);rect(x-8,y-11,16,1,DEEP);rect(x-1,y-13,2,6,WHITE);}
   if(cut==2){rect(x-3,y-13,6,6,BLUE);rect(x-1,y-13,1,6,SKY);rect(x-7,y-12,2,2,WHITE);rect(x+5,y-12,2,2,WHITE);}
-  if(cut==3){rect(x-7,y-12,3,6,SKIN);rect(x+4,y-12,3,6,SKIN);rect(x-3,y-12,6,2,INK);}
-  rect(x-5,y-24,7,1,SLATE);rect(x-4,y-25,3,2,INK);rect(x-2,y-22,7,1,SLATE);}
+  if(cut==3){rect(x-7,y-12,3,6,skin);rect(x+4,y-12,3,6,skin);rect(x-3,y-12,6,2,INK);}
+#ifdef BORE_RESIDENT_TRIP
+  if(model>=0){
+   int h=model&7,hat=(model>>3)&7;
+   if(h==3){rect(x-5,y-24,10,5,skin);rect(x-5,y-20,2,3,skin);}
+   if(h==2||h==5||h==6){rect(x-8,y-23,3,11,hair);rect(x+5,y-23,3,8,hair);}
+   if(h==4)for(int i=-5;i<6;i+=3)rect(x+i,y-27,2,4,hair);
+   if(h==5){rect(x-7,y-26,13,4,hair);rect(x-9,y-23,3,6,hair);}
+   if(h==6){rect(x-9,y-26,4,5,hair);rect(x+5,y-26,4,5,hair);}
+   if(h==7){rect(x-2,y-28,5,4,hair);rect(x-1,y-28,3,1,PINK);}
+   if(hat==1||hat==5){rect(x-6,y-25,12,4,hat==5?GOLD:coat);rect(x-4,y-27,8,2,hat==5?ORANGE:coat);rect(x-7,y-22,15,2,hat==5?ORANGE:WHITE);}
+   if(hat==2||hat==4){rect(x-5,y-27,10,5,hat==2?PINK:BLUE);rect(x-6,y-23,12,2,WHITE);}
+   if(hat==3)rect(x-6,y-23,12,2,GOLD);
+  }else
+#endif
+  {rect(x-5,y-24,7,1,SLATE);rect(x-4,y-25,3,2,INK);rect(x-2,y-22,7,1,SLATE);}}
+#ifndef BORE_RESIDENT_TRIP
+ #undef skin
+#endif
 }
 static void dog(int x,int y,int t){
  int f=(t>>2)&1;
@@ -173,20 +203,53 @@ static void panel(int x,int y,int w,int h){
 /* Title detour. Replay both loads displaced by the eight-byte jump. */
 __asm__(".section .entry,\"ax\"\n.thumb\n.balign 4\n"
         "bl visit\n ldr r3,[sp,#48]\n ldr r2,=0xa9f0\n"
-        "ldr r0,=0x080d2bad\n bx r0\n .ltorg\n .text\n");
+        "ldr r0,=0x080d2bad\n bx r0\n .ltorg\n"
+#ifdef BORE_RESIDENT_TRIP
+        ".org 32\n .word 0x31525442\n .word live_visit\n"
+#endif
+        " .text\n");
 static void trip(void);
+#ifdef BORE_RESIDENT_TRIP
+static void tripResident(const unsigned char *resident);
+/* Native Story shelf calls this only from the active life. Snapshot the
+   documented resident look before changing display mode; never touch saves. */
+void live_visit(void){
+ if((IO(0)&7)!=3)return;
+ unsigned char resident[25];
+ const volatile unsigned char *source=(const volatile unsigned char*)0x020235f0;
+ for(int i=0;i<25;i++)resident[i]=source[i];
+ U display=IO(0),pal[47];
+ for(int i=0;i<47;i++)pal[i]=PAL[i];
+ wait();IO(0)=0x484;light(2,0);PAL[45]=0;
+ rect(0,0,240,160,INK);wait();IO(0)=0x414;
+ tripResident(resident);
+ while(keys())wait();
+ IO(0)=0x483;
+ for(int i=0;i<47;i++)PAL[i]=pal[i];
+ dma((void*)0x02027270,(void*)0x06000000,19200);
+ wait();IO(0)=display;
+}
+#endif
 void visit(void){
  wait();
  U*v=(U*)0x06000000;
  if(keys()&4){
+#ifdef BORE_RESIDENT_TRIP
+  U display=IO(0),pal[47];for(int i=0;i<47;i++)pal[i]=PAL[i];
+#else
   U display=IO(0),pal[45];for(int i=0;i<45;i++)pal[i]=PAL[i];
+#endif
   IO(0)=0x484;
   light(2,0);
   rect(0,0,240,160,INK);wait();IO(0)=0x414;
   trip();
   while(keys())wait();
   IO(0)=0x483;
+#ifdef BORE_RESIDENT_TRIP
+  for(int i=0;i<47;i++)PAL[i]=pal[i];
+#else
   for(int i=0;i<45;i++)PAL[i]=pal[i];
+#endif
   dma((void*)0x02027270,v,19200);
   wait();IO(0)=display;
  }
@@ -208,7 +271,11 @@ static void title(void){
  center(57,"THE LAST TRAM",WHITE);
  center(71,"A BORE 2 PRELUDE",ICE);
  person(119,123,0,0);dog(100,123,0);
+#ifdef BORE_RESIDENT_TRIP
+ center(134,PAL[45]?"A NEW TRIP   SELECT ENTER CODE":"SELECT CODE   A HOW TO START",MINT);
+#else
  center(134,"A NEW TRIP   SELECT ENTER CODE",MINT);
+#endif
  center(147,"B BACK TO BORE",GRAY);
 }
 static int readkey(void){
