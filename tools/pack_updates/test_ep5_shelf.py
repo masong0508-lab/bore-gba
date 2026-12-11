@@ -23,6 +23,7 @@ def verify(rom):
     key, pack, night, menu = 0x080279C4, 0x080B49CC, 0x099EB008, 0x0804870C
     want = []
     observe_poll = None
+    tram = 0x09b60040
 
     def monitor(uc, addr, size, ctx):
         value = 0
@@ -35,6 +36,8 @@ def verify(rom):
             opened.append((uc.reg_read(UC_ARM_REG_R0), uc.reg_read(UC_ARM_REG_R1)))
         elif addr == night:
             opened.append("night")
+        elif addr == tram:
+            opened.append("tram")
         elif addr == menu:
             p = uc.reg_read(UC_ARM_REG_R0)
             opened.append(bytes(uc.mem_read(p, 40)).split(b"\0")[0].decode())
@@ -52,7 +55,7 @@ def verify(rom):
             pass  # original presentation primitives
         else:
             return
-        if addr in (pack, night, menu):
+        if addr in (pack, night, menu, tram):
             assert opened == want[: len(opened)], (opened, want)
         uc.reg_write(UC_ARM_REG_R0, value)
         uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
@@ -62,6 +65,7 @@ def verify(rom):
         pack,
         night,
         menu,
+        tram,
         0x08027FA8,
         0x08027E08,
         0x080524D0,
@@ -105,7 +109,7 @@ def verify(rom):
         cpu.mem_write(0x099EB000, h5)
         # Right+A launches and B held while returning from it cannot close
         # the shelf. After release, Left+A must open Bortua Fighter again.
-        attempt(4, [0, 17, 2, 2, 0, 33, 0, 2], [expected, (3, 0)])
+        attempt(4, [0, 17, 2, 2, 0, 33, 0, 2], [expected, (3, 1)], ingame=1)
         cases += 1
     for i in range(4):
         broken = bytearray(gate4)
@@ -131,6 +135,21 @@ def verify(rom):
         cases += 1
     attempt(8, [0, 1], [(7, 1)], 1, 1)
     cases += 1
+
+    # On the title shelf, installed EP5 asks for a live resident instead
+    # of launching the global preview character. EP9 is live-only here.
+    attempt(4, [0, 17, 0, 2], ["OPEN STORY IN YOUR LIFE"])
+    cases += 1
+    bridge=cpu.mem_read(0x09b60020,8)
+    cpu.mem_write(0x09b60020,struct.pack("<II",0x31525442,tram+1))
+    attempt(4,[0,4,4,0,2],["tram"],ingame=1)
+    attempt(4,[0,4,0,2],[],ingame=0)
+    for signature,entry in ((0,tram+1),(0x31525442,tram),(0x31525442,0x08000001),(0x31525442,0xffffffff)):
+        cpu.mem_write(0x09b60020,struct.pack("<II",signature,entry))
+        attempt(4,[0,4,0,2],[],ingame=1)
+        cases += 1
+    cpu.mem_write(0x09b60020,bytes(bridge))
+    cases += 2
 
     # The native idle path uses the static shadow as its backing store. Give
     # that buffer known artwork including all nine antialias levels, then
