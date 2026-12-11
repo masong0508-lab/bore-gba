@@ -310,10 +310,11 @@ static void draw(int page,int cursor,int z,int steps,unsigned solved,int full,in
     }
 }
 static void play(int page){
-    B history[64],look[ROWS];
+    /* Every legal turn fits in this small, bounded session history. */
+    B history[TURN_LIMIT],look[ROWS];
     resident(look);
     unsigned solved=0;
-    int cursor=0,steps=0,have=0,head=0,prev=key(),full=1,dirty=1;
+    int cursor=0,steps=0,have=0,prev=key(),full=1,dirty=1;
     int shoulders=0,hinted=0,jump=0,other_set=CHAPTERS;
     WatchView previous={0};
     int z=decks[page].start;
@@ -349,16 +350,15 @@ static void play(int page){
             else if(!(pr&128))next=(page+(browse==512?WATCHES-1:1))%WATCHES;
             if((next<CHAPTERS)!=(page<CHAPTERS))other_set=page;
             page=next;jump=0;
-            z=decks[page].start;cursor=steps=have=head=0;
+            z=decks[page].start;cursor=steps=have=0;
             hinted=0;dirty=full=1;
         }else if((pr&64)&&have){
-            head=(head+63)&63;
-            z=history[head];have--;steps--;hinted=0;dirty=1;
+            z=history[--have];steps--;hinted=0;dirty=1;
         }else if(z!=d->goal&&(pr&48)){
             cursor=(cursor+((pr&16)?1:d->n-1))%d->n;hinted=0;dirty=1;
         }else if(z!=d->goal&&(pr&1)){
             if(steps==TURN_LIMIT)continue;
-            history[head]=z;head=(head+1)&63;if(have<64)have++;
+            history[have++]=z;
             z=turn(z,d->m[cursor]);steps++;hinted=0;dirty=1;
             if(z==d->goal){solved|=1u<<page;sfx(12);}
             else sfx(9);
