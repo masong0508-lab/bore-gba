@@ -89,7 +89,7 @@ static inline int rnd8(void){return 0;}
     out+=array('u16','tiles',tiles)+array('u8 __attribute__((aligned(4)))','obj',obj)
     (d/'view_tables.h').write_text(out+array('u16','starts',start)+array('u16','offsets',offset)+array('u8','halfspan',span)+array('u8','lightmap',lit))
 
-def build(d,rom):
+def build(d,rom,classic=False):
     headers(d,rom)
     addr=ep4.GBA+BEGIN
     (d/'view.ld').write_text('SECTIONS { . = '+hex(addr)+''';
@@ -104,6 +104,7 @@ def build(d,rom):
     # Thumb helpers may use r1 to return via bx. Do not reuse that register
     # across calls even when the compiler sees both sides of the call.
     cmd=['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-O2','-fno-ipa-ra','-fomit-frame-pointer','-ffreestanding','-fno-builtin','-fno-strict-aliasing','-fno-unwind-tables','-fstack-usage','-nostdlib','-I.',str(HERE/'ballz_view.c'),'-Wl,-T,view.ld','-o','view.elf','-lgcc']
+    if classic:cmd.append('-DBALLZ_CLASSIC_PROPORTIONS')
     subprocess.run(cmd,cwd=d,check=True)
     subprocess.run(['arm-none-eabi-objcopy','-O','binary','view.elf','view.bin'],cwd=d,check=True)
     nm=subprocess.check_output(['arm-none-eabi-nm','view.elf'],cwd=d,text=True)
@@ -115,9 +116,9 @@ def build(d,rom):
 HOOKS=((0x18e573a,0x18e4478,'camera'),(0x18e79c0,0x18e4478,'camera'),
        (0x18e76a8,0x18e6a00,'scene'),(0x18e79ea,0x18e6a00,'phase_draw'),
        (0x18e7a10,0x18e8400,'display'),(0x18e7e14,0x18e8468,'pause_menu'))
-def apply(rom,folder=None):
+def apply(rom,folder=None,classic=False):
     with tempfile.TemporaryDirectory() as td:
-        image,syms=build(Path(folder or td),rom)
+        image,syms=build(Path(folder or td),rom,classic)
     assert rom[BEGIN:LIMIT]==b'\xff'*(LIMIT-BEGIN)
     assert struct.unpack_from('<7I',rom,0x2b0)==(0x090d5d8c,0x090d7a0c,0x040000d4,0x040000d8,0x03006008,0x040000dc,0x03005d88)
     rom[BEGIN:BEGIN+len(image)]=image
@@ -144,7 +145,8 @@ def apply(rom,folder=None):
     assert rom[0x18e7222:0x18e7226]==ep4._bl(0x18e7222,0x18e5cc0)
     rom[p:p+8]=struct.pack('<H',0x980d)+ep4._bl(p+2,syms['card'])+struct.pack('<H',0xe00b)
     return dict(renderer_bytes=len(image),cameras=['Side','Chase','High'],lighting=4,angles='pitched camera, dynamic framing, orbiting stage card',ground_rings=2,edge_warning_mm=500,
-                fighter_profiles=len(ep4.RIVALS),creator_hairstyles=15,session_marks=4,session_pins=4)
+                fighter_profiles=len(ep4.RIVALS),creator_hairstyles=15,session_marks=4,session_pins=4,
+                geometry='classic reference' if classic else 'tapered torso and limbs; unchanged physics')
 
 def verify(rom):
     with tempfile.TemporaryDirectory() as td:
