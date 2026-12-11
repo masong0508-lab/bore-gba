@@ -1,5 +1,11 @@
 # BORE Overtime · GBA expansions 4–9
 
+## Resident continuity candidate (not yet a verified cartridge)
+
+The new candidate keeps your controlled Bore's appearance for both stories. Load your life first, open **Pause → Story → Expansion Packs**, select EP5 for the warehouse, or press **Select** on that shelf for EP9. The warehouse has no embedded locker. Last Tram replaces the apartment creator with a read-only check-in. The title's old EP9 shortcut can still resume legacy travel codes; starting a new trip requires a live life. An existing travel code preserves its episode progress, while the live resident overrides its appearance when resumed from Story.
+
+The native appearance is a reduced sprite projection of skin, hair, headwear, face, build and clothing; the base game's household and battery are not altered. Episode time, cash and other progress still use the existing travel code, not the base save. The standalone EP5 cartridge retains its own optional wardrobe because no native resident exists there. Fighter creation remains unchanged. The previous verified download continues to use the routes described below. Do not treat this candidate as released until its build and controller checks pass.
+
 ## Install EP4 through EP9
 
 Extract the six BPS files. Start with a copy of the December 9 **BORE** GBA base or full ROM. In your BPS patcher, apply EP4 through EP9 in numbered order, using the output of each patch as the input for the next. Your installed EP1–3 carry over.
