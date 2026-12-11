@@ -247,6 +247,8 @@ int main(void){
  /* A nearly full old single-slot player cannot silently be overwritten
     when the optional 12-byte chunk requires a second slot. */
  memset(battery,255,sizeof battery);setup(1,19,0);
+ /* Stage the exact same household/life bytes as sgSaveI before measuring. */
+ simsSaveNow();hhSave();
  SlW dry;slwInit(&dry,0,1<<20);sgBuild(&dry);
  extraMem=SLOT_SZ-SLOT_HDR-8-dry.pos;assert(extraMem>0);
  assert(!sgSaveI());slScan();old=sgFind(1);assert(old==0&&slI[old].span==1);
