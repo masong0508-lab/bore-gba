@@ -6459,6 +6459,9 @@ static void s3Tip(const char*t){ rect(0,150,SW,10,RGB(2,5,12)); rect(0,150,SW,1,
 #include "kingsim.h"        // EP6 Phase 3: the economy (pure C, tested on a PC)
 #include "kinglog.h"        // EP6 Phase 3: carriers and hauling
 #include "kingmem.h"        // EP6 Phase 3e: the realm laid out inside hhPool
+#ifdef BORE_NATIVE_EP9
+#include "ep9link.h"
+#endif
 #include "expand.h"        // the seven expansion packs and their missions
 #include "space.h"         // BORE-OUT MAN!: the launch and the spacewalk
 #include "lunrado.h"       // LUNRADO: the moonbase, the damaged approach, the landing
@@ -6568,6 +6571,9 @@ static int newGame(int slot){   // 1 = it started (and ended: back to the main m
     if(slot>=0){ if(!nbSwitch(slot)){ nbOk=nbLoad(); toast(nbErr); return 0; } nbOk=1; nbBounds(); }
     int prevPid=sgPid;   // the player who was in play (they come back if the new one gives up)
     if(sgWant){ if(c==3) sgPickHome(); sgPid=sgWant; sgWant=0; lsReset(); memReset(); } else sgPid=0;   // (only a STORY gets a starter lot: everyone else must BUY a home on the town map)
+#ifdef BORE_NATIVE_EP9
+    ep9PassportReset(&ep9Passport,sgPid);
+#endif
     int homeFirst=sgPid&&c!=3;   // a new player with no home yet: no save file until they have bought one   // a NEW PLAYER gets a home lot and a save file of their own; a new life started elsewhere belongs to no save file
     twKeep=0; simsNewLife(); prClear(); moodReset(); lscore=0; simLastScore=0;
     hhN=0; for(int a=0;a<HU_N;a++)for(int b=0;b<HU_N;b++){ relD[a][b]=relL[a][b]=0; relF[a][b]=0; } kinClear();   // the old household moves out
