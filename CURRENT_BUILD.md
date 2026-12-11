@@ -1,5 +1,34 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • EP4–9 regression and installation checkpoint
+
+The last verified six-patch download remains [BORE-EP4-9-Patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48697845023/artifacts/16480175665) (successful main workflow at `05ec15485eaed053a8df98b24fd43b2a00a9a915`). Apply to a copy of the pinned December 9 GBA cartridge, EP4 through EP9, with EP9 last. Keep the original battery save and a backup. This is not a new compiled ROM checkpoint.
+
+This follow-up adds 1,386 courier state/stop/pin regression cases to the existing
+EP9 host travel suite, covering every legal three-parcel bag configuration, every
+stop, rerouting a full bag, pin restoration, and idempotent exchanges. The
+extracted courier routines and matrix passed GCC with AddressSanitizer and
+UndefinedBehaviorSanitizer; the integrated hosted suite has not yet rerun.
+The numbered player-patch builder now also checks ten independent installs and
+repeat applications (EP4–8 on both base and full), plus four alternate
+installation sequences with EP9 last. No ROM payload, save offset or pinned
+release hash was changed. A fresh optional expansion workflow is required to
+verify these additional packaging checks.
+
+**Outstanding EP9 integration:** Last Tram still starts as an isolated title-screen
+visit with a travel code and an optional apartment creator. It does not import
+the active base-game household or character, and the shared engine changes are
+limited to the guarded December 9 renderer and flash-save routines plus the
+shared pack-entry hooks. The requested BORE 1.5 overhaul should instead connect
+the active life save to Night Shift and Last Tram, preserve the seven original
+mission IDs and all older battery formats, remove separate creator entry points
+from those stories (fighter creation remains optional), and make expanded
+sequel-inspired scenarios and base-game improvements available through EP9.
+Implement this in source with a verified build and explicit migration tests;
+do not infer character fields from an unverified cartridge layout. SNES parity
+and physical GBA performance remain unverified.
+
+
 ## December 11, 2026 • Fighter, waterfront and expansion play improvements
 
 This six-patch GBA set builds on `32271672e8bdbb725706e16149628a5d06279fe3`.
