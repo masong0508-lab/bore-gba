@@ -153,9 +153,74 @@ def verify(rom, elf):
             "dma_transfers":transfers}
 
 
+def verify_night(rom, elf):
+    """Drive the actual compiled Night Shift through title, bay and exit."""
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE
+    from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_PC, UC_ARM_REG_LR, UC_ARM_REG_SP
+    import hashlib
+
+    symbols = {}
+    for row in subprocess.check_output(["arm-none-eabi-nm","--defined-only",str(elf)],text=True).splitlines():
+        p=row.split()
+        if len(p)==3:
+            symbols[p[2]]=int(p[0],16)&~1
+    names=("nightNativeVisit","nightNativeFrame","nightNativeLook","nightNativeShow",
+           "nightNativeSound","ep9NativeKeys","ep9NativeWait")
+    entry,framefn,lookfn,showfn,soundfn,keyfn,waitfn=(symbols[n] for n in names)
+    cpu=Uc(UC_ARCH_ARM,UC_MODE_THUMB)
+    for addr,n in ((0x08000000,0x02000000),(0x02000000,0x40000),(0x03000000,0x8000)):
+        cpu.mem_map(addr,n)
+    cpu.mem_write(0x08000000,rom)
+    iw=symbols["__iwram_start__"]
+    n=symbols["__iwram_end__"]-iw
+    lma=symbols["__iwram_lma"]-0x08000000
+    cpu.mem_write(iw,rom[lma:lma+n])
+    for a in (framefn,lookfn,showfn,soundfn,keyfn,waitfn):
+        cpu.mem_write(a,b"\x70\x47")
+    frame,look,stop,sp=0x02008000,0x02001000,0x08000100,0x0203fa00
+    data=bytes((i*13+7)&255 for i in range(25))
+    guard=b"\xa5"*64
+    frame_size=76800
+    cpu.mem_write(look,data)
+    cpu.mem_write(frame-64,guard)
+    cpu.mem_write(frame+frame_size,guard)
+    images=[]
+    sounds=[]
+    script=[1,0,2,0,2] # A title, release, B bay, release, B title
+    step=0
+    current=0
+
+    def handle(uc,address,size,context):
+        nonlocal step,current
+        if address==framefn:uc.reg_write(UC_ARM_REG_R0,frame)
+        elif address==lookfn:uc.reg_write(UC_ARM_REG_R0,look)
+        elif address==keyfn:uc.reg_write(UC_ARM_REG_R0,current)
+        elif address==soundfn:sounds.append(uc.reg_read(UC_ARM_REG_R0))
+        else:
+            if address==showfn:
+                images.append(hashlib.sha256(uc.mem_read(frame,frame_size)).hexdigest())
+            current=script[step] if step<len(script) else 0
+            step+=1
+    for a in (framefn,lookfn,showfn,soundfn,keyfn,waitfn):
+        cpu.hook_add(UC_HOOK_CODE,handle,begin=a,end=a)
+
+    cpu.reg_write(UC_ARM_REG_SP,sp)
+    cpu.reg_write(UC_ARM_REG_LR,stop+1)
+    cpu.emu_start(entry+1,stop,count=12_000_000)
+    assert cpu.reg_read(UC_ARM_REG_PC)==stop and cpu.reg_read(UC_ARM_REG_SP)==sp
+    assert len(images)==3 and images[0]!=images[1] and images[0]==images[2],images
+    assert sounds==[10],sounds
+    assert bytes(cpu.mem_read(look,25))==data
+    assert bytes(cpu.mem_read(frame-64,64))==guard
+    assert bytes(cpu.mem_read(frame+frame_size,64))==guard
+    return dict(night_native_frames=len(images),night_resident_unchanged=True,frame_guards=True)
+
+
 if __name__ == "__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("rom",type=Path)
     p.add_argument("elf",type=Path)
     a=p.parse_args()
-    print(verify(a.rom.read_bytes(),a.elf))
+    rom=a.rom.read_bytes()
+    print(verify(rom,a.elf))
+    print(verify_night(rom,a.elf))
