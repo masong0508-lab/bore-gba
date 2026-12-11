@@ -4,6 +4,7 @@
 typedef unsigned short U;
 typedef unsigned char B;
 #include "rooms.h"
+#include "resident_look.h"
 #define C(r,g,b) ((r)|((g)<<5)|((b)<<10))
 #define MATTE C(2,3,7)
 #define LINE C(7,10,15)
@@ -90,20 +91,17 @@ static void crate(int x,int y,int ok){
  box(x+2,y+2,1,9,hi);box(x+13,y+2,1,9,hi);
  if(ok){box(x+4,y+3,8,6,MATTE);for(int k=0;k<3;k++)box(x+5+k,y+5+k,1,1,PAPER);for(int k=0;k<4;k++)box(x+7+k,y+7-k,1,1,PAPER);}
 }
-/* The work uniform is a session-local copy. Its six pieces move with
- * the same sprite on the bay preview, in the locker and on the floor. */
-typedef struct {B v[6];} Suit;
+/* Embedded shifts keep the resident's appearance for the whole visit.
+ * Only the independent cartridge has an optional wardrobe. */
+typedef BoreResidentLook Suit;
+#if defined(HOST)||defined(SOLO)
 static const B limits[]={6,8,6,6,4,5};
+#endif
 static Suit initial(void){
 #if defined(HOST)||defined(SOLO)
  Suit a={{1,0,5,0,1,4}};
 #else
- const B *l=(const B*)0x020235f0;
- static const B hair[15]={0,1,2,3,4,5,1,6,7,2,6,6,4,0,5};
- static const B build[30]={1,2,3,3,0,2,0,2,1,0,2,3,2,2,0,2,1,2,1,0,2,2,0,2,3,0,1,3,2,1};
- static const B skin[24]={1,2,3,4,5,5,5,1,0,1,2,2,3,3,4,4,0,1,2,5,5,5,3,0};
- Suit a={{skin[l[1]%24],hair[l[5]%15],l[15]%6,
-          l[24]?2:l[17]?3:l[2]%2,build[l[0]%30],l[18]%5}};
+ Suit a=boreResidentLook((const B*)0x020235f0);
 #endif
  return a;
 }
@@ -153,6 +151,7 @@ static void worker(int x,int y,int dir,int scale,Suit w){
  else if(hat==4){P(4,0,8,4,C(10,15,28));P(4,3,8,1,SUN);P(11,1,2,2,PAPER);}
  #undef P
 }
+#if defined(HOST)||defined(SOLO)
 static void locker(const Suit *w,int row){
  static const char *const names[]={"SKIN","HAIR","HAT","FACE","BUILD","GEAR"};
  static const char *const item[6][8]={
@@ -176,6 +175,7 @@ static void locker(const Suit *w,int row){
  say(10,132,"A WEAR    B CANCEL    SELECT RESET",MINT,1);
  say(10,145,"THIS SHIFT ONLY",SUN,1);
 }
+#endif
 /* During load, pull each pad backwards through wall-free cells, ignoring
  * other boxes. Any square this cannot reach is unsafe even in an empty bay. */
 static const int delta[4]={1,-1,10,-10};
@@ -449,7 +449,12 @@ static void title(int id,const Shift *shift,Suit suit){
  say(129,119,"CLEAN",PAPER,1);num(167,119,cs,PAPER);
  say(10,132,"LEFT/RIGHT BAY",light,1);say(129,132,"UP/DOWN ZONE",light,1);
  say(10,147,"A  CLOCK IN",SUN,1);
- say(99,147,"SELECT LOOK",MINT,1);say(170,147,"START HELP",PAPER,1);
+#ifdef SOLO
+ say(99,147,"SELECT LOOK",MINT,1);
+#else
+ say(99,147,"YOUR BORE",MINT,1);
+#endif
+ say(170,147,"START HELP",PAPER,1);
 #ifndef SOLO
  say(180,8,"B  BACK",PAPER,1);
 #endif
@@ -506,18 +511,24 @@ __attribute__((section(".entry"),used)) void night(void){
  Run p;int hints=0,id=0,mode=0,old=keys(),again=0,dirty=1,full=1;int help_return=0,previous=0;
  Shift shift;shift.gold=shift.clean=0;
  for(int i=0;i<COUNT;i++)shift.best[i]=0;
- p.worn=initial();Suit edit=p.worn;int row=0;
+ p.worn=initial();
+#ifdef SOLO
+ Suit edit=p.worn;int row=0;
+#endif
  load(&p,id);
  for(;;){
   if(dirty){
    if(!mode)title(id,&shift,p.worn);
+#ifdef SOLO
    else if(mode==4)locker(&edit,row);
+#endif
    else if(mode==1){board(&p,id,full,shift.best[id]);cue(&p,hints);}
    else modal(&p,id,mode==2,previous);
    dirty=full=0;show();
   }else wait();
   int k=keys(),press=k&~old;old=k;
   if(!(k&DIR))again=0;
+#ifdef SOLO
   if(mode==4){
    if(press&(BACK|A)){if(press&A)p.worn=edit;mode=0;}
    else if(press&SEL)edit=initial();
@@ -528,8 +539,11 @@ __attribute__((section(".entry"),used)) void night(void){
    }else continue;
    dirty=1;fx(9);continue;
   }
+  #endif
   if(!mode){
+#ifdef SOLO
    if(press&SEL){edit=p.worn;row=0;mode=4;dirty=1;fx(9);continue;}
+#endif
 #ifndef SOLO
    if(press&BACK)return;
 #endif
