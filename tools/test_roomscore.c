@@ -3,15 +3,19 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
-#define MW 96
-#define MH 64
+#ifndef MW
+#define MW 40
+#endif
+#ifndef MH
+#define MH 40
+#endif
 #define SIM_ROOM_R 5
 #include "../source/roomscore.h"
 
-static char map[MH][MW],original[MH][MW];
+static char map[MH][MW+1],original[MH][MW+1];
 static unsigned rng=0x504f5254;
 static unsigned next(void){rng=rng*1664525u+1013904223u;return rng;}
-static int reference(const char cells[MH][MW],int tx,int ty){
+static int reference(const char cells[MH][MW+1],int tx,int ty){
  int kinds=0,items=0;
  for(int y=ty-5;y<=ty+5;y++)for(int x=tx-5;x<=tx+5;x++){
   if(x<0||y<0||x>=MW||y>=MH)continue;
@@ -45,6 +49,7 @@ int main(void){
    unsigned v=next()>>8;
    map[y][x]=(n%4==0)?(char)v:(v%8<(unsigned)(n%7)?furniture[v%(sizeof furniture-1)]:'.');
   }
+  for(int y=0;y<MH;y++)map[y][MW]='H'; /* terminator is not a tile */
   memcpy(original,map,sizeof map);
   for(int i=0;i<180;i++){
    int x=(int)((next()>>8)%(MW+20))-10;
