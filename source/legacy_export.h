@@ -83,7 +83,8 @@ static void ltShow(const LtRecord*r,int renamed){
             line[j]=0;text(15,53+(start/20)*14,line,WHITE,1);
         }
         text(12,104,"COPY ALL PAGES  IN ANY ORDER",DIMC,1);
-        text(12,114,(r->present&LT_SKILLS)?"INCLUDES ACTIVE LIFE SKILL HISTORY":"RESIDENT LOOK  NEEDS  PERSONALITY",DIMC,1);
+        text(12,114,(r->present&LT_SKILLS)?"INCLUDES ACTIVE LIFE SKILL HISTORY":
+                    (r->present&LT_NEEDS)?"RESIDENT LOOK  NEEDS  PERSONALITY":"IDENTITY  APPEARANCE  PERSONALITY",DIMC,1);
         text(12,124,renamed?"UNSUPPORTED NAME LETTERS CHANGED":"NO SOURCE SAVE DATA IS CHANGED",DIMC,1);
         text(12,139,"L/R PAGE   A NEXT   B BACK",GOLD,1);
         uiPresent();
@@ -94,10 +95,19 @@ static void ltExport(void){
     const char*items[HH_MAX+1];int members[HH_MAX+1],n=0;
     items[n]="CURRENT BORE";members[n++]=-1;
     for(int i=0;i<hhN&&n<HH_MAX+1;i++){
+        if(hhM[i].uid==hhPUid)continue;
         items[n]=hhM[i].name;members[n++]=i;
     }
     int c=menu("EXPORT WHICH BORE?",items,n);
     if(c<0)return;
     LtRecord r;int changed=ltCapture(&r,members[c]);
+    /* Shorter cards trade off optional data, not identity or appearance.
+       The full record remains the default and never duplicates shared
+       active-life skills into another household member. */
+    static const char*const sizes[]={"FULL LEGACY RECORD","LOOK AND LIFE SKILLS","IDENTITY AND LOOK ONLY","BACK"};
+    int kind=menu("HOW MUCH TO TRANSFER?",sizes,4);
+    if(kind<0||kind==3)return;
+    if(kind==1)r.present&=LT_NEEDS|LT_SKILLS|LT_EFFECTS;
+    if(kind==2)r.present=0;
     ltShow(&r,changed);
 }
