@@ -90,7 +90,11 @@ static const char* nextStop(const Life*s,int route){
   break;
  case 2:
   if(!s->won[1])return s->pet?"WIN FETCH AT PIER PARK":"FOSTER REX AT PIER PARK";
+#ifdef BORE_RESIDENT_TRIP
+  if(!s->won[2])return "FINISH A DISPATCH ROUTE";
+#else
   if(!s->won[2])return "WIN COURIER AT DISPATCH";
+#endif
   break;
  default:return "NO BOARDING ROUTE";
  }
