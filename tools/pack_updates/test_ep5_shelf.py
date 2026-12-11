@@ -23,6 +23,8 @@ def verify(rom):
     key, pack, night, menu = 0x080279C4, 0x080B49CC, 0x099EB008, 0x0804870C
     want = []
     observe_poll = None
+    done_count, playable_count = 0x08037624, 0x08026b10
+    counts = []
     tram = 0x09b60028
     bus_fault = []
 
@@ -39,6 +41,11 @@ def verify(rom):
             opened.append("night")
         elif addr == tram:
             opened.append("tram")
+        elif addr in (done_count, playable_count):
+            # The fixture has no loaded mission journal or player record.
+            # Stub display-only counts, just as it stubs the native text.
+            counts.append((addr, uc.reg_read(UC_ARM_REG_R0)))
+            value = 2 if addr == done_count else 5
         elif addr == menu:
             p = uc.reg_read(UC_ARM_REG_R0)
             opened.append(bytes(uc.mem_read(p, 40)).split(b"\0")[0].decode())
@@ -67,6 +74,8 @@ def verify(rom):
         night,
         menu,
         tram,
+        done_count,
+        playable_count,
         0x08027FA8,
         0x08027E08,
         0x080524D0,
@@ -160,7 +169,9 @@ def verify(rom):
     # must contain a valid return opcode, not an empty page of ARM data.
     cpu.mem_write(tram, b"\x70\x47")
     cpu.mem_write(0x09b60020,struct.pack("<II",0x32525442,tram+1))
+    counts.clear()
     attempt(4,[0,4,4,0,2],["tram"],ingame=1)
+    assert counts == [(done_count, 3), (playable_count, 3)], counts
     attempt(4,[0,4,0,2],[],ingame=0)
     for signature,entry in ((0,tram+1),(0x31525442,tram+1),(0x32525442,tram),(0x32525442,tram+3),(0x32525442,0x08000001),(0x32525442,0xffffffff)):
         cpu.mem_write(0x09b60020,struct.pack("<II",signature,entry))
