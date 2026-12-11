@@ -15,7 +15,7 @@ typedef unsigned char B;
 #define RAM(x) (*(volatile U*)(x))
 #ifdef HOST
 #include <assert.h>
-static U buffer[240*160];
+static U buffer[240*160] __attribute__((aligned(4)));
 #define FB buffer
 #elif defined(SOLO)
 #define FB ((U*)0x02000000)
@@ -61,12 +61,28 @@ static const B glyph[][5]={
 {24,20,18,127,16},{39,69,69,69,49},{62,73,73,73,50},{1,113,9,5,3},
 {54,73,73,73,54},{38,73,73,73,62},{32,16,8,4,2},{8,8,8,8,8},
 {8,28,62,8,8},{8,8,62,28,8},{0,0,95,0,0},{0,54,54,0,0}};
+typedef unsigned int PixelPair __attribute__((may_alias));
+_Static_assert(sizeof(PixelPair)==4&&sizeof(U)==2,"GBA pixel pair");
 static void box(int x,int y,int w,int h,U c){
 #ifdef HOST
  assert(x>=0 && y>=0 && w>=0 && h>=0 && x+w<=240 && y+h<=160);
 #endif
  U *p=FB+240*y+x;
- for(;h;--h,p+=240)for(int i=0;i<w;i++)p[i]=c;
+ if(w<8){
+  for(;h;--h,p+=240)for(int i=0;i<w;i++)p[i]=c;
+  return;
+ }
+ /* The framebuffer and its 480-byte row stride are word-aligned.
+    Peel an odd left edge, write identical adjacent pixels in pairs,
+    and preserve the unmatched right edge. Small glyphs keep the short loop. */
+ const int lead=x&1,pairs=(w-lead)/2,tail=(w-lead)&1;
+ const PixelPair both=(PixelPair)c|((PixelPair)c<<16);
+ for(;h;--h,p+=240){
+  if(lead)p[0]=c;
+  PixelPair *dst=(PixelPair*)(p+lead);
+  for(int i=0;i<pairs;i++)dst[i]=both;
+  if(tail)p[w-1]=c;
+ }
 }
 static void say(int x,int y,const char *s,U c,int scale){
  for(;*s;s++,x+=6*scale){
