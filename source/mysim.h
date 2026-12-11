@@ -172,7 +172,8 @@ static void memScreen(void){
         present();
     }
 }
-#define MY_MORE 6
+#include "legacy_export.h"
+#define MY_MORE 7
 static void mySimScreen(void){
     static const char* const tn[7]={"SIM","WANTS","JOB","SKILLS","PEOPLE","STUFF","MORE"};
     static u8 keep EWRAM_BSS;   // the tab you were on last time
@@ -197,7 +198,7 @@ static void mySimScreen(void){
                 else toast(simBuy(sel));
                 prev=keyNow(); dirty=1; } }
         if(tab==6){ if(pr&K_DOWN){ ms=(ms+1)%MY_MORE; dirty=1; } if(pr&K_UP){ ms=(ms+MY_MORE-1)%MY_MORE; dirty=1; }
-            if(pr&K_A){ if(ms==0) tricksScreen(); else if(ms==1) goalsScreen(); else if(ms==2) trnPick(); else if(ms==3) memScreen(); else if(ms==4) statsScreen(); else achScreen();
+            if(pr&K_A){ if(ms==0) tricksScreen(); else if(ms==1) goalsScreen(); else if(ms==2) trnPick(); else if(ms==3) memScreen(); else if(ms==4) statsScreen(); else if(ms==5) achScreen(); else ltExport();
                 prev=keyNow(); dirty=1; } }
         if(!dirty&&(cnt>>3)==lt){ vsync(); continue; }   // idle: the picture on the screen is still right
         dirty=0; lt=cnt>>3;
@@ -210,10 +211,10 @@ static void mySimScreen(void){
         else if(tab==3){ msPanel(35,121); msSkills(sel); }
         else if(tab==4){ msPanel(35,121); msPeople(top,ppl); }
         else if(tab==5) msStuff(sel);
-        else { static const char* const ds[MY_MORE]={"THE SKATE CONTROLS ON ONE PAGE","THE GOALS OF THIS LOT AND THE TOWN","PRACTICE FOR FUN OR ENTER A PARK JAM","THE BIG MOMENTS OF YOUR LIFE","HOURS PLAYED, LIFETIME SCORE AND MORE","BADGES TO UNLOCK FROM YOUR STATS"};
+        else { static const char* const ds[MY_MORE]={"THE SKATE CONTROLS ON ONE PAGE","THE GOALS OF THIS LOT AND THE TOWN","PRACTICE FOR FUN OR ENTER A PARK JAM","THE BIG MOMENTS OF YOUR LIFE","HOURS PLAYED, LIFETIME SCORE AND MORE","BADGES TO UNLOCK FROM YOUR STATS","TAKE YOUR BORE INTO THE SEQUEL"};
             msPanel(35,121); text(10,40,"MORE ABOUT YOU",GOLD,1);
-            for(int i=0;i<MY_MORE;i++){ const char*nm=i==0?"VIEW TRICKS":i==1?"VIEW GOALS":i==2?trnLabel():i==3?"MEMORIES":i==4?"LIFETIME STATS":"ACHIEVEMENTS"; int y=50+i*13, on=i==ms;
-                s2rr(10,y,220,12,on?GOLD:RGB(10,20,30)); s2rr(11,y+1,218,10,on?RGB(6,18,10):RGB(4,9,18)); text(16,y+2,nm,on?WHITE:RGB(20,26,30),1); }
+            for(int i=0;i<MY_MORE;i++){ const char*nm=i==0?"VIEW TRICKS":i==1?"VIEW GOALS":i==2?trnLabel():i==3?"MEMORIES":i==4?"LIFETIME STATS":i==5?"ACHIEVEMENTS":"LEGACY TRANSFER"; int y=49+i*11, on=i==ms;
+                s2rr(10,y,220,10,on?GOLD:RGB(10,20,30)); s2rr(11,y+1,218,8,on?RGB(6,18,10):RGB(4,9,18)); text(16,y+2,nm,on?WHITE:RGB(20,26,30),1); }
             rect(8,131,224,1,RGB(14,26,31)); text(10,136,ds[ms],RGB(17,29,31),1); text(10,147,"A OPEN",RGB(12,14,16),1); }
         present();
     }
