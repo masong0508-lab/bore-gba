@@ -284,6 +284,20 @@ def verify_dispatches(rom, live=False):
         assert trade(2,'STONE',[10]*8,[8]) == ('THE TRADER SHRUGS',0,0)
         assert 'WOOD  SOLD 0/10  HAVE 10' in frames[0] and 'NEXT SALE  10 WOOD' in frames[0]
         assert '10 EACH  QUOTE +575  TARGET +575' in frames[0]
+        # The initial report follows the next premium window even on
+        # ordinary days. Compare the actual native card against a calendar
+        # search independent of the report's modular arithmetic.
+        order_names = ['ROAD MARKERS', 'STORM SAILS', 'LOOSE MOORINGS', 'WINTER LANTERNS']
+        order_days = [2, 58, 10, 18]
+        for day in range(2, 130):
+            expected_order = next(i for offset in range(64)
+                                  for i, start in enumerate(order_days)
+                                  if (day+offset) % 64 in range(start, start+4))
+            keys[:] = [0, 2]
+            wanted = goods[(((day >> 3) * 3 + 1) & 7)]
+            assert trade(day, wanted, [10]*8, [8]) == ('THE TRADER SHRUGS',0,0)
+            assert order_names[expected_order] in frames[0], (day, frames[0])
+            assert len(frames)==1 and not keys
         # All exits share the enlarged frame's epilogue. A carried load is
         # paid directly and a carried building refuses trading altogether.
         assert trade(2,'STONE',[10]*8,[],(1,1,3)) == ('SOLD 3 STONE  +112 SIMOLEONS',112,0)
@@ -308,7 +322,7 @@ def verify_dispatches(rom, live=False):
         assert trade(2,'STONE',[18]*8,[0,8,1]) == ('SOLD 20 GOODS  +575 SIMOLEONS',575,20)
         assert 'WOOD  HAVE 8  NEED 2' in frames[0] and 'THIS RECEIPT  10 GOODS  +200' in frames[0]
         results.update(stock_report_frames=18, guard_mutations=24, old_report_abi=True,
-                       matched_checklists=4, held_hand_returns=2)
+                       matched_checklists=4, held_hand_returns=2, premium_calendar_days=128)
     return results
 
 
