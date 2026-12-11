@@ -44,6 +44,7 @@ PREFIX = r'''
 #define BORE_NATIVE_EP9 1
 #define EWRAM_BSS
 #include "ep9_passport.h"
+#include "night_record.h"
 typedef uint8_t u8;
 typedef int8_t s8;
 typedef uint16_t u16;
@@ -68,6 +69,7 @@ static void svCommit(void){commits++;}
 static u8 sgPid,slHPid;
 static int sgDirty;
 static Ep9Passport ep9Passport;
+static NightRecord nightRecord;
 #define SLC_PERSON 'C'
 #define SLC_LIFE 'L'
 #define SLC_STATS 'T'
@@ -149,10 +151,20 @@ static void sgEncMems(SlW*w){slwPut(w,1);zeros(w,extraMem);}
 '''
 
 TESTS = r'''
+static NightProgress makeNight(unsigned seed){
+ NightProgress p={0};
+ int bay=seed%NIGHT_BAYS;
+ p.best[bay]=4;p.gold=1u<<bay;p.clean=p.gold;
+ return p;
+}
 static void setup(int id,unsigned seed,const char*card){
  sgPid=(u8)id;
  ep9PassportReset(&ep9Passport,sgPid);
- if(card)assert(ep9PassportStore(&ep9Passport,sgPid,card));
+ nightRecordReset(&nightRecord,sgPid);
+ if(card){
+  assert(ep9PassportStore(&ep9Passport,sgPid,card));
+  NightProgress p=makeNight(seed);assert(nightRecordStore(&nightRecord,sgPid,&p));
+ }
  for(unsigned i=0;i<sizeof person;i++)person[i]=(u8)(seed+i*3);
  person[0]=17;
  for(unsigned i=0;i<sizeof lifeState;i++)lifeState[i]=(u8)(seed+i*5);
@@ -171,6 +183,8 @@ static void expect(int id,unsigned seed,const char*card){
  for(unsigned i=0;i<sizeof mission;i++)assert(mission[i]==(u8)(seed+i*11));
  assert(ep9PassportPresent(&ep9Passport,sgPid)==(card!=0));
  if(card)assert(!strcmp(ep9Passport.code,card));
+ assert(nightRecordPresent(&nightRecord,sgPid)==(card!=0));
+ if(card){NightProgress expected=makeNight(seed);assert(nightProgressEqual(&nightRecord.progress,&expected));}
 }
 static int load(int id){
  slScan();int slot=sgFind(id);assert(slot>=0);
@@ -179,7 +193,7 @@ static int load(int id){
 static void reboot(void){
  memset(person,0,sizeof person);memset(familyState,0,sizeof familyState);
  memset(lifeState,0,sizeof lifeState);memset(mission,0,sizeof mission);
- ep9PassportReset(&ep9Passport,0);sgPid=0;sgDirty=0;pDna=pUnl=0;
+ ep9PassportReset(&ep9Passport,0);nightRecordReset(&nightRecord,0);sgPid=0;sgDirty=0;pDna=pUnl=0;
  memset(slI,0,sizeof slI);memset(slGood,0,sizeof slGood);
  memset(slOwner,0,sizeof slOwner);
 }
@@ -190,15 +204,16 @@ static int chunk_offset(const volatile u8*p,int len,int tag){
  }
  return -1;
 }
-static void damaged(int slot,int duplicate){
+static void damaged(int slot,int tag,int duplicate){
  SlInfo i;assert(slInfo(slot,&i));
  u8 body[SLOT_SZ];
- assert(i.span==1&&i.len+12<=sizeof body);
+ int size=tag=='N'?NIGHT_RECORD_BYTES+3:12;
+ assert(i.span==1&&i.len+size<=(int)sizeof body);
  volatile u8*p=SLB(slot)+SLOT_HDR;
  for(int n=0;n<i.len;n++)body[n]=p[n];
- int at=chunk_offset(body,i.len,'V');assert(at>=0);
+ int at=chunk_offset(body,i.len,tag);assert(at>=0);
  int n=i.len;
- if(duplicate){memcpy(body+n-1,body+at,12);n+=12;body[n-1]=0;}
+ if(duplicate){memcpy(body+n-1,body+at,size);n+=size;body[n-1]=0;}
  else body[at+3]=2; /* wrong version, valid outer checksum */
  for(int k=0;k<n;k++)svWr(SLO(slot)+SLOT_HDR+k,body[k]);
  slHPid=i.pid;slHeader(slot,SLK_PLAYER,1,0,n,slSumOf(body,n),i.seq,i.name);
@@ -228,22 +243,24 @@ int main(void){
  assert(ep9PassportStore(&ep9Passport,1,b));assert(!sgSaveI());
  reboot();assert(!load(1));expect(1,33,b);assert(!load(2));expect(2,77,b);
  /* Late household failure must not replace the outgoing passport. */
- Ep9Passport before=ep9Passport;restoreFails=1;
+ Ep9Passport before=ep9Passport;NightRecord beforeNight=nightRecord;restoreFails=1;
  assert(load(1)==SLE_FMT);restoreFails=0;
  assert(!memcmp(&before,&ep9Passport,sizeof before)&&sgPid==2);
+ assert(nightRecord.owner==beforeNight.owner&&nightProgressEqual(&beforeNight.progress,&nightRecord.progress));
  assert(!load(2));expect(2,77,b);
  /* The malformed trip is rejected in the first, non-applying pass. */
  slScan();int bad=sgFind(1);
  memcpy(snapshot,battery+SLO(bad),sizeof snapshot);
  int applied=applies;
- for(int duplicate=0;duplicate<2;duplicate++){
-  damaged(bad,duplicate);
+ for(int kind=0;kind<2;kind++)for(int duplicate=0;duplicate<2;duplicate++){
+  damaged(bad,kind?'N':'V',duplicate);
   assert(sgLoadPlayer(bad)==SLE_FMT&&applies==applied);
   assert(!memcmp(&before,&ep9Passport,sizeof before)&&sgPid==2);
+  assert(nightRecord.owner==beforeNight.owner&&nightProgressEqual(&beforeNight.progress,&nightRecord.progress));
   memcpy(battery+SLO(bad),snapshot,sizeof snapshot);
  }
  assert(!sgDeletePid(1));assert(!sgDeletePid(2));
- assert(!ep9PassportPresent(&ep9Passport,2)&&!sgPid);
+ assert(!ep9PassportPresent(&ep9Passport,2)&&!nightRecordPresent(&nightRecord,2)&&!sgPid);
  /* A nearly full old single-slot player cannot silently be overwritten
     when the optional 12-byte chunk requires a second slot. */
  memset(battery,255,sizeof battery);setup(1,19,0);
@@ -259,8 +276,12 @@ int main(void){
  assert(ep9PassportStore(&ep9Passport,1,a));
  assert(sgSaveI()==SLE_NOROOM);
  assert(!memcmp(snapshot,battery+SLO(old),sizeof snapshot));
+ ep9PassportReset(&ep9Passport,1);
+ NightProgress progress=makeNight(19);assert(nightRecordStore(&nightRecord,1,&progress));
+ assert(sgSaveI()==SLE_NOROOM);
+ assert(!memcmp(snapshot,battery+SLO(old),sizeof snapshot));
  reboot();assert(!load(1));expect(1,19,0);
- puts("Production slot writer/parser: player reload, legacy file, retry, duplicate rejection, failed household load, delete and capacity guard passed");
+ puts("Production slot writer/parser: EP5/EP9 player reload, legacy file, retry, duplicate rejection, failed household load, delete and capacity guards passed");
  return 0;
 }
 '''
@@ -276,7 +297,7 @@ def main():
     native = "\n".join((PREFIX,chunks,writer,fn(SLOTS,"slChunk"),header,
                          fn(SLOTS,"slHdrWrite"),fn(SLOTS,"slHeader"),fn(SLOTS,"slVerify"),
                          "static void slDelete(int s){svWr(SLO(s),0);svWr(SLO(s)+1,0);}",
-                         FIXTURES,fn(SAVE,"sgEncTrip"),fn(SAVE,"sgBuild"),fn(SAVE,"sgFind"),
+                         FIXTURES,fn(SAVE,"sgEncTrip"),fn(SAVE,"sgEncNight"),fn(SAVE,"sgBuild"),fn(SAVE,"sgFind"),
                          fn(SAVE,"sgSaveI"),fn(SAVE,"sgParse"),fn(SAVE,"sgLoadPlayer"),
                          fn(SAVE,"sgDeletePid"),TESTS))
     with tempfile.TemporaryDirectory() as tmp:
