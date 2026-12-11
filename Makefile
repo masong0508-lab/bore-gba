@@ -42,7 +42,7 @@ $(TARGET).gba: $(TARGET).elf
 # Separate filenames and objects keep the normal GBA and preview builds intact.
 .PHONY: native-ep9
 native-ep9: bore-native-ep9.gba
-bore-native-ep9.elf: source/main.c source/logo.c $(wildcard source/*.h) $(wildcard tools/pack_updates/ep9*.h) tools/pack_updates/ep9.c tools/pack_updates/ep9_city.py tools/pack_updates/night_shift.c tools/pack_updates/resident_look.h $(wildcard source/sfx/*.adp) $(wildcard source/music/*.adp) $(wildcard source/music/*.bin) $(wildcard source/art/*.lz) tools/install_winner_koala.py tools/winner_koala.xm.xz tools/winner_note_gate.py tools/winner_flute_gates.b64 tools/winner_voice.py tools/corporations/digital/vocals.adp tools/corporations/digital.json tools/duckcover_remix.py tools/duckcover_vocal_pass.py
+bore-native-ep9.elf: source/main.c source/logo.c $(wildcard source/*.h) $(wildcard tools/pack_updates/ep9*.h) tools/pack_updates/ep9.c tools/pack_updates/ep9_city.py tools/pack_updates/night_shift.c tools/pack_updates/rooms.h tools/pack_updates/resident_look.h $(wildcard source/sfx/*.adp) $(wildcard source/music/*.adp) $(wildcard source/music/*.bin) $(wildcard source/art/*.lz) tools/install_winner_koala.py tools/winner_koala.xm.xz tools/winner_note_gate.py tools/winner_flute_gates.b64 tools/winner_voice.py tools/corporations/digital/vocals.adp tools/corporations/digital.json tools/duckcover_remix.py tools/duckcover_vocal_pass.py
 	python3 tools/install_winner_koala.py
 	python3 tools/duckcover_remix.py
 	python3 tools/make_packs.py ld
@@ -51,8 +51,9 @@ bore-native-ep9.elf: source/main.c source/logo.c $(wildcard source/*.h) $(wildca
 	$(CC) $(CFLAGS) -DBORE_NATIVE_EP9 -c source/main.c -o main-native-ep9.o
 	$(CC) $(CFLAGS) -c source/logo.c -o logo.o
 	$(CC) $(CFLAGS) -DBORE_RESIDENT_TRIP -DBORE_LINKED_TRIP -Ibuild/native-ep9 -c tools/pack_updates/ep9.c -o native-ep9.o
+	$(CC) $(CFLAGS) -DBORE_LINKED_NIGHT -c tools/pack_updates/night_shift.c -o native-night.o
 	sh tools/bss2ewram.sh $(OBJDUMP) $(OBJCOPY) main-native-ep9.o
-	$(CC) main-native-ep9.o logo.o native-ep9.o $(LDFLAGS) -o $@
+	$(CC) main-native-ep9.o logo.o native-ep9.o native-night.o $(LDFLAGS) -o $@
 	@sh tools/budget.sh $@
 	@arm-none-eabi-size -A $@ | awk -v lim=$(EWRAM_STATIC_MAX) '$$1==".sbss"||$$1==".ewram"{e+=$$2} END{ if(e>lim){printf("EP9 EWRAM overflow: %d > %d\n",e,lim);exit 1} }'
 	@arm-none-eabi-size -A $@ | awk -v lim=$(IWRAM_MAX) '$1==".bss"||$1==".data"||$1==".iwram"{i+=$2} $1~/^\.iwram[0-9]$/{if($2>o)o=$2} END{if(i+o>lim){printf("EP9 IWRAM overflow: %d > %d\n",i+o,lim);exit 1} }'
@@ -112,7 +113,7 @@ bore-missy-awake.gba: bore-missy-awake.elf
 	gbafix $@ -tMISSYAWAKE
 
 clean:
-	rm -f $(TARGET).elf $(TARGET).gba $(TARGET)-base.gba main.o logo.o $(TARGET)-creator.elf $(TARGET)-creator.gba main-cc.o bore-missy-preview.elf bore-missy-preview.gba main-missy-preview.o bore-missy-awake.gba bore-missy-awake.elf main-missy-awake.o; rm -rf packs; rm -f bore-native-ep9.elf bore-native-ep9.gba bore-native-ep9-base.gba main-native-ep9.o native-ep9.o; rm -rf build/native-ep9
+	rm -f $(TARGET).elf $(TARGET).gba $(TARGET)-base.gba main.o logo.o $(TARGET)-creator.elf $(TARGET)-creator.gba main-cc.o bore-missy-preview.elf bore-missy-preview.gba main-missy-preview.o bore-missy-awake.gba bore-missy-awake.elf main-missy-awake.o; rm -rf packs; rm -f bore-native-ep9.elf bore-native-ep9.gba bore-native-ep9-base.gba main-native-ep9.o native-ep9.o native-night.o; rm -rf build/native-ep9
 
 # Memory report: EWRAM = .sbss (+ .ewram), IWRAM = .bss + .data + .iwram (the stack gets what is left of it), ROM = the .gba file.
 # Prints a table (and appends it to the GitHub job summary when run in Actions).
