@@ -1,5 +1,49 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • Complete depth cartridge verified; location and direct upgrade candidate
+
+Exact revision `d4a87993112867c429a585e1c8a36a8b695fff0c` passed
+[expansion run 48712227923](https://github.com/masong0508-lab/bore-gba/actions/runs/48712227923),
+[ordinary GBA run 48712227844](https://github.com/masong0508-lab/bore-gba/actions/runs/48712227844)
+and [SNES regression run 48712227874](https://github.com/masong0508-lab/bore-gba/actions/runs/48712227874).
+The complete playable EP1–9 GBA is
+[artifact 16486534496](https://github.com/masong0508-lab/bore-gba/actions/runs/48712227923/artifacts/16486534496);
+the [six numbered patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48712227923/artifacts/16485489236)
+and [verification manifests](https://github.com/masong0508-lab/bore-gba/actions/runs/48712227923/artifacts/16485384616)
+are separate. Full combined SHA-256:
+`a5bdfc7945430173462e263318a1d5c4ce6c689c1cc951bcb06c0c659ffdabad`.
+The 24,000-layout compatibility matrix and compiled resident-entry checks
+passed. Physical GBA timing and household-save integration are still
+unverified.
+
+New candidate work:
+* `source/roomscore.h` and `source/sims.h`: native life room scoring
+  clips the scan once, decodes furniture with a constant table, and stops
+  at five distinct item classes (the original cap of 100). No mutable
+  cache or saved data changes. The real native map is 40x40 with a 41-byte
+  row stride; a larger fixture checks the same row layout. Locally copied
+  production helper and independent reference passed 59,584 and 88,256
+  comparisons under ASan/UBSan, respectively. These source changes target
+  the regular native GBA build, not the pinned December 9 binary overlay.
+* `tools/pack_updates/ep9_trip.h`: the same eight-symbol travel card now
+  encodes the current waterfront stop in the previously unused leading
+  symbol bits. Legacy cards continue to resume at home, newer location
+  cards require the updated build. Notes displays the saved destination.
+  Extracted C encoder/decoder passed 6,144 location round trips and 49,152
+  single-symbol mutation checks locally under ASan/UBSan. Full hosted
+  controller and cartridge checks are pending. No automatic battery
+  write or shared household progression has been added.
+* `tools/pack_updates/resident_refresh.py`: the new CI route downloads
+  and checks the exact verified depth cartridge, creates a direct
+  EP4–9 refresh BPS, tests all 256 installed/absent slot layouts, and
+  leaves EP1–3 unchanged. It explicitly installs all EP4–9 and never
+  touches a battery file. The actual old-to-new ROM tests are pending.
+  The new native room test also runs before the full patch rebuild.
+
+The verified depth package above is the fallback until this candidate
+passes. The broader household bridge and full 3D environments are still
+outstanding.
+
 ## December 11, 2026 • Resident build passed; slimmer fighters and depth candidate
 
 The previous resident checkpoint, exact main revision
