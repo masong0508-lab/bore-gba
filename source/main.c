@@ -6461,6 +6461,7 @@ static void s3Tip(const char*t){ rect(0,150,SW,10,RGB(2,5,12)); rect(0,150,SW,1,
 #include "kingmem.h"        // EP6 Phase 3e: the realm laid out inside hhPool
 #ifdef BORE_NATIVE_EP9
 #include "ep9link.h"
+#include "nightlink.h"
 #endif
 #include "expand.h"        // the seven expansion packs and their missions
 #include "space.h"         // BORE-OUT MAN!: the launch and the spacewalk
