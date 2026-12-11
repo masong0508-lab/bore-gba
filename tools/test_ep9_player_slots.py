@@ -233,10 +233,15 @@ int main(void){
  assert(!memcmp(&before,&ep9Passport,sizeof before)&&sgPid==2);
  assert(!load(2));expect(2,77,b);
  /* The malformed trip is rejected in the first, non-applying pass. */
- slScan();int bad=sgFind(1);damaged(bad,1);
+ slScan();int bad=sgFind(1);
+ memcpy(snapshot,battery+SLO(bad),sizeof snapshot);
  int applied=applies;
- assert(sgLoadPlayer(bad)==SLE_FMT&&applies==applied);
- assert(!memcmp(&before,&ep9Passport,sizeof before)&&sgPid==2);
+ for(int duplicate=0;duplicate<2;duplicate++){
+  damaged(bad,duplicate);
+  assert(sgLoadPlayer(bad)==SLE_FMT&&applies==applied);
+  assert(!memcmp(&before,&ep9Passport,sizeof before)&&sgPid==2);
+  memcpy(battery+SLO(bad),snapshot,sizeof snapshot);
+ }
  assert(!sgDeletePid(1));assert(!sgDeletePid(2));
  assert(!ep9PassportPresent(&ep9Passport,2)&&!sgPid);
  /* A nearly full old single-slot player cannot silently be overwritten
