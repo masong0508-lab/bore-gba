@@ -1,8 +1,10 @@
 # BORE Overtime · GBA expansions 4–9
 
-## Play Night Shift
+## Play EP5 · Doin' BorverTime
 
-Open **BORE-EP5-Night-Shift.gba** in a GBA emulator. To play inside BORE, update EP4 and choose **Expansion Packs → Bortua Fighter → Fight Modes → EP5 Night Shift**.
+Install **EP4 Bortua Fighter** and **EP5 Doin' BorverTime** using the updater below. In BORE, open **Expansions**. On the **Expansion Packs** screen, move to **5**, the crate between tiles 4 and 6, and press **A**. Press **B** on the bay list to return to tile 5. If a required pack is missing, the tile names the pack to install.
+
+![Doin' BorverTime selected as tile 5 on the Expansion Packs screen](ep5-borvertime-shelf.png)
 
 The new **Annex** is the fifth zone. Press Up from the Docks preview to jump straight there. Its six bays have minimum push counts of **19, 21, 23, 25, 27 and 29**. Gold means reaching par. A **Clean Shift** also requires finishing the attempt without the guide or undo. Restarting begins a fresh attempt. Medals last for the session.
 
@@ -18,8 +20,8 @@ The new **Annex** is the fifth zone. Press Up from the Docks preview to jump str
 ## Install the six-pack update
 
 1. Extract the kit. Open **BORE-1-5-Updater.html** in a browser on your device.
-2. Choose your December 9 BORE base or full GBA file, a supported partial installation, or a previous Last Tram ROM.
-3. Select **Add EP4–8** and download. EP9 is included automatically. For a smaller update, select individual packs. EP4 contains the copy of Night Shift launched by its current Fight Modes menu.
+2. Choose your December 9 BORE base or full GBA file, a supported partial installation, or a previous Last Tram or Overtime ROM.
+3. Choose **Select EP4 + EP5** to install the two packs required for the warehouse, or select all five pack updates. Download the patched game. This updater also includes EP9. To keep your pre-EP9 game at its current size, use **manual/BORE-EP4-8-Updater.html**.
 4. Cold-boot the downloaded ROM. To continue your household, copy your battery save and give the copy the new ROM’s filename stem, keeping its save extension. Existing Last Tram travel codes also work.
 
 ## Play the other five challenges
@@ -38,9 +40,9 @@ The EP6 challenge is scored by comparing the caravan receipt to the order on the
 
 Use the offline updater for automatic source verification. For manual patching, apply each file to the output of the preceding step.
 
-- **December 9 or a supported pre-EP9 build.** Use individual packs in `manual/pre-EP9/`, followed by `manual/BORE-EP9-1-5.bps`. To keep a pre-EP9 game, apply just the desired pack files or use `manual/BORE-EP4-8-Updater.html`.
-- **Already on the original Last Tram.** Apply `manual/BORE-EP9-Overtime-from-Last-Tram.bps` first. It updates the episode while preserving the installed pack regions.
-- **Already on EP9 Overtime.** Use the individual files in `manual/after-ep9/`. EP1–3 contain their December 9 game content. EP4 includes Night Shift even when the separate EP5 slot is empty.
+- **Before EP9.** Apply `manual/pre-EP9/BORE-Expansion-Menu.bps`, then the EP4 and EP5 files from the same folder. Add other packs as desired. To add EP9 as well, apply `manual/BORE-EP9-1-5.bps`.
+- **Original Last Tram.** Apply `manual/BORE-EP9-Overtime-from-Last-Tram.bps` to update the shelf and episode. Then apply the EP4 and EP5 files in `manual/after-ep9/`.
+- **Already on EP9 Overtime.** Apply `manual/BORE-Expansion-Menu-after-EP9.bps`, then apply the EP4 and EP5 files from `manual/after-ep9/`. The menu-only patch preserves your installed packs.
 
 ## Reproduce
 

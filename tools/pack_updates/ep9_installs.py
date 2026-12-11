@@ -24,8 +24,8 @@ def generate(base,merged,original,folder,ids,bounds,names,audit):
         image=base
         for n in order:image=bps_apply(patches[n],image)
         assert image==merged
-    # The cartridge's seven hardware gates are independent of the second
-    # Night Shift copy. Test every gate permutation with and without that copy.
+    # EP5 has a separate installation region and requires the native EP4 pack
+    # for play. Check every native layout with EP5 both present and absent.
     src=bytearray(base)
     for mask in range(256):
         for i in bounds:

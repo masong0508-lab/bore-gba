@@ -29,7 +29,7 @@ def compile_game(solo,original,placement=OFFSET):
         header=bytearray(192)
         struct.pack_into('<I',header,0,0xea00002e)
         header[4:160]=original[4:160]
-        header[160:178]=b'BORENIGHT   BN5E00'
+        header[160:178]=b'BORVERTIME  BN5E00'
         header[178]=0x96
         header[189]=(-0x19-sum(header[160:189]))&255
         assert len(header)==192 and (sum(header[160:190])+0x19)&255==0
@@ -39,7 +39,7 @@ def apply(rom):
     b=compile_game(False,rom)
     assert rom[OFFSET:END]==b'\xff'*(END-OFFSET) and len(b)<END-OFFSET-4
     rom[OFFSET:OFFSET+len(b)]=b
-    return dict(locker_parts=[6,8,6,6,4,5],locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='Revised EP4 for the in-game menu',standalone=True)
+    return dict(locker_parts=[6,8,6,6,4,5],locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='EP4 Bortua Fighter',launch='Expansion Packs menu, tile 5')
 
 def verify_gameplay(rom):
     assert rom[OFFSET:OFFSET+8]==HEADER

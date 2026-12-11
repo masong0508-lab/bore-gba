@@ -73,3 +73,52 @@ def verify(rom):
                 assert cpu.mem_read(marker,1)[0] == (32+p if practice>=16 else practice)
                 checks += 1
     return checks
+
+
+def verify_labels(rom):
+    """Read the actual Face/Mark and Gear/Pin captions from a rendered editor."""
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE
+    from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_ARM_REG_LR
+    from . import ep4, fitting
+
+    title="EP5 Doin' BorverTime"
+    columns={'E':[127,73,73,73,65], 'P':[127,9,9,9,6], '5':[39,69,69,69,49],
+             'D':[127,65,65,34,28], 'o':[56,68,68,56], 'i':[125], 'n':[124,8,4,120],
+             "'":[4,3], 'B':[127,73,73,73,54], 'r':[124,8,4], 'v':[28,32,64,32,28],
+             'e':[56,84,84,24], 'T':[1,1,127,1,1], 'm':[124,4,120,4,120]}
+    expected=set()
+    x=0
+    for ch in title:
+        if ch==' ':
+            x+=3
+            continue
+        for dx,col in enumerate(columns[ch]):
+            expected.update((x+dx,y) for y in range(7) if col&(1<<y))
+        x+=len(columns[ch])+1
+    left=165-x//2
+    assert 95<=left and left+x<=236
+    expected={(left+dx,118+y) for dx,y in expected}
+    cpu=Uc(UC_ARCH_ARM,UC_MODE_THUMB)
+    for addr,size in [(ep4.GBA,0x2000000),(0x02000000,0x40000),(0x03000000,0x8000),(0x06000000,0x18000)]:
+        cpu.mem_map(addr,size)
+    cpu.mem_write(ep4.GBA,bytes(rom))
+
+    def hook(cpu,addr,size,ctx):
+        if addr==0x080279c4:
+            k=next(inputs)
+            if k==2:
+                pixels=struct.unpack('<3120H',cpu.mem_read(0x06000000+114*480,3120*2))
+                actual={(i%240,114+i//240) for i,c in enumerate(pixels) if c==31+24*32+9*1024}
+                assert actual==expected
+            cpu.reg_write(UC_ARM_REG_R0,k)
+        cpu.reg_write(UC_ARM_REG_PC,cpu.reg_read(UC_ARM_REG_LR))
+    for addr in [0x098e1e80,0x099d2b18,0x08027e08,0x0802f1f8,0x080279c4]:
+        cpu.hook_add(UC_HOOK_CODE,hook,begin=addr,end=addr)
+    for tab in [256,512]:  # R reaches FACE from STYLE; L wraps to GEAR.
+        inputs=iter([0,tab,0,128,0,128,0,128,0,16,0,2,0])
+        stop=0x08010000
+        cpu.reg_write(UC_ARM_REG_SP,0x03007800)
+        cpu.reg_write(UC_ARM_REG_LR,stop+1)
+        cpu.emu_start(ep4.GBA+fitting.START+1,stop,count=2500000)
+        assert cpu.reg_read(UC_ARM_REG_PC)==stop and next(inputs,None) is None
+    return 2

@@ -9,17 +9,23 @@ START=0x199f000
 END=0x19a8000
 
 def font():
-    """Use the same crisp 5x7 alphabet as the adjacent Night Shift locker."""
+    """Keep the wardrobe labels and the EP5 title in their native 5x7 type."""
     text=Path(__file__).with_name('night_shift.c').read_text()
     data=text.split('static const B glyph[][5]={',1)[1].split('};',1)[0]
     chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-<>!:'
     masks=re.findall(r'\{([\d,]+)\}',data)
+    alphabet=dict(zip(chars,masks,strict=True))
+    lower=text.split('static const B borver_lower[26][5]={',1)[1].split('};',1)[0]
+    alphabet.update(re.findall(r"\['([a-z])'-'a'\]=\{([\d,]+)\}",lower))
+    alphabet["'"]=re.search(r'apostrophe\[5\]=\{([\d,]+)\}',text)[1]
+    assert set("EP5 Doin' BorverTime")-{' '}<=alphabet.keys()
     output=['static const B glyph[128][8]={ [32]={3},']
-    for c,mask in zip(chars,masks,strict=True):
+    for c,mask in alphabet.items():
         columns=list(map(int,mask.split(',')))
         assert len(columns)==5
         rows=[sum(((k>>y)&1)<<x for x,k in enumerate(columns)) for y in range(7)]
-        output.append('[%d]={6,%s},'%(ord(c),','.join(map(str,rows))))
+        advance=6 if c in chars else max(i for i,k in enumerate(columns) if k)+2
+        output.append('[%d]={%d,%s},'%(ord(c),advance,','.join(map(str,rows))))
     return '\n'.join(output)+'\n};\n'
 
 def apply(rom):

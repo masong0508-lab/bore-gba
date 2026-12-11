@@ -57,11 +57,41 @@ static void expect_text(int x,int y,const char *s,U color){
  assert(!memcmp(before,buffer,sizeof(before)));
 }
 
+/* Read screen columns at native 2x scale. Capitals, the lowercase x-height
+ * and the raised apostrophe must survive the title/preview composition. */
+static void expect_title_column(int x,int bits){
+ for(int row=0;row<7;row++)
+  for(int yy=0;yy<2;yy++)for(int xx=0;xx<2;xx++)
+   assert((buffer[240*(23+2*row+yy)+x+xx]==PAPER)==((bits>>row)&1));
+}
+
+static void check_title(void){
+ title(0,0,0,0,initial());
+ expect_title_column(10,127);  /* D */
+ expect_title_column(22,56);   /* o */
+ expect_title_column(32,125);  /* i */
+ expect_title_column(36,124);  /* n */
+ expect_title_column(46,4);    /* apostrophe tail */
+ expect_title_column(48,3);    /* apostrophe tip */
+ expect_title_column(57,127);  /* B */
+ expect_title_column(69,56);   /* o */
+ expect_title_column(79,124);  /* r */
+ expect_title_column(87,28);   /* v */
+ expect_title_column(99,56);   /* e */
+ expect_title_column(109,124); /* r */
+ expect_title_column(121,127); /* T crossbar and stem */
+ expect_title_column(129,125); /* i */
+ expect_title_column(137,120); /* middle of m */
+ expect_title_column(151,24);  /* end of e */
+ for(int x=153;x<168;x++)expect_title_column(x,0);
+}
+
 int main(int argc,char **argv){
  if(argc==2 && !strcmp(argv[1],"--annex")){
   for(int i=24;i<COUNT;i++)printf("%s\t%d\n",rooms[i],pars[i]);
   return 0;
  }
+ check_title();
  rewind_push();
  Run counter;
  counter.worn=initial();

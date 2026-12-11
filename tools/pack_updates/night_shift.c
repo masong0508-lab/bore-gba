@@ -332,18 +332,36 @@ static void modal(Run *p,int id,int help){
   say(26,110,"R  RETRY BAY     B  BAY SELECT",PAPER,1);
  }
 }
+/* Narrow lettering leaves the bay map and skyline visible at 2x scale. */
+static const B borver_lower[26][5]={
+ ['e'-'a']={56,84,84,24,0}, ['i'-'a']={125,0,0,0,0},
+ ['m'-'a']={124,4,120,4,120}, ['n'-'a']={124,8,4,120,0},
+ ['o'-'a']={56,68,68,56,0}, ['r'-'a']={124,8,4,0,0},
+ ['v'-'a']={28,32,64,32,28}
+};
+static const B apostrophe[5]={4,3,0,0,0};
+static void game_title(int x,int y,U ink){
+ for(const char *s="Doin' BorverTime";*s;s++){
+  int c=*s;
+  if(c==' '){x+=5;continue;}
+  const B *columns=c=='\''?apostrophe:c>='a'?borver_lower[c-'a']:glyph[c-'A'];
+  for(int i=0;i<5 && columns[i];i++,x+=2)
+   for(int row=0;row<7;row++)if(columns[i]&(1<<row))box(x,y+row*2,2,2,ink);
+  x+=2;
+ }
+}
 static void title(int id,unsigned won,unsigned gold,unsigned clean,Suit suit){
  int z=id/6;
  U light=accent[z];
  for(int i=0;i<16;i++)box(0,10*i,240,10,C(2+i/2+z*2,3+i/3,10+i));
  for(int i=0;i<53;i++)box((47*i+12)%237,(i*i*21+4)%74,1,1,C(21,19,26));
- for(int j=-10;j<=10;j++){int w=0;while((w+1)*(w+1)+j*j<=100)w++;box(153-w,26+j,2*w+1,1,C(31,27,15));}
+ for(int j=-10;j<=10;j++){int w=0;while((w+1)*(w+1)+j*j<=100)w++;box(152-w,49+j,2*w+1,1,C(31,27,15));}
  for(int i=0;i<16;i++){
   int y=43+(i*37+i*i+z*7)%28;box(15*i,y,14,84-y,C(5,7,14));
   for(int a=y+4;a<80;a+=7)for(int j=0;j<2;j++)box(15*i+3+j*6,a,3,3,(a+i+j)%3?LINE:SUN);
  }
  box(0,83,240,77,MATTE);box(0,81,240,2,light);
- say(10,8,"BORE / EP5",SUN,1);say(11,25,"NIGHT SHIFT",MATTE,2);say(10,23,"NIGHT SHIFT",PAPER,2);
+ say(10,8,"BORE / EP5",SUN,1);game_title(11,25,MATTE);game_title(10,23,PAPER);
  crate(15,65,0);crate(31,65,0);crate(23,51,0);worker(47,48,1,2,suit);
  box(168,25,64,46,light);box(169,26,62,44,MATTE);
  for(int i=0;i<70;i++){

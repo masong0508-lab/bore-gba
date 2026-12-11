@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>BORE Overtime · Night Shift and EP4–9</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>BORE · Doin' BorverTime and EP4–9</title>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#090e1c;--card:#131d33;--ink:#f5f8ff;--muted:#bac8e5;--line:#354565;--mint:#6df4c4;--sun:#ffdc82;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
@@ -45,7 +45,7 @@ button,.file,.download{font:inherit;font-weight:700;cursor:pointer;display:flex;
 .pack input{appearance:auto;flex:none;margin:0;width:23px;height:23px;accent-color:var(--mint);cursor:pointer}
 .pack .name{font-weight:680;line-height:1.3}
 .pack .state{display:block;font-size:14px;color:var(--muted);margin-top:3px}
-.pack .state.crew,.pack .state.plus,.pack .state.previous,.pack .state.perspective,.pack .state.original{color:var(--sun)}
+.pack .state.overtime,.pack .state.crew,.pack .state.plus,.pack .state.previous,.pack .state.perspective,.pack .state.original{color:var(--sun)}
 .pack .state.revised{color:var(--mint)}
 .pack .id{display:inline-block;min-width:38px;margin-right:4px}
 #dependency{color:var(--sun);margin:12px 0 8px;font-size:14px}
@@ -70,6 +70,7 @@ button:disabled,#build:disabled{opacity:.55;cursor:default;box-shadow:none}
 .modes p{line-height:1.7;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:11px 13px}
 .modes strong{display:block;margin-bottom:4px}
 .guide summary{cursor:pointer;font-weight:700;font-size:16px;padding:8px 0}
+.shelf-preview{display:block;width:100%;max-width:480px;height:auto;margin:0 0 12px;image-rendering:pixelated}
 .route{margin:8px 0 14px;color:var(--ink);font-weight:600;line-height:1.65}
 .route span{color:var(--mint);padding:0 3px}
 kbd{font:700 13px var(--mono);background:#293858;color:#eff4ff;border-radius:4px;border-bottom:2px solid #536788;padding:3px 5px;white-space:nowrap}
@@ -185,7 +186,7 @@ footer p{font-size:14px}
     <path fill="#d9dfef" d="M146 60h154v1H146z"/>
   </svg>
   <h1><span class="issue">EP4–9</span>Overtime</h1>
-  <p>Play six expert bays in <strong>Night Shift</strong> and new challenges across five other BORE expansions. Choose a GBA file to update your copy.</p>
+  <p>Play six expert bays in <strong>Doin' BorverTime</strong> and new challenges across five other BORE expansions. Choose a GBA file to update your copy.</p>
 </header>
 <div class="columns"><div>
 <noscript><section>Open this file in a browser with JavaScript enabled.</section></noscript>
@@ -202,9 +203,9 @@ footer p{font-size:14px}
 </section>
 <section hidden id="options" aria-labelledby="choices">
   <h2 id="choices" class="line"><span class="num">02</span> Optional packs <span id="total" class="small"></span></h2>
-  <p class="intro">EP9 Overtime is included with every download. Choose the other packs to add or update. Your existing packs stay as they are.</p>
+  <p class="intro">Each download includes EP9 and the updated Expansions shelf. Select EP4 and EP5 together for the latest Doin' BorverTime.</p>
   <div class="tools">
-    <button id="only">EP9 only</button><button id="all">Add EP4–8</button>
+    <button id="only">EP9 only</button><button id="pair">Select EP4 + EP5</button><button id="all">Add EP4–8</button>
   </div>
   <template id="pack">
     <label class="pack"><input type="checkbox">
@@ -213,7 +214,7 @@ footer p{font-size:14px}
     </label>
   </template>
   <div id="packs"></div>
-  <p class="intro">For the new bays in Fight Modes, select EP4. EP5 also updates the separate slot used by earlier Fight Modes menus.</p>
+  <p id="dependency" role="status"></p>
   <button id="build" disabled>Download BORE 1.5 with EP9</button>
   <p id="result" role="status"></p>
   <a class="download" id="download" hidden>Download again</a>
@@ -246,9 +247,10 @@ footer p{font-size:14px}
     <p class="keys">Watch for arrows at the edge of the 2D pier. In 3D, your ring is cyan and your rival’s is red. An amber rim means you’re close to a ring-out. <kbd>Start</kbd> opens the pause menu and move list.</p>
   </details>
   <details class="guide">
-    <summary><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#art5"/></svg><span><span class="id">INCLUDED IN EP4</span>Night Shift</span></summary>
-    <p class="route">Bortua Fighter <span>›</span> Fight Modes <span>›</span> EP5 Night Shift</p>
-    <p>Choose EP4 to play this version from Fight Modes. EP5 also supplies the separate slot for earlier menus.</p>
+    <summary><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#art5"/></svg><span><span class="id">EP5</span>Doin' BorverTime</span></summary>
+    <p class="route">Main menu <span>›</span> Expansions <span>›</span> Doin' BorverTime</p>
+    <img class="shelf-preview" src="data:image/png;base64,__SHELF_IMAGE__" width="240" height="160" alt="Doin' BorverTime selected on the Expansions shelf">
+    <p>Install EP4 Bortua Fighter and EP5 Doin' BorverTime. On the expansion shelf, move right from Bortua Fighter to Doin' BorverTime and press <kbd>A</kbd> to play.</p>
     <p class="keys">Press <kbd>Select</kbd> on a bay preview to open the <strong>Shift Locker</strong>. Customize your worker’s face, hair, hat, build and gear. Press <kbd>A</kbd> to wear the outfit.</p>
     <p>Push the orange crates onto green pads in 30 bays across five zones. Match par for gold. Earn a Clean Shift by matching par without hints or undo. Medals last for the session.</p>
     <p class="keys">Use <kbd>←</kbd> <kbd>→</kbd> to preview a bay or <kbd>↑</kbd> <kbd>↓</kbd> to switch zones. Press <kbd>A</kbd> to start. Move with the <kbd>D-pad</kbd>.</p>
@@ -297,7 +299,8 @@ function decode(s) {
 function verifyCatalog() {
   const sha = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
   if (!nine || !Number.isInteger(nine.size) || nine.size <= catalog.size ||
-      nine.size > 0x2000000 || !sha(nine.prefix) || !sha(catalog.prefix) ||
+      nine.size > 0x2000000 || !sha(nine.prefix) || !sha(nine.legacyPrefix) ||
+      !sha(catalog.shelf?.prefix) || !sha(catalog.prefix) ||
       !/^[a-f0-9]{8}$/.test(nine.crc) || catalog.size !== 0x1b60000 ||
       regions.size !== 8 || catalog.regions.length !== 8 ||
       !catalog.priorNine || !sha(catalog.priorNine.tail) ||
@@ -307,7 +310,7 @@ function verifyCatalog() {
   [1,2,3,4,5,7,8,6].forEach((id,k) => {
     const r = regions.get(id);
     if (!r || r.lo !== layout[k] || r.hi !== layout[k+1] ||
-        !sha(r.blank) || !sha(r.original) ||
+        !sha(r.blank) || !sha(r.original) || (r.overtime !== undefined && !sha(r.overtime)) ||
         (id >= 4 && (!sha(r.previous) || !sha(r.plus) || !sha(r.crew) || !sha(r.revised))) ||
         (id === 4 && !sha(r.perspective)) ||
         (ids.includes(id) && !r.bytes)) throw Error(invalid);
@@ -339,7 +342,7 @@ function equal(a,b) {
   for (let i=0; i<a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 }
-async function inspect(data) {
+async function inspect(data, output = false) {
   const expanded = data.length !== catalog.size;
   let expectedCRC = 'f38ed581';
   if (expanded) {
@@ -349,12 +352,14 @@ async function inspect(data) {
       expectedCRC = catalog.priorNine.crc;
     else throw Error('This Last Tram episode does not match a supported version.');
   }
-  if (await hash(data.subarray(0,start)) !== (expanded ? nine.prefix : catalog.prefix))
+  const prefix = await hash(data.subarray(0,start));
+  const accepted = expanded ? [nine.prefix,nine.legacyPrefix] : [catalog.shelf.prefix,catalog.prefix];
+  if (output ? prefix !== nine.prefix : !accepted.includes(prefix))
     throw Error('This base game does not match the December 9 release or the supported BORE 1.5 build.');
   const states = new Map();
   for (const [id,r] of regions) {
     const digest = await hash(data.subarray(r.lo,r.hi));
-    const key = ['blank','revised','crew','plus','perspective','previous','original'].find(k => r[k] === digest);
+    const key = ['blank','revised','overtime','crew','plus','perspective','previous','original'].find(k => r[k] === digest);
     if (!key) throw Error('EP' + id + ' contains unrecognized data. Choose a compatible BORE ROM.');
     states.set(id,key);
   }
@@ -378,9 +383,20 @@ function lock(flag) {
   build.disabled = flag || !source;
   for (const el of $('options').querySelectorAll('button:not(#build),input')) el.disabled = flag;
 }
+function showDependency() {
+  const fighter = box(4).checked || installed.get(4) !== 'blank';
+  const warehouse = box(5).checked || installed.get(5) !== 'blank';
+  const el = $('dependency');
+  el.classList.toggle('info', fighter && warehouse);
+  el.textContent = fighter && warehouse ? "Play from Expansions › Doin' BorverTime. Press A to open EP5." :
+    fighter ? "Install EP5 to play Doin' BorverTime from Expansions." :
+    warehouse ? "Install EP4 to play Doin' BorverTime from Expansions." :
+    "Select EP4 and EP5 to play Doin' BorverTime from Expansions.";
+}
 function sync() {
   resetLink();
   const selected = ids.filter(id => box(id).checked);
+  showDependency();
   for (const id of ids) box(id).parentElement.classList.toggle('on',box(id).checked);
   $('total').textContent = selected.length + ' / ' + ids.length;
   build.textContent = selected.length ? 'Download EP9 with ' + selected.map(i => 'EP'+i).join(', ') :
@@ -388,7 +404,7 @@ function sync() {
 }
 function showPacks() {
   const labels = {blank:'Ready to install',previous:'Earlier update',perspective:'Perspective',
-                  original:'December 9',crew:'Last Tram edition',plus:'Plus',revised:'Already up to date'};
+                  original:'December 9',overtime:'Overtime edition',crew:'Last Tram edition',plus:'Plus',revised:'Already up to date'};
   for (const id of ids) {
     const row = $('pack').content.firstElementChild.cloneNode(true);
     const input = row.querySelector('input');
@@ -397,7 +413,7 @@ function showPacks() {
     input.addEventListener('change',sync);
     row.querySelector('use').setAttribute('href','#art'+id);
     row.querySelector('.id').textContent = 'EP'+id;
-    row.querySelector('.name').textContent = id === 4 ? 'BORTUA FIGHTER + NIGHT SHIFT' : regions.get(id).title + (id === 5 ? ' · Separate slot' : '');
+    row.querySelector('.name').textContent = regions.get(id).title;
     const state = row.querySelector('.state');
     state.classList.add(installed.get(id));
     state.textContent = labels[installed.get(id)];
@@ -437,8 +453,10 @@ picker.addEventListener('change',async () => {
     message($('status'),e.message || 'Could not open this ROM.',true);
   } finally { lock(false); }
 });
-for (const action of ['only','all']) $(action).onclick = () => {
-  for (const id of ids) box(id).checked = action === 'all';
+for (const action of ['only','pair','all']) $(action).onclick = () => {
+  for (const id of ids) {
+    if (action !== 'pair' || id === 4 || id === 5) box(id).checked = action !== 'only';
+  }
   sync();
 };
 build.onclick = async () => {
@@ -457,7 +475,7 @@ build.onclick = async () => {
       if (bytes.length !== r.hi-r.lo) throw Error(invalid);
       out.set(bytes,r.lo);
     }
-    const final = await inspect(out);
+    const final = await inspect(out, true);
     for (const [id,r] of regions) {
       const keep = !selected.includes(id);
       if (keep ? !equal(source.subarray(r.lo,r.hi), out.subarray(r.lo,r.hi)) : final.get(id) !== 'revised')

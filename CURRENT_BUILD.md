@@ -1,4 +1,22 @@
 # BORE 1 current build and continuation
+
+## December 11, 2026 • Doin' BorverTime on the GBA Expansion Packs menu
+
+The main Expansion Packs shelf shows tiles 1 through 8. Selecting 5 opens
+**Doin' BorverTime** when the cartridge has both Bortua Fighter (EP4) and the
+separate EP5 payload. B on the bay list returns to the selected crate.
+EP5 has 30 bays, six expert Annex puzzles and session medals. The two
+offline updaters have a **Select EP4 + EP5** button. [Player guide](docs/GBA_OVERTIME.md)
+
+The previous Overtime checkpoint is `ddc074d681cfc8f418d8770897c281b6d3b1088b`.
+The native menu is in `tools/pack_updates/ep5_shelf.c`. Both original shelf
+callers use a shared entry hook. The display order keeps the seven native
+mission identifiers, pack headers and save locations. The previous Overtime
+and original Last Tram are migration fixtures. The optional-update workflow
+reconstructs both and checks browser downloads, native menu routes and BPS
+compatibility. The controller replay covers the title-menu route in mGBA.
+Physical cartridge testing remains open.
+
 ## December 10, 2026 • Overtime for GBA packs 4–9
 
 The [player guide](docs/GBA_OVERTIME.md) covers the standalone Night Shift

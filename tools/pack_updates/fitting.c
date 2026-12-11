@@ -47,7 +47,7 @@ static const char*const options[12][16]={
  {"TEE","SLEEVES","TANK","HOODIE"},
  {"PANTS","SHORTS","SKIRT"}
 };
-static const char*const packs[]={"","EP5  NIGHT SHIFT","EP6  BOREFORE TIME","EP7  BOREAGOTCHI","EP8  BOREPILOGUE"};
+static const char*const packs[]={"","EP5 Doin' BorverTime","EP6  BOREFORE TIME","EP7  BOREAGOTCHI","EP8  BOREPILOGUE"};
 static W identity(void){
     W h=2166136261u;
     for(int i=0;i<108;i++)h=(h^LOOK[i])*16777619u;

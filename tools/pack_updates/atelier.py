@@ -2,10 +2,9 @@
 from pathlib import Path
 from struct import pack,unpack_from
 import subprocess,tempfile
-from . import ep5
 
 FIRST=0x19a8000
-NIGHT=0x19b8000
+LAYER_END=0x19b8000
 STAMP=0x19d2b14
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
@@ -221,14 +220,10 @@ def apply(rom):
         cmd=['arm-none-eabi-gcc','-O2','-mcpu=arm7tdmi','-mthumb','-ffreestanding','-fno-ipa-ra','-fno-strict-aliasing','-ffunction-sections','-fno-unwind-tables','-nostdlib','-I.',str(HERE/'atelier.c'),'-Wl,-T,a.ld','-o','a.elf','-lgcc']
         subprocess.run(cmd,cwd=d,check=True)
         sizes=[]
-        for section,addr,end in (('.code',FIRST,NIGHT),('.entry',STAMP,0x19d3578)):
+        for section,addr,end in (('.code',FIRST,LAYER_END),('.entry',STAMP,0x19d3578)):
             subprocess.run(['arm-none-eabi-objcopy','-O','binary','-j',section,'a.elf','a.bin'],cwd=d,check=True)
             block=(d/'a.bin').read_bytes()
             assert block and addr+len(block)<=end and rom[addr:addr+len(block)]==b'\xff'*len(block),(section,len(block))
             rom[addr:addr+len(block)]=block
             sizes.append(len(block))
-    game=ep5.compile_game(False,rom,NIGHT)
-    assert len(game)<=0x5000 and rom[NIGHT:NIGHT+len(game)]==b'\xff'*len(game)
-    rom[NIGHT:NIGHT+len(game)]=game
-    return dict(arcade_layers=sum(sizes),rival_profiles=9,hairstyles=15,eyes=16,mouths=15,
-                inside_ep4_night_shift_bytes=len(game))
+    return dict(arcade_layers=sum(sizes),rival_profiles=9,hairstyles=15,eyes=16,mouths=15)

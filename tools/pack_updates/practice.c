@@ -14,17 +14,13 @@ static const char *const results[]={"REMATCH","CHANGE RIVAL","LEAVE PRACTICE"};
 static const char *const briefing[]={"25 VS 100 HP / L OR R GUARDS","25 VS 100 HP / R GUARDS"};
 __attribute__((section(".entry")))
 int choose_mode(const char *title,const char *const *modes,int count){
-    const char *picks[5]={modes[0],modes[1],"EP5 NIGHT SHIFT","CREATE A BORE","RIVAL PRACTICE"};
+    const char *picks[]={modes[0],modes[1],"CREATE A BORE","RIVAL PRACTICE"};
     const char *rules[4]={modes[0],modes[1],"ARCADE COMEBACK / 25 HP","BALLZ COMEBACK / 25 HP"};
     trial=0;
     for(;;){
-        int choice=menu(title,picks,5);
+        int choice=menu(title,picks,4);
         if(choice<2)return choice;
         if(choice==2){
-            ((void(*)(void))0x099b8009)();
-            return -1;
-        }
-        if(choice==3){
             ((void(*)(void))0x0999f001)();
             continue;
         }

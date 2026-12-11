@@ -1,4 +1,5 @@
-"""Five fixed choices, including EP4's own copy of Night Shift."""
+"""Arcade, BALLZ, the wardrobe and Rival Practice are EP4's four Fight Modes."""
+from hashlib import sha256
 from pathlib import Path
 import tempfile
 import re
@@ -38,6 +39,12 @@ def apply(rom):
                         (0x18e7a2e,bytes.fromhex('6b6c012b'),'leave_ballz')]:
         assert rom[addr:addr+4]==exp,hex(addr)
         rom[addr:addr+4]=ep4._bl(addr,entry[s])
+    # ep4.apply reproduces the first release and its hash before this pass.
+    # The current menu replaces its last caller, so retire that external EP5
+    # launch shim and label, too. Verify the exact 104 historical bytes first.
+    old_gate=rom[ep4.GATE:ep4.GATE+104]
+    assert sha256(old_gate).hexdigest()=='68a42304ebe37b8f1409cf146b8051c85cdcb567d39878962dd7fd9562bfd48e'
+    rom[ep4.GATE:ep4.GATE+len(old_gate)]=b'\xff'*len(old_gate)
     return dict(practice_rivals=9,practice_modes=2,comeback_start_hp=25,practice_bytes=len(buf),**wardrobe)
 
 
@@ -49,7 +56,7 @@ def verify(rom):
     base=ep4.GBA
     stop=0x08010000
     modes=base+ep4.MENU
-    routes=[0x098e226c,0x098e7420,0x099b8008]
+    routes=[0x098e226c,0x098e7420]
     uc=Uc(UC_ARCH_ARM,UC_MODE_THUMB)
     for start,size in [(base,0x2000000),(0x02000000,0x40000),(0x03000000,0x8000)]:
         uc.mem_map(start,size)
@@ -59,6 +66,8 @@ def verify(rom):
         return bytes(uc.mem_read(p,40)).split(b'\0')[0].decode()
 
     def monitor(cpu,addr,size,ctx):
+        if addr in (base+ep4.GATE,base+ep4.BONUS+8,0x099b8008):
+            raise AssertionError("Fighter reached an EP5 entry")
         if addr==modes:
             table=cpu.reg_read(UC_ARM_REG_R1)
             n=cpu.reg_read(UC_ARM_REG_R2)
@@ -95,11 +104,13 @@ def verify(rom):
         cpu.reg_write(UC_ARM_REG_PC,cpu.reg_read(UC_ARM_REG_LR))
 
     uc.hook_add(UC_HOOK_CODE,monitor)
+    assert rom[0x19b8000:0x19bd000]==b'\xff'*0x5000
+    assert rom[ep4.GATE:ep4.GATE+104]==b'\xff'*104
     sig=b'BORE5GBA'
     count=0
     for mark in [b'\xff'*8,sig]+[sig[:i]+b'?'+sig[i+1:] for i in range(8)]:
         uc.mem_write(base+ep4.BONUS,mark)
-        expected=['ARCADE MODE   2D','BALLZ MODE   3D','EP5 NIGHT SHIFT','CREATE A BORE']
+        expected=['ARCADE MODE   2D','BALLZ MODE   3D','CREATE A BORE']
         key=len(expected)
         expected.append('RIVAL PRACTICE')
         tests=[([i],[] if i<0 else [i],0) for i in range(-1,key-1)]
@@ -120,10 +131,10 @@ def verify(rom):
         for fight_mode in range(2):
             for rival in range(9):
                 cases=[
-                    ([4,2+fight_mode,rival],[(rival,None)],None),
-                    ([4,2+fight_mode,rival,2],[(rival,1)],'COMEBACK CLEARED'),
-                    ([4,2+fight_mode,rival,0,-1],[(rival,0),(rival,0)],'COMEBACK LOST'),
-                    ([4,2+fight_mode,rival,1,8,2],[(rival,1),(8,1)],'COMEBACK CLEARED'),
+                    ([key,2+fight_mode,rival],[(rival,None)],None),
+                    ([key,2+fight_mode,rival,2],[(rival,1)],'COMEBACK CLEARED'),
+                    ([key,2+fight_mode,rival,0,-1],[(rival,0),(rival,0)],'COMEBACK LOST'),
+                    ([key,2+fight_mode,rival,1,8,2],[(rival,1),(8,1)],'COMEBACK CLEARED'),
                 ]
                 for inputs,attempts,report in cases:
                     seen=[]
@@ -136,4 +147,5 @@ def verify(rom):
                     assert uc.reg_read(UC_ARM_REG_R4)==123456
                     assert not inputs and not attempts and seen==[fight_mode]*number and uc.mem_read(MARK,1)[0]==0
                     count+=1
-    return dict(thumb_menu_routes=count,round_hook_cases=test_practice_native.verify(rom))
+    return dict(thumb_menu_routes=count,round_hook_cases=test_practice_native.verify(rom),
+                ep5_wardrobe_labels=test_practice_native.verify_labels(rom))

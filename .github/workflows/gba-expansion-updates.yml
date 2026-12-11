@@ -22,6 +22,11 @@ jobs:
         with:
           ref: 52c1299992d4a5cdf9ecf84047ccc68b2ddad01e
           path: previous-source
+      - name: Read the previous Overtime source
+        uses: actions/checkout@v4
+        with:
+          ref: ddc074d681cfc8f418d8770897c281b6d3b1088b
+          path: overtime-source
       - name: Get the December 9 inputs
         uses: actions/download-artifact@v4
         with:
@@ -34,18 +39,24 @@ jobs:
         run: |
           python tools/build_pack_updates.py ../input ../previous-packs --test-rom ../previous-packs.gba
           python tools/build_ep9.py ../input ../previous-packs ../previous-tram --test-rom ../previous-tram.gba
-      - name: Build and verify Overtime
+      - name: Reconstruct the previous Overtime release
+        working-directory: overtime-source
         run: |
-          python tools/build_pack_updates.py input new-packs --installed previous-packs.gba --test-rom new-packs.gba
-          python tools/build_ep9.py input new-packs new-tram --installed previous-packs.gba --prior-ep9 previous-tram.gba --test-rom new-tram.gba
-          python tools/pack_updates/test_upgrade.py input previous-packs.gba previous-tram.gba new-packs.gba new-tram.gba new-packs/BORE-EP4-8-Updater.html new-tram/BORE-1-5-Updater.html
+          python tools/build_pack_updates.py ../input ../overtime-packs --test-rom ../overtime-packs.gba
+          python tools/build_ep9.py ../input ../overtime-packs ../overtime-tram --test-rom ../overtime-tram.gba
+      - name: Build and verify the EP5 expansion menu
+        run: |
+          python tools/build_pack_updates.py input new-packs --installed previous-packs.gba --installed overtime-packs.gba --test-rom new-packs.gba
+          python tools/build_ep9.py input new-packs new-tram --installed previous-packs.gba --installed overtime-packs.gba --prior-ep9 previous-tram.gba --overtime-ep9 overtime-tram.gba --test-rom new-tram.gba
+          python tools/pack_updates/test_upgrade.py input previous-packs.gba previous-tram.gba new-packs.gba new-tram.gba new-packs/BORE-EP4-8-Updater.html new-tram/BORE-1-5-Updater.html overtime-packs.gba overtime-tram.gba
       - name: Gather the player kit
         run: |
           mkdir -p player/manual/pre-EP9 player/checks
           cp docs/GBA_OVERTIME.md player/START-HERE.md
-          cp new-packs/BORE-EP5-Night-Shift.gba new-tram/BORE-1-5-Updater.html player/
+          cp docs/ep5-borvertime-shelf.png player/
+          cp new-tram/BORE-1-5-Updater.html player/
           cp new-packs/BORE-EP4-8-Updater.html player/manual/
-          cp new-packs/packs/*.bps player/manual/pre-EP9/
+          cp new-packs/BORE-Expansion-Menu.bps new-packs/packs/*.bps player/manual/pre-EP9/
           cp new-tram/*.bps player/manual/
           cp -r new-tram/after-ep9 player/manual/
           cp new-packs/verification.json player/checks/EP4-8.json

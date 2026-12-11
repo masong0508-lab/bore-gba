@@ -8,6 +8,7 @@ import json
 import sys
 import zlib
 from pack_updates import ep4,ep5,ep6,ep7,ep8,test_ep6,arcade_view,ballz_view,test_ballz_native,practice,watch,atelier
+from pack_updates import shelf_install, ep5_shelf
 from make_packs import bps_make,bps_apply,cancel,check_pack_header,FILES,SLOTS,TITLES,ROM0
 
 HERE=Path(__file__).resolve().parent
@@ -29,10 +30,9 @@ BOUNDS={i:(a-ROM0,a-ROM0+n) for i,(a,n) in zip(IDS,SLOTS)}
 BOUNDS[4]=(ep4.START,ep5.OFFSET)
 BOUNDS[5]=(ep5.OFFSET,ep5.END)
 TITLES=dict(zip(IDS,TITLES))
-TITLES[5]='NIGHT SHIFT'
+TITLES[5]="Doin' BorverTime"
 NAMES=dict(zip(IDS,FILES))
-NAMES[5]='BORE-EP5-NIGHT-SHIFT.bps'
-SOLO='BORE-EP5-Night-Shift.gba'
+NAMES[5]='BORE-EP5-Doin-BorverTime.bps'
 SITE='BORE-EP4-8-Updater.html'
 PREVIOUS_EP4='05be6916d8e1d9307c9882f72bcbf6887efaefa9fe02d3fe729595f7cc03c69f'
 PREVIOUS_FULL='49fa1d07f6dacc13ade00bcfe400a313bb9e58c993c1cde590c8e95480c385b3'
@@ -54,6 +54,14 @@ CREW={
     6: 'ae76af1a056651d0eb463e23f08156073d9f6c0d409712a88ee6d68e40074fd5',
     7: 'fb772fa68a1d27b101ea7e627cf2b385a1734a8d637aa3ae5167b4316c91776f',
     8: '17eb8cb4455763238bc1984cdd617013a089cd0029e0dbafdf09742144fc8ef1',
+}
+OVERTIME_FULL='7e05304aa18f323e6ba93e320eadc1b87ceb8372d7024163581112478f500d8d'
+OVERTIME={
+    4:'dc31a436bb48630cda80eb14bd3f3ccad959084d5cd1b13a9fbece823c1426e1',
+    5:'910e9989c3e64764e1c3afbaf94c734d4334339da3b1c035cb80347d42debcd3',
+    6:'1ac69641e880f304db6b617df37dceda0ce5f5543baa8d027fa5cc42a86a9f68',
+    7:'8adb918fc6084a42ba710b6e9f4aa650a5f74588d9c29d1c31c7bd0b118e2c27',
+    8:'ebc6a473c1937858bac7e2d3d450b44679ec110734edfabbc8abb7dcb34bc50e',
 }
 DEC10={
     4:PREVIOUS_EP4,
@@ -129,6 +137,7 @@ def verify(base,old,new,oldbp,patch,prev4,installed):
         PERSPECTIVE_FULL: {**DEC10, 4: PERSPECTIVE},
         PLUS_FULL: PLUS,
         CREW_FULL: CREW,
+        OVERTIME_FULL: OVERTIME,
     }
     for image in installed:
         digest=sha(image)
@@ -228,14 +237,14 @@ def main():
             prev4=bytes(compensate(single[lo:hi]))
             assert sha(prev4)==PREVIOUS_EP4
             changes[n].update(arcade=arcade_view.apply(single),ballz=ballz_view.apply(single),
-                              practice=practice.apply(single),atelier=atelier.apply(single))
+                              practice=practice.apply(single),atelier=atelier.apply(single),
+                              optional_ep5_menu=False)
         if n==8:changes[n].update(watch.apply(single))
         assert len(single)==len(old) and single[:lo]==old[:lo] and single[hi:]==old[hi:]
         if n!=5:assert single[lo:lo+16]==old[lo:lo+16]
         new[lo:hi]=compensate(single[lo:hi])
         meta=f'BORE EP{n} {TITLES[n]} for Dec 9 2026, f5f8463.'
-        if n==4:meta+=' Fighter includes a local copy of Night Shift. Keeps the external slot intact.'
-        if n==5:meta+=' Optional external copy. Fighter has a built-in copy.'
+        if n==5:meta+=' Open EP5 from the updated Expansion Packs menu with EP4 installed.'
         patch[n]=bps_make(len(base),lo,hi,new,crc,meta.encode())
     new=bytes(new)
     assert new[:ep4.START]==old[:ep4.START] and zlib.crc32(new)==crc
@@ -250,15 +259,23 @@ def main():
     matrix=verify(base,old,new,oldbp,patch,prev4,[p.read_bytes() for p in args.installed])
     print(matrix,flush=True)
     regions=[];files={'packs/'+NAMES[n]:patch[n] for n in patch}
-    files[SOLO]=ep5.compile_game(True,old)
+    slot_only_sha=sha(new)
+    new,shelf=shelf_install.install(new)
+    gameplay[5].update(ep5_shelf.verify(new))
+    menu_patch=shelf_install.write_bps(len(base),crc,new,shelf_install.SPANS,
+                                       'BORE Expansion Packs menu / before EP9')
+    files[shelf_install.PRE_PATCH]=menu_patch
+    for source in (base,old,new):
+        assert bps_apply(menu_patch,source)==new[:shelf_install.PREFIX_END]+source[shelf_install.PREFIX_END:]
+    assert bps_apply(menu_patch,new)==new
     for n in sorted(BOUNDS):
         lo,hi=BOUNDS[n]
         regions.append(dict(id=n,title=TITLES[n],lo=lo,hi=hi,blank=sha(base[lo:hi]),original=sha(old[lo:hi]),
                        revised=sha(new[lo:hi]) if n in UPDATES else None))
-        if n in UPDATES:regions[-1].update(previous=DEC10[n],plus=PLUS[n],crew=CREW[n])
+        if n in UPDATES:regions[-1].update(previous=DEC10[n],plus=PLUS[n],crew=CREW[n],overtime=OVERTIME[n])
         if n==4:regions[-1]['perspective']=PERSPECTIVE
     manifest=dict(source=RELEASE,base_sha256=BASE,original_full_sha256=FULL,
-                  updated_full_sha256=sha(new),crc32=f'{crc:08x}',size=len(base),
+                  updated_full_sha256=sha(new),slot_only_full_sha256=slot_only_sha,shelf=shelf,crc32=f'{crc:08x}',size=len(base),
                   prefix=sha(base[:0x1800000]),regions=regions,
                   changes=changes,gameplay=gameplay,compatibility=matrix)
     output=args.out
@@ -272,11 +289,17 @@ def main():
     if template.exists():make_site(manifest,new,output)
 
 def make_site(manifest,new,output):
-    data={k:manifest[k] for k in ('size','prefix','regions')}
+    data={k:manifest[k] for k in ('size','prefix','regions','shelf')}
     for r in data['regions']:
         r['bytes']=base64.b64encode(new[r['lo']:r['hi']]).decode() if r['revised'] else None
-    template=(HERE/'pack_updates/updater.html').read_text()
-    assert template.count('__CATALOG__')==1 and sha(new)==manifest['updated_full_sha256']
-    (output/SITE).write_text(template.replace('__CATALOG__',json.dumps(data,separators=(',',':'))))
+    assert sha(new)==manifest['updated_full_sha256']
+    write_installer(HERE/'pack_updates/updater.html',output/SITE,json.dumps(data,separators=(',',':')))
+
+def write_installer(template_path,destination,catalog):
+    template=template_path.read_text()
+    assert template.count('__CATALOG__')==template.count('__SHELF_IMAGE__')==1
+    screenshot=(HERE.parent/'docs/ep5-borvertime-shelf.png').read_bytes()
+    image=base64.b64encode(screenshot).decode('ascii')
+    destination.write_text(template.replace('__SHELF_IMAGE__',image).replace('__CATALOG__',catalog))
 
 if __name__=='__main__':main()
