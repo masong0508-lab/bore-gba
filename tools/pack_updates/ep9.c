@@ -205,7 +205,8 @@ __asm__(".section .entry,\"ax\"\n.thumb\n.balign 4\n"
         "bl visit\n ldr r3,[sp,#48]\n ldr r2,=0xa9f0\n"
         "ldr r0,=0x080d2bad\n bx r0\n .ltorg\n"
 #ifdef BORE_RESIDENT_TRIP
-        ".org 32\n .word 0x31525442\n .word live_visit\n"
+        ".org 32\n .word 0x32525442\n .word 0x09b60029\n"
+        "ldr r3,=live_visit\n bx r3\n .ltorg\n"
 #endif
         " .text\n");
 static void trip(void);
