@@ -1,6 +1,10 @@
 # BORE Overtime · GBA expansions 4–9
 
-## Resident continuity candidate (not yet a verified cartridge)
+## Verified resident set and new depth candidate
+
+The six-patch resident build at revision `d4b18da` [passed all configured hosted gates](https://github.com/masong0508-lab/bore-gba/actions/runs/48710754544). [Download those patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48710754544/artifacts/16486750553). It includes the live appearance handoff, route guidance, kingdom market calendar, Fruit Trail undo and full Gold Watch undo. The native bridge restored the base framebuffer and palette and preserved 16,384 sprite-memory bytes in its fixture. Physical cartridge timing remains unmeasured.
+
+The subsequent depth candidate tapers BALLZ joint radii without changing native combat geometry, shades warehouse tiles with oblique faces, and bakes building sidewalls and paving seams into Last Tram's existing background allocation. It requires another hosted verification. The workflow also assembles a separate complete GBA cartridge after the candidate gates pass; the six numbered BPS files remain a separate download.
 
 The kingdom's Royal Dispatch now defaults to the active premium order or the closest upcoming premium window. In Fruit Trail, **Select** undoes a move and restores any fruit collected by that move; A still resets. The Gold Watch retains all 99 turns for undo, instead of only the most recent 64. These changes are source candidates until the native regression suite passes.
 
