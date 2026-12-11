@@ -6574,6 +6574,7 @@ static int newGame(int slot){   // 1 = it started (and ended: back to the main m
     if(sgWant){ if(c==3) sgPickHome(); sgPid=sgWant; sgWant=0; lsReset(); memReset(); } else sgPid=0;   // (only a STORY gets a starter lot: everyone else must BUY a home on the town map)
 #ifdef BORE_NATIVE_EP9
     ep9PassportReset(&ep9Passport,sgPid);
+    nightRecordReset(&nightRecord,sgPid);
 #endif
     int homeFirst=sgPid&&c!=3;   // a new player with no home yet: no save file until they have bought one   // a NEW PLAYER gets a home lot and a save file of their own; a new life started elsewhere belongs to no save file
     twKeep=0; simsNewLife(); prClear(); moodReset(); lscore=0; simLastScore=0;
