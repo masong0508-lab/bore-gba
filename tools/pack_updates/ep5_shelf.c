@@ -10,157 +10,232 @@ typedef struct {
     u16 dark, light;
     const char *mode_name;
 } Pack;
-_Static_assert(sizeof(Pack)==36,"December 9 pack table");
-#define DATA ((const Pack*)0x08fa80e8)
+_Static_assert(sizeof(Pack) == 36, "December 9 pack table");
+#define DATA ((const Pack *)0x08fa80e8)
 #define ICON_ROWS ((const char *const(*)[8])0x08fa1a54)
-#define EX_P (*(volatile u8*)0x0203c698)
-#define EX_MODAL (*(volatile u8*)0x0203d1b1)
-#define KEYS ((u16(*)(void))0x080279c5)
-#define WAIT ((void(*)(void))0x08027e09)
-#define PRESENT ((void(*)(void))0x08027fa9)
-#define RECT ((void(*)(int,int,int,int,u16))0x03000420)
-#define TEXT ((int(*)(int,int,const char*,u16,int))0x0300072d)
-#define NEXT_GLYPH ((int(*)(const char**))0x080003d9)
-#define ADVANCE ((const u8*)0x090b9624)
-#define BACKDROP ((void(*)(const char*))0x08038fed)
+#define EX_P (*(volatile u8 *)0x0203c698)
+#define EX_MODAL (*(volatile u8 *)0x0203d1b1)
+#define KEYS ((u16 (*)(void))0x080279c5)
+#define WAIT ((void (*)(void))0x08027e09)
+#define PRESENT ((void (*)(void))0x08027fa9)
+#define RECT ((void (*)(int, int, int, int, u16))0x03000420)
+#define TEXT ((int (*)(int, int, const char *, u16, int))0x0300072d)
+#define NEXT_GLYPH ((int (*)(const char **))0x080003d9)
+#define ADVANCE ((const u8 *)0x090b9624)
+#define BACKDROP ((void (*)(const char *))0x08038fed)
 /* Compiler-specialized banner entries: x=3, y=3, w=234. */
-#define BANNER ((void(*)(int,int,int,const char*,const char*))0x08050281)
-#define LIVE_BANNER ((void(*)(int,int,int,const char*,const char*))0x080524d1)
-#define PILL ((void(*)(int,int,const char*))0x0803953d)
-#define HAS_PACK ((int(*)(int))0x0800b031)
-#define PACK_SCREEN ((void(*)(int,int))0x080b49cd)
-#define DONE ((int(*)(int))0x08037625)
-#define PLAYABLE ((int(*)(int))0x08026b11)
-#define NUMBER ((char*(*)(char*,int))0x080029e9)
-#define MENU ((int(*)(const char*,const char*const*,int))0x0804870d)
-#define NIGHT ((void(*)(void))0x099eb009)
-#define RGB(r,g,b) ((r)|((g)<<5)|((b)<<10))
-#define WHITE RGB(31,31,31)
-#define DIM RGB(18,20,22)
-#define MINT RGB(12,29,22)
-#define INK RGB(2,4,9)
-enum { NIGHT_ID=8, FIGHTER=3, RIGHT=16, LEFT=32, R=256, L=512, A=1, B=2, START=8 };
-static const u8 order[]={0,1,2,FIGHTER,NIGHT_ID,7,4,5};
-static const char *const crate[]={
-    "XXXXXXXXX","XX.....XX","X.X...X.X","X..X.X..X",
-    "X...X...X","X..X.X..X","XX.....XX","XXXXXXXXX"
+#define BANNER ((void (*)(int, int, int, const char *, const char *))0x08050281)
+#define LIVE_BANNER ((void (*)(int, int, int, const char *, const char *))0x080524d1)
+#define PILL ((void (*)(int, int, const char *))0x0803953d)
+#define HAS_PACK ((int (*)(int))0x0800b031)
+#define PACK_SCREEN ((void (*)(int, int))0x080b49cd)
+#define DONE ((int (*)(int))0x08037625)
+#define PLAYABLE ((int (*)(int))0x08026b11)
+#define NUMBER ((char *(*)(char *, int))0x080029e9)
+#define MENU ((int (*)(const char *, const char *const *, int))0x0804870d)
+#define NIGHT ((void (*)(void))0x099eb009)
+#define RGB(r, g, b) ((r) | ((g) << 5) | ((b) << 10))
+#define WHITE RGB(31, 31, 31)
+#define DIM RGB(18, 20, 22)
+#define MINT RGB(12, 29, 22)
+#define INK RGB(2, 4, 9)
+enum {
+    NIGHT_ID = 8,
+    FIGHTER = 3,
+    RIGHT = 16,
+    LEFT = 32,
+    R = 256,
+    L = 512,
+    A = 1,
+    B = 2,
+    START = 8
 };
-static const char shelf_name[]="EXPANSION PACKS";
-static u16 accent(void){
-    const u8 *options=(const u8*)0x03005b38;
-    return ((const u16*)0x090c06c4)[options[20]];
+static const u8 order[] = {0, 1, 2, FIGHTER, NIGHT_ID, 7, 4, 5};
+static const char *const crate[] = {"XXXXXXXXX", "XX.....XX", "X.X...X.X", "X..X.X..X",
+                                    "X...X...X", "X..X.X..X", "XX.....XX", "XXXXXXXXX"};
+static const char shelf_name[] = "EXPANSION PACKS";
+static u16 accent(void) {
+    const u8 *options = (const u8 *)0x03005b38;
+    return ((const u16 *)0x090c06c4)[options[20]];
 }
-static int width(const char *s){
-    int w=0;
-    while(*s){int i=NEXT_GLYPH(&s);w+=i<0?3:ADVANCE[i];}
+static int width(const char *s) {
+    int w = 0;
+    while (*s) {
+        int i = NEXT_GLYPH(&s);
+        w += i < 0 ? 3 : ADVANCE[i];
+    }
     return w;
 }
-static char *append(char *p,const char *s){while((*p=*s++))++p;return p;}
-static void right(int y,const char*s,u16 color){TEXT(229-width(s),y,s,color,1);}
-static void icon(int id,int x,int y,int scale,u16 color){
-    const char *const *rows=id==NIGHT_ID?crate:ICON_ROWS[id];
-    for(int j=0;j<8;j++)for(int i=0;i<9;i++)
-        if(rows[j][i]=='X')RECT(x+i*scale,y+j*scale,scale,scale,color);
+static char *append(char *p, const char *s) {
+    while ((*p = *s++))
+        ++p;
+    return p;
 }
-static int mix(int a,int b,int t){
-    int r=(a&31)+(((b&31)-(a&31))*t>>4);
-    int g=((a>>5)&31)+((((b>>5)&31)-((a>>5)&31))*t>>4);
-    int blue=(a>>10)+(((b>>10)-(a>>10))*t>>4);
-    return RGB(r,g,blue);
+static void right(int y, const char *s, u16 color) { TEXT(229 - width(s), y, s, color, 1); }
+static void icon(int id, int x, int y, int scale, u16 color) {
+    const char *const *rows = id == NIGHT_ID ? crate : ICON_ROWS[id];
+    for (int j = 0; j < 8; j++)
+        for (int i = 0; i < 9; i++)
+            if (rows[j][i] == 'X')
+                RECT(x + i * scale, y + j * scale, scale, scale, color);
 }
-static void covers(int selected){
-    for(int i=0;i<8;i++){
-        int id=order[i],on=i==selected,x=5+29*i,w=27,y=on?36:39,h=on?46:40;
-        int a=id==NIGHT_ID?RGB(2,10,13):DATA[id].dark;
-        int b=id==NIGHT_ID?MINT:DATA[id].light;
-        int light=on?accent():b,shade=on?accent():RGB(2,2,4);
-        for(int j=0;j<h;j++)RECT(x,y+j,w,1,mix(a,b,10*j/h));
-        RECT(x,y,w,1,light);RECT(x,y,1,h,light);
-        RECT(x,y+h-1,w,1,shade);RECT(x+w-1,y,1,h,shade);
-        icon(id,x+(w-18)/2,y+8,2,on?WHITE:mix(b,WHITE,8));
-        RECT(x+2,y+h-14,w-4,11,RGB(2,3,6));
-        char digit[2]={(char)('1'+i),0};
-        TEXT(x+(w-width(digit))/2,y+h-12,digit,on?accent():DIM,1);
+static int mix(int a, int b, int t) {
+    int r = (a & 31) + (((b & 31) - (a & 31)) * t >> 4);
+    int g = ((a >> 5) & 31) + ((((b >> 5) & 31) - ((a >> 5) & 31)) * t >> 4);
+    int blue = (a >> 10) + (((b >> 10) - (a >> 10)) * t >> 4);
+    return RGB(r, g, blue);
+}
+static void covers(int selected) {
+    for (int i = 0; i < 8; i++) {
+        int id = order[i], on = i == selected, x = 5 + 29 * i, w = 27, y = on ? 36 : 39,
+            h = on ? 46 : 40;
+        int a = id == NIGHT_ID ? RGB(2, 10, 13) : DATA[id].dark;
+        int b = id == NIGHT_ID ? MINT : DATA[id].light;
+        int light = on ? accent() : b, shade = on ? accent() : RGB(2, 2, 4);
+        for (int j = 0; j < h; j++)
+            RECT(x, y + j, w, 1, mix(a, b, 10 * j / h));
+        RECT(x, y, w, 1, light);
+        RECT(x, y, 1, h, light);
+        RECT(x, y + h - 1, w, 1, shade);
+        RECT(x + w - 1, y, 1, h, shade);
+        icon(id, x + (w - 18) / 2, y + 8, 2, on ? WHITE : mix(b, WHITE, 8));
+        RECT(x + 2, y + h - 14, w - 4, 11, RGB(2, 3, 6));
+        char digit[2] = {(char)('1' + i), 0};
+        TEXT(x + (w - width(digit)) / 2, y + h - 12, digit, on ? accent() : DIM, 1);
     }
 }
-static int night_ready(void){
-    const volatile u32 *sig=(const volatile u32*)0x099eb000;
-    return (HAS_PACK(FIGHTER)!=0) | ((sig[0]==0x45524f42u && sig[1]==0x41424735u)<<1);
+static int night_ready(void) {
+    const volatile u32 *sig = (const volatile u32 *)0x099eb000;
+    return (HAS_PACK(FIGHTER) != 0) | ((sig[0] == 0x45524f42u && sig[1] == 0x41424735u) << 1);
 }
-static const char *needed(int mask){
-    if(!mask)return "INSTALL EP4 AND EP5";
-    return mask==1?"INSTALL EP5":"INSTALL EP4 BORTUA FIGHTER";
+static const char *needed(int mask) {
+    if (!mask)
+        return "INSTALL EP4 AND EP5";
+    return mask == 1 ? "INSTALL EP5" : "INSTALL EP4 BORTUA FIGHTER";
 }
-static void night_banner(unsigned frame){
+static void night_banner(unsigned frame) {
     /* Warehouse skylights and a crane carrying a crate across the quay. */
-    for(int y=3;y<32;y++)RECT(3,y,234,1,RGB(2+y/12,6+y/5,14+y/6));
-    RECT(113,20,120,12,RGB(3,9,14));
-    for(int x=116;x<232;x+=12)RECT(x,23,6,3,RGB(14,24,19));
-    RECT(134,4,2,27,RGB(6,14,18));RECT(135,6,83,2,RGB(8,20,20));
-    int cx=143+((frame>>2)&63);
-    RECT(cx+3,8,1,7,RGB(19,26,22));RECT(cx,15,7,6,RGB(22,16,6));
-    RECT(cx+1,16,5,1,RGB(30,24,10));RECT(cx+3,16,1,4,RGB(30,24,10));
-    RECT(3,3,141,29,INK);
-    TEXT(11,9,"Doin' BorverTime",WHITE,2);TEXT(11,24,"WAREHOUSE PUZZLES",MINT,1);
-    RECT(157,3,80,10,INK);TEXT(162,5,shelf_name,accent(),1);
-    RECT(3,32,234,1,MINT);
+    for (int y = 3; y < 32; y++)
+        RECT(3, y, 234, 1, RGB(2 + y / 12, 6 + y / 5, 14 + y / 6));
+    RECT(113, 20, 120, 12, RGB(3, 9, 14));
+    for (int x = 116; x < 232; x += 12)
+        RECT(x, 23, 6, 3, RGB(14, 24, 19));
+    RECT(134, 4, 2, 27, RGB(6, 14, 18));
+    RECT(135, 6, 83, 2, RGB(8, 20, 20));
+    int cx = 143 + ((frame >> 2) & 63);
+    RECT(cx + 3, 8, 1, 7, RGB(19, 26, 22));
+    RECT(cx, 15, 7, 6, RGB(22, 16, 6));
+    RECT(cx + 1, 16, 5, 1, RGB(30, 24, 10));
+    RECT(cx + 3, 16, 1, 4, RGB(30, 24, 10));
+    RECT(3, 3, 141, 29, INK);
+    TEXT(11, 9, "Doin' BorverTime", WHITE, 2);
+    TEXT(11, 24, "WAREHOUSE PUZZLES", MINT, 1);
+    RECT(157, 3, 80, 10, INK);
+    TEXT(162, 5, shelf_name, accent(), 1);
+    RECT(3, 32, 234, 1, MINT);
 }
-static void round_box(int x,int y,int w,int h,u16 color){
-    RECT(x+1,y,w-2,h,color);RECT(x,y+1,w,h-2,color);
+static void round_box(int x, int y, int w, int h, u16 color) {
+    RECT(x + 1, y, w - 2, h, color);
+    RECT(x, y + 1, w, h - 2, color);
 }
-static void detail(int id){
-    int night=id==NIGHT_ID;
-    round_box(8,86,224,56,RGB(10,20,30));round_box(9,87,222,54,RGB(2,6,13));
-    if(night){
-        int ready=night_ready();
-        icon(id,15,96,3,MINT);
-        TEXT(48,93,"Doin' BorverTime",accent(),1);
-        TEXT(48,103,"WAREHOUSE PUZZLES",MINT,1);
-        TEXT(48,116,"Push each crate onto a loading pad.",WHITE,1);
-        TEXT(48,129,ready==3?"B on the bay list returns here.":needed(ready),ready==3?DIM:accent(),1);
+static void detail(int id) {
+    int night = id == NIGHT_ID;
+    round_box(8, 86, 224, 56, RGB(10, 20, 30));
+    round_box(9, 87, 222, 54, RGB(2, 6, 13));
+    if (night) {
+        int ready = night_ready();
+        icon(id, 15, 96, 3, MINT);
+        TEXT(48, 93, "Doin' BorverTime", accent(), 1);
+        TEXT(48, 103, "WAREHOUSE PUZZLES", MINT, 1);
+        TEXT(48, 116, "Push each crate onto a loading pad.", WHITE, 1);
+        TEXT(48, 129, ready == 3 ? "B on the bay list returns here." : needed(ready),
+             ready == 3 ? DIM : accent(), 1);
     } else {
-        const Pack *p=&DATA[id];
-        TEXT(48,93,p->title,accent(),1);TEXT(48,102,p->subtitle,RGB(17,29,31),1);
-        for(int i=0;i<3;i++)TEXT(48,113+i*9,p->lines[i],RGB(20,26,31),1);
-        icon(id,15,96,3,p->light);
-        if(HAS_PACK(id)){
-            char buf[32];char *end=append(NUMBER(buf,DONE(id)),"/");
-            append(NUMBER(end,PLAYABLE(id))," DONE");right(93,buf,WHITE);
-            append(NUMBER(buf,p->count)," MISSIONS");right(102,buf,DIM);
-        }else{right(93,"NOT INSTALLED",RGB(31,14,8));right(102,"A PATCH",DIM);}
-        if(p->mode)right(113,"+ A MODE",accent());
-    }
-    const char *action=night?(night_ready()==3?"A PLAY":"A DETAILS"):"A OPEN";
-    int w=width(action)+10;
-    PILL(5,w,action);PILL(9+w,width("LEFT RIGHT PICK")+10,"LEFT RIGHT PICK");
-}
-__attribute__((section(".entry"))) void shelf(int ingame){
-    int selected=0,dirty=1;
-    for(int i=0;i<8;i++)if(order[i]!=NIGHT_ID && order[i]+1==EX_P)selected=i;
-    u16 prev=KEYS();unsigned frame=0;
-    for(;;){
-        u16 keys=KEYS(),press=keys&~prev;prev=keys;++frame;
-        if(press&(B|START))return;
-        if(press&(RIGHT|R)){selected=(selected+1)&7;dirty=1;}
-        if(press&(LEFT|L)){selected=(selected+7)&7;dirty=1;}
-        int id=order[selected];
-        if(press&A){
-            if(id==NIGHT_ID){
-                int ready=night_ready();
-                if(ready==3)NIGHT();
-                else {static const char *const back[]={"BACK TO SHELF"};MENU(needed(ready),back,1);}
-            }else{PACK_SCREEN(id,ingame);if(ingame&&EX_MODAL)return;}
-            prev=KEYS();dirty=1;continue;
+        const Pack *p = &DATA[id];
+        TEXT(48, 93, p->title, accent(), 1);
+        TEXT(48, 102, p->subtitle, RGB(17, 29, 31), 1);
+        for (int i = 0; i < 3; i++)
+            TEXT(48, 113 + i * 9, p->lines[i], RGB(20, 26, 31), 1);
+        icon(id, 15, 96, 3, p->light);
+        if (HAS_PACK(id)) {
+            char buf[32];
+            char *end = append(NUMBER(buf, DONE(id)), "/");
+            append(NUMBER(end, PLAYABLE(id)), " DONE");
+            right(93, buf, WHITE);
+            append(NUMBER(buf, p->count), " MISSIONS");
+            right(102, buf, DIM);
+        } else {
+            right(93, "NOT INSTALLED", RGB(31, 14, 8));
+            right(102, "A PATCH", DIM);
         }
-        if(dirty){
+        if (p->mode)
+            right(113, "+ A MODE", accent());
+    }
+    const char *action = night ? (night_ready() == 3 ? "A PLAY" : "A DETAILS") : "A OPEN";
+    int w = width(action) + 10;
+    PILL(5, w, action);
+    PILL(9 + w, width("LEFT RIGHT PICK") + 10, "LEFT RIGHT PICK");
+}
+__attribute__((section(".entry"))) void shelf(int ingame) {
+    int selected = 0, dirty = 1;
+    for (int i = 0; i < 8; i++)
+        if (order[i] != NIGHT_ID && order[i] + 1 == EX_P)
+            selected = i;
+    u16 prev = KEYS();
+    unsigned frame = 0;
+    for (;;) {
+        u16 keys = KEYS(), press = keys & ~prev;
+        prev = keys;
+        ++frame;
+        if (press & (B | START))
+            return;
+        if (press & (RIGHT | R)) {
+            selected = (selected + 1) & 7;
+            dirty = 1;
+        }
+        if (press & (LEFT | L)) {
+            selected = (selected + 7) & 7;
+            dirty = 1;
+        }
+        int id = order[selected];
+        if (press & A) {
+            if (id == NIGHT_ID) {
+                int ready = night_ready();
+                if (ready == 3)
+                    NIGHT();
+                else {
+                    static const char *const back[] = {"BACK TO SHELF"};
+                    MENU(needed(ready), back, 1);
+                }
+            } else {
+                PACK_SCREEN(id, ingame);
+                if (ingame && EX_MODAL)
+                    return;
+            }
+            prev = KEYS();
+            dirty = 1;
+            continue;
+        }
+        if (dirty) {
             BACKDROP(shelf_name);
-            if(id==NIGHT_ID)night_banner(frame);else BANNER(id,30,frame,DATA[id].title,shelf_name);
-            covers(selected);detail(id);PRESENT();dirty=0;
-        }else if(id!=NIGHT_ID){LIVE_BANNER(id,30,frame,DATA[id].title,shelf_name);}
-        else if(!(frame&7)){
-            night_banner(frame);WAIT();
-            volatile u32 *dma=(volatile u32*)0x040000d4;
-            dma[0]=0x02027270+3*480;dma[1]=0x06000000+3*480;dma[2]=0x84000000+30*120;
-        }else WAIT();
+            if (id == NIGHT_ID)
+                night_banner(frame);
+            else
+                BANNER(id, 30, frame, DATA[id].title, shelf_name);
+            covers(selected);
+            detail(id);
+            PRESENT();
+            dirty = 0;
+        } else if (id != NIGHT_ID) {
+            LIVE_BANNER(id, 30, frame, DATA[id].title, shelf_name);
+        } else if (!(frame & 7)) {
+            night_banner(frame);
+            WAIT();
+            volatile u32 *dma = (volatile u32 *)0x040000d4;
+            dma[0] = 0x02027270 + 3 * 480;
+            dma[1] = 0x06000000 + 3 * 480;
+            dma[2] = 0x84000000 + 30 * 120;
+        } else
+            WAIT();
     }
 }
