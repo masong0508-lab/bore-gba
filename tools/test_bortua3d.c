@@ -6,6 +6,7 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; 
 #include "fsin.h"
 static u32 lr=12345; static int rnd8(void){ lr=lr*1664525u+1013904223u; return (int)(lr>>24); }
 #include "../source/bortua3dcore.h"
+#include "../source/bortua3dvisual.h"
 static int fails=0;
 #define CHECK(c,...) do{ if(!(c)){ fails++; printf("FAIL line %d: ",__LINE__); printf(__VA_ARGS__); printf("\n"); } }while(0)
 static void mk(Bz*f,int x,int z,int yaw,int d){ bzReset(f,x,z,yaw); f->pw=100; f->sp=17; f->d=(u8)d; f->body=0; }
@@ -107,7 +108,32 @@ static void airborne(void){
     }
     printf("%d normal-jump, rising/falling hit/KO, airborne ring-out and throw-arc routes checked\n",cases);
 }
+static void visual_tables(void){
+    int widths=0,joints=0;
+    for(int r=0;r<=BZ_RMAX;r++){
+        const u8*w=bzHalfWidths(r);
+        for(int d=0;d<=r;d++){
+            CHECK(w[d]==bzSqrt(r*r+r-d*d),"baked width r=%d d=%d",r,d);
+            widths++;
+        }
+    }
+    const unsigned short ref[21]={244,256,236,236,224,244,244,248,248,240,240,256,256,232,232,244,244,236,236,256,256};
+    for(int body=0;body<3;body++)for(int yaw=0;yaw<256;yaw+=16){
+        Bz f;mk(&f,0,0,yaw,0);f.body=body;
+        BzBall b[BZ_NBALL];bzBalls(&f,b);
+        for(int j=0;j<BZ_NBALL;j++){
+            int v=bzVisualRadius(b[j].r,j);
+            CHECK(v==(b[j].r*ref[j]+128)/256,"taper joint %d body %d",j,body);
+            CHECK(v<=b[j].r,"taper may not enlarge joint %d",j);
+            if(j==11||j==12||j==19||j==20)CHECK(v==b[j].r,"hand/foot changed");
+            joints++;
+        }
+    }
+    CHECK(widths==1035&&sizeof bzHW==1035,"triangular lookup size");
+    printf("%d exact baked widths; %d render-only joint taper checks\n",widths,joints);
+}
 int main(void){
+    visual_tables();
     poses();
     airborne();
     // angles
