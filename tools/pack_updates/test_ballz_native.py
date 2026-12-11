@@ -2,7 +2,7 @@
 import struct
 from hashlib import sha256
 
-def verify(rom, profile=False):
+def verify(rom, profile=False, reference=None):
     from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_MEM_WRITE, UC_HOOK_CODE
     from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_SP, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3
     uc=Uc(UC_ARCH_ARM, UC_MODE_THUMB)
@@ -59,6 +59,15 @@ def verify(rom, profile=False):
     nframes=0
     maximum=0
     warnings=[0,0]
+    # Identify ordinary body circle sprites by their tile base. The
+    # generation order is fixed; ignore spark, decal and shadow tiles.
+    circle_tiles={}
+    tile=512
+    for radius in range(1,16):
+        circle_tiles[tile]=radius
+        width=8 if radius<4 else 16 if radius<8 else 32
+        tile+=width*width//64
+    radius_area=joint_sprites=0
     for mode in range(3):
         # Replay both fighters on either side of the exact warning boundary
         # as well as off axis. Moving the pair preserves the ordinary gap.
@@ -119,6 +128,9 @@ def verify(rom, profile=False):
                     length=1<<(2*(b>>14))
                     assert 512<=tile<tile+length<=512+tiles+128 and (c>>12)<=12
                     active+=1
+                    if not (a&256) and tile in circle_tiles:
+                        radius_area+=circle_tiles[tile]**2
+                        joint_sprites+=1
                     if a&256:
                         shadows+=1
                         owner=(b>>9)&31
@@ -149,5 +161,24 @@ def verify(rom, profile=False):
         # instructions respectively for the same 36 cold and 36 cached draws.
         assert instructions[0]<5800000 and instructions[1]<1210000,instructions
     report['render_sha256']=digest.hexdigest()
-    assert report['render_sha256']=='93c1779ea20b5e7f5a26693270600b687c77ce3321b203c7c3e23d7ba604fcb3'
+    report['joint_sprites']=joint_sprites
+    report['circle_radius_area']=radius_area
+    classic_hash='93c1779ea20b5e7f5a26693270600b687c77ce3321b203c7c3e23d7ba604fcb3'
+    if reference is None:
+        assert report['render_sha256']==classic_hash
+    else:
+        assert reference['render_sha256']==classic_hash
+        assert report['render_sha256']!=classic_hash
+        assert report['live_frames']==reference['live_frames']
+        assert report['edge_warnings']==reference['edge_warnings']
+        assert joint_sprites>0 and reference['joint_sprites']>0
+        # The change must measurably reduce average projected joint area,
+        # without allowing a missing fighter or wildly undersized models.
+        old_area=reference['circle_radius_area']*joint_sprites
+        new_area=radius_area*reference['joint_sprites']
+        assert old_area*75<new_area*100<old_area*100
+        assert joint_sprites*100>=reference['joint_sprites']*95
+        report['classic_render_sha256']=classic_hash
+        report['classic_circle_radius_area']=reference['circle_radius_area']
+        report['mean_joint_area_reduction_pct']=round(100*(1-new_area/old_area),2)
     return report
