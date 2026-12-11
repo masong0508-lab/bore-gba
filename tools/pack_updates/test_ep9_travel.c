@@ -160,7 +160,15 @@ static void waterfront_contracts(void){
   Life s={.day=1,.cash=6};
   inputs(deskKeys[contract],4+contract);drive_waterfront(express[contract]);visitStop(&s,4);
   assert(s.phase==1&&s.cash==18&&used==count);
+#ifdef BORE_RESIDENT_TRIP
+  assert(screen_has("EXPRESS")&&s.won[2]==2&&!unlocked(&s,2));
+  assert(screen_has("COURIER QUALIFIED"));
+  s.won[1]=1;assert(unlocked(&s,2));
+  char code[9];Life restored={0};ticket(&s,code);
+  assert(restore(&restored,code)&&unlocked(&restored,2));
+#else
   assert(screen_has("EXPRESS")&&!s.won[2]&&!unlocked(&s,2));
+#endif
  }
  Life s={.day=31,.phase=3,.cash=31,.flat=2,.end=1,.won={2,0,1}};
  int desk[]={64,1,1,1};
@@ -180,9 +188,32 @@ static void waterfront_contracts(void){
  s.cash=62;
  inputs((int[]){64,1,64,1,2,1,2,1},8);
  drive_waterfront("<AMMBLALALALALA");visitStop(&s,4);
+#ifdef BORE_RESIDENT_TRIP
+ assert(s.phase==1&&s.day==31&&s.cash==63&&s.won[2]==2);
+#else
  assert(s.phase==1&&s.day==31&&s.cash==63&&s.won[2]==1);
+#endif
  assert(screen_has("EXPRESS")&&screen_has("PAY  10")&&used==count);
 }
+#ifdef BORE_RESIDENT_TRIP
+static void waterfront_progression(void){
+ Courier r={.manifest=&manifests[0],.stops=9,.signedCount=3};
+ Life s={.day=1,.cash=6,.won={0,1,0}};
+ inputs((int[]){1},1);contractReceipt(&s,&r,540,1);
+ assert(s.won[2]==1&&unlocked(&s,2)&&s.cash==15);
+ assert(screen_has("COURIER QUALIFIED"));
+ s.won[2]=3;r.stops=8;
+ inputs((int[]){1},1);contractReceipt(&s,&r,540,1);
+ assert(s.won[2]==3);
+ Life before=s;r.signedCount=2;
+ inputs((int[]){1},1);contractReceipt(&s,&r,540,0);
+ assert(!memcmp(&before,&s,sizeof s));
+ r.stops=3;manifestCard(&r,0,0);
+ assert(strstr(lines[34],"EXPRESS LEFT")&&strstr(lines[34],"5"));
+ r.stops=9;manifestCard(&r,0,0);
+ assert(strstr(lines[34],"--"));
+}
+#endif
 static void waterfront_bag(void){
  Courier r={.manifest=&manifests[0]};
  exchange(&r,2); /* No pickup and no parcel addressed here. */
@@ -333,7 +364,7 @@ static void resident_continuity(void){
 #endif
 int main(void){
 #ifdef BORE_RESIDENT_TRIP
- resident_continuity();
+ resident_continuity();waterfront_progression();
 #endif
  Life a={0},b={0};
  unsigned v=7;
