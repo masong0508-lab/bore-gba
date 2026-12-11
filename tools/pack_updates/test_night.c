@@ -200,6 +200,31 @@ static void fill_equivalence(void){
   assert(!memcmp(buffer,expected,sizeof expected));
  }
 }
+/* Each shaded model must stay inside its tile; both pallet colors
+ * have independently visible top, front and side faces. */
+static void depth_art(void){
+ for(int ok=0;ok<2;ok++)for(int corner=0;corner<4;corner++){
+  int x=(corner&1)?224:0,y=(corner&2)?144:0;
+  for(int i=0;i<240*160;i++)buffer[i]=0xffff;
+  crate(x,y,ok);
+  assert(buffer[y*240+x+5]==(ok?C(22,31,23):C(31,27,12)));
+  assert(buffer[(y+7)*240+x+10]==(ok?MINT:C(30,16,4)));
+  assert(buffer[(y+7)*240+x+13]==(ok?C(4,19,15):C(20,10,3)));
+  assert(buffer[(y+15)*240+x+15]==MATTE);
+  for(int row=0;row<160;row++)for(int col=0;col<240;col++)
+   if(row<y||row>=y+16||col<x||col>=x+16)assert(buffer[row*240+col]==0xffff);
+ }
+ for(int z=0;z<5;z++)for(int i=0;i<70;i++){
+  int x=9+(i%10)*16,y=23+(i/10)*16;
+  for(int j=0;j<240*160;j++)buffer[j]=0xffff;
+  shelf(i,z);
+  assert(buffer[y*240+x+4]==C(16,21,25));
+  assert(buffer[(y+5)*240+x+12]==C(8,12,17));
+  assert(buffer[(y+8)*240+x+14]==C(4,7,12));
+  for(int row=0;row<160;row++)for(int col=0;col<240;col++)
+   if(row<y||row>=y+16||col<x||col>=x+16)assert(buffer[row*240+col]==0xffff);
+ }
+}
 static void resident_continuity(void){
  unsigned seed=17;
  for(int j=0;j<1024;j++){
@@ -221,7 +246,7 @@ int main(int argc,char **argv){
   for(int i=24;i<COUNT;i++)printf("%s\t%d\n",rooms[i],pars[i]);
   return 0;
  }
- fill_equivalence();resident_continuity();
+ fill_equivalence();depth_art();resident_continuity();
  check_title();
  guide_detours();
  rewind_push();
