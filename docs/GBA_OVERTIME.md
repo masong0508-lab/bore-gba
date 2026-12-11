@@ -1,6 +1,12 @@
 # BORE Overtime · GBA expansions 4–9
 
-## Verified resident set and new depth candidate
+## Verified depth edition and next update candidate
+
+The complete EP1–9 depth edition at revision `d4a8799` [passed all configured hosted gates](https://github.com/masong0508-lab/bore-gba/actions/runs/48712227923). [Complete GBA cartridge](https://github.com/masong0508-lab/bore-gba/actions/runs/48712227923/artifacts/16486534496) · [six separate EP4–9 patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48712227923/artifacts/16485489236). The numbered patches still require the December 9 input. The cartridge includes the earlier resident improvements and the slim BALLZ, warehouse depth and waterfront art changes.
+
+The next candidate uses the spare high bits of the first travel-code symbol to record your current stop. On the waterfront, open Notes to see the eight-character code and return destination. Resume restores that stop; older codes still load at the apartment. Native visits continue to import the active Bore's appearance. This is not an automatic battery-save integration. New location codes require the new candidate; old editions will reject them. The source candidate also prepares a separate direct BPS refresh from the verified depth edition, installing EP4–9 while preserving whether EP1–3 were installed. Back up your .sav separately. A native base-source room-scoring optimization is being tested independently and is not retroactively included in the December 9 binary overlay.
+
+## Earlier verified resident set
 
 The six-patch resident build at revision `d4b18da` [passed all configured hosted gates](https://github.com/masong0508-lab/bore-gba/actions/runs/48710754544). [Download those patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48710754544/artifacts/16486750553). It includes the live appearance handoff, route guidance, kingdom market calendar, Fruit Trail undo and full Gold Watch undo. The native bridge restored the base framebuffer and palette and preserved 16,384 sprite-memory bytes in its fixture. Physical cartridge timing remains unmeasured.
 
