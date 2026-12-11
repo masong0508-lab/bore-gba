@@ -303,7 +303,7 @@ PAGES = {
     (6, 1): "You hang a paper star above the keychain. Beep moves the basket right under it.",
     (9, 0): "Check ATTENTION. Use SCOLD on false alarms. Two correct guesses earn 50 discipline. A wrong guess costs a happy heart.",
     (7, 1): "The groomer polishes the handheld with a spare towel. A game lights up. MOON HOP. Press A just before a rock meets your toes.",
-    (8, 0): "FRUIT TRAIL. Use the D PAD to gather the diamonds. Press A for a fresh start if you get stuck.",
+    (8, 0): "FRUIT TRAIL. Use the D PAD to gather the diamonds. SELECT undoes a step. A starts over.",
     (11, 0): "The keychain hums. 'FIREFLY FLIP. D PAD TO MOVE. A FLIPS A CROSS. LIGHT ALL NINE. SELECT TO RESET.'",
     (11, 1): "Beep posts a STAR CATCH video. Your thumb gets a credit.",
     (12, 1): "One cold nose nudges your knee. Then another. You sit still until both feet go numb.",
@@ -581,6 +581,29 @@ def verify_gameplay(rom):
                             assert (rows()[0]>>(4*pos))&15==7
                         yield 1
                         assert rows()[0]&15==7
+                        yield 0
+                        # Collect the first berry, undo it, and check the
+                        # actual dot display against the pre-pickup board.
+                        start=rows()
+                        for _ in range(2):
+                            yield 16
+                            yield 0
+                        before_berry=rows()
+                        yield 16
+                        yield 0
+                        collected=rows()
+                        assert collected!=before_berry
+                        yield 4
+                        assert rows()==before_berry
+                        yield 0
+                        yield 16
+                        assert rows()==collected
+                        yield 0
+                        yield 1
+                        assert rows()==start
+                        yield 0
+                        yield 4  # no history remains after reset
+                        assert rows()==start
                         yield 0
                         yield from taps
                     commands=held_trail()
