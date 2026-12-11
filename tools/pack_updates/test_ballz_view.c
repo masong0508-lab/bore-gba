@@ -270,7 +270,7 @@ static void visual_proportions(void){
             checks++;
         }
     }
-    printf("%d render-only joint radius checks across three body types; fists and footwear preserved\\n",checks);
+    printf("%d render-only joint radius checks across three body types; fists and footwear preserved\n",checks);
 }
 int main(void){
     visual_proportions();
