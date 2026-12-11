@@ -181,6 +181,25 @@ static void check_title(void){
  for(int x=153;x<168;x++)expect_title_column(x,0);
 }
 
+/* Pixel-exact comparison of every optimized edge shape with a scalar fill.
+ * The sentinel surrounding the rectangle detects stray writes. */
+static void fill_equivalence(void){
+ static U expected[240*160];
+ unsigned seed=31;
+ for(int j=0;j<256;j++){
+  seed=seed*1664525u+1013904223u;
+  int x=j<32?j&1:(seed>>8)%240;
+  int y=j<32?j>>1:(seed>>16)%160;
+  int w=j<32?j/2:1+(seed%(240-x));
+  int h=j<32?1:1+((seed>>12)%(160-y));
+  U ink=(U)(seed>>16);
+  for(int i=0;i<240*160;i++)buffer[i]=expected[i]=(U)(i*17u+seed);
+  for(int row=y;row<y+h;row++)
+   for(int col=x;col<x+w;col++)expected[row*240+col]=ink;
+  box(x,y,w,h,ink);
+  assert(!memcmp(buffer,expected,sizeof expected));
+ }
+}
 static void resident_continuity(void){
  unsigned seed=17;
  for(int j=0;j<1024;j++){
@@ -202,7 +221,7 @@ int main(int argc,char **argv){
   for(int i=24;i<COUNT;i++)printf("%s\t%d\n",rooms[i],pars[i]);
   return 0;
  }
- resident_continuity();
+ fill_equivalence();resident_continuity();
  check_title();
  guide_detours();
  rewind_push();
