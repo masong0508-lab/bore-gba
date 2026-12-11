@@ -1,14 +1,43 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • EP5 and EP9 resident continuity candidate
+
+The embedded warehouse now uses a read-only resident projection and no longer
+offers its shift locker. EP5 requires entry from the active life’s Story shelf
+after EP4 and EP5 are installed. Its independent cartridge keeps its optional
+wardrobe. The live Story shelf exposes Select for EP9 only when a versioned
+native entry is present. Last Tram snapshots the active look, draws a reduced
+resident-specific silhouette and skin tone, and replaces apartment character
+creation with check-in. The title entry preserves old travel-code resumes but
+directs new visits to the live shelf.
+
+The candidate does not change the battery schema, native player inventory,
+household data, or the old 32-bit trip code. Its separate episode progression
+remains travel-code based. Native color/shape fidelity is approximate and the
+mode-3 to mode-4 transition and return still require real emulator checks.
+No physical-console performance claim is made. The old six-patch artifact is
+still the verified fallback. This is a source candidate, not a new ROM release.
+
+A locally extracted resident projection passed 65,536 deterministic,
+bounds-checked and read-only C fixtures under ASan/UBSan. The full candidate
+adds 1,024 resident fixtures across all 30 warehouse bays (30,720 loads),
+1,024 EP9 appearance/code round trips, a read-only apartment check-in and
+native shelf entry guards to the hosted gates. These newly added integration
+tests have not run locally. The candidate builder checks its versioned entry
+and compiles the appended episode twice to require identical bytes; it reports
+fresh hashes rather than declaring the previous EP9 tail hash to be current.
+The dedicated expansion workflow publishes six numbered candidate patches
+and a separate verification manifest only after all configured gates pass.
+
+
 ## December 11, 2026 • EP4–9 regression and installation checkpoint
 
 The last verified six-patch download remains [BORE-EP4-9-Patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48697845023/artifacts/16480175665) (successful main workflow at `05ec15485eaed053a8df98b24fd43b2a00a9a915`). Apply to a copy of the pinned December 9 GBA cartridge, EP4 through EP9, with EP9 last. Keep the original battery save and a backup. This is not a new compiled ROM checkpoint.
 
 This follow-up adds 1,386 courier state/stop/pin regression cases to the existing
 EP9 host travel suite, covering every legal three-parcel bag configuration, every
-stop, rerouting a full bag, pin restoration, and idempotent exchanges. The
-extracted courier routines and matrix passed GCC with AddressSanitizer and
-UndefinedBehaviorSanitizer; the integrated hosted suite has not yet rerun.
+stop, rerouting a full bag, pin restoration, and idempotent exchanges. The independent state-transition model covered the 1,386 cases; the new C
+matrix and integrated hosted suite had not yet rerun at that checkpoint.
 The numbered player-patch builder now also checks ten independent installs and
 repeat applications (EP4–8 on both base and full), plus four alternate
 installation sequences with EP9 last. No ROM payload, save offset or pinned
