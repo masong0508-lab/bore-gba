@@ -32,6 +32,8 @@ static void fx(int i){
  RAM(0x400006c)=0xc000|(i==12?1870:i==10?1730:i==9?1510:930);
 }
 #elif defined(BORE_LINKED_NIGHT)
+#include "../../source/night_record.h"
+_Static_assert(COUNT==NIGHT_BAYS,"warehouse count");
 extern U *nightNativeFrame(void);
 extern const B *nightNativeLook(void);
 extern void nightNativeShow(void);
@@ -414,7 +416,11 @@ static void modal(Run *p,int id,int help,int previous){
   say(23,74,"R  RETRY BAY    B  LEAVE BAY",PAPER,1);
   say(23,89,"GOLD   FINISH AT PAR OR BETTER",SUN,1);
   say(23,99,"CLEAN  GOLD WITHOUT GUIDE OR UNDO",PAPER,1);
+#ifdef BORE_LINKED_NIGHT
+  say(23,109,"BEST   FEWEST PUSHES IN YOUR LIFE",MINT,1);
+#else
   say(23,109,"BEST   FEWEST PUSHES THIS SESSION",MINT,1);
+#endif
   say(23,123,"A / B / START  CLOSE",MINT,1);
  }else{
   const char *result=p->shoved>pars[id]?"BAY CLEAR!":p->assisted?"GOLD SHIFT!":"CLEAN SHIFT!";
@@ -547,7 +553,7 @@ static void cue(Run *p,int hints){
 }
 #ifndef HOST
 #ifdef BORE_LINKED_NIGHT
-void nightNativeVisit(void){
+void nightNativeVisit(NightProgress *progress){
 #else
 __attribute__((section(".entry"),used)) void night(void){
 #endif
@@ -557,6 +563,12 @@ __attribute__((section(".entry"),used)) void night(void){
  Run p;int hints=0,id=0,mode=0,old=keys(),again=0,dirty=1,full=1;int help_return=0,previous=0;
  Shift shift;shift.gold=shift.clean=0;
  for(int i=0;i<COUNT;i++)shift.best[i]=0;
+#ifdef BORE_LINKED_NIGHT
+ if(progress&&nightProgressValid(progress)){
+  shift.gold=progress->gold;shift.clean=progress->clean;
+  for(int i=0;i<COUNT;i++)shift.best[i]=progress->best[i];
+ }
+#endif
  p.worn=initial();
 #ifdef SOLO
  Suit edit=p.worn;int row=0;
@@ -591,7 +603,15 @@ __attribute__((section(".entry"),used)) void night(void){
    if(press&SEL){edit=p.worn;row=0;mode=4;dirty=1;fx(9);continue;}
 #endif
 #ifndef SOLO
-   if(press&BACK)return;
+   if(press&BACK){
+#ifdef BORE_LINKED_NIGHT
+    if(progress){
+     for(int i=0;i<COUNT;i++)progress->best[i]=(U)(shift.best[i]>NIGHT_BEST_MAX?NIGHT_BEST_MAX:shift.best[i]);
+     progress->gold=shift.gold;progress->clean=shift.clean;
+    }
+#endif
+    return;
+   }
 #endif
    if(press&(RIGHT|LEFT|UP|DOWN|L|R)){
     id+=press&DOWN?6:press&UP?-6:press&(RIGHT|R)?1:-1;
