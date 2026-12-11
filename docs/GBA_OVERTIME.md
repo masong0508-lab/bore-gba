@@ -2,6 +2,8 @@
 
 ## Resident continuity candidate (not yet a verified cartridge)
 
+The kingdom's Royal Dispatch now defaults to the active premium order or the closest upcoming premium window. In Fruit Trail, **Select** undoes a move and restores any fruit collected by that move; A still resets. The Gold Watch retains all 99 turns for undo, instead of only the most recent 64. These changes are source candidates until the native regression suite passes.
+
 On the Last Tram waterfront, **Up/Down** cycles between no tracking, Move In, On Tour, and Key Run. The active story objective appears below the street, with the destination and shortest shoulder-button direction. It directs you to the cafe to earn money if you cannot afford the first apartment upgrade. Once requirements are met it points to the tram. Completed Waterfront Run shifts now qualify toward Key Run; express deliveries earn rank 2 and ordinary deliveries rank 1, without lowering an existing rank 3. The legacy travel code retains this rank. Tracking itself is temporary and does not change the save format.
 
 The new candidate keeps your controlled Bore's appearance for both stories. Load your life first, open **Pause → Story → Expansion Packs**, select EP5 for the warehouse, or press **Select** on that shelf for EP9. The warehouse has no embedded locker. Last Tram replaces the apartment creator with a read-only check-in. The title's old EP9 shortcut can still resume legacy travel codes; starting a new trip requires a live life. An existing travel code preserves its episode progress, while the live resident overrides its appearance when resumed from Story.
