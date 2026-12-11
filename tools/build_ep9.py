@@ -33,7 +33,7 @@ SITE='BORE-1-5-Updater.html'
 def program(resident_candidate=False):
     with tempfile.TemporaryDirectory() as tmp:
         d=Path(tmp)
-        ep9_city.write(d/'coast.h')
+        ep9_city.write(d/'coast.h',perspective=resident_candidate)
         (d/'visit.ld').write_text('''SECTIONS {
          . = 0x09b60000; .code : { KEEP(*(.entry)) *(.text*) *(.rodata*) }
          .vars : { *(.data*) *(.bss*) *(COMMON) }
@@ -70,6 +70,7 @@ def enhance(base,shelf,resident_candidate=False):
         assert target&1 and 0x09b60030<=target<0x08000000+END+len(game)
         assert game==program(True)
         results['resident_bridge']=dict(version=2,entry=hex(entry),target=hex(target),read_only=True)
+        results['waterfront_art']=ep9_city.verify_perspective()
     assert len(game)+END<=0x2000000
     rom.extend(game)
     rom.extend(b'\xff'*(-len(rom)%0x10000))
