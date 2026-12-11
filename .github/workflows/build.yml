@@ -47,8 +47,10 @@ jobs:
           python3 tools/test_flash_poll.py
           python3 tools/test_cslighting.py
           bash tools/render_cutscene.sh --check-patient
-      - name: Verify life pacing and household option wiring
-        run: python3 tools/test_life_pacing.py
+      - name: Verify life pacing, household option wiring and memory limits
+        run: |
+          python3 tools/test_life_pacing.py
+          python3 tools/test_budget.py
       - name: Preserve neighborhood layouts and save the active traveled lot
         run: |
           python3 tools/test_neighborhood_integrity.py
