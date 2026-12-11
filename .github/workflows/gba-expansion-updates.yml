@@ -81,6 +81,18 @@ jobs:
         run: |
           python tools/build_pack_updates.py input new-packs --no-installer --installed previous-packs.gba --installed overtime-packs.gba --test-rom new-packs.gba
           python tools/build_ep9.py input new-packs new-tram --resident-candidate --player-patches player --installed previous-packs.gba --installed overtime-packs.gba --prior-ep9 previous-tram.gba --overtime-ep9 overtime-tram.gba --test-rom new-tram.gba
+      - name: Assemble the complete playable candidate after verification
+        run: |
+          mkdir -p cartridge
+          cp new-tram.gba cartridge/BORE-Expansion-Set.gba
+          cp docs/GBA_OVERTIME.md cartridge/START-HERE.md
+          cp new-tram/verification.json cartridge/verification.json
+          (cd cartridge && sha256sum BORE-Expansion-Set.gba > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BORE-EP4-9-Resident-Candidate-Cartridge
+          path: cartridge/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: BORE-EP4-9-Resident-Candidate-Patches
