@@ -1,5 +1,34 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • Stable resident bridge and waterfront story tracking
+
+The ordinary GBA build at `f08192275441b19bcd47d83790df65d979d97913`
+[passed](https://github.com/masong0508-lab/bore-gba/actions/runs/48707456127).
+Its separate [expansion workflow](https://github.com/masong0508-lab/bore-gba/actions/runs/48707456053)
+passed focused host gameplay gates (30 solved warehouse bays, 722 rejoins,
+240,000 mixed actions, 8,192 trip round trips, 65,536 single-symbol typo
+checks, and 1,386 courier bag/pin/stop cases) and the 24,000 mixed-layout
+CRC matrix. The native shelf fixture still failed with an unmapped read,
+so there is no verified resident-continuity cartridge yet.
+
+The new candidate replaces the indirect EP9 target with a fixed Thumb entry
+and version-2 signature. It rejects missing, legacy and incorrect headers;
+the build checks the actual stub and its branch destination. A separate
+native ARM bridge fixture exercises the valid-mode title entry and return,
+checks display and palette restoration, and compares the 76,800-byte base
+framebuffer, native sprite region and resident look. Those new native checks
+and the new story guide remain pending hosted verification.
+
+Last Tram gains Up/Down story tracking for all three boarding routes and
+a shared map destination/requirement function. Move In directs broke players
+to a paid shift before purchasing a sofa. Completing Waterfront Run counts
+as a courier qualification without reducing higher ranks. No battery
+format, inventory or household writes were added. The prior six-patch
+artifact remains the verified fallback. This is not a new full ROM release.
+The expanded story and rendering changes still require real mGBA controller
+and hardware checks; no 3D or frame-rate claim is made.
+
+
 ## December 11, 2026 • EP5 and EP9 resident continuity candidate
 
 The embedded warehouse now uses a read-only resident projection and no longer
