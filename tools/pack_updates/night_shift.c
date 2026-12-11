@@ -99,13 +99,20 @@ static void num(int x,int y,int n,U col){
  }
  char t[3]={'0'+n/10,'0'+n%10,0};say(x,y,t,col,1);
 }
+/* Oblique crate: the footprint is still exactly one puzzle tile.
+   Distinct top, front and right faces add depth without overlapping
+   a neighboring tile or changing the puzzle state. */
 static void crate(int x,int y,int ok){
  U hi=ok?C(22,31,23):C(31,27,12),mid=ok?MINT:C(30,16,4),lo=ok?C(2,12,11):C(14,6,3);
- box(x,y+2,16,14,MATTE);box(x+1,y,14,14,lo);box(x+2,y,12,11,mid);
- box(x+1,y,14,2,hi);box(x+1,y+11,14,1,hi);
- for(int i=2;i<11;i++){box(x+1+i,y+i,2,1,lo);box(x+13-i,y+i,2,1,lo);}
- box(x+2,y+2,1,9,hi);box(x+13,y+2,1,9,hi);
- if(ok){box(x+4,y+3,8,6,MATTE);for(int k=0;k<3;k++)box(x+5+k,y+5+k,1,1,PAPER);for(int k=0;k<4;k++)box(x+7+k,y+7-k,1,1,PAPER);}
+ U side=ok?C(4,19,15):C(20,10,3);
+ box(x+2,y+14,14,2,MATTE);
+ for(int row=0;row<4;row++)box(x+4-row,y+row,11+row,1,hi);
+ box(x+1,y+4,11,10,lo);box(x+2,y+5,9,8,mid);
+ for(int col=0;col<3;col++)box(x+12+col,y+4-col,1,10-col,side);
+ box(x+12,y+4,1,9,lo);box(x+14,y+2,1,8,lo);
+ box(x+2,y+5,9,1,hi);box(x+2,y+12,9,1,lo);
+ for(int k=0;k<6;k++){box(x+3+k,y+6+k,1,1,lo);box(x+8-k,y+6+k,1,1,lo);}
+ if(ok){box(x+3,y+5,7,7,MATTE);for(int k=0;k<2;k++)box(x+4+k,y+8+k,1,1,PAPER);for(int k=0;k<4;k++)box(x+5+k,y+9-k,1,1,PAPER);}
 }
 /* Embedded shifts keep the resident's appearance for the whole visit.
  * Only the independent cartridge has an optional wardrobe. */
@@ -336,17 +343,22 @@ static const char *const zones[]={"DOCKS","DEPOT","VAULT","TOWER","ANNEX"};
 static const U accent[]={MINT,C(11,24,31),C(31,16,21),C(30,23,7),C(22,18,31)};
 static void shelf(int i,int z){
  int x=9+(i%10)*16,y=23+(i/10)*16;
- box(x,y,16,16,MATTE);box(x+1,y+1,15,12,C(8,12,17));box(x+1,y+1,15,2,C(14,18,22));
- box(x+2,y+4,13,6,C(5,7,12));box(x+3,y+5,11,1,LINE);box(x+3,y+8,11,1,LINE);
- box(x+2,y+13,13,2,C(4,6,10));if(i<10||i>=60){
-  box(x+3,y+5,10,1,accent[z]);box(x+3+(i%4)*2,y+8,3,2,C(22,24,26));
- }else if(i%4==0)box(x+10,y+10,4,2,accent[z]);
+ box(x,y,16,16,MATTE);
+ for(int row=0;row<3;row++)box(x+3-row,y+row,12+row,1,C(16-row*2,21-row*2,25-row*2));
+ box(x+1,y+3,12,10,C(8,12,17));box(x+13,y+3,2,10,C(4,7,12));
+ box(x+2,y+4,10,3,C(5,7,12));box(x+2,y+8,10,3,C(5,7,12));
+ box(x+1,y+7,12,1,C(13,18,22));box(x+1,y+11,12,2,LINE);
+ box(x+2,y+13,2,2,C(12,16,20));box(x+10,y+13,2,2,C(12,16,20));
+ if(i<10||i>=60){
+  box(x+3,y+5,8,1,accent[z]);box(x+3+(i%4)*2,y+9,2,2,C(22,24,26));
+ }else if(i%4==0)box(x+8,y+9,3,2,accent[z]);
 }
 static void tile(Run *p,int i){
  if(p->wall[i]){shelf(i,p->id/6);return;}
  int x=9+(i%10)*16,y=23+(i/10)*16;
  box(x,y,16,16,C(4,6,11));box(x+1,y+1,15,15,C(5,8,13));
  box(x+2,y+2,1,1,LINE);box(x+14,y+14,1,1,LINE);
+ box(x+1,y+15,15,1,C(3,5,9));box(x+15,y+1,1,14,C(4,6,10));
  if(p->goal[i]){
   box(x+2,y+2,12,12,MINT);box(x+3,y+3,10,10,C(2,12,12));
   box(x+5,y+7,6,2,MINT);box(x+7,y+5,2,6,MINT);
