@@ -186,7 +186,11 @@ def verify_night(rom, elf):
     cpu.mem_write(frame+frame_size,guard)
     images=[]
     sounds=[]
-    script=[1,0,2,0,2] # A title, release, B bay, release, B title
+    progress=0x02001200
+    prior=struct.pack("<30HII",0,4,*([0]*28),2,2)
+    cpu.mem_write(progress,prior)
+    # Complete the first bay using the actual four-push solution.
+    script=[1,0,16,0,16,0,16,0,16,0,2,0,2]
     step=0
     current=0
 
@@ -206,14 +210,18 @@ def verify_night(rom, elf):
 
     cpu.reg_write(UC_ARM_REG_SP,sp)
     cpu.reg_write(UC_ARM_REG_LR,stop+1)
+    cpu.reg_write(UC_ARM_REG_R0,progress)
     cpu.emu_start(entry+1,stop,count=12_000_000)
     assert cpu.reg_read(UC_ARM_REG_PC)==stop and cpu.reg_read(UC_ARM_REG_SP)==sp
-    assert len(images)==3 and images[0]!=images[1] and images[0]==images[2],images
-    assert sounds==[10],sounds
+    assert len(images)>=7 and images[0]!=images[-1],images
+    assert 10 in sounds and 12 in sounds,sounds
+    expected=struct.pack("<30HII",4,4,*([0]*28),3,3)
+    assert bytes(cpu.mem_read(progress,len(expected)))==expected
     assert bytes(cpu.mem_read(look,25))==data
     assert bytes(cpu.mem_read(frame-64,64))==guard
     assert bytes(cpu.mem_read(frame+frame_size,64))==guard
-    return dict(night_native_frames=len(images),night_resident_unchanged=True,frame_guards=True)
+    return dict(night_native_frames=len(images),night_resident_unchanged=True,frame_guards=True,
+                saved_best_preserved=True,new_bay_best=4,gold=3,clean=3)
 
 
 if __name__ == "__main__":
