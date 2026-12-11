@@ -10,6 +10,9 @@ on:
       - 'tools/pack_updates/resident_look.h'
       - 'tools/test_ep9_passport.c'
       - 'tools/test_ep9_native_wrapper.c'
+      - 'tools/test_ep9_player_slots.py'
+      - 'tools/pack_updates/night_shift.c'
+      - 'tools/pack_updates/rooms.h'
       - 'Makefile'
       - '.github/workflows/gba-native-ep9.yml'
 permissions:
@@ -39,6 +42,9 @@ jobs:
           ASAN_OPTIONS=detect_leaks=0 /tmp/ep9-passport
           cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/test_ep9_native_wrapper.c -o /tmp/ep9-wrapper
           ASAN_OPTIONS=detect_leaks=0 /tmp/ep9-wrapper
+          python3 tools/test_ep9_player_slots.py
+          cc -O2 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/pack_updates/test_night.c -o /tmp/native-night
+          ASAN_OPTIONS=detect_leaks=0 /tmp/native-night
           cc -O2 -DBORE_RESIDENT_TRIP -DBORE_LINKED_TRIP -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/pack_updates/test_ep9_travel.c -o /tmp/ep9-linked-travel
           ASAN_OPTIONS=detect_leaks=0 /tmp/ep9-linked-travel
       - name: Check inherited player-save and neighborhood behavior
