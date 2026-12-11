@@ -57,6 +57,65 @@ static void expect_text(int x,int y,const char *s,U color){
  assert(!memcmp(before,buffer,sizeof(before)));
 }
 
+static void walk_route(Run *p,const char *route){
+ for(;*route;route++)assert(p->left && play(p,pad(direction(*route))));
+}
+
+static void guide_detours(void){
+ Run p;Guide g;p.worn=initial();load(&p,0);
+ walk_route(&p,"rdru");
+ assert(!blocked(&p) && guide(&p,&g));
+ assert(g.crate==34 && g.stand==24 && g.d==10);
+ cue(&p,1);expect_text(91,147,"REJOIN",MINT);
+ walk_route(&p,"l");
+ assert(guide(&p,&g) && g.crate==34 && g.from[g.stand]!=0);
+ assert(play(&p,A) && guide(&p,&g) && g.crate==34);
+ /* A second push up needs more than one correction. A third is a
+  * provable dead square. Undoing each must restore the proper guidance. */
+ walk_route(&p,"u");assert(!blocked(&p) && !guide(&p,&g));
+ cue(&p,1);expect_text(9,147,"OFF ROUTE",SUN);
+ Run old=p;
+ for(int i=0;i<64;i++)walk_route(&old,"rl");
+ cue(&old,1);expect_text(82,147,"R RETRY",MINT);
+ walk_route(&p,"u");assert(blocked(&p)==14 && !guide(&p,&g));
+ cue(&p,1);expect_text(10,147,"CRATE STUCK",PINK);
+ assert(play(&p,SEL) && !blocked(&p) && !guide(&p,&g));
+ assert(play(&p,SEL) && guide(&p,&g) && g.stand==24);
+ walk_route(&p,"ruuld");
+ assert(guide(&p,&g) && g.d==1 && g.crate==44);
+}
+
+/* Try each reachable push at each authored push boundary. A suggested
+ * rejoin must be playable from this particular side of the crates and
+ * must finish the bay or give the worker access to an authored next push. */
+static int audit_rejoins(Run *p){
+ B seen[70]={0},queue[70];int end=1,rejoins=0;
+ seen[p->pos]=1;queue[0]=p->pos;
+ for(int n=0;n<end;n++)for(int j=0;j<4;j++){
+  int d=delta[j],stand=queue[n],crate=stand+d;
+  if(p->wall[crate])continue;
+  if(!p->has[crate]){
+   if(!seen[crate]){seen[crate]=1;queue[end++]=crate;}
+   continue;
+  }
+  if(p->wall[crate+d] || p->has[crate+d])continue;
+  Run trial=*p;trial.pos=stand;
+  assert(play(&trial,pad(d))>=10);
+  Guide g;
+  if(!trial.left || guide(&trial,&g)!=REJOIN)continue;
+  assert(!blocked(&trial));
+  int trail[70],length=0;
+  for(int at=g.stand;at!=trial.pos;at=g.from[at]){
+   assert(length<70 && g.from[at]);trail[length++]=at;
+  }
+  while(length)assert(play(&trial,pad(trail[--length]-trial.pos))==9);
+  assert(play(&trial,pad(g.d))>=10);
+  assert(!trial.left || guide(&trial,&g)==ON_ROUTE);
+  rejoins++;
+ }
+ return rejoins;
+}
+
 static void complete_route(Run *p,const char *route){
  for(;*route;route++)assert(p->left && play(p,pad(direction(*route))));
  assert(p->left==0);
@@ -128,6 +187,7 @@ int main(int argc,char **argv){
   return 0;
  }
  check_title();
+ guide_detours();
  rewind_push();
  session_bests();
  Run counter;
@@ -157,7 +217,7 @@ int main(int argc,char **argv){
    worker(224,144,-1,1,test);worker(0,0,1,1,test);
   }
  }
- int steps=0,hinted=0,warnings=0;
+ int steps=0,hinted=0,warnings=0,rejoins=0;
  Shift empty={{0},0,0},campaign={{0},0,0};
  assert(COUNT==30 && COUNT<32);
  for(int i=0;i<COUNT;i++){
@@ -177,6 +237,7 @@ int main(int argc,char **argv){
   for(const char *s=paths[i];*s;s++){
    Guide g;
    assert(p.left && !blocked(&p) && guide(&p,&g));
+   if(p.has[p.pos+direction(*s)])rejoins+=audit_rejoins(&p);
    board(&p,i,1,0);cue(&p,1);
    assert(play(&p,pad(direction(*s))));steps++;
   }
@@ -202,7 +263,8 @@ int main(int argc,char **argv){
   }
  }
  for(int i=0;i<COUNT;i++)assert(campaign.best[i]==pars[i]);
- assert(warnings>0);
+ assert(warnings>0 && rejoins>0);
+ printf("%d one-push rejoins verified across all bays. ",rejoins);
  printf("%d solutions, %d moves and undos, %d guided moves, %d warning checks, %d mixed actions passed\n",
         COUNT,steps,hinted,warnings,8000*COUNT);
 }

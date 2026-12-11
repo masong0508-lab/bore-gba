@@ -61,12 +61,26 @@ static void disc(int x,int y,int r,U c){
         if(i)box(x-w,y+i,2*w+1,1,c);
     }
 }
-static void face(int x,int value,int goal,int active,int linked){
+static void bezel(int x,int linked){
+    /* Half-widths of the 22px and 20px circles, from the equator to
+       the pole. Paint the visible band without erasing the dial face. */
+    static const signed char widths[23][2]={
+        {22,20},{21,19},{21,19},{21,19},{21,19},{21,19},{21,19},{20,18},
+        {20,18},{20,17},{19,17},{19,16},{18,16},{17,15},{16,14},{16,13},
+        {15,12},{13,10},{12,8},{11,6},{9,0},{6,-1},{0,-1}
+    };
     int y=72;
     U rim=linked?GOLD:SLATE;
     box(x-4,y-25,9,5,rim);box(x-3,y-25,5,1,LIGHT);
-    disc(x,y+2,22,INK);
-    disc(x,y,22,rim);disc(x,y,20,RGB(11,7,6));disc(x,y,19,INK);
+    for(int row=-22;row<=22;row++){
+        int i=row<0?-row:row;
+        int outer=widths[i][0],inner=widths[i][1],band=outer-inner;
+        box(x-outer,y+row,band,1,rim);
+        box(x+inner+1,y+row,band,1,rim);
+    }
+}
+static void dial(int x,int value,int goal){
+    int y=72;
     disc(x,y,17,value==goal?RGB(3,11,13):OCEAN);
     static const signed char ticks[12][2]={{0,-16},{8,-14},{14,-8},{16,0},{14,8},{8,14},{0,16},{-8,14},{-14,8},{-16,0},{-14,-8},{-8,-14}};
     for(int i=0;i<12;i++){
@@ -79,7 +93,6 @@ static void face(int x,int value,int goal,int active,int linked){
     int dy=value==0?-1:value==2?1:0;
     for(int i=-3;i<=12;i++)box(x+dx*i-1,y+dy*i-1,3,3,value==goal?MINT:LIGHT);
     disc(x,y,3,GOLD);disc(x,y,1,INK);
-    if(active) for(int i=0;i<5;i++)box(x-i,96+i,2*i+1,1,GOLD);
 }
 static int turn(int z,int mask){
     for(int n=0;n<4;n++)if(mask&(1<<n)){
@@ -237,9 +250,11 @@ static void fitting(B *v){
         dirty=1;
     }
 }
-static void draw(int page,int cursor,int z,int steps,unsigned solved,int full,int hinted,const B *look){
+typedef struct {int state,cursor,hinted;} WatchView;
+static void draw(int page,int cursor,int z,int steps,unsigned solved,int full,int hinted,const B *look,WatchView *previous){
     const Watch*d=decks+page;
     int fixed=z==d->goal;
+    int old_fixed=previous->state==d->goal;
     if(full){
         box(0,0,240,160,INK);
         box(0,0,240,18,RGB(10,5,10));box(0,17,240,1,ORANGE);
@@ -248,17 +263,41 @@ static void draw(int page,int cursor,int z,int steps,unsigned solved,int full,in
         for(int i=0;i<WATCHES;i++)box(10+220*i/WATCHES,20,220/WATCHES-2,2,page==i?GOLD:solved>>i&1?MINT:SLATE);
         mid(27,d->title,LIGHT);
         box(0,126,240,1,SLATE);
-        mid(134,"LEFT/RIGHT PICK   UP UNDO   DOWN RETRY",LIGHT);
-        mid(147,"L/R PAGE  L+R HINT  SELECT LOOK  B BACK",DUST);
+        mid(129,"LEFT/RIGHT PICK   UP UNDO   DOWN RETRY",LIGHT);
+        mid(140,"L/R PAGE  L+R HINT  SELECT LOOK  B BACK",DUST);
+        mid(151,page<CHAPTERS?"HOLD R + DOWN FOR APPOINTMENTS":"HOLD R + DOWN FOR CHAPTER WATCHES",MINT);
     }
-    box(0,37,240,88,INK);
-    mid(38,fixed?"RIGHT ON TIME":d->goal?"MATCH EACH HAND TO ITS MINT MARK":"POINT EVERY HAND UP",fixed?MINT:DUST);
+    if(full||fixed!=old_fixed){
+        if(!full)box(0,38,240,7,INK);
+        mid(38,fixed?"RIGHT ON TIME":d->goal?"MATCH EACH HAND TO ITS MINT MARK":"POINT EVERY HAND UP",fixed?MINT:DUST);
+    }
+    int linked=fixed?0:d->m[cursor];
+    int old_linked=full||old_fixed?0:d->m[previous->cursor];
     for(int i=0;i<d->n;i++){
         int x=120+(2*i-d->n+1)*(d->n==3?34:28);
-        face(x,(z>>(i*2))&3,(d->goal>>(i*2))&3,!fixed&&cursor==i,!fixed&&(d->m[cursor]>>i&1));
+        if(full){
+            disc(x,72,20,RGB(11,7,6));
+            disc(x,72,19,INK);
+        }
+        if(full||((linked^old_linked)&(1<<i)))bezel(x,linked&(1<<i));
+        int shift=i*2,value=(z>>shift)&3;
+        if(full||value!=((previous->state>>shift)&3))dial(x,value,(d->goal>>shift)&3);
+        int active=!fixed&&i==cursor;
+        if(full||active!=(!old_fixed&&i==previous->cursor)){
+            for(int k=0;k<5;k++)box(x-k,96+k,2*k+1,1,active?GOLD:INK);
+        }
+    }
+    int score_changed=full||previous->state!=z;
+    int cue_changed=score_changed||previous->hinted!=hinted;
+    *previous=(WatchView){z,cursor,hinted};
+    if(!cue_changed)return;
+    if(!full){
+        if(score_changed)box(0,103,240,20,INK);
+        else box(12,105,108,7,INK);
     }
     if(!fixed){
         text(12,105,steps==TURN_LIMIT?"OUT OF TURNS":hinted?"HINT  A TURN HERE":"A TURNS GOLD DIALS",GOLD);
+        if(!score_changed)return;
         text(135,105,"TURNS",DUST);num(170,105,steps,LIGHT);
         text(194,105,"PAR",DUST);num(217,105,d->par,MINT);
         if(page>=CHAPTERS)appointment_status(d,z,steps);
@@ -275,25 +314,28 @@ static void play(int page){
     resident(look);
     unsigned solved=0;
     int cursor=0,steps=0,have=0,head=0,prev=key(),full=1,dirty=1;
-    int shoulders=0,hinted=0;
+    int shoulders=0,hinted=0,jump=0,other_set=CHAPTERS;
+    WatchView previous={0};
     int z=decks[page].start;
     for(;;){
         vsync();
-        if(dirty){draw(page,cursor,z,steps,solved,full,hinted,look);dirty=full=0;}
+        if(dirty){draw(page,cursor,z,steps,solved,full,hinted,look,&previous);dirty=full=0;}
         int now=key(),pr=now&~prev;prev=now;
         if(pr&(2|8)){
             while(key()&(2|8|256|512))vsync();
             return;
         }
-        if(pr&4){fitting(look);prev=key();shoulders=0;full=dirty=1;continue;}
+        if(pr&4){fitting(look);prev=key();shoulders=jump=0;full=dirty=1;continue;}
         const Watch*d=decks+page;
         /* Wait for both shoulders to lift. A staggered chord gives one hint,
            and the R already held on journal entry cannot skip its chapter. */
         shoulders|=pr&768;
+        if((now&768)==256&&(pr&128)){jump=1;shoulders|=256;}
         if(now&768)continue;
         int browse=shoulders;
         shoulders=0;
         if(browse==768){
+            jump=0;
             if(z!=d->goal&&steps<TURN_LIMIT){
                 cursor=hint_dial(d,z);
                 hinted=dirty=1;
@@ -302,7 +344,11 @@ static void play(int page){
         }
         if(!pr&&!browse)continue;
         if(browse||(pr&128)||(z==d->goal&&(pr&1))){
-            if(!(pr&128))page=(page+(browse==512?WATCHES-1:1))%WATCHES;
+            int next=page;
+            if(jump)next=other_set;
+            else if(!(pr&128))next=(page+(browse==512?WATCHES-1:1))%WATCHES;
+            if((next<CHAPTERS)!=(page<CHAPTERS))other_set=page;
+            page=next;jump=0;
             z=decks[page].start;cursor=steps=have=head=0;
             hinted=0;dirty=full=1;
         }else if((pr&64)&&have){

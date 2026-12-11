@@ -95,7 +95,9 @@ def verify_dispatches(rom, live=False):
     """
     from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE
     from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
-                                   UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC)
+                                   UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC,
+                                   UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7,
+                                   UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11)
 
     cart = 0x08000000
     menu = 0x0804870c
@@ -156,9 +158,9 @@ def verify_dispatches(rom, live=False):
         for addr in (0x080279c4, 0x08027e08, 0x03000420, 0x0300072c, 0x08027fa8):
             cpu.hook_add(UC_HOOK_CODE, interact, begin=addr, end=addr)
 
-    def trade(day, wanted, inventory, lines):
+    def trade(day, wanted, inventory, lines, hand=(0, 0, 0)):
         nonlocal visit_wants
-        selection[:] = [*lines, -1]
+        selection[:] = [] if hand[0] else [*lines, -1]
         notes.clear()
         frames.clear()
         labels.clear()
@@ -167,15 +169,25 @@ def verify_dispatches(rom, live=False):
         cpu.mem_write(sim, struct.pack('<I', realm))
         cpu.mem_write(realm + 12, struct.pack('<I', day))
         cpu.mem_write(realm + 20, struct.pack('<8H', *inventory))
-        cpu.mem_write(sim + 36, struct.pack('<8i', *inventory))
+        ledger = inventory.copy()
+        if hand[0] == 1:
+            ledger[hand[1]] += hand[2]
+        cpu.mem_write(sim + 36, struct.pack('<8i', *ledger))
+        cpu.mem_write(sim + 0x760, bytes(hand))
         cpu.mem_write(wallet, struct.pack('<Q', 100))
         cpu.reg_write(UC_ARM_REG_R0, mem)
         cpu.reg_write(UC_ARM_REG_R1, 0x0201c000)
         cpu.reg_write(UC_ARM_REG_R2, reply)
         cpu.reg_write(UC_ARM_REG_SP, 0x03007800)
         cpu.reg_write(UC_ARM_REG_LR, stop + 1)
+        saved = (UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7,
+                 UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11)
+        for reg in saved:
+            cpu.reg_write(reg, 0x34567800 + reg)
         cpu.emu_start(0x0806d6b9, stop, count=300000)
         assert cpu.reg_read(UC_ARM_REG_PC) == stop and not selection
+        assert cpu.reg_read(UC_ARM_REG_SP) == 0x03007800
+        assert all(cpu.reg_read(reg) == 0x34567800 + reg for reg in saved)
         after = struct.unpack('<8H', cpu.mem_read(realm + 20, 16))
         assert after == struct.unpack('<8i', cpu.mem_read(sim + 36, 32))
         paid = struct.unpack('<Q', cpu.mem_read(wallet, 8))[0] - 100
@@ -225,10 +237,14 @@ def verify_dispatches(rom, live=False):
         stock = [14, 60000, 0, 10, 9, 11, 10, 4]
         assert trade(5, 'STONE', stock, [0, 8, 1]) == ('SOLD 20 GOODS  +575 SIMOLEONS', 575, 20)
         expected = [
-            ('ROAD MARKERS', 'WOOD  HAVE 4  NEED 6', 'STONE  HAVE 60000  READY', 'STONE PREMIUM TODAY'),
-            ('STORM SAILS', 'WOOL  HAVE 0  NEED 10', 'CLOTH  HAVE 10  READY', 'CLOTH PREMIUM IN 53 DAYS'),
-            ('LOOSE MOORINGS', 'PLANKS  HAVE 9  NEED 1', 'CUT STONE  HAVE 11  READY', 'PLANKS PREMIUM IN 5 DAYS'),
-            ('WINTER LANTERNS', 'CRYSTAL  HAVE 10  READY', 'POLISHED  HAVE 4  NEED 6', 'POLISHED PREMIUM IN 13 DAYS'),
+            ('ROAD MARKERS', 'WOOD  SOLD 10/10  HAVE 4', 'STONE  SOLD 0/10  HAVE 60000',
+             'STONE PREMIUM TODAY', 'NEXT SALE  10 STONE'),
+            ('STORM SAILS', 'WOOL  SOLD 0/10  HAVE 0', 'CLOTH  SOLD 0/10  HAVE 10',
+             'CLOTH PREMIUM IN 53 DAYS', 'EXTRA CARGO  /  START A NEW RECEIPT'),
+            ('LOOSE MOORINGS', 'PLANKS  SOLD 0/10  HAVE 9', 'CUT STONE  SOLD 0/10  HAVE 11',
+             'PLANKS PREMIUM IN 5 DAYS', 'EXTRA CARGO  /  START A NEW RECEIPT'),
+            ('WINTER LANTERNS', 'CRYSTAL  SOLD 0/10  HAVE 10', 'POLISHED  SOLD 0/10  HAVE 4',
+             'POLISHED PREMIUM IN 13 DAYS', 'EXTRA CARGO  /  START A NEW RECEIPT'),
         ]
         assert len(frames) == 6 and not keys
         for frame, index in zip(frames, [0, 1, 2, 3, 0, 3], strict=True):
@@ -240,6 +256,38 @@ def verify_dispatches(rom, live=False):
         assert trade(82, 'POLISHED', stock, [8]) == ('THE TRADER SHRUGS', 0, 0)
         assert len(frames) == 1 and 'WINTER LANTERNS' in frames[0]
         assert 'POLISHED PREMIUM TODAY' in frames[0] and 'THIS RECEIPT  0 GOODS  +0' in frames[0]
+        assert 'CRYSTAL  SOLD 0/10  HAVE 10' in frames[0] and 'SHORT 6 POLISHED' in frames[0]
+        for (_, day, wanted, target), pair in zip(commissions, [(0,1),(6,2),(4,5),(7,3)], strict=True):
+            keys[:] = [0, 2]
+            assert trade(day, wanted, [10]*8, [*pair,8]) == (
+                f'SOLD 20 GOODS  +{target} SIMOLEONS', target, 20)
+            assert 'ORDER MATCHED  /  B AT WAGON TO CLOSE' in frames[0]
+            assert f'10 EACH  QUOTE +{target}  TARGET +{target}' in frames[0]
+        # Right goods at ordinary prices. Visit the Stone day order's page
+        # on a Planks day, using both directions from Loose Moorings.
+        keys[:] = [0, 32, 0, 32, 0, 2]
+        assert trade(10,'PLANKS',[10]*8,[0,1,8]) == ('SOLD 20 GOODS  +450 SIMOLEONS',450,20)
+        assert 'ROAD MARKERS' in frames[-1] and 'PAYOUT MISSED  /  RETRY ON PREMIUM DAYS' in frames[-1]
+        assert '10 EACH  QUOTE +450  TARGET +575' in frames[-1]
+        # Reproduce exactly the same unit count and price as Road Markers
+        # with 13 wood and 7 wool. A matching total alone cannot certify it.
+        keys[:] = [0, 2]
+        assert trade(2,'STONE',[13,0,7,0,0,0,0,0],[0,0,2,8]) == ('SOLD 20 GOODS  +575 SIMOLEONS',575,20)
+        assert 'WOOD  SOLD 13/10  HAVE 0' in frames[0]
+        assert 'EXTRA CARGO  /  START A NEW RECEIPT' in frames[0]
+        # Partial and empty attempted sales leave a precise shortage. The
+        # next visit starts over even when the previous report was cancelled.
+        keys[:] = [0,8]
+        assert trade(2,'STONE',[9,10,0,0,0,0,0,0],[0,0,1,8]) == ('SOLD 19 GOODS  +555 SIMOLEONS',555,19)
+        assert 'WOOD  SOLD 9/10  HAVE 0' in frames[0] and 'SHORT 1 WOOD' in frames[0]
+        keys[:] = [0,1]
+        assert trade(2,'STONE',[10]*8,[8]) == ('THE TRADER SHRUGS',0,0)
+        assert 'WOOD  SOLD 0/10  HAVE 10' in frames[0] and 'NEXT SALE  10 WOOD' in frames[0]
+        assert '10 EACH  QUOTE +575  TARGET +575' in frames[0]
+        # All exits share the enlarged frame's epilogue. A carried load is
+        # paid directly and a carried building refuses trading altogether.
+        assert trade(2,'STONE',[10]*8,[],(1,1,3)) == ('SOLD 3 STONE  +112 SIMOLEONS',112,0)
+        assert trade(2,'STONE',[10]*8,[],(2,0,0)) == ('PUT THAT DOWN FIRST',0,0)
         # Historical/absent payloads and any single damaged marker byte must
         # still route the eight original goods directly to the retail trader.
         preview_available = False
@@ -249,7 +297,18 @@ def verify_dispatches(rom, live=False):
                 cpu.mem_write(address + i, bytes([original[i] ^ 1]))
                 assert trade(5, 'STONE', stock, [1]) == ('SOLD 10 GOODS  +375 SIMOLEONS', 375, 10)
                 cpu.mem_write(address, original)
-        results.update(stock_report_frames=7, guard_mutations=24)
+        # A new slot can still be used with the original Dispatch bridge
+        # installed by the preceding release. Its 516-byte frame has no
+        # opening inventory. The view remains stock-only in that pairing.
+        preview_available = True
+        cpu.mem_write(0x0806d87c, struct.pack('<i',-516))
+        cpu.mem_write(0x0806dc82, bytes.fromhex('8123'))
+        cpu.ctl_remove_cache(0x0806dc82,0x0806dc98)
+        keys[:] = [0,2]
+        assert trade(2,'STONE',[18]*8,[0,8,1]) == ('SOLD 20 GOODS  +575 SIMOLEONS',575,20)
+        assert 'WOOD  HAVE 8  NEED 2' in frames[0] and 'THIS RECEIPT  10 GOODS  +200' in frames[0]
+        results.update(stock_report_frames=18, guard_mutations=24, old_report_abi=True,
+                       matched_checklists=4, held_hand_returns=2)
     return results
 
 

@@ -180,10 +180,11 @@ static void locker(const Suit *w,int row){
  * other boxes. Any square this cannot reach is unsafe even in an empty bay. */
 static const int delta[4]={1,-1,10,-10};
 enum Notice { QUIET, EMPTY_HISTORY, NO_PUSH, SHELF_AHEAD, NO_PUSH_SPACE };
-typedef struct{B pos,assisted,notice,wall[70],goal[70],has[70],safe[70],marks[70],hist[128];int first,n,shoved,face,left,id;Suit worn;} Run;
+enum Hint { UNCHECKED, ON_ROUTE, REJOIN, OFF_ROUTE };
+typedef struct{B pos,assisted,notice,hint,stand,crate,wall[70],goal[70],has[70],safe[70],marks[70],hist[128];int first,n,shoved,face,left,id;Suit worn;} Run;
 static void load(Run *p,int id){
  B q[70];int end=0;
- p->assisted=p->notice=0;p->n=p->first=p->shoved=p->left=0;p->face=1;p->id=id;
+ p->hint=UNCHECKED;p->assisted=p->notice=0;p->n=p->first=p->shoved=p->left=0;p->face=1;p->id=id;
  for(int i=0;i<70;i++){
   p->marks[i]=0;
   char a=rooms[id][i];p->wall[i]=a=='#';p->safe[i]=p->goal[i]=a=='.';p->has[i]=a=='B';
@@ -211,46 +212,77 @@ static int blocked(const Run *p){
 }
 typedef struct{B from[70];int crate,d,stand;} Guide;
 static int direction(char k){return k=='r'?1:k=='l'?-1:k=='u'?-10:10;}
-/* Match the current arrangement to any reachable step on the par route.
- * The worker can walk freely between pushes and rejoin from another route.
- * Trace the shortest path from the worker to the next pushing square. */
-static int guide(const Run *p,Guide *g){
- B queue[70],boxes[70];int end=1,pos=0;
+/* A nonzero parent marks a reachable floor tile; the starting tile is
+ * its own parent. Target zero requests the entire connected component. */
+static int walk_map(const B *wall,const B *boxes,int start,int target,B *from){
+ B queue[70];int end=1;
+ for(int i=0;i<70;i++)from[i]=0;
+ queue[0]=start;from[start]=start;
+ for(int i=0;i<end && !from[target];i++)for(int j=0;j<4;j++){
+  int a=queue[i]+delta[j];
+  if(!from[a] && !wall[a] && !boxes[a]){
+   queue[end++]=a;from[a]=queue[i];
+  }
+ }
+ return from[target];
+}
+/* Scan the authored route only when the crates change. With exactly one
+ * extra crate, the two sums are the actual extra and missing tile indices.
+ * One legal push can restore the layout only if these tiles are neighbors.
+ * After that push the worker must also be able to reach the next stand.
+ * Later valid rejoins leave fewer pushes. An exact route match wins. */
+static void pick_hint(Run *p,const B *reachable){
+ B boxes[70],after[70];int pos=0,extras=0,extra=0,missing=0;
  for(int i=0;i<70;i++){
   char c=rooms[p->id][i];boxes[i]=c=='B';if(c=='@')pos=i;
-  g->from[i]=0;
+  if(p->has[i] && !boxes[i]){extras++;extra+=i;}
+  if(!p->has[i] && boxes[i])missing+=i;
  }
- queue[0]=p->pos;g->from[p->pos]=p->pos;
- for(int i=0;i<end;i++)for(int j=0;j<4;j++){
-  int a=queue[i]+delta[j];
-  if(!g->from[a]&&!p->wall[a]&&!p->has[a]){
-   queue[end++]=a;g->from[a]=queue[i];
+ p->hint=OFF_ROUTE;
+ for(const char *s=paths[p->id];;s++){
+  int d=*s?direction(*s):0,a=pos+d;
+  if(*s && !boxes[a]){pos=a;continue;}
+  if(*s && !extras && reachable[pos]){
+   p->hint=ON_ROUTE;p->stand=pos;p->crate=a;return;
   }
- }
- for(const char *s=paths[p->id];*s;s++){
-  int d=direction(*s),a=pos+d;
-  if(boxes[a]){
-   if(g->from[pos]){
-    int i=0;while(i<70&&boxes[i]==p->has[i])i++;
-    if(i==70){g->crate=a;g->d=d;g->stand=pos;return 1;}
+  if(extras==1){
+   int step=missing-extra;
+   if(step==1 || step==-1 || step==10 || step==-10){
+    int stand=extra-step;
+    if(reachable[stand] && (!*s || walk_map(p->wall,boxes,extra,pos,after))){
+     p->hint=REJOIN;p->stand=stand;p->crate=extra;
+    }
    }
-   boxes[a]=0;boxes[a+d]=1;
   }
+  if(!*s)break;
+  int dest=a+d;
+  boxes[a]=0;boxes[dest]=1;
+  if(p->has[a]){extras++;extra+=a;}else missing-=a;
+  if(p->has[dest]){extras--;extra-=dest;}else missing+=dest;
   pos=a;
  }
- return 0;
+}
+static int guide(Run *p,Guide *g){
+ if(p->hint==OFF_ROUTE)return 0;
+ walk_map(p->wall,p->has,p->pos,p->hint==UNCHECKED?0:p->stand,g->from);
+ if(p->hint==UNCHECKED)pick_hint(p,g->from);
+ if(p->hint==OFF_ROUTE)return 0;
+ g->stand=p->stand;g->crate=p->crate;g->d=g->crate-g->stand;
+ return p->hint;
+}
+static int last_push(const Run *p){
+ int i=p->n-1;
+ while(i>=0 && !(p->hist[(p->first+i)&127]&4))i--;
+ return i;
 }
 static int play(Run *p,int k){
  p->notice=QUIET;
  if(k==A||k==SEL){
-  int keep=p->n-1;
-  if(k==SEL){
-   while(keep>=0 && !(p->hist[(p->first+keep)&127]&4))keep--;
-  }
+  int keep=k==SEL?last_push(p):p->n-1;
   if(keep<0){p->notice=k==A?EMPTY_HISTORY:NO_PUSH;return 0;}
   while(p->n>keep){
    int e=p->hist[(p->first+ --p->n)&127],d=delta[e&3],a=p->pos;
-   if(e&4){p->has[a+d]=0;p->has[a]=1;p->shoved--;p->left+=p->goal[a+d]-p->goal[a];}
+   if(e&4){p->hint=UNCHECKED;p->has[a+d]=0;p->has[a]=1;p->shoved--;p->left+=p->goal[a+d]-p->goal[a];}
    p->pos-=d;p->face=(e&8)?-1:1;
   }
   p->assisted=1;
@@ -260,7 +292,7 @@ static int play(Run *p,int k){
  if(p->wall[a]){p->notice=SHELF_AHEAD;return 0;}
  if(p->has[a]){
   if(p->wall[a+d]||p->has[a+d]){p->notice=NO_PUSH_SPACE;return 0;}
-  p->has[a]=0;p->has[a+d]=1;p->shoved++;p->left+=p->goal[a]-p->goal[a+d];
+  p->hint=UNCHECKED;p->has[a]=0;p->has[a+d]=1;p->shoved++;p->left+=p->goal[a]-p->goal[a+d];
   j|=4;ret=p->goal[a+d]?12:10;
  }
  if(p->face<0)j|=8;
@@ -429,7 +461,9 @@ static void cue(Run *p,int hints){
   p->marks[jam]=1;
   int x=9+(jam%10)*16,y=23+(jam/10)*16;
   box(x+3,y+3,10,10,MATTE);say(x+5,y+4,"!",PINK,1);
-  say(10,147,"CRATE STUCK",PINK,1);say(99,147,"A UNDO",MINT,1);say(160,147,"R RETRY",PAPER,1);return;
+  say(10,147,"CRATE STUCK",PINK,1);
+  if(last_push(p)>=0)say(86,147,"SELECT UNDO PUSH",MINT,1);
+  say(187,147,"R RETRY",PAPER,1);return;
  }
  if(p->notice){
   static const char *const message[]={"","NO MOVES TO UNDO","NO PUSH TO UNDO","SHELF AHEAD","NO ROOM TO PUSH"};
@@ -440,7 +474,8 @@ static void cue(Run *p,int hints){
  }
  Guide g;
  if(!guide(p,&g)){
-  say(9,147,"OFF ROUTE",SUN,1);say(82,147,"SELECT UNDO PUSH",MINT,1);say(191,147,"L HIDE",PAPER,1);return;
+  say(9,147,"OFF ROUTE",SUN,1);say(82,147,last_push(p)>=0?"SELECT UNDO PUSH":"R RETRY",MINT,1);
+  say(191,147,"L HIDE",PAPER,1);return;
  }
  int next=g.stand;
  for(int i=g.stand;i!=p->pos;i=g.from[i]){
@@ -461,7 +496,7 @@ static void cue(Run *p,int hints){
  int walk=p->pos!=g.stand;
  if(walk)d=next-p->pos;
  say(9,147,walk?"WALK":"PUSH",SUN,1);say(39,147,d==1?"RIGHT":d==-1?"LEFT":d==10?"DOWN":"UP",SUN,1);
- say(91,147,"A UNDO",MINT,1);say(163,147,"L HIDE",PAPER,1);
+ say(91,147,p->hint==REJOIN?"REJOIN":"A UNDO",MINT,1);say(163,147,"L HIDE",PAPER,1);
 }
 #ifndef HOST
 __attribute__((section(".entry"),used)) void night(void){

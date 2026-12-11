@@ -1,7 +1,7 @@
 /* A Dispatch contract takes place on the same six-stop waterfront as a trip.
    A waybill, bag and odometer last for one shift. */
 #ifdef __arm__
-/* Keep these menu/contract routines within the episode's existing ROM pages. */
+/* Optimize these menu and contract routines for ROM size. */
 #pragma GCC push_options
 #pragma GCC optimize ("Os")
 #endif
@@ -15,7 +15,7 @@ static const Manifest manifests[]={
 enum {AWAITING_PICKUP,IN_BAG,SIGNED};
 typedef struct {
  const Manifest *manifest;
- int status[3],bag,signedCount,stops,flash;
+ int status[3],bag,signedCount,stops,flash,tracked;
  const char *feedback;
 } Courier;
 
@@ -33,25 +33,36 @@ static void parcelIcon(int x,int y,int color){
  rect(x,y,12,10,INK);rect(x+1,y+1,10,8,color);
  rect(x+5,y+1,2,5,WHITE);rect(x+2,y+7,3,1,INK);
 }
-static void manifestCard(const Courier *r,int picking){
+static void manifestCard(const Courier *r,int picking,int focus){
  const Manifest *m=r->manifest;
  static const char *const stamp[]={"TO PICK UP","ON BOARD","DELIVERED"};
  rect(0,0,240,160,DEEP);
  rect(0,0,240,16,TEAL);txt(8,4,"DISPATCH / WATERFRONT RUN",WHITE);
  txt(8,21,m->name,GOLD);
- txt(130,21,picking?"UP/DOWN CONTRACT":"LIVE WAYBILLS",ICE);
+ txt(130,21,picking?"UP/DOWN CONTRACT":focus?"TRACK WAYBILL":"AUTO GUIDANCE",ICE);
  txt(8,34,"STOPS LEFT",GRAY);num(75,34,m->express+4-r->stops,WHITE);
  txt(130,34,"EXPRESS IN",GRAY);num(198,34,m->express,WHITE);
  for(int i=0;i<3;i++){
   const Parcel *p=&m->parcel[i];
   int y=46+25*i,c=r->status[i]==SIGNED?MINT:r->status[i]==IN_BAG?GOLD:ICE;
   rect(6,y,228,23,BLUE);parcelIcon(11,y+5,c);
+  if(!picking&&focus==i+1)rect(6,y,3,23,GOLD);
   txt(30,y+2,p->item,WHITE);txt(157,y+2,stamp[r->status[i]],c);
   txt(30,y+13,place[p->from],ICE);txt(104,y+13,">",GOLD);txt(119,y+13,place[p->to],ICE);
  }
- center(124,picking?"CARRY TWO. A PICKS UP AND DELIVERS.":"DELIVER ALL THREE. RETURN TO DISPATCH.",WHITE);
- center(137,picking?"RETURN TO DISPATCH WITH THREE SIGNATURES":"WALK OR USE L/R. EACH STOP COSTS ONE.",ICE);
- center(150,picking?"A ACCEPT SHIFT    B BACK":"A OR B CLOSE LIST",MINT);
+ center(124,picking?"CARRY TWO. A PICKS UP AND DELIVERS.":"UP/DOWN CHOOSE A WAYBILL OR AUTO",WHITE);
+ center(137,picking?"RETURN TO DISPATCH WITH THREE SIGNATURES":"GOLD MARKS ITS NEXT STOP ON THE MAP",ICE);
+ center(150,picking?"A ACCEPT SHIFT    B BACK":"A APPLY    B CLOSE    START CLOSE",MINT);
+}
+static void liveManifest(Courier *r){
+ int focus=r->tracked;
+ for(;;){
+  manifestCard(r,0,focus);
+  int k=readkey();
+  if(k&10)return;
+  if(k&1){r->tracked=focus;return;}
+  if(k&192)do{focus=(focus+(k&128?1:3))&3;}while(focus&&r->status[focus-1]==SIGNED);
+ }
 }
 /* Drop off first so an arriving parcel can free a slot for a collection
    at the same door. Revisiting a signed waybill never pays or loads twice. */
@@ -59,6 +70,7 @@ static void exchange(Courier *r,int stop){
  int dropped=0,picked=0,full=0;
  for(int i=0;i<3;i++)if(r->status[i]==IN_BAG&&r->manifest->parcel[i].to==stop){
   r->status[i]=SIGNED;r->signedCount++;r->bag--;dropped++;
+  if(r->tracked==i+1)r->tracked=0;
  }
  for(int i=0;i<3;i++)if(r->status[i]==AWAITING_PICKUP&&r->manifest->parcel[i].from==stop){
   if(r->bag==2){full=1;break;}
@@ -69,37 +81,68 @@ static void exchange(Courier *r,int stop){
              full?"BAG FULL / DELIVER A PARCEL FIRST":"NO EXCHANGE HERE / START FOR THE LIST";
  r->flash=35;
 }
+static int parcelSite(const Courier *r,int i){
+ const Parcel *p=&r->manifest->parcel[i];
+ return r->status[i]==IN_BAG?p->to:p->from;
+}
 static void deliveryHint(const Courier *r,int stop){
  if(r->flash){center(134,r->feedback,MINT);return;}
  if(r->signedCount==3){center(134,stop==4?"A SIGN OFF AT DISPATCH":"ALL SIGNED / RETURN TO DISPATCH",GOLD);return;}
  /* Show local handoffs first, then a carried parcel's recipient, then a
     pickup. The manifest always shows all three so the driver can reorder. */
- int best=-1,priority=-1;
- for(int i=0;i<3;i++){
+ int best=r->tracked-1,priority=-1;
+ if(!r->tracked)for(int i=0;i<3;i++){
   int status=r->status[i];
   if(status==SIGNED||(status==AWAITING_PICKUP&&r->bag==2))continue;
-  const Parcel *p=&r->manifest->parcel[i];
-  int site=status==IN_BAG?p->to:p->from;
+  int site=parcelSite(r,i);
   int weight=2*(site==stop)+(status==IN_BAG);
   if(weight>priority){best=i;priority=weight;}
  }
  const Parcel *p=&r->manifest->parcel[best];
- int carrying=r->status[best]==IN_BAG,site=carrying?p->to:p->from;
+ int carrying=r->status[best]==IN_BAG,site=parcelSite(r,best);
  if(site==stop){
+  if(!carrying&&r->bag==2){center(134,"BAG FULL / DELIVER ANOTHER PARCEL",GOLD);return;}
   txt(7,134,carrying?"A DELIVER":"A PICK UP",MINT);txt(73,134,p->item,WHITE);
+ }else if(r->tracked){
+  int right=(site-stop+6)%6,left=6-right;
+  txt(5,134,right==left?"L/R":right<left?"R":"L",MINT);
+  num(32,134,right<left?right:left,GOLD);
+  txt(52,134,carrying?"DROP AT":"PICK UP",ICE);txt(107,134,place[site],WHITE);
  }else{
   txt(7,134,p->item,GOLD);txt(90,134,carrying?"TO":"AT",GRAY);txt(111,134,place[site],WHITE);
  }
 }
-static void deliveryStreet(const Life *s,const Courier *r,int x,int t,int walking){
- street(s,x,t,walking);
- rect(0,0,240,15,INK);
- txt(5,4,"SIGNED",GRAY);num(45,4,r->signedCount,MINT);txt(53,4,"/3",ICE);
- txt(79,4,"BAG",GRAY);num(101,4,r->bag,GOLD);txt(109,4,"/2",ICE);
- txt(147,4,"STOPS LEFT",GRAY);num(213,4,r->manifest->express+4-r->stops,WHITE);
+static void stopStrip(int current,int target){
+ rect(4,17,66,11,INK);rect(10,22,53,1,GRAY);
+ for(int i=0;i<6;i++){
+  int x=9+10*i;
+  rect(x,21,4,3,SLATE);
+  if(i==target){rect(x-1,19,6,7,GOLD);rect(x+1,21,2,3,INK);}
+  if(i==current)rect(x,21,4,3,MINT);
+ }
+}
+static void deliveryStreet(const Life *s,const Courier *r,int x,int t,int walking,StreetCache *cache){
+ StreetPage *last=&cache->pages[backIndex()];
+ const char *message=r->flash?r->feedback:0;
+ int topDirty=last->x<0||last->stops!=r->stops||last->bag!=r->bag||last->signedCount!=r->signedCount;
+ int samePin=last->x>=0&&last->tracked==r->tracked;
+ streetScene(s,x,t,walking,last->x==x&&samePin);
+ /* The first row of the harbor belongs to the courier HUD. */
+ rect(0,14,240,1,INK);
+ if(topDirty){
+  rect(0,0,240,14,INK);
+  txt(5,4,"SIGNED",GRAY);num(45,4,r->signedCount,MINT);txt(53,4,"/3",ICE);
+  txt(79,4,"BAG",GRAY);num(101,4,r->bag,GOLD);txt(109,4,"/2",ICE);
+  txt(147,4,"STOPS LEFT",GRAY);num(213,4,r->manifest->express+4-r->stops,WHITE);
+ }
  for(int i=0;i<r->bag;i++)parcelIcon(126,115-8*i,ORANGE);
- rect(0,130,240,30,INK);deliveryHint(r,x/120);
- center(148,"L/R STOP   START LIST   B QUIT",ICE);
+ if(r->tracked)stopStrip(x/120,parcelSite(r,r->tracked-1));
+ if(topDirty||!samePin||last->x/120!=x/120||last->message!=message){
+  rect(0,130,240,30,INK);deliveryHint(r,x/120);
+  center(148,"L/R STOP   START LIST   B QUIT",ICE);
+ }
+ last->x=x;last->stops=r->stops;last->bag=r->bag;last->signedCount=r->signedCount;
+ last->message=message;last->tracked=r->tracked;
 }
 static void contractReceipt(Life *s,const Courier *r,int x,int success){
  int fast=success&&r->stops<=r->manifest->express,pay=0;
@@ -121,12 +164,13 @@ static void waterfrontRun(Life *s){
  for(unsigned i=0;i<sizeof r;i++)((volatile B*)&r)[i]=0;
  int choice=0;
  for(;;){
-  r.manifest=&manifests[choice];manifestCard(&r,1);
+  r.manifest=&manifests[choice];manifestCard(&r,1,0);
   int k=readkey();if(k&2)return;
   if(k&1)break;
   if(k&192)choice=(choice+(k&128?1:2))%3;
  }
  int x=540,t=0,prev=keys(),limit=r.manifest->express+4;
+ StreetCache cache;resetStreet(&cache,s);
  for(;;){
   int held=keys(),press=held&~prev;prev=held;
   if(press&2){
@@ -135,11 +179,10 @@ static void waterfrontRun(Life *s){
    center(136,"A QUIT SHIFT    B KEEP RIDING",MINT);
    int k;do{k=readkey();}while(!(k&3));
    if(k&1)return;
-   prev=keys();
+   prev=keys();resetStreet(&cache,s);
   }else if(press&8){
-   manifestCard(&r,0);
-   while(!(readkey()&11)){}
-   prev=keys();
+   liveManifest(&r);
+   prev=keys();resetStreet(&cache,s);
   }else{
    int next=streetMove(x,held,press);
    if(next/120!=x/120){
@@ -153,7 +196,7 @@ static void waterfrontRun(Life *s){
     exchange(&r,x/120);
    }
   }
-  deliveryStreet(s,&r,x,t,held&48);present();
+  deliveryStreet(s,&r,x,t,held&48,&cache);present();
   t=(t+1)&32767;
   if(r.flash)r.flash--;
  }

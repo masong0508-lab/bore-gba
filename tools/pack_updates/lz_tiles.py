@@ -1,5 +1,4 @@
-"""Keep the original frame index and decode each pose into its original
-4096-byte tile slot, clearing the two transparent margins separately."""
+"""Rebuild each original OBJ pose from a single stream of occupied tiles."""
 from pathlib import Path
 from struct import unpack_from
 import subprocess
@@ -43,6 +42,24 @@ def decode(buf,offset):
     return bytes(out),end
 
 
+def expand(buf, offset):
+    size, count = unpack_from('<HH',buf,offset-4)
+    pixels, end = decode(buf,offset)
+    assert end==offset+size and 0<count<=64
+    frame = bytearray(SIZE)
+    consumed = last = 0
+    for first,after in zip(buf[end:end+2*count:2],buf[end+1:end+2*count:2]):
+        assert last<=first<after<=128
+        length = 32*(after-first)
+        frame[32*first:32*after] = pixels[consumed:consumed+length]
+        consumed+=length
+        last=after
+    assert consumed==len(pixels) and len(frame)==SIZE
+    padded=(end+2*count+3)&~3
+    assert buf[end+2*count:padded]==bytes(padded-end-2*count)
+    return bytes(frame),pixels,padded
+
+
 def encode(rom,raw):
     from .ep4 import _bl
     assert len(raw)%SIZE==0
@@ -68,10 +85,7 @@ def encode(rom,raw):
     size=4*(len(raw)//SIZE+1)
     pos=0
     for i in range(0,len(raw),SIZE):
-        first,end=unpack_from('<HH',payload,pos)
-        interior,nextpos=decode(payload,pos+4)
-        assert first%32==end%32==0 and first<end<=SIZE and end-first==len(interior)
-        frame=bytes(first)+interior+bytes(SIZE-end)
+        frame,_,nextpos=expand(payload,pos+4)
         assert frame==raw[i:i+SIZE]
         if frame not in shared:
             shared[frame]=size+len(stream)+4
@@ -94,16 +108,17 @@ def verify(rom,art,at,count):
     fmt=f'<{count+1}I'
     old=unpack_from(fmt,original)
     new=unpack_from(fmt,rom,at)
+    bios_bytes=sum(unpack_from('<I',rom,at+s)[0]>>8 for s in new[:-1])
+    occupied_bytes=sum(32 for i in range(0,len(source),32) if any(source[i:i+32]))
+    assert bios_bytes==occupied_bytes,(bios_bytes,occupied_bytes)
     assert old[0]==4*(count+1) and old[-1]==len(original)
     packed={}
     refs=sorted(set(new[:-1]))+[new[-1]+4]
     assert refs[0]==old[0]+4 and at+new[-1]<=0x19a1000
     for offset,next_offset in zip(refs,refs[1:]):
-        first,end=unpack_from('<HH',rom,at+offset-4)
-        data,pos=decode(rom,at+offset)
-        assert first%32==end%32==0 and 0<=first<end<=SIZE
-        assert len(data)==end-first and pos==at+next_offset-4
-        packed[BASE+at+offset]=(first,data)
+        frame,data,pos=expand(rom,at+offset)
+        assert pos==at+next_offset-4
+        packed[BASE+at+offset]=data
     uc=Uc(UC_ARCH_ARM,UC_MODE_THUMB)
     vram=0x06014000
     stage=vram-SIZE
@@ -119,22 +134,28 @@ def verify(rom,art,at,count):
     def dma(cpu,access,addr,size,value,ctx):
         src,dst=unpack_from('<II',cpu.mem_read(0x040000d4,8))
         n=(value&65535)*4
-        if value>>16==0x8400:
+        if dst==dest:
+            assert value>>16==0x8400
             assert src==stage and dst==dest and n==SIZE
             assert history==(['bios','stamp'] if stamped else ['bios'])
             assert cpu.mem_read(dest,SIZE)==b'\x55'*SIZE
             cpu.mem_write(dst,bytes(cpu.mem_read(src,n)))
             history.append('publish')
             return
-        assert value>>16==0x8500 and cpu.mem_read(src,4)==bytes(4)
-        assert n>0 and stage<=dst<dst+n<=stage+SIZE and not history
-        cpu.mem_write(dst,bytes(n))
+        assert history==['bios'] and n>0 and stage<=dst<dst+n<=stage+SIZE
+        if value>>16==0x8500:
+            assert cpu.mem_read(src,4)==bytes(4)
+            cpu.mem_write(dst,bytes(n))
+        else:
+            assert value>>16==0x8400 and dst<=src and src+n<=stage+SIZE
+            cpu.mem_write(dst,bytes(cpu.mem_read(src,n)))
 
     def swi(cpu,number,ctx):
         assert number==2 and cpu.mem_read(cpu.reg_read(UC_ARM_REG_PC)-2,2)==b'\x12\xdf'
         addr=cpu.reg_read(UC_ARM_REG_R0)
         assert addr==BASE+at+new[j]
-        start,data=packed[addr]
+        data=packed[addr]
+        start=SIZE-len(data)
         assert cpu.reg_read(UC_ARM_REG_R1)==stage+start and not history
         cpu.mem_write(stage+start,data)
         history.append('bios')
@@ -164,10 +185,10 @@ def verify(rom,art,at,count):
             uc.reg_write(UC_ARM_REG_SP,stack)
             uc.reg_write(UC_ARM_REG_LR,stop+1)
             uc.reg_write(UC_ARM_REG_R4,0x76543210)
-            uc.emu_start(0x098e01c9,stop,count=200)
+            uc.emu_start(0x098e01c9,stop,count=4500)
             assert uc.reg_read(UC_ARM_REG_PC)==stop and uc.reg_read(UC_ARM_REG_SP)==stack
             assert uc.reg_read(UC_ARM_REG_R4)==0x76543210
             assert uc.mem_read(slot+4,4)==pack('<I',j%93)
             assert history==(['bios','stamp','publish'] if stamped else ['bios','publish'])
             assert uc.mem_read(dest,SIZE)==ref,(side,j)
-    return dict(matched_original_frames=count,thumb_frame_loads=count*2,optional_stamp=stamped)
+    return dict(matched_original_frames=count,thumb_frame_loads=count*2,optional_stamp=stamped,occupied_tile_bytes=bios_bytes)

@@ -81,29 +81,52 @@ static void tick(Life*s,int wage){
 }
 #ifndef TRIP_TEST
 static void look(const Life*s){light(s->phase,s->coat);PAL[44]=s->face+4*s->cut;}
-static void street(const Life*s,int x,int t,int walking){
- int id=x/120;
- look(s);panorama(x,t);
+typedef struct {int x,stops,bag,signedCount,tracked;const char *message;} StreetPage;
+typedef struct {StreetPage pages[2];} StreetCache;
+static void resetStreet(StreetCache *cache,const Life *s){
+ look(s);
+ cache->pages[0].x=cache->pages[1].x=-1;
+}
+static void streetHud(const Life *s,int id){
  rect(0,0,240,14,INK);txt(5,4,"DAY",GRAY);num(29,4,s->day,WHITE);txt(50,4,timeName[s->phase],GOLD);
  txt(91,4,"JO",PINK);
  for(int j=0;j<3;j++){rect(108+6*j,5,4,5,(unsigned)j<s->bond?PINK:SLATE);}
  txt(136,4,s->pet?"REX":"---",s->pet?MINT:SLATE);
  txt(169,4,"CASH",GRAY);num(202,4,s->cash*10,MINT);
+ rect(0,130,240,30,INK);rect(0,130,240,1,SLATE);
+ txt(6,136,"A ENTER",MINT);txt(65,136,"L/R NEXT STOP",WHITE);txt(164,136,"START NOTES",GOLD);
+ for(int j=0;j<6;j++)rect(6+17*j,150,14,4,j==id?MINT:SLATE);
+ txt(119,147,"LEFT RIGHT WALK",GRAY);
+}
+static void streetScene(const Life*s,int x,int t,int walking,int sameCamera){
+ int id=x/120;
+ if(sameCamera){
+  /* Only the birds, people, dog, and carried parcels animate in these
+     rows. Restore their old pixels on this back page before drawing. */
+  shoreRows(x,25,5);shoreRows(x,91,34);birds(t);
+ }else panorama(x,t);
  if(x<310)person(321-x,118,1,t/4);
  if(x>427)person(753-x,118,2,t/6);
  if(!s->pet&&x>318&&x<550)dog(561-x,120,t);
  if(s->pet)dog(96,123,t);
  person(120,122,0,walking?t:0);
  int door=60+id*120-x+120;
- if(id==2)txt(door-23,67,"LIVE SET",GOLD);
+ if(id==2&&!sameCamera)txt(door-23,67,"LIVE SET",GOLD);
  if(id==0&&s->flat){rect(door-27,91,9,6,ORANGE);rect(door-26,87,7,4,GREEN);}
  int v=door<51?51:door>189?189:door;
+ /* The bird band touches only the top row of the fixed stop marker. */
+ if(sameCamera){rect(v-41,29,82,1,INK);return;}
  rect(v-41,29,82,14,INK);txt(v-3*len(place[id]),32,place[id],MINT);
  for(int j=0;j<4;j++)rect(v-4+j,43+j,8-2*j,1,MINT);
- rect(0,130,240,30,INK);rect(0,130,240,1,SLATE);
- txt(6,136,"A ENTER",MINT);txt(65,136,"L/R NEXT STOP",WHITE);txt(164,136,"START NOTES",GOLD);
- for(int j=0;j<6;j++)rect(6+17*j,150,14,4,j==id?MINT:SLATE);
- txt(119,147,"LEFT RIGHT WALK",GRAY);
+}
+static void street(const Life*s,int x,int t,int walking){
+ look(s);streetScene(s,x,t,walking,0);streetHud(s,x/120);
+}
+static void streetFrame(const Life *s,int x,int t,int walking,StreetCache *cache){
+ StreetPage *last=&cache->pages[backIndex()];
+ if(last->x<0||last->x/120!=x/120)streetHud(s,x/120);
+ streetScene(s,x,t,walking,last->x==x);
+ last->x=x;
 }
 static void story(const char*who,const char*a,const char*b){
  panel(6,91,228,64);txt(14,100,who,GOLD);txt(14,114,a,WHITE);txt(14,126,b,ICE);txt(14,140,"A NEXT",MINT);
@@ -298,12 +321,13 @@ static void trip(void){
   else if(k&1)notice(&s,0,"A NOTE FROM JO","THE LAST TRAM IS STILL RUNNING.","FIND ME AT THE CAFE.  R NEXT STOP.");
   else continue;
   int x=60,t=0,prev=keys();
+  StreetCache cache;resetStreet(&cache,&s);
   for(;;){
    int held=keys(),press=held&~prev;prev=held;
    x=streetMove(x,held,press);
-   if(press&1){visitStop(&s,x/120);prev=keys();}
-   else if(press&14){if(notes(&s))return;prev=keys();}
-   street(&s,x,t++,held&48);present();
+   if(press&1){visitStop(&s,x/120);prev=keys();resetStreet(&cache,&s);}
+   else if(press&14){if(notes(&s))return;prev=keys();resetStreet(&cache,&s);}
+   streetFrame(&s,x,t++,held&48,&cache);present();
   }
  }
 }

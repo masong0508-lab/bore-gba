@@ -1,9 +1,10 @@
 """Step the installed EP4 render hooks with emulated DMA at the GBA addresses."""
 import struct
+from hashlib import sha256
 
-def verify(rom):
-    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_MEM_WRITE
-    from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_SP, UC_ARM_REG_R0, UC_ARM_REG_R1
+def verify(rom, profile=False):
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_MEM_WRITE, UC_HOOK_CODE
+    from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_SP, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3
     uc=Uc(UC_ARCH_ARM, UC_MODE_THUMB)
     for base,size in ((0x02000000,0x40000),(0x03000000,0x8000),
                       (0x04000000,0x1000),(0x05000000,0x1000),
@@ -15,6 +16,25 @@ def verify(rom):
     # projection, sort, shade, sprite, cache and transfer code executes.
     uc.mem_write(0x03000420,bytes.fromhex('1eff2fe1'))
     uc.mem_write(0x098e8400,bytes.fromhex('7047'))
+    # Match the original external framebuffer primitive: clip, then paint
+    # RGB555 rows. All EP4 rasterization and palette/OBJ decisions run on ARM.
+    def fill(cpu,addr,size,ctx):
+        regs=(UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3)
+        x,y,w,h=(struct.unpack('<i',struct.pack('<I',cpu.reg_read(r)))[0] for r in regs)
+        left,right=max(0,x),min(240,x+w)
+        if right<=left:return
+        color=bytes(cpu.mem_read(cpu.reg_read(UC_ARM_REG_SP),2))
+        row=color*(right-left)
+        for v in range(max(y,0),min(160,y+h)):
+            cpu.mem_write(0x02027270+(240*v+left)*2,row)
+    uc.hook_add(UC_HOOK_CODE,fill,begin=0x03000420,end=0x03000420)
+    drawing=None
+    instructions=[0,0]
+    digest=sha256()
+    if profile:
+        def count(cpu,addr,size,ctx):
+            if drawing is not None:instructions[drawing]+=1
+        uc.hook_add(UC_HOOK_CODE,count)
     sp=0x0203fa00
     state=0x0203c2ec
     transfers=[]
@@ -65,7 +85,9 @@ def verify(rom):
             for repeat in (False,True):
                 transfers.clear()
                 uc.mem_write(0x07000000,b'\xaa'*1024)
+                drawing=int(repeat)
                 call(0x098e79ea,0x098e79ee)
+                drawing=None
                 call(0x098e7a10,0x098e7a28)
                 assert uc.mem_read(state,len(before))==before
                 assert uc.mem_read(0x04000000,2)==bytes.fromhex('4314')
@@ -86,6 +108,9 @@ def verify(rom):
                                   (0x02027270,0x06000000,(38 if repeat else 160)*480)]
                 oam=uc.mem_read(0x07000000,1024)
                 assert oam[52*8:]==b'\xaa'*(1024-52*8)
+                for address,length in ((0x02027270,76800),(0x06000000,0x18000),
+                                       (0x07000000,416),(0x05000200,416)):
+                    digest.update(uc.mem_read(address,length))
                 active=shadows=0
                 for index in range(52):
                     a,b,c=struct.unpack_from('<3H',oam,index*8)
@@ -116,5 +141,13 @@ def verify(rom):
                 maximum=max(maximum,active)
                 nframes+=1
     assert warnings==[12,12]
-    return dict(live_frames=nframes,cache_reuses=nframes//2,max_visible_sprites=maximum,
+    report=dict(live_frames=nframes,cache_reuses=nframes//2,max_visible_sprites=maximum,
                 edge_warnings=warnings)
+    if profile:
+        report['draw_instructions']=instructions
+        # The pre-optimization release used 6,065,084 and 1,327,898
+        # instructions respectively for the same 36 cold and 36 cached draws.
+        assert instructions[0]<5800000 and instructions[1]<1210000,instructions
+    report['render_sha256']=digest.hexdigest()
+    assert report['render_sha256']=='93c1779ea20b5e7f5a26693270600b687c77ce3321b203c7c3e23d7ba604fcb3'
+    return report

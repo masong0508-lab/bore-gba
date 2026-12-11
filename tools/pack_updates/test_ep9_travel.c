@@ -18,6 +18,8 @@ static void rect(int x,int y,int w,int h,int c){
 }
 static void light(int phase,int coat){(void)phase;(void)coat;}
 static void panorama(int x,int y){(void)x;(void)y;}
+static void shoreRows(int x,int y,int n){(void)x;(void)y;(void)n;}
+static void birds(int tick){(void)tick;}
 static void title(void){}
 static void person(int x,int y,int look,int step){(void)x;(void)y;(void)look;(void)step;}
 static void dog(int x,int y,int step){(void)x;(void)y;(void)step;}
@@ -33,8 +35,18 @@ static void num(int x,int y,int n,int color){char s[16];snprintf(s,sizeof s,"%d"
 static void center(int y,const char*s,int c){txt(120-3*len(s),y,s,c);}
 static void letters(int x,int y,const char*s,int c,int z){(void)z;txt(x,y,s,c);}
 static int buttons[2400],frame,menu[12],used,count;
+static const char *wantedSite,*wantedShoulder;
+static int wantedDistance,sawDirection;
+static int backIndex(void){return frame&1;}
 static int keys(void){return buttons[frame];}
-static void present(void){assert(++frame<2400);}
+static void present(void){
+ if(wantedSite&&strstr(lines[134],wantedSite)){
+  char side[4];int stops;
+  if(sscanf(lines[134],"%3s %d",side,&stops)==2&&
+     !strcmp(side,wantedShoulder)&&stops==wantedDistance)sawDirection=1;
+ }
+ assert(++frame<2400);
+}
 static int readkey(void){
  assert(used<count && "the stop must return after the scripted actions");
  memcpy(cards[used],lines[100],sizeof cards[used]);
@@ -189,6 +201,35 @@ static void waterfront_bag(void){
  assert(r.bag==1&&r.signedCount==2&&r.status[0]==IN_BAG);
  assert(strstr(r.feedback,"SIGNED AND LOADED"));
 }
+static void waybill_directions(void){
+ /* Select Lunch Tin at Dispatch. Its sender is two R hops away via the tram. */
+ Life s={.day=1,.cash=6},before=s;
+ inputs((int[]){64,1,1,128,128,1,1},7);
+ drive_waterfront("MB");
+ wantedSite="APARTMENT";wantedShoulder="R";wantedDistance=2;sawDirection=0;
+ visitStop(&s,4);
+ assert(sawDirection&&used==count&&!memcmp(&before,&s,sizeof s));
+ wantedSite=0;
+
+ /* Pinning a parcel leaves both other errands available. At capacity,
+    the tracked pickup explains which action will free a slot. */
+ Courier r={.manifest=&manifests[0],.tracked=2};
+ exchange(&r,1);exchange(&r,5);
+ r.flash=0;deliveryHint(&r,0);
+ assert(r.bag==2&&r.tracked==2&&screen_has("BAG FULL"));
+ exchange(&r,3);exchange(&r,0);
+ assert(r.status[1]==IN_BAG&&r.tracked==2);
+ exchange(&r,5);assert(r.status[1]==SIGNED&&!r.tracked);
+
+ /* Skip the two signed waybills. B discards the highlighted change, A
+    selects auto guidance. START also closes without applying a change. */
+ inputs((int[]){128,1},2);liveManifest(&r);assert(r.tracked==3);
+ inputs((int[]){128,2},2);liveManifest(&r);assert(r.tracked==3);
+ inputs((int[]){128,8},2);liveManifest(&r);assert(r.tracked==3);
+ inputs((int[]){128,1},2);liveManifest(&r);assert(!r.tracked);
+ exchange(&r,1);assert(r.signedCount==3);
+ inputs((int[]){128,64,1},3);liveManifest(&r);assert(!r.tracked);
+}
 int main(void){
  Life a={0},b={0};
  unsigned v=7;
@@ -214,7 +255,7 @@ int main(void){
  assert(restore(&a,"22222S3Y")&&a.day==1&&a.cash==6);
  assert(restore(&a,"5ZZZZZZY")&&a.day==31&&a.cash==63&&a.phase==3&&a.cut==3&&a.won[2]==3);
  ticket(&a,code);assert(strcmp(code,"5ZZZZZZY")==0);
- tram_shift();board_routes();waterfront_contracts();waterfront_bag();
+ tram_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();
  inputs((int[]){2},1);trip();assert(used==1);
  puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts, three boarding routes and three waterfront manifests passed");
 }

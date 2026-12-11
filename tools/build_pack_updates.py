@@ -68,6 +68,15 @@ NUMBERED_FULL='0f18757a13151fd8adbcebc9e7c244b81c1775dd07f9d8d0fb2d282055152b2c'
 NUMBERED={**OVERTIME,
           4:'863cf8378e272c3ac8d651dcc8a49e572c47c3eb5e806d06c0b354081a890a80',
           5:'651ff60c2f3db18441c15bc287a8781b574649f56651a56b45f2fc8ee72e4f39'}
+# Rival Circuit and Waterfront Run at 3227167.
+CIRCUIT_FULL='0795e859cbc9e726f2428ed968c98ebfe4fdc1413cae8ad1c0c3e80d50fabafa'
+CIRCUIT={
+    4: '4f483b9aef1569c2b602457aaa6c9625f322630d8789b3ed25f9039b996e4f56',
+    5: '9934cc31c2078f2b58eeb3d0a2bd2d1c7bf7963d6371af40666922ca944449a7',
+    6: 'db16119c7f5d08f9697ebe1439cdde05b0092f34b7af4f0b6eb22cb3ee176e06',
+    7: '96e8c7371cda842ba487e52e13f490f59599194f614d48ccef3cd59546709349',
+    8: 'a7cff342872b027989404f2808f6e7c5a47bde3b086418b8531fa048c35b2d4e',
+}
 DEC10={
     4:PREVIOUS_EP4,
     5:'ff59b54c3315ed36c0b0750750665c4c0fa47af6d67bf85c4f165d232c01a524',
@@ -144,6 +153,7 @@ def verify(base,old,new,oldbp,patch,prev4,installed):
         CREW_FULL: CREW,
         OVERTIME_FULL: OVERTIME,
         NUMBERED_FULL: NUMBERED,
+        CIRCUIT_FULL: CIRCUIT,
     }
     for image in installed:
         digest=sha(image)

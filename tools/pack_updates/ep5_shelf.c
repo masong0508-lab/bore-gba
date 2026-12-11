@@ -74,10 +74,17 @@ static char *append(char *p, const char *s) {
 static void right(int y, const char *s, u16 color) { TEXT(229 - width(s), y, s, color, 1); }
 static void icon(int id, int x, int y, int scale, u16 color) {
     const char *const *rows = id == NIGHT_ID ? crate : ICON_ROWS[id];
-    for (int j = 0; j < 8; j++)
-        for (int i = 0; i < 9; i++)
-            if (rows[j][i] == 'X')
-                RECT(x + i * scale, y + j * scale, scale, scale, color);
+    for (int j = 0; j < 8; j++) {
+        const char *row = rows[j];
+        int start = 0;
+        for (int i = 0; i <= 9; i++) {
+            if (i < 9 && row[i] == 'X')
+                continue;
+            if (start < i)
+                RECT(x + start * scale, y + j * scale, (i - start) * scale, scale, color);
+            start = i + 1;
+        }
+    }
 }
 static int mix(int a, int b, int t) {
     int r = (a & 31) + (((b & 31) - (a & 31)) * t >> 4);
@@ -92,8 +99,12 @@ static void covers(int selected) {
         int a = id == NIGHT_ID ? RGB(2, 10, 13) : DATA[id].dark;
         int b = id == NIGHT_ID ? MINT : DATA[id].light;
         int light = on ? accent() : b, shade = on ? accent() : RGB(2, 2, 4);
-        for (int j = 0; j < h; j++)
-            RECT(x, y + j, w, 1, mix(a, b, 10 * j / h));
+        int top = 0;
+        for (int band = 0; band < 10; band++) {
+            int bottom = ((band + 1) * h + 9) / 10;
+            RECT(x, y + top, w, bottom - top, mix(a, b, band));
+            top = bottom;
+        }
         RECT(x, y, w, 1, light);
         RECT(x, y, 1, h, light);
         RECT(x, y + h - 1, w, 1, shade);
@@ -113,8 +124,8 @@ static const char *needed(int mask) {
         return "INSTALL EP4 AND EP5";
     return mask == 1 ? "INSTALL EP5" : "INSTALL EP4 BORTUA FIGHTER";
 }
-static void night_banner(unsigned frame) {
-    /* Warehouse skylights and a crane carrying a crate across the quay. */
+static void night_banner(void) {
+    /* Keep a clean warehouse background in the game's off-screen buffer. */
     for (int y = 3; y < 32; y++)
         RECT(3, y, 234, 1, RGB(2 + y / 12, 6 + y / 5, 14 + y / 6));
     RECT(113, 20, 120, 12, RGB(3, 9, 14));
@@ -122,17 +133,42 @@ static void night_banner(unsigned frame) {
         RECT(x, 23, 6, 3, RGB(14, 24, 19));
     RECT(134, 4, 2, 27, RGB(6, 14, 18));
     RECT(135, 6, 83, 2, RGB(8, 20, 20));
-    int cx = 143 + ((frame >> 2) & 63);
-    RECT(cx + 3, 8, 1, 7, RGB(19, 26, 22));
-    RECT(cx, 15, 7, 6, RGB(22, 16, 6));
-    RECT(cx + 1, 16, 5, 1, RGB(30, 24, 10));
-    RECT(cx + 3, 16, 1, 4, RGB(30, 24, 10));
     RECT(3, 3, 141, 29, INK);
     TEXT(11, 9, "Doin' BorverTime", WHITE, 2);
     TEXT(11, 24, "WAREHOUSE PUZZLES", MINT, 1);
     RECT(157, 3, 80, 10, INK);
     TEXT(162, 5, shelf_name, accent(), 1);
     RECT(3, 32, 234, 1, MINT);
+}
+#define SKY(y) RGB(2 + (y) / 12, 6 + (y) / 5, 14 + (y) / 6)
+static void move_crane(int previous, int next) {
+    static const u16 background[] = {SKY(8), SKY(9), SKY(10), SKY(11), SKY(12), SKY(13),
+                                     SKY(14), SKY(15), SKY(16), SKY(17), SKY(18), SKY(19),
+                                     RGB(3, 9, 14)};
+    const u16 *back = (const u16 *)0x02027270 + 8 * 240;
+    volatile u16 *front = (volatile u16 *)0x06000000 + 8 * 240;
+    for (int row = 0; row < 13; row++, front += 240, back += 240) {
+        int start = row < 7 ? 3 : 0, end = row < 7 ? 4 : 7;
+        for (int i = start; previous >= 0 && i < end; i++)
+            front[previous + i] = back[previous + i];
+        for (int i = start; i < end; i++) {
+            int x = next + i;
+            if (x < 144 || (x >= 157 && row < 5))
+                continue;
+            u16 color = row < 7 ? RGB(19, 26, 22) : RGB(22, 16, 6);
+            if ((row == 8 && i >= 1 && i <= 5) || (row >= 8 && row <= 11 && i == 3))
+                color = RGB(30, 24, 10);
+            /* The white title extends past its backplate. Its nine font
+               coverage levels have distinct red values against this sky. */
+            if (back[x] != background[row]) {
+                int red = background[row] & 31, coverage = 1;
+                while (coverage < 8 && red + ((31 - red) * coverage >> 3) != (back[x] & 31))
+                    coverage++;
+                color = mix(color, WHITE, 2 * coverage);
+            }
+            front[x] = color;
+        }
+    }
 }
 static void round_box(int x, int y, int w, int h, u16 color) {
     RECT(x + 1, y, w - 2, h, color);
@@ -177,7 +213,7 @@ static void detail(int id) {
     PILL(9 + w, width("LEFT RIGHT PICK") + 10, "LEFT RIGHT PICK");
 }
 __attribute__((section(".entry"))) void shelf(int ingame) {
-    int selected = 0, dirty = 1;
+    int selected = 0, dirty = 1, crane = -1;
     for (int i = 0; i < 8; i++)
         if (order[i] != NIGHT_ID && order[i] + 1 == EX_P)
             selected = i;
@@ -219,22 +255,24 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
         if (dirty) {
             BACKDROP(shelf_name);
             if (id == NIGHT_ID)
-                night_banner(frame);
+                night_banner();
             else
                 BANNER(id, 30, frame, DATA[id].title, shelf_name);
             covers(selected);
             detail(id);
             PRESENT();
+            if (id == NIGHT_ID) {
+                crane = 143 + ((frame >> 2) & 63);
+                move_crane(-1, crane);
+            }
             dirty = 0;
         } else if (id != NIGHT_ID) {
             LIVE_BANNER(id, 30, frame, DATA[id].title, shelf_name);
         } else if (!(frame & 7)) {
-            night_banner(frame);
             WAIT();
-            volatile u32 *dma = (volatile u32 *)0x040000d4;
-            dma[0] = 0x02027270 + 3 * 480;
-            dma[1] = 0x06000000 + 3 * 480;
-            dma[2] = 0x84000000 + 30 * 120;
+            int next = 143 + ((frame >> 2) & 63);
+            move_crane(crane, next);
+            crane = next;
         } else
             WAIT();
     }

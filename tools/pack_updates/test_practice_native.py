@@ -162,6 +162,19 @@ def verify_circuit(rom):
             assert selected is None or selected in options, (selected, options)
             if heading!='BORTUA FIGHTER':
                 assert 'background' in paint and 'Full HP each bout. No ladder records.' in paint, (heading,paint)
+                if heading.startswith('BOUT '):
+                    advice = {
+                        'AKIRA YAWNKI':'Slow approach. Jab as he steps in.',
+                        'PAI CHAN-MEH':'Quick feet. Guard, then punch.',
+                        'LAU SNOOZE':'Heavy hits. Block before you answer.',
+                        'WOLF HAWKYAWN':'Keep room to step back after a kick.',
+                        'JEFFRY MCSNORE':'Slow and strong. Let him miss first.',
+                        'KAGE-MARU-ZZZ':'Fastest rival. Guard his approach.',
+                        'SARAH BORYANT':'Fast pressure. Hold the ring center.',
+                        'JACKY BORYANT':'Strong counters. Use short attacks.',
+                        'BORAL':'Frequent guard. Throw close with A+B.',
+                    }
+                    assert 'RIVAL SCOUT' in paint and advice[options[0]] in paint,(options[0],paint)
                 paint.clear()
             value = -1 if selected is None else options.index(selected)
             assert uc.mem_read(marker, 1)[0] == 0, 'practice marker leaked into a menu'

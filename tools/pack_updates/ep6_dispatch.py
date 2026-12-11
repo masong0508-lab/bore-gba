@@ -8,7 +8,10 @@ import tempfile
 
 HOOK = 0x6d964
 BRIDGE = 0x1102100
-SPANS = [(HOOK, HOOK + 10), (BRIDGE, BRIDGE + 0x100)]
+FRAME_ALLOC = 0x6d87c
+FRAME_RETURN = 0x6dc82
+SPANS = [(FRAME_ALLOC, FRAME_ALLOC + 4), (HOOK, HOOK + 10),
+         (FRAME_RETURN, FRAME_RETURN + 2), (BRIDGE, BRIDGE + 0x100)]
 SLOT = 0x1aa0000
 REPORT = 0x18000
 MARKER = b'RDSPLV01'
@@ -97,6 +100,11 @@ def install_report(slot, dispatches):
 
 
 def apply(rom):
+    # The trade frame has no stack arguments. Keep every existing slot at
+    # its original SP-relative offset and reserve 8 u16s immediately above
+    # them. The held-load, blocked-hand and full-menu paths share one return.
+    assert struct.unpack_from('<i', rom, FRAME_ALLOC) == (-516,)
+    assert rom[FRAME_RETURN:FRAME_RETURN+6] == bytes.fromhex('81239b009d44')
     assert rom[HOOK:HOOK + 10] == bytes.fromhex('08221ea926a8daf7cffe')
     assert rom[BRIDGE:BRIDGE + 0x100] == b'\xff' * 0x100
     with tempfile.TemporaryDirectory() as folder:
@@ -107,4 +115,6 @@ def apply(rom):
     assert len(code) <= 0x100
     rom[BRIDGE:BRIDGE + len(code)] = code
     rom[HOOK:HOOK + 10] = struct.pack('<HHIH', 0x4b00, 0x4718, 0x08000001 + BRIDGE, 0x46c0)
-    return dict(dispatch_bridge_bytes=len(code))
+    struct.pack_into('<i', rom, FRAME_ALLOC, -532)
+    struct.pack_into('<H', rom, FRAME_RETURN, 0x2385)  # movs r3,#133, then existing lsl #2
+    return dict(dispatch_bridge_bytes=len(code), dispatch_stack_extension=16)

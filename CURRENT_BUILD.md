@@ -1,5 +1,31 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • Fighter, waterfront and expansion play improvements
+
+This six-patch GBA set builds on `32271672e8bdbb725706e16149628a5d06279fe3`.
+Rival Circuit shows a scouting tip for each of its nine opponents. The revised
+Arcade loader reproduced all 837 poses in both actor banks and took 14.6% fewer
+timer cycles across those loads in mGBA. The BALLZ draw routine took about 7%
+fewer cycles across 36 fresh scenes and 36 repeats.
+
+In Bore 1.5, a tracked waybill follows its parcel from sender to recipient.
+The renderer now reuses scenery on both physical video pages. On the same
+96-frame courier walk, drawing took 15,160,000 cycles, down from 36,412,224.
+The six reference workloads matched the previous build's framebuffer and
+palette hashes for all 576 frames. Run `tools/pack_updates/test_ep9_render.py`
+with an EP9 ROM and an mGBA libretro core to repeat the comparison.
+
+Doin' BorverTime can guide a one-push recovery after a detour. Royal Dispatch
+shows per-good sales. Firefly Flip shows the minimum flips left to solve.
+Gold Watch can switch sets and redraw just the dials that change.
+The six installed BPS files passed Floating IPS checks on the December 9 base,
+full and prior unexpanded Circuit cartridges. The complete EP1–9 test ROM is
+28,966,912 bytes with SHA-256
+`2d669ec67173b14ba76f8fa76b04a81e9dd66f333a84cdc87a1d535ec797d486`.
+The pack layout checks cover all 256 installation combinations and all 54
+original voices. Physical GBA timing remains unmeasured.
+[Controls and install instructions](docs/GBA_OVERTIME.md)
+
 ## December 11, 2026 • Rival Circuit and Waterfront Run
 
 The six numbered BPS patches build on `a4064853312a80ea342cd4de564862ec56e1bd1a`.

@@ -174,6 +174,52 @@ def verify_appointment_hud(rom):
     assert game.screen_text(62,116,2) == '03' and game.screen_text(84,116,6) == 'ON PAR'
     game.leave()
 
+def verify_set_jump(rom):
+    levels = watch.make_levels()
+    game = WatchJournal(rom, 8)
+    def jump():
+        for keys in (256,256|128,128,0):
+            game.frame(keys)
+    def on_page(index):
+        start, masks, _ = levels[index]
+        assert game.hands(len(masks)) == read_hands(start,len(masks)), index
+    jump()
+    on_page(20)
+    game.tap(256)
+    on_page(21)
+    jump()
+    on_page(8)
+    game.tap(512)
+    on_page(7)
+    jump()
+    on_page(21)
+    game.tap(1)
+    game.tap(128)  # Down by itself still retries the selected board
+    on_page(21)
+    game.leave()
+
+def verify_repaint(rom):
+    from unicorn import UC_HOOK_MEM_WRITE
+    game = WatchJournal(rom, 19)
+    writes = 0
+    def record(cpu,access,address,size,value,data):
+        nonlocal writes
+        writes += size//2
+    game.cpu.hook_add(UC_HOOK_MEM_WRITE,record,begin=0x06000000,end=0x06012bff)
+    game.tap(16)
+    pick = writes
+    assert 0 < pick < 3000, f'Changing the cursor wrote {pick} pixels'
+    writes = 0
+    game.tap(1)
+    turn = writes
+    assert 0 < turn < 12000, f'A turn wrote {turn} pixels'
+    game.hint()
+    writes = 0
+    game.hint()
+    assert writes == 0, 'An identical hint repainted the same pixels'
+    game.leave()
+    return dict(chapter_pick_pixel_writes=pick,chapter_turn_pixel_writes=turn)
+
 
 def verify_native(rom):
     levels = watch.make_levels()
@@ -193,6 +239,10 @@ def verify_native(rom):
         game.tap(16)
         game.tap(1)
         assert game.hands(count) == turn_hands(initial, masks[1])
+        partial = game.region(0,37,240,88)
+        game.tap(4)
+        game.tap(2)  # cancelling the portrait editor forces a full repaint
+        assert game.region(0,37,240,88) == partial, 'Partial dial/HUD repaint left stale pixels'
         game.tap(64)  # Up restores the real hand positions
         assert game.hands(count) == initial
         game.tap(1)
@@ -253,7 +303,9 @@ def verify_native(rom):
     assert game.hands(3) == read_hands(levels[0][0], 3)
     game.leave()
     verify_appointment_hud(rom)
+    verify_set_jump(rom)
     return dict(native_journal_entries=20, native_appointments=6, native_hint_turns=hints,
+                native_set_bookmarks=True, **verify_repaint(rom),
                 native_appointment_distance_readouts=hints, native_finish_at_limit=True,
                 native_off_route_hint=True, native_turn_limit_retry=True)
 

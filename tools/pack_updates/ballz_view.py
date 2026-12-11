@@ -34,6 +34,8 @@ static inline int rnd8(void){return 0;}
     # Quantized slopes for the mat and shaded, antialiased-looking orb materials.
     def array(ty,name,values):
         return f'static const {ty} {name}[]={{'+','.join(map(str,values))+'};\n'
+    (d/'depth_scales.h').write_text(array('u16','depth_scales',
+        [202*65536//depth for depth in range(2048,10240)]))
     out=array('u16','roots',[math.isqrt(i*4096) for i in range(2049)])
     start=[0]; span=[]; lit=[];offset=[]
     for r in range(1,20):

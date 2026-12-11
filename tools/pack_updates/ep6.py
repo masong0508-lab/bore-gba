@@ -158,9 +158,9 @@ def _survey(chapter, story, survey):
             f"Match one wagon receipt for 20 goods and {pay} simoleons. A for a trading hint.",
             f"{hint} {wanted.title()} {verb} extra on days {day} to {day+3}, then every 64 days. "
             "With empty hands, use L/R for HAND and press A by the first storehouse wagon.",
-            "Check HAVE on both cargo rows before selling. Each needs 10. The Royal Dispatch row, "
-            "when available, shows the shortfall and next premium. Sell each cargo once with A. "
-            "Press B for the receipt.",
+            "Check HAVE on both cargo rows. Each needs 10. If the wagon lists Royal Dispatch, "
+            "open it for the premium date. Follow NEXT SALE on the sold checklist until ORDER "
+            "MATCHED. Press B at the wagon for the receipt.",
         ))
     return "|".join(pages)
 

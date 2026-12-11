@@ -20,13 +20,29 @@ static const unsigned char lineups[][3]={{0,1,2},{4,3,5},{6,7,8}};
 #define banner ((void(*)(int,int,int,const char*,const char*))0x08050281)
 #define text ((int(*)(int,int,const char*,unsigned short,int))0x0300072d)
 
-static int circuit_menu(const char *heading,const char *const *options,int count,int mode,int card){
+static const char scout_tips[9][40] __attribute__((section(".scout_data")))={
+    "Slow approach. Jab as he steps in.",
+    "Quick feet. Guard, then punch.",
+    "Heavy hits. Block before you answer.",
+    "Keep room to step back after a kick.",
+    "Slow and strong. Let him miss first.",
+    "Fastest rival. Guard his approach.",
+    "Fast pressure. Hold the ring center.",
+    "Strong counters. Use short attacks.",
+    "Frequent guard. Throw close with A+B."
+};
+
+__attribute__((section(".scout_code"),noinline))
+static int circuit_menu(const char *heading,const char *const *options,int count,int mode,int card,int rival){
     backdrop("BORTUA FIGHTER");
     banner(3,30,card<0?0:30*card,"RIVAL CIRCUIT","BORTUA FIGHTER");
     if(card>=0)text(10,38,circuits[card],0x7fff,1);
     if(mode>=0)text(165,38,mode?"BALLZ 3D":"ARCADE 2D",0x7fff,1);
-    text(10,124,"One round per rival. Win two of three.",0x7fff,1);
-    text(10,138,"Full HP each bout. No ladder records.",0x5ef7,1);
+    if(rival>=0){
+        text(10,118,"RIVAL SCOUT",0x233f,1);
+        text(10,131,scout_tips[rival],0x7fff,1);
+    }else text(10,124,"One round per rival. Win two of three.",0x7fff,1);
+    text(10,145,"Full HP each bout. No ladder records.",0x5ef7,1);
     return menu(heading,options,count);
 }
 
@@ -53,7 +69,7 @@ static int play_circuit(int mode, int card){
         const char *choices[]={ladder[5*rival],quit[1]};
         heading[5]='1'+bout;
         heading[16]='0'+wins;
-        if(circuit_menu(heading,choices,2,mode,card)==0){
+        if(circuit_menu(heading,choices,2,mode,card,rival)==0){
             unsigned result=play_round(mode,CIRCUIT+rival+1);
             if(result<CIRCUIT){
                 wins+=result>COMPLETE;
@@ -61,17 +77,17 @@ static int play_circuit(int mode, int card){
                 continue;
             }
         }
-        if(circuit_menu("LEAVE THIS RUN?",quit,2,mode,card)==1)return 1;
+        if(circuit_menu("LEAVE THIS RUN?",quit,2,mode,card,-1)==1)return 1;
     }
-    return circuit_menu(verdict[wins],finish,3,mode,card);
+    return circuit_menu(verdict[wins],finish,3,mode,card,-1);
 }
 
 static void choose_circuit(const char *const *modes){
     for(;;){
-        int mode=circuit_menu("RIVAL CIRCUIT",modes,2,-1,-1);
+        int mode=circuit_menu("RIVAL CIRCUIT",modes,2,-1,-1,-1);
         if(mode<0)return;
         for(;;){
-            int card=circuit_menu("3 BOUTS / WIN 2",circuits,3,mode,-1);
+            int card=circuit_menu("3 BOUTS / WIN 2",circuits,3,mode,-1,-1);
             if(card<0)break;
             int next;
             do {next=play_circuit(mode,card);} while(next==0);

@@ -456,7 +456,7 @@ def verify_gameplay(rom):
     the original reward/cancel addresses and exercise the EP7 save path.
     """
     from . import test_firefly
-    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
     from unicorn.arm_const import UC_ARM_REG_R0 as R0, UC_ARM_REG_R1 as R1, UC_ARM_REG_R2 as R2, UC_ARM_REG_R3 as R3, UC_ARM_REG_R4 as R4, UC_ARM_REG_R5 as R5, UC_ARM_REG_R6 as R6, UC_ARM_REG_R7 as R7, UC_ARM_REG_LR as LR, UC_ARM_REG_PC as PC, UC_ARM_REG_SP as SP
     uc=Uc(UC_ARCH_ARM,UC_MODE_THUMB)
     uc.mem_map(0x08000000,0x02000000)
@@ -482,12 +482,20 @@ def verify_gameplay(rom):
     previous_poll=None
     trail_paths=('rrrddrrr','drruurrddrruu','luullddduuurrrrrrddr',
                  'rruulllrrrrdddrrrluuru','drruuulllrddlldlllruuul')
+    redraw_writes=[]
+    redraw_count=0
+    audit_writes=False
+
+    def record_write(cpu,kind,address,size,value,state):
+        assert size==4
+        redraw_writes.append(address)
+
     frame, commands = 0, iter(())
-    flip_count,legend=None,None
+    flip_count,legend,minimum=None,None,None
 
     def hook(u, a, size, state):
         nonlocal done, roundNum, winning, actions, frame, commands, video_frames, previous_poll
-        nonlocal flip_count,legend
+        nonlocal flip_count,legend,minimum,redraw_count
         a -= BASE
         if saving and a in (0x105E,0x1492):
             return  # Execute the original reward or cancel continuation.
@@ -525,6 +533,12 @@ def verify_gameplay(rom):
             if (x,y)==(54,122) and value.endswith(' FLIPS'):
                 flip_count=int(value[:2])
             if (x,y)==(54,132):
+                if value.startswith('NEED '):
+                    minimum=int(value[5:])
+                else:
+                    minimum=None
+                    legend=value
+            if (x,y)==(92,132):
                 legend=value
         elif a in (WAIT,PRESENT):
             video_frames+=1
@@ -552,7 +566,7 @@ def verify_gameplay(rom):
                 if pick==6:
                     assert (test_firefly.lights(rows())[0]==511)==bool(mask>>roundNum&1)
             elif pick==6:
-                commands=test_firefly.play(rows,roundNum,mask>>roundNum&1,lambda:(flip_count,legend))
+                commands=test_firefly.play(rows,roundNum,mask>>roundNum&1,lambda:(flip_count,legend,minimum))
             elif pick==5:
                 # Move away, reset the puzzle, then solve or exhaust the budget.
                 route=trail_paths[roundNum] if mask>>roundNum&1 else ('rl','du','lr','lr','lr')[roundNum]*12
@@ -573,6 +587,11 @@ def verify_gameplay(rom):
                 else:
                     commands=iter([0]+taps)
         elif a==LCD and pick>=4:
+            if audit_writes:
+                assert sorted(redraw_writes)==list(range(DOT,DOT+64,4))
+                redraw_writes.clear()
+                redraw_count+=1
+                test_firefly.check_dots(rows())
             frame+=1
             assert any(rows())
             if pick==4: assert rows()[14]==0xffffffff
@@ -615,7 +634,14 @@ def verify_gameplay(rom):
         init()
         uc.mem_write(SEED,struct.pack('<I',mask*23457111))
         done=actions=0
+        audit_writes=pick==6 and mask==31
+        if audit_writes:
+            listener=uc.hook_add(UC_HOOK_MEM_WRITE,record_write,begin=DOT,end=DOT+63)
         uc.emu_start(BASE+0x12ED, 0, count=800000)
+        if audit_writes:
+            uc.hook_del(listener)
+            assert redraw_count>0 and not redraw_writes
+            audit_writes=False
         assert done=={0:0x1876,1:0x170A,2:0x1318,-1:0x1302}.get(pick,0x105E if cancel else 0x1492),(hex(done),pick,mask)
         assert int.from_bytes(uc.mem_read(fp+0x28,4),'little')==(0xffffffff if cancel or pick<3 else mask.bit_count())
         if pick==3 and not cancel: assert actions==200
@@ -704,5 +730,6 @@ def verify_gameplay(rom):
         assert len(variants)==6
     return {'game_routes': runs, 'pocket_part_cases': 60, 'star_catch_win_masks': 32, 'moon_hop_win_masks': 32,
             'fruit_trail_win_masks': 32, 'firefly_flip_win_masks': 32, 'firefly_save_routes': 3,
-            'firefly_hint_cases': test_firefly.verify_hint_states(), 'lanes': len(lanes),
+            'firefly_hint_cases': test_firefly.verify_hint_states(), 'firefly_redraws_checked': redraw_count,
+            'lanes': len(lanes),
             'basket_positions': len(basket), 'scene_arrow_cases': looks}

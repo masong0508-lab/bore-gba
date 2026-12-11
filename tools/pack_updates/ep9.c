@@ -10,6 +10,7 @@ enum {INK,DEEP,BLUE,SKY,ICE,WHITE,GOLD,ORANGE,RED,PINK,PURPLE,TEAL,MINT,GREEN,SK
 #define wait() ((void(*)(void))0x08027e09u)()
 static int keys(void){return (~IO(0x130))&1023;}
 static U* page(void){return (U*)((IO(0)&16)?0x06000000:0x0600a000);}
+static int backIndex(void){return (IO(0)&16)!=0;}
 static void present(void){wait();IO(0)^=16;}
 static void rect(int x,int y,int w,int h,int c){
  if(x<0){w+=x;x=0;}if(y<0){h+=y;y=0;}
@@ -152,15 +153,19 @@ static void dma(const void*src,void*dst,int words){
  volatile unsigned*reg=(volatile unsigned*)0x40000d4;
  reg[0]=(unsigned)src;reg[1]=(unsigned)dst;reg[2]=0x84000000|words;
 }
-static void panorama(int x,int tick){
- U*d=page()+14*120;
- for(int y=0;y<116;y++,d+=120)dma(shore+960*y+(x&~3),d,60);
+static void shoreRows(int x,int y,int rows){
+ U*d=page()+y*120;
+ const B *src=shore+960*(y-14)+(x&~3);
+ for(;rows;rows--,d+=120,src+=960)dma(src,d,60);
+}
+static void birds(int tick){
  int b=260-((tick>>1)%300);
  for(int j=0;j<3;j++){
   int a=b+j*9,y=25+((j+tick/13)&3);
   if(a>0&&a<232){rect(a,y,2,1,INK);rect(a+2,y+1,2,1,INK);rect(a+4,y,2,1,INK);}
  }
 }
+static void panorama(int x,int tick){shoreRows(x,14,116);birds(tick);}
 static void panel(int x,int y,int w,int h){
  rect(x+2,y+3,w,h,INK);rect(x,y,w,h,ICE);rect(x+1,y+1,w-2,h-2,DEEP);
  rect(x+2,y+2,w-4,1,BLUE);

@@ -405,41 +405,51 @@ static unsigned firefly_lights(unsigned remaining){
 }
 
 enum { NO_HINT=-1, RESET_HINT=-2 };
-static int firefly_hint(unsigned remaining,int flips){
-    int first=NO_HINT;
-    for(int cell=0;cell<9;cell++)if(remaining&(1u<<cell)){
-        if(--flips<0)return RESET_HINT;
-        if(first==NO_HINT)first=cell;
-    }
-    return first;
+typedef struct { int cell,minimum; } FireflyHint;
+static FireflyHint firefly_hint(unsigned remaining,int flips){
+    /* One lookup per three-lamp row, in the same top-left order as the LCD. */
+    static const u8 count[]={0,1,1,2,1,2,2,3};
+    static const u8 first[]={0,0,1,0,2,0,1,0};
+    unsigned top=remaining&7,middle=(remaining>>3)&7,bottom=remaining>>6;
+    FireflyHint hint={NO_HINT,count[top]+count[middle]+count[bottom]};
+    if(hint.minimum>flips)hint.cell=RESET_HINT;
+    else if(top)hint.cell=first[top];
+    else if(middle)hint.cell=3+first[middle];
+    else if(bottom)hint.cell=6+first[bottom];
+    return hint;
 }
 
-static void firefly_board(unsigned remaining,int cursor,int flips,int hint){
+static void firefly_board(unsigned remaining,int cursor,int flips,const FireflyHint *hint){
     unsigned lights=firefly_lights(remaining);
-    clear();
-    for(int cell=0;cell<9;cell++){
-        int x=2+10*(cell%3),y=5*(cell/3);
-        int lit=(lights>>cell)&1;
-        dots[y+1]|=(lit?14u:4u)<<(x+1);
-        dots[y+2]|=(lit?31u:10u)<<(x+1);
-        dots[y+3]|=(lit?14u:4u)<<(x+1);
-        if(cell==hint){
-            unsigned wings=(1u<<(x-2))|(1u<<(x+7));
-            dots[y+1]|=wings;
-            dots[y+2]|=(3u<<(x-2))|(3u<<(x+6));
-            dots[y+3]|=wings;
+    int cell=0;
+    for(int y=0;y<15;y+=5){
+        u32 cap=0,middle=0,bracket=0;
+        for(int x=2;x<=22;x+=10,cell++,lights>>=1){
+            cap|=((lights&1)?14u:4u)<<(x+1);
+            middle|=((lights&1)?31u:10u)<<(x+1);
+            if(cell==hint->cell){
+                cap|=(1u<<(x-2))|(1u<<(x+7));
+                middle|=(3u<<(x-2))|(3u<<(x+6));
+            }
+            if(cell==cursor)bracket=99u<<x;
         }
-        if(cell==cursor){
-            dots[y]|=99u<<x;
-            dots[y+4]|=99u<<x;
-        }
+        dots[y]=bracket;
+        dots[y+1]=cap;
+        dots[y+2]=middle;
+        dots[y+3]=cap;
+        dots[y+4]=bracket;
     }
+    dots[15]=0;
     lcd(0);
     counter(flips,1);
-    const char *legend=hint==NO_HINT?"SEL RESET":
-                       hint==RESET_HINT?"TOO FEW FLIPS  SEL RESET":
-                                        "FLIP MARKED LAMP  SEL RESET";
-    text(54,132,legend,hint==RESET_HINT?ROSE:WARM,1);
+    if(hint->cell==NO_HINT){
+        text(54,132,"SEL RESET",WARM,1);
+    }else{
+        char need[]={'N','E','E','D',' ',(char)('0'+hint->minimum),0};
+        int retry=hint->cell==RESET_HINT;
+        text(54,132,need,retry?ROSE:WARM,1);
+        text(92,132,retry?"TOO FEW  SEL RESET":"A AT MARK  SEL RESET",retry?ROSE:WARM,1);
+    }
     present();
 }
 
@@ -447,8 +457,8 @@ static int firefly(int round){
     static const u16 opening_flips[]={0x010,0x101,0x10a,0x185,0x133};
     int cursor=4,flips=round+3,prev=keys(),delay=0;
     unsigned remaining=opening_flips[round];
-    int hint=NO_HINT;
-    firefly_board(remaining,cursor,flips,hint);
+    FireflyHint hint={NO_HINT,0};
+    firefly_board(remaining,cursor,flips,&hint);
     for(;;){
         int k=keys(),edge=k&~prev,dir=grid_direction(k,prev,&delay);
         prev=k;
@@ -456,13 +466,13 @@ static int firefly(int round){
         if(edge&SELECT){
             cursor=4;
             remaining=opening_flips[round];
-            hint=NO_HINT;
+            hint.cell=NO_HINT;
             flips=round+3;
             delay=0;
             sfx(9);
         }else if(edge&A){
             remaining^=1u<<cursor;
-            hint=NO_HINT;
+            hint.cell=NO_HINT;
             --flips;
             sfx(9);
         }else if(edge&R){
@@ -474,7 +484,7 @@ static int firefly(int round){
             else if((dir&DOWN) && cursor<6)cursor+=3;
             else{wait();continue;}
         }
-        firefly_board(remaining,cursor,flips,hint);
+        firefly_board(remaining,cursor,flips,&hint);
         if(!remaining || !flips)return !remaining;
     }
 }

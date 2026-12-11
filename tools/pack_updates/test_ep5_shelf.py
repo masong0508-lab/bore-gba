@@ -4,7 +4,7 @@ import struct
 
 
 def verify(rom):
-    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
     from unicorn.arm_const import (
         UC_ARM_REG_R0,
         UC_ARM_REG_R1,
@@ -15,16 +15,20 @@ def verify(rom):
     )
 
     cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
-    for at, size in ((0x08000000, 0x2000000), (0x02000000, 0x40000), (0x03000000, 0x8000)):
+    for at, size in ((0x08000000, 0x2000000), (0x02000000, 0x40000), (0x03000000, 0x8000),
+                     (0x06000000, 0x20000)):
         cpu.mem_map(at, size)
     cpu.mem_write(0x08000000, bytes(rom))
     stop, sp = 0x08010000, 0x03007400
     key, pack, night, menu = 0x080279C4, 0x080B49CC, 0x099EB008, 0x0804870C
     want = []
+    observe_poll = None
 
     def monitor(uc, addr, size, ctx):
         value = 0
         if addr == key:
+            if observe_poll:
+                observe_poll()
             assert keys, "unexpected button poll"
             value = keys.pop(0)
         elif addr == pack:
@@ -127,7 +131,63 @@ def verify(rom):
         cases += 1
     attempt(8, [0, 1], [(7, 1)], 1, 1)
     cases += 1
-    return {"shelf_thumb_routes": cases}
+
+    # The native idle path uses the static shadow as its backing store. Give
+    # that buffer known artwork including all nine antialias levels, then
+    # compare each displayed tick to a fresh composite across the full wrap.
+    def rgb(r, g, b):
+        return r | g << 5 | b << 10
+
+    def white_over(color, opacity):
+        return rgb(*[((color >> shift & 31) * (8 - opacity) + 31 * opacity) // 8
+                     for shift in (0, 5, 10)])
+
+    sky = [rgb(2 + y // 12, 6 + y // 5, 14 + y // 6) if y < 20 else rgb(3, 9, 14)
+           for y in range(8, 21)]
+    static = []
+    for y, color in enumerate(sky, 8):
+        for x in range(240):
+            pixel = (rgb(2, 4, 9) if x < 144 or (x >= 157 and y <= 12)
+                     else white_over(color, (x + y) % 9) if x < 160 else color)
+            static.append(pixel)
+    scanlines = struct.Struct('<' + str(len(static)) + 'H')
+    source, video = 0x02027270 + 8 * 480, 0x06000000 + 8 * 480
+    cpu.mem_write(source, scanlines.pack(*static))
+    cpu.mem_write(video, scanlines.pack(*static))
+    frames, writes, last = -1, [], [0]  # first poll is outside the frame loop
+
+    def count_write(uc, access, address, size, value, ctx):
+        assert video <= address < video + scanlines.size and size == 2
+        last[0] += size
+
+    def observe_poll():
+        nonlocal frames
+        if frames > 0:
+            expected = static.copy()
+            # Frame 1 draws once, then the crane advances every eighth tick.
+            cx = 143 + ((frames // 8 * 2) & 63)
+            for row in range(13):
+                for dx in (range(3, 4) if row < 7 else range(7)):
+                    x, y = cx + dx, 8 + row
+                    if x < 144 or (x >= 157 and y <= 12):
+                        continue
+                    paint = rgb(19, 26, 22) if row < 7 else rgb(22, 16, 6)
+                    if (y == 16 and 1 <= dx <= 5) or (16 <= y <= 19 and dx == 3):
+                        paint = rgb(30, 24, 10)
+                    expected[row * 240 + x] = white_over(paint, (x + y) % 9 if x < 160 else 0)
+            assert cpu.mem_read(video, scanlines.size) == scanlines.pack(*expected), frames
+            writes.append(last[0])
+            last[0] = 0
+        frames += 1
+
+    # Use the controller's actual key polling boundary to sample a completed frame.
+    cpu.hook_add(UC_HOOK_MEM_WRITE, count_write, begin=0x06000000, end=0x0601FFFF)
+    attempt(4, [0, 16] + [0] * 256 + [2], [])
+    assert len(writes) == 257 and 0 < max(writes) <= 196
+    assert all(n == 0 for i, n in enumerate(writes, 1) if i != 1 and i % 8)
+    assert cpu.mem_read(source, scanlines.size) == scanlines.pack(*static)
+    return {"shelf_thumb_routes": cases, "crane_frames_checked": len(writes),
+            "crane_max_vram_bytes": max(writes)}
 
 
 if __name__ == "__main__":

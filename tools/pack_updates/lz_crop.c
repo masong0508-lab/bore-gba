@@ -1,6 +1,4 @@
-/* Host encoder for one 4bpp Arcade animation. Store only the consecutive
-   range of tiles from the first through the last nonempty tile. Each pose
-   remains independently decodable via BIOS 0x12 on actual OBJ VRAM. */
+/* Compress occupied 4bpp OBJ tile runs into one independent BIOS stream per pose. */
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -62,17 +60,29 @@ static int encode(const uint8_t *src, int n, uint8_t *dst) {
 }
 
 int main(void) {
-    uint8_t input[FRAME], output[FRAME*2], empty[TILE]={0};
+    uint8_t input[FRAME], packed[FRAME], output[FRAME*2], empty[TILE]={0};
     size_t count;
     while((count=fread(input,1,FRAME,stdin))) {
         if(count!=FRAME) return 1;
-        int start=0,end=FRAME;
-        while(start<FRAME-TILE && !memcmp(input+start,empty,TILE)) start+=TILE;
-        while(end>start+TILE && !memcmp(input+end-TILE,empty,TILE)) end-=TILE;
-        int len=encode(input+start,end-start,output+4);
-        output[0]=start; output[1]=start>>8;
-        output[2]=end; output[3]=end>>8;
+        uint8_t runs[FRAME/TILE]={0};
+        int n=0, bytes=0;
+        for(int tile=0;tile<FRAME/TILE;) {
+            if(!memcmp(input+tile*TILE,empty,TILE)){tile++;continue;}
+            int start=tile;
+            do {tile++;} while(tile<FRAME/TILE && memcmp(input+tile*TILE,empty,TILE));
+            int size=(tile-start)*TILE;
+            runs[2*n]=start;
+            runs[2*n+1]=tile;
+            n++;
+            memcpy(packed+bytes,input+start*TILE,size);
+            bytes+=size;
+        }
+        if(!bytes) return 3;
+        int len=encode(packed,bytes,output+4);
+        output[0]=len; output[1]=len>>8; output[2]=n; output[3]=0;
         if(fwrite(output,1,len+4,stdout)!=(size_t)(len+4)) return 2;
+        int padded=(2*n+3)&~3;
+        if(fwrite(runs,1,padded,stdout)!=(size_t)padded) return 2;
     }
     return ferror(stdin)!=0;
 }

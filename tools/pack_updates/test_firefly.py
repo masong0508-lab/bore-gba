@@ -33,6 +33,26 @@ def hinted_cell(rows):
     return marked[0] if marked else None
 
 
+def check_dots(rows):
+    """Pixel reference for all sixteen LCD rows, including unused background."""
+    board,cursor=lights(rows)
+    hint=hinted_cell(rows)
+    expected=[0]*16
+    for cell in range(9):
+        x=10*(cell%3)
+        y=5*(cell//3)
+        lamp=(14,31,14) if board&(1<<cell) else (4,10,4)
+        for i,bits in enumerate(lamp):
+            expected[y+i+1]|=bits<<(x+3)
+        if cell==hint:
+            for i,(west,east) in enumerate(((1,2),(3,3),(1,2))):
+                expected[y+i+1]|=(west<<x)|(east<<(x+8))
+        if cell==cursor:
+            expected[y]|=99<<(x+2)
+            expected[y+4]|=99<<(x+2)
+    assert tuple(expected)==tuple(rows)
+
+
 def flip(board, cell):
     for other in range(9):
         if abs(cell % 3 - other % 3) + abs(cell // 3 - other // 3) <= 1:
@@ -60,8 +80,8 @@ def play(rows, level, win, captions):
     yield 256
     assert lights(rows())==(initial,4)
     marked=hinted_cell(rows())
-    assert marked is not None and solutions[0]&(1<<marked)
-    assert captions()==(level+3,"FLIP MARKED LAMP  SEL RESET")
+    assert marked==(solutions[0]&-solutions[0]).bit_length()-1
+    assert captions()==(level+3,"A AT MARK  SEL RESET",level+1)
     yield 16
     assert lights(rows()) == (initial, 5) and hinted_cell(rows())==marked
     # A new direction moves immediately. A hold repeats after the delay.
@@ -113,7 +133,7 @@ def play(rows, level, win, captions):
     if not win:
         yield 256
         assert lights(rows())==(board,cursor) and hinted_cell(rows()) is None
-        assert captions()==(budget,"TOO FEW FLIPS  SEL RESET")
+        assert captions()==(budget,"TOO FEW  SEL RESET",remaining.bit_count())
         for _ in range(budget):
             yield 1
             yield 0
@@ -121,9 +141,9 @@ def play(rows, level, win, captions):
         while remaining:
             yield 256
             cell=hinted_cell(rows())
-            assert cell is not None and remaining&(1<<cell)
+            assert cell==(remaining&-remaining).bit_length()-1
             assert lights(rows())==(board,cursor)
-            assert captions()==(budget,"FLIP MARKED LAMP  SEL RESET")
+            assert captions()==(budget,"A AT MARK  SEL RESET",remaining.bit_count())
             yield 0
             yield from move_to(cell)
             remaining^=1<<cursor
@@ -146,8 +166,10 @@ def verify_hint_states():
 int main(void){
     for(unsigned mask=0;mask<512;mask++){
         printf("%u",firefly_lights(mask));
-        for(int budget=0;budget<=9;budget++)
-            printf(" %d",firefly_hint(mask,budget));
+        for(int budget=0;budget<=9;budget++){
+            FireflyHint hint=firefly_hint(mask,budget);
+            printf(" %d %d",hint.cell,hint.minimum);
+        }
         puts("");
     }
     return 0;
@@ -168,14 +190,15 @@ int main(void){
         for cell in range(9):
             if mask&(1<<cell):
                 reference=flip(reference,cell)
-        assert board==reference and len(hints)==10
+        assert board==reference and len(hints)==20
         boards.add(board)
-        for budget,hint in enumerate(hints):
+        assert hints[1::2]==[mask.bit_count()]*10
+        for budget,hint in enumerate(hints[::2]):
             if not mask:
                 assert hint==-1
             elif mask.bit_count()>budget:
                 assert hint==-2
             else:
-                assert 0<=hint<9 and mask&(1<<hint)
+                assert hint==(mask&-mask).bit_length()-1
     assert len(boards)==512
     return len(boards)*10

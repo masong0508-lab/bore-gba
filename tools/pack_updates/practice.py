@@ -8,6 +8,7 @@ import struct
 from . import ep4,fitting,test_practice_native
 
 AT=0x19cc900
+SCOUT=0x199e000  # reclaimed Arcade pose data, before the independent wardrobe
 MARK=0x02001840
 def apply(rom):
     src=Path(__file__).with_suffix('.c').resolve()
@@ -22,13 +23,17 @@ def apply(rom):
         runners.append(f'-D{name}_ENTRY={ep4.GBA+target+1:#x}')
     with tempfile.TemporaryDirectory() as td:
         d=Path(td)
-        (d/'p.ld').write_text('SECTIONS { . = 0x099cc900; .code : { KEEP(*(.entry)) *(.text*) *(.rodata*) } .vars : { *(.bss*) *(.data*) *(COMMON) } ASSERT(SIZEOF(.vars)==0,"no persistent state") }')
+        (d/'p.ld').write_text('SECTIONS { . = 0x099cc900; .code : { KEEP(*(.entry)) *(.text*) *(.rodata*) } .scout 0x0999e000 : { *(.scout_code) *(.scout_data) } .vars : { *(.bss*) *(.data*) *(COMMON) } ASSERT(SIZEOF(.vars)==0,"no persistent state") }')
         subprocess.run(['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-fno-unwind-tables','-Os','-ffreestanding','-fno-builtin','-nostdlib','-Wall','-Werror','-Wl,-T,p.ld',*runners,str(src),'-o','p.elf','-lgcc'],check=True,cwd=d)
-        subprocess.run(['arm-none-eabi-objcopy','-O','binary','p.elf','p.bin'],check=True,cwd=d)
+        subprocess.run(['arm-none-eabi-objcopy','-O','binary','-j','.code','p.elf','p.bin'],check=True,cwd=d)
+        subprocess.run(['arm-none-eabi-objcopy','-O','binary','-j','.scout','p.elf','scout.bin'],check=True,cwd=d)
+        scout=(d/'scout.bin').read_bytes()
         nm=subprocess.check_output(['arm-none-eabi-nm','p.elf'],text=True,cwd=d)
         entry={s:int(a,16)-ep4.GBA for a,s in re.findall(r'^(\w+) T (\w+)$',nm,re.M)}
         buf=(d/'p.bin').read_bytes()
     assert len(buf)<=0x700 and rom[AT:AT+len(buf)]==b'\xff'*len(buf)
+    assert 0<len(scout)<=fitting.START-SCOUT and rom[SCOUT:SCOUT+len(scout)]==b'\xff'*len(scout)
+    rom[SCOUT:SCOUT+len(scout)]=scout
     rom[AT:AT+len(buf)]=buf
     for addr,exp,s in [(ep4.MENU_CALL,ep4._bl(ep4.MENU_CALL,ep4.GATE),'choose_mode'),
                         (0x18e238a,bytes.fromhex('00232b93'),'pick_arcade'),
@@ -46,7 +51,7 @@ def apply(rom):
     assert sha256(old_gate).hexdigest()=='68a42304ebe37b8f1409cf146b8051c85cdcb567d39878962dd7fd9562bfd48e'
     rom[ep4.GATE:ep4.GATE+len(old_gate)]=b'\xff'*len(old_gate)
     return dict(practice_rivals=9,practice_modes=2,comeback_start_hp=25,practice_bytes=len(buf),
-                circuit_cards=3,circuit_bouts=3,circuit_modes=2,**wardrobe)
+                circuit_cards=3,circuit_bouts=3,circuit_modes=2,scouting_bytes=len(scout),**wardrobe)
 
 
 def verify(rom):

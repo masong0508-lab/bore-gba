@@ -116,11 +116,15 @@ static Lens lens(int top,int both){
     }
     return (Lens){x,z,aim,d,yaw,fsin(yaw),fcos(yaw),sint(pitch),sint(pitch+64*256),top};
 }
+#include "depth_scales.h"
 static HOT Pt project(const Lens*l,int x,int y,int z){
     int u=x-l->x,v=z-l->z;
     int tx=(u*l->c-v*l->s)>>8,tz=(u*l->s+v*l->c)>>8,ty=l->aim-y;
     int dep=l->d+((tz*l->cp+ty*l->sp)>>8);
-    int sc=dep>300?(FOC*65536)/dep:0;
+    /* Exact Q16 scale for typical arena depths. The near clip and outlying
+       camera positions retain the original division. */
+    int sc=(unsigned)(dep-2048)<8192 ? depth_scales[dep-2048]
+                                     : dep>300 ? (FOC*65536)/dep : 0;
     int sy=(ty*l->cp-tz*l->sp)>>8;
     return (Pt){120+((tx*sc+32768)>>16),CY+((sy*sc+32768)>>16),dep,sc};
 }
@@ -359,17 +363,23 @@ static HOT void dab(int x,int y,int r,int ink){
         }
         return;
     }
-    for(int v=-r;v<=r;v++){
-        if((unsigned)(y+v)>=32)continue;
-        int hw=halfspan[starts[r]+r+v];
-        u32 *q=stamp+((y+v)>>3)*32+((y+v)&7);
-        int l=MAX(0,x-hw),h=MIN(x+hw,31);
-        while(l<=h){
-            int k=MIN(h,l|7);
-            u32 mask=(~0u<<((l&7)*4))&(~0u>>((7-(k&7))*4));
-            u32 *p=q+((l>>3)*8);
-            *p=(*p&~mask)|((ink*0x11111111u)&mask);
-            l=k+1;
+    const u32 paint=(u32)ink*0x11111111u;
+    const u8 *span=halfspan+starts[r]+r;
+    int first=MAX(-r,-y),last=MIN(r,31-y);
+    for(int v=first;v<=last;v++){
+        int row=y+v,half=span[v];
+        int left=MAX(0,x-half),right=MIN(31,x+half);
+        if(left>right)continue;
+        u32 *line=stamp+(row>>3)*32+(row&7);
+        u32 *p=line+(left>>3)*8,*end=line+(right>>3)*8;
+        u32 low=~0u<<((left&7)*4),high=~0u>>((7-(right&7))*4);
+        if(p==end){
+            u32 mask=low&high;
+            *p=(*p&~mask)|(paint&mask);
+        }else{
+            *p=(*p&~low)|(paint&low);
+            for(p+=8;p<end;p+=8)*p=paint;
+            *end=(*end&~high)|(paint&high);
         }
     }
 }

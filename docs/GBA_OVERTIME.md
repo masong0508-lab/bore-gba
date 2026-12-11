@@ -6,11 +6,11 @@ Extract the six BPS files. Start with a copy of the December 9 **BORE** GBA base
 
 ## Bortua Fighter · Rival Circuit
 
-Open **Expansions → 4 → Fight Modes → Rival Circuit**. Choose Arcade 2D or BALLZ 3D, then **Local Open**, **Club Cup** or **Masters**. Each card draws three different fighters from the nine-rival roster. You start every bout at full health. Two wins take the card, and winning all three earns a sweep. The bout screen names your next rival and shows your score. After the final result you can replay the card or choose another one.
+Open **Expansions → 4 → Fight Modes → Rival Circuit**. Choose Arcade 2D or BALLZ 3D, then **Local Open**, **Club Cup** or **Masters**. Each card draws three different fighters from the nine-rival roster. You start every bout at full health. Two wins take the card, and winning all three earns a sweep. Before each bout, the Rival Scout names your opponent and gives a tip for that matchup. The score carries across the three bouts. After the final result you can replay the card or choose another one.
 
 ## Bore 1.5 · Waterfront Run
 
-Press **Select** at the BORE title to enter EP9. From the waterfront, go to **Dispatch → Waterfront Run**. Choose **First Service**, **Show Call** or **Night Mail**. Each manifest lists three parcels, their senders and their recipients. Your bag holds two. Walk with Left/Right or use L/R to travel one stop. Press **A** at a listed address to exchange parcels and **Start** to check the manifest. Return to Dispatch and press **A** to sign off. First Service pays express for eight stop crossings, Show Call for ten, and Night Mail for six. Each allows four extra crossings for ordinary pay.
+Press **Select** at the BORE title to enter EP9. From the waterfront, go to **Dispatch → Waterfront Run**. Choose **First Service**, **Show Call** or **Night Mail**. Each manifest lists three parcels, their senders and their recipients. Your bag holds two. Walk with Left/Right or use L/R to travel one stop. Press **A** at a listed address to exchange parcels and **Start** to check the manifest. Use **Up/Down** to highlight an unfinished parcel and **A** to track it. On the street, gold marks its next stop, mint marks yours, and the directions give the number of L/R hops. Deliver the parcel to return to automatic guidance. Choosing **Auto Guidance** also clears the pin. **B** closes the list without applying a change. Return to Dispatch and press **A** to sign off. First Service pays express for eight stop crossings, Show Call for ten, and Night Mail for six. Each allows four extra crossings for ordinary pay.
 
 ## Play EP5 · Doin' BorverTime
 
@@ -23,7 +23,7 @@ The new **Annex** is the fifth zone. Press Up from the Docks preview to jump str
 | Button | During a bay |
 | --- | --- |
 | D-pad | Walk, or push the crate in front of you. |
-| L | Toggle the guide. Follow the walking dots, then push the marked crate in the indicated direction. |
+| L | Toggle the guide. Follow the dots and push the marked crate. After a detour, **REJOIN** marks a push that leads back to a verified route. **OFF ROUTE** means the guide could not find a one-push correction. |
 | A | Undo one step. |
 | Select | Rewind to just before the last recorded push, including any walking after it. |
 | R | Restart the bay. |
@@ -34,9 +34,9 @@ The new **Annex** is the fifth zone. Press Up from the Docks preview to jump str
 | Pack | Where to go | What to do |
 | --- | --- | --- |
 | **EP4 · Bortua Fighter** | Fight Modes → Rival Practice → Arcade Comeback or BALLZ Comeback | Beat any of the nine rivals from **25 HP against 100**. The roster shows the guard button for your mode. After a result, choose a rematch, a new rival or the exit. |
-| **EP6 · The Land Borefore Time** | Press Select on chapter **1, 4, 8 or 14** and advance past Pip’s survey | Read the Royal Dispatch order, check the seasonal WANTED good, then take ten units of each requested good to the first storehouse’s wagon. Use HAND with empty hands, press A to sell and B to see the combined receipt. Choose **Royal Dispatch** at the wagon and use Left/Right to compare all four orders with your stock, premium day and open receipt. |
-| **EP7 · BOREagotchi!** | Handheld → Play → Firefly Flip | Light all nine fireflies within the flip allowance. Move with the D-pad and press A to toggle the chosen light and its orthogonal neighbors. Tap **R** to mark a lamp on a shortest solution. If you have too few flips left, Select retries the board. B or Start leaves. |
-| **EP8 · BOREpilogue** | Hold R in an active mission journal to enter the Gold Watch | The six Appointments follow the 20 chapter watches. Match each hand to its own mint mark. L/R browses, L+R hints, A turns, Up undoes, and Down retries. **Min Left** shows how many turns the hands still need. If par or the 99-turn limit is out of reach, the display tells you when to undo or retry. From watch one, go back one page to try Sunday Service. |
+| **EP6 · The Land Borefore Time** | Press Select on chapter **1, 4, 8 or 14** and advance past Pip’s survey | Read the Royal Dispatch order, check the seasonal WANTED good, then take ten units of each requested good to the first storehouse’s wagon. Use HAND with empty hands and press A to sell. Before closing the wagon, choose **Royal Dispatch** to check the sale. Left/Right switches orders. Each row shows how many of that good you sold during this visit and how many you still have. When both quantities and payout match, the checklist shows **ORDER MATCHED**. Return to the wagon and press **B** to close the receipt. Your next visit starts a fresh checklist. |
+| **EP7 · BOREagotchi!** | Handheld → Play → Firefly Flip | Light all nine fireflies within the flip allowance. Move with the D-pad and press A to toggle the chosen light and its orthogonal neighbors. Tap **R** to mark a lamp on a shortest solution. **NEED** gives the minimum flips still required, next to your remaining allowance. If you have too few flips left, Select retries the board. B or Start leaves. |
+| **EP8 · BOREpilogue** | Hold R in an active mission journal to enter the Gold Watch | The six Appointments follow the 20 chapter watches. Match each hand to its own mint mark. L/R browses, L+R hints, A turns, Up undoes, and Down retries. **Min Left** shows how many turns the hands still need. If par or the 99-turn limit is out of reach, the display tells you when to undo or retry. Hold **R** and tap **Down** to switch between chapter watches and Appointments. Switching back returns to the last board you visited in that set. |
 | **EP9 · Bore 1.5** | Press Select at the BORE title, take the waterfront to the Last Tram desk and choose Signal Box | Read the destination, use Up to flip the main turnout and Left/Right to flip the branches. Press A to dispatch early or let the timer send the train. Two errors end the shift. The desk also shows the next requirement for each ending. |
 
 The EP6 challenge is scored by comparing the caravan receipt to the order on the survey card. Regular chapter progress and rewards still use the original tasks.
