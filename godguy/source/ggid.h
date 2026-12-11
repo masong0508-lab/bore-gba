@@ -88,20 +88,26 @@ static int nbVictim(int *score){
         // minimum need a star lookup. Equal scores keep the oldest ID.
         if((nbCapScore(base)>>shift)>=best) continue;
         int keep=nbCapScore(base+(idStarred(n->id)?50:0))>>shift;
-        if(keep<best){ best=keep; victim=k; }
+        if(keep<best){ best=keep; victim=k; if(!best)break; } /* A later nonnegative score cannot beat zero. */
     }
     *score=best;
     return victim;
 }
 static void nbLog(const char*what,const Nb*n){ char nm[24], b[48]; idFirst(n->id,idLangOf(n->sp),nm); siprintf(b,"%.12s %s",nm,what); logEv(b); }
-static void nbRemove(int k){ memmove(&nb[k],&nb[k+1],(size_t)(nNb-k-1)*sizeof(Nb)); nNb--; }
 // A record for creature ci (made if it has none). Returns 0 when the table is full and everything in it ranks above this newcomer's first score sc0. The pointer is good only until the next table change.
 static Nb* nbMake(int ci,int sc0){
     u32 id=crId[ci]; int p=nbPos(id); if(p<nNb&&nb[p].id==id) return &nb[p];
     if(nNb>=NB_N){ int vk, v=nbVictim(&vk); if(sc0<vk) return 0;
         if(!nb[v].st){ int j=idFind(nb[v].id); if(j>=0) crFl[j]&=(u16)~FL_NOTE; if(nbScore(&nb[v])>=6) nbLog("FADES FROM FAME",&nb[v]); }      // an entry that is dropped while alive still goes into the journal if it mattered
-        nbRemove(v); p=nbPos(id); }
-    memmove(&nb[p+1],&nb[p],(size_t)(nNb-p)*sizeof(Nb)); nNb++; Nb*n=&nb[p]; memset(n,0,sizeof *n); n->id=id; n->sp=cr[ci].sp; n->yr=(u16)year; crFl[ci]|=FL_NOTE; return n; }
+        /* The sorted insertion index is already known. Move only the interval
+           between the evicted record and its replacement, not the tail twice. */
+        if(v<p){ --p; memmove(&nb[v],&nb[v+1],(size_t)(p-v)*sizeof(Nb)); }
+        else if(v>p) memmove(&nb[p+1],&nb[p],(size_t)(v-p)*sizeof(Nb));
+    }else{
+        if(p<nNb)memmove(&nb[p+1],&nb[p],(size_t)(nNb-p)*sizeof(Nb));
+        nNb++;
+    }
+    Nb*n=&nb[p]; memset(n,0,sizeof *n); n->id=id; n->sp=cr[ci].sp; n->yr=(u16)year; crFl[ci]|=FL_NOTE; return n; }
 static int nbPromote(int ci,int kills,int battles,int titles){
     Nb*n=nbMake(ci,kills*2+battles*3+titles*5); if(!n) return 0; if(n->kills<kills) n->kills=(u16)kills; if(n->battles<battles) n->battles=(u8)battles; if(n->titles<titles) n->titles=(u8)titles;
     crFl[ci]&=(u16)~(FL_KMASK|FL_BMASK); return 1; }
@@ -134,10 +140,10 @@ static void ntSweep(void){      // every 256 ticks, right after compact(): the s
     int fade=(((tick>>8)&7)==0);
     for(int i=0;i<nCr;i++){ Cr*c=&cr[i]; if(!c->alive) continue; u16 f=crFl[i];
         if(f==0&&!c->rk&&c->dir<5) continue;                  // (the common case: nothing to look at)
-        if(!(f&FL_NOTE)){ int d4=arch[sp[c->sp].a].diet==4; if(c->rk||(d4&&c->dir>=5)) nbPromote(i,(f&FL_KMASK)>>12,(f&FL_BMASK)>>14,1+(c->rk==2)); f=crFl[i]; }
+        if(!(f&FL_NOTE)){ if(c->rk||(c->dir>=5&&arch[sp[c->sp].a].diet==4)) nbPromote(i,(f&FL_KMASK)>>12,(f&FL_BMASK)>>14,1+(c->rk==2)); f=crFl[i]; }
         if(fade&&(f&FL_GRIEF)){ crFl[i]&=(u16)~FL_GRIEF; f=crFl[i]; }
         if(f&FL_FIGHT){ crFl[i]&=(u16)~FL_FIGHT; f=crFl[i];
-            if(f&FL_NOTE){ int k=nbFind(crId[i]); if(k>=0){ Nb*n=&nb[k]; if(n->battles<255) n->battles++; if(n->battles>=3){ crFl[i]|=FL_VET; if(!idAxis(crId[i],crFl[i],0)) crFl[i]|=FL_BRAVEN; } } }
+            if(f&FL_NOTE){ int k=nbFind(crId[i]); if(k>=0){ Nb*n=&nb[k]; if(n->battles<255) n->battles++; if(n->battles>=3){ crFl[i]|=FL_VET; if(!(crFl[i]&FL_BRAVEN)&&!idAxis(crId[i],crFl[i],0)) crFl[i]|=FL_BRAVEN; } } }
             else { int bc=(f&FL_BMASK)>>14; if(bc<3){ bc++; crFl[i]=(u16)((crFl[i]&~FL_BMASK)|(bc<<14)); if(bc>=3) nbPromote(i,(f&FL_KMASK)>>12,3,0); } } } } }
 
 // ---------------------------------------------------------------------------------------------- stars on individuals
