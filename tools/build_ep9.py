@@ -5,6 +5,7 @@ import os,argparse,base64,json,subprocess,tempfile,zlib
 from build_pack_updates import sha,BASE,FULL,BOUNDS,read,IDS,NAMES,audit,write_installer
 from pack_updates.ep9_installs import generate
 from pack_updates.test_ep6 import verify_shared as verify_dispatch
+from pack_updates.test_ep9_bridge import verify as verify_bridge
 from make_packs import bps_apply
 from pack_updates import ep9_engine as engine,ep9_save as save,ep9_city,shelf_install,ep5_shelf,player_patches
 
@@ -155,6 +156,8 @@ def main():
                             *(['-DBORE_RESIDENT_TRIP'] if a.resident_candidate else []),
                             str(HERE/('test_ep9_'+name+'.c')),'-o',exe],check=True)
             results[name]=subprocess.check_output([exe],text=True,env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0")).strip()
+    if a.resident_candidate:
+        results['resident_bridge_bus_checks']=verify_bridge(merged)
     results.update(shelf_checks=ep5_shelf.verify(merged),dispatch_checks=verify_dispatch(merged),combined_rom_sha256=sha(merged))
     results.update(engine_checks=engine.verify(current,merged),save_checks=save.verify(merged[:END]))
     results["post_ep9"]=generate(revised,merged,full,dest/"after-ep9",IDS,BOUNDS,NAMES,audit)
