@@ -181,11 +181,28 @@ static void check_title(void){
  for(int x=153;x<168;x++)expect_title_column(x,0);
 }
 
+static void resident_continuity(void){
+ unsigned seed=17;
+ for(int j=0;j<1024;j++){
+  B native[25],original[25];
+  for(int i=0;i<25;i++){seed=seed*1664525u+1013904223u;native[i]=(B)(seed>>24);}
+  memcpy(original,native,sizeof native);
+  Suit suit=boreResidentLook(native);
+  for(int i=0;i<6;i++)assert(suit.v[i]<limits[i]);
+  assert(!memcmp(native,original,sizeof native));
+  Run p;p.worn=suit;
+  for(int id=0;id<COUNT;id++){
+   load(&p,id);
+   assert(!memcmp(&p.worn,&suit,sizeof suit));
+  }
+ }
+}
 int main(int argc,char **argv){
  if(argc==2 && !strcmp(argv[1],"--annex")){
   for(int i=24;i<COUNT;i++)printf("%s\t%d\n",rooms[i],pars[i]);
   return 0;
  }
+ resident_continuity();
  check_title();
  guide_detours();
  rewind_push();
