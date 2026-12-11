@@ -9,8 +9,10 @@ timer cycles across those loads in mGBA. The BALLZ draw routine took about 7%
 fewer cycles across 36 fresh scenes and 36 repeats.
 
 In Bore 1.5, a tracked waybill follows its parcel from sender to recipient.
+A full bag directs the player to the nearest carried parcel’s recipient
+until a slot is free, then the original pin resumes.
 The renderer now reuses scenery on both physical video pages. On the same
-96-frame courier walk, drawing took 15,160,000 cycles, down from 36,412,224.
+96-frame courier walk, drawing took 15,161,216 cycles, down from 36,412,224.
 The six reference workloads matched the previous build's framebuffer and
 palette hashes for all 576 frames. Run `tools/pack_updates/test_ep9_render.py`
 with an EP9 ROM and an mGBA libretro core to repeat the comparison.
@@ -21,7 +23,7 @@ Gold Watch can switch sets and redraw just the dials that change.
 The six installed BPS files passed Floating IPS checks on the December 9 base,
 full and prior unexpanded Circuit cartridges. The complete EP1–9 test ROM is
 28,966,912 bytes with SHA-256
-`2d669ec67173b14ba76f8fa76b04a81e9dd66f333a84cdc87a1d535ec797d486`.
+`061866e0672ed62657c9a5df4b9b0462b4dd4f92351c6f563df50c28f452eb43`.
 The pack layout checks cover all 256 installation combinations and all 54
 original voices. Physical GBA timing remains unmeasured.
 [Controls and install instructions](docs/GBA_OVERTIME.md)

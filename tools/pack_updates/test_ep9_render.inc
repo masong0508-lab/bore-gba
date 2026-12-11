@@ -34,7 +34,12 @@ static void render_probe(void){
    /* The final pair checks the new map against a full repaint of each
       identical frame, including pin/repin/removal on stationary pages. */
    if(mode==2){
-    r.tracked=t<3?0:t<38?2:t<55?1:t<67?0:3;
+    r.tracked=t<3?0:t<38?2:t<55?1:t<67?0:2;
+    /* A blocked pin reroutes the map and the directions together.
+       Freeing a slot restores it on the same stationary page. */
+    if(t==9){r.status[2]=IN_BAG;r.bag=2;}
+    if(t==28){r.status[2]=SIGNED;r.bag=1;r.signedCount=1;}
+    if(t==55)r.signedCount=2;
     if(batch==7)cache.pages[backIndex()].x=-1;
    }
 #endif

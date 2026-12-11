@@ -85,13 +85,26 @@ static int parcelSite(const Courier *r,int i){
  const Parcel *p=&r->manifest->parcel[i];
  return r->status[i]==IN_BAG?p->to:p->from;
 }
-static void deliveryHint(const Courier *r,int stop){
- if(r->flash){center(134,r->feedback,MINT);return;}
+static int pinTarget(const Courier *r,int stop){
+ int pin=r->tracked-1;
+ if(pin<0||r->bag<2||r->status[pin]!=AWAITING_PICKUP)return pin;
+ /* The loop has six stops. Equal distances keep the earlier waybill. */
+ int nearest=pin,limit=4;
+ for(int i=0;i<3;i++)if(r->status[i]==IN_BAG){
+  int dest=r->manifest->parcel[i].to;
+  int hops=dest>stop?dest-stop:stop-dest;
+  if(hops>3)hops=6-hops;
+  if(hops<limit){limit=hops;nearest=i;}
+ }
+ return nearest;
+}
+static void deliveryHint(const Courier *r,int stop,int target){
+ if(r->flash&&target<0){center(134,r->feedback,MINT);return;}
  if(r->signedCount==3){center(134,stop==4?"A SIGN OFF AT DISPATCH":"ALL SIGNED / RETURN TO DISPATCH",GOLD);return;}
  /* Show local handoffs first, then a carried parcel's recipient, then a
     pickup. The manifest always shows all three so the driver can reorder. */
- int best=r->tracked-1,priority=-1;
- if(!r->tracked)for(int i=0;i<3;i++){
+ int best=target,priority=-1;
+ if(target<0)for(int i=0;i<3;i++){
   int status=r->status[i];
   if(status==SIGNED||(status==AWAITING_PICKUP&&r->bag==2))continue;
   int site=parcelSite(r,i);
@@ -101,7 +114,6 @@ static void deliveryHint(const Courier *r,int stop){
  const Parcel *p=&r->manifest->parcel[best];
  int carrying=r->status[best]==IN_BAG,site=parcelSite(r,best);
  if(site==stop){
-  if(!carrying&&r->bag==2){center(134,"BAG FULL / DELIVER ANOTHER PARCEL",GOLD);return;}
   txt(7,134,carrying?"A DELIVER":"A PICK UP",MINT);txt(73,134,p->item,WHITE);
  }else if(r->tracked){
   int right=(site-stop+6)%6,left=6-right;
@@ -136,10 +148,13 @@ static void deliveryStreet(const Life *s,const Courier *r,int x,int t,int walkin
   txt(147,4,"STOPS LEFT",GRAY);num(213,4,r->manifest->express+4-r->stops,WHITE);
  }
  for(int i=0;i<r->bag;i++)parcelIcon(126,115-8*i,ORANGE);
- if(r->tracked)stopStrip(x/120,parcelSite(r,r->tracked-1));
+ int target=pinTarget(r,x/120);
+ if(target>=0)stopStrip(x/120,parcelSite(r,target));
  if(topDirty||!samePin||last->x/120!=x/120||last->message!=message){
-  rect(0,130,240,30,INK);deliveryHint(r,x/120);
-  center(148,"L/R STOP   START LIST   B QUIT",ICE);
+  rect(0,130,240,30,INK);deliveryHint(r,x/120,target);
+  if(target!=r->tracked-1)center(148,"BAG FULL / DELIVER FIRST   START LIST",GOLD);
+  else if(r->tracked&&message)center(148,message,MINT);
+  else center(148,"L/R STOP   START LIST   B QUIT",ICE);
  }
  last->x=x;last->stops=r->stops;last->bag=r->bag;last->signedCount=r->signedCount;
  last->message=message;last->tracked=r->tracked;

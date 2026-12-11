@@ -215,9 +215,21 @@ static void waybill_directions(void){
     the tracked pickup explains which action will free a slot. */
  Courier r={.manifest=&manifests[0],.tracked=2};
  exchange(&r,1);exchange(&r,5);
- r.flash=0;deliveryHint(&r,0);
+ StreetCache cache;resetStreet(&cache,&s);
+ deliveryStreet(&s,&r,60,0,0,&cache);
  assert(r.bag==2&&r.tracked==2&&screen_has("BAG FULL"));
- exchange(&r,3);exchange(&r,0);
+ assert(strstr(lines[134],"JO'S CAFE")&&strstr(lines[134],"DROP AT"));
+ char shoulder[4];int hops;
+ assert(sscanf(lines[134],"%3s %d",shoulder,&hops)==2&&!strcmp(shoulder,"R")&&hops==1);
+ deliveryStreet(&s,&r,300,0,0,&cache); /* equidistant recipients: earlier waybill wins */
+ assert(strstr(lines[134],"PIER PARK")&&strstr(lines[134],"DROP AT"));
+ deliveryStreet(&s,&r,420,0,0,&cache);
+ assert(strstr(lines[134],"A DELIVER")&&strstr(lines[134],"BREAKFAST BOX"));
+ exchange(&r,3);
+ deliveryStreet(&s,&r,420,0,0,&cache);
+ assert(r.tracked==2&&r.bag==1&&strstr(lines[134],"PICK UP")&&strstr(lines[134],"APARTMENT"));
+ assert(!strstr(lines[148],"BAG FULL"));
+ exchange(&r,0);
  assert(r.status[1]==IN_BAG&&r.tracked==2);
  exchange(&r,5);assert(r.status[1]==SIGNED&&!r.tracked);
 
