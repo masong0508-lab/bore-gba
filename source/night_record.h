@@ -22,6 +22,21 @@ static inline int nightProgressEqual(const NightProgress *a,const NightProgress 
  for(int i=0;i<NIGHT_BAYS;i++)if(a->best[i]!=b->best[i])return 0;
  return 1;
 }
+/* One-time payments: 50 per new clear and 25 for each medal.
+ * Reject a regressing or malformed return instead of paying from it. */
+static inline int nightProgressWage(const NightProgress *old,const NightProgress *now){
+ if(!nightProgressValid(old)||!nightProgressValid(now))return -1;
+ if((old->gold&~now->gold)||(old->clean&~now->clean))return -1;
+ int pay=0;
+ for(int i=0;i<NIGHT_BAYS;i++){
+  unsigned bit=1u<<i;
+  if(old->best[i]&&(!now->best[i]||now->best[i]>old->best[i]))return -1;
+  if(!old->best[i]&&now->best[i])pay+=50;
+  if(!(old->gold&bit)&&(now->gold&bit))pay+=25;
+  if(!(old->clean&bit)&&(now->clean&bit))pay+=25;
+ }
+ return pay;
+}
 static inline int nightRecordPresent(const NightRecord *r,unsigned char owner){
  if(!owner||r->owner!=owner||!nightProgressValid(&r->progress))return 0;
  for(int i=0;i<NIGHT_BAYS;i++)if(r->progress.best[i])return 1;
