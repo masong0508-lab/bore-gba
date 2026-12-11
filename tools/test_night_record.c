@@ -37,6 +37,26 @@ int main(void){
   bytes[68]|=0x80;assert(!nightRecordChunk(&q,bytes,sizeof bytes,1));rejected++;
   assert(q.owner==before.owner&&nightProgressEqual(&q.progress,&before.progress));
  }
+ /* Every bay can award each milestone once, even across saved reloads. */
+ NightProgress prior={0},current={0};
+ int total=0;
+ for(int i=0;i<NIGHT_BAYS;i++){
+  current.best[i]=10;
+  assert(nightProgressWage(&prior,&current)==50);total+=50;prior=current;
+  current.best[i]=4;current.gold|=1u<<i;
+  assert(nightProgressWage(&prior,&current)==25);total+=25;prior=current;
+  current.clean|=1u<<i;
+  assert(nightProgressWage(&prior,&current)==25);total+=25;prior=current;
+  assert(nightProgressWage(&prior,&current)==0);
+ }
+ assert(total==3000);
+ current.best[0]=5;assert(nightProgressWage(&prior,&current)==-1);
+ current=prior;current.clean^=1;assert(nightProgressWage(&prior,&current)==-1);
+ current=prior;current.best[0]=3;assert(nightProgressWage(&prior,&current)==0);
+ unsigned char saved[NIGHT_RECORD_BYTES];serialize(saved,&prior);
+ nightRecordReset(&r,9);assert(nightRecordChunk(&r,saved,sizeof saved,1));
+ assert(nightProgressWage(&r.progress,&prior)==0);
+ puts("All 90 milestones earn exactly 3000 total; replay, downgrade and restored-record checks passed");
  NightProgress p={0};
  p.gold=1;assert(!nightProgressValid(&p));
  p.best[0]=1;p.gold=0;p.clean=1;assert(!nightProgressValid(&p));
