@@ -813,6 +813,22 @@ int pause_menu(const char*title,const char**items,int count){
     return ((int(*)(const char*,const char**,int))0x098e8469)(title,items,count);
 }
 #endif
+/* Render-only shaping. The animation, ring physics, move timing and
+   collision core retain the original joint centers and radii. Taper the
+   pelvis and legs more than the chest; keep shoes and fists readable.
+   The reference build reproduces the exact preceding visual profile. */
+static inline int visualRadius(int radius,int joint){
+#ifdef BALLZ_CLASSIC_PROPORTIONS
+    (void)joint;
+    return radius;
+#else
+    static const u16 scale[21]={
+        244,256,236,236,224, 244,244,248,248,240,240,256,256,
+        232,232,244,244,236,236,256,256
+    };
+    return (radius*scale[joint]+128)>>8;
+#endif
+}
 static void actors(const Lens*l,int n,const Light*k){
     Orb list[42];u8 order[42];
     u16 pal[2][6][8];
@@ -850,7 +866,7 @@ static void actors(const Lens*l,int n,const Light*k){
             BzBall*j=joint+i;
             Pt p=project(l,j->x,j->y,j->z);
             if(!p.scale)continue;
-            int r=limit((j->r*p.scale+32768)>>16,1,19);
+            int r=limit((visualRadius(j->r,i)*p.scale+32768)>>16,1,19);
             if(i==11||i==12)r=MIN(19,r+1);
 #ifndef HOST
             if(!enabled)
