@@ -86,7 +86,7 @@ def write_ld():
         L.append('\t.xp%d 0x%08X : {' % (p, SLOTS[p][0]))
         L.append('\t\tKEEP(*(.xphd%d))' % p)
         for i in range(0, len(pats), 8): L.append('\t\t*(' + ' '.join(pats[i:i + 8]) + ')')
-        if p == 4: L.append('\t\tnative-gotchi.o(.text* .rodata*)') if os.path.exists(os.path.join(ROOT,'native-gotchi.o')) else None
+        if p == 4: L.append('\t\t*native-gotchi.o(.text* .rodata*)')
         L.append('\t\t. = ALIGN(4); __xp%d_comp = .; KEEP(*(.xpc%d))' % (p, p))
         L.append('\t} >xprom = 0xff')
         L.append('\tASSERT(SIZEOF(.xp%d) <= 0x%X, "pack %d is over its slot")' % (p, SLOTS[p][1], p))
