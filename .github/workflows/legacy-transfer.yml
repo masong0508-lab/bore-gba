@@ -1,10 +1,13 @@
 name: Legacy Transfer wire compatibility
 on:
   push:
-    branches: [main, legacy-transfer-v1]
+    branches: [main, legacy-transfer-v1, legacy-transfer-integration]
     paths:
       - 'source/legacy*'
       - 'tools/test_legacy_transfer.c'
+      - 'tools/test_legacy_export.py'
+      - 'source/mysim.h'
+      - 'source/main.c'
       - '.github/workflows/legacy-transfer.yml'
   workflow_dispatch:
 permissions:
@@ -21,3 +24,5 @@ jobs:
         run: |
           cc -std=c11 -O2 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie -Isource tools/test_legacy_transfer.c -o /tmp/bore-legacy-transfer
           ASAN_OPTIONS=detect_leaks=0 /tmp/bore-legacy-transfer
+      - name: Verify live resident export and all displayed code pages
+        run: python3 tools/test_legacy_export.py
