@@ -48,7 +48,7 @@ static void djDo(int sp){
         vAdd(&sNrg,-8); vAdd(&sHyg,-5); skGain(SK_BODY,1); lspec=lspec+60>SPEC_MAX?SPEC_MAX:lspec+60; moodEvent(M_WANT);
         lstun=120; lsp=0; lgrind=0; lnote="THWACK  THE SPECIAL METER CHARGES"; lnoteT=90; }
     else if(sp==VS_BELT){
-        int b=djBeltNo(); static char t[32] EWRAM_BSS, l0[32] EWRAM_BSS, l1[32] EWRAM_BSS, l2[32] EWRAM_BSS, l3[32] EWRAM_BSS;
+        int b=djBeltNo(); static char t[32] EWRAM_BSS, l0[32] EWRAM_BSS, l1[32] EWRAM_BSS, l2[32] EWRAM_BSS; char l3[40]; /* black-belt text plus terminator needs 35 bytes */
         simCat(simCat(t,"BELT  "),djBelt[b]);
         simCat(simCat(l0,"TODAY  "),djDay[simDay%7]);
         simCat(simCat(l1,"NEXT CLASS  "),djNext());
