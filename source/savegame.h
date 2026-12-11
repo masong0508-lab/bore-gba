@@ -32,6 +32,12 @@ static int sgPlHome EWRAM_BSS, sgPlCur EWRAM_BSS, sgPlSlot EWRAM_BSS; static u16
 static void sgEncPlace(SlW*w){
     slwPut(w,1); slwPut(w,nbOk?nbT.home:255); slwPut(w,nbOk&&nbT.cur<NB_LOTS?nbT.cur:255); slwPut(w,nbOk&&nbTS>=0?nbTS:255); slwPut16(w,nbOk?nbKey(&nbT):0);
 }
+#ifdef BORE_NATIVE_EP9
+#define SLC_TRIP 'V'
+static void sgEncTrip(SlW*w){
+    slwPut(w,1); for(int i=0;i<EP9_CARD_BYTES;i++) slwPut(w,(u8)ep9Passport.code[i]);
+}
+#endif
 static void sgEncDna(SlW*w){ slwPut16(w,pDna); slwPut16(w,pUnl); }
 static void sgEncFamily(SlW*w){ volatile u8*b=SL_HHBLK; int n=hhBlockLen(b,SL_HH_LEN); for(int i=0;i<n;i++) slwPut(w,b[i]); }
 static void sgEncWeed(SlW*w){ wdSave(); volatile u8*m=SRAM_BASE+WD_OFF; for(int i=0;i<WD_LEN;i++) slwPut(w,m[i]); }
@@ -75,6 +81,9 @@ static int sgBuild(SlW*w){
     slChunk(w,SLC_TIX,sgEncTix);
     slChunk(w,SLC_STATS,sgEncStats);
     slChunk(w,SLC_MEMS,sgEncMems);
+#ifdef BORE_NATIVE_EP9
+    if(ep9PassportPresent(&ep9Passport,sgPid)) slChunk(w,SLC_TRIP,sgEncTrip);
+#endif
     slwPut(w,0); return w->pos;
 }
 // all the players (the newest copy of each) into l: their slots. Scans the slots.
@@ -126,6 +135,9 @@ static int sgSaveI(void){   // the player in play into a fresh copy of their fil
 static int sgParse(volatile u8*body,int len,SlR*family){   // null family: check every chunk without applying it
     int apply=family!=0;
     SlR r={body,0,len,0}; int gotC=0, gotP=0;
+#ifdef BORE_NATIVE_EP9
+    int gotV=0;
+#endif
     while(r.pos<len){
         int tag=slrGet(&r); if(tag==0) break;
         int cl=slrGet16(&r); if(r.bad||r.pos+cl>len) return SLE_FMT;
@@ -152,6 +164,12 @@ static int sgParse(volatile u8*body,int len,SlR*family){   // null family: check
         else if(tag==SLC_BOARD){ if(cl!=4) return SLE_FMT; if(apply&&bdLoadFrom(c.p)) bdSave(); }
         else if(tag==SLC_EXP){ if(cl!=EX_LEN) return SLE_FMT; if(apply){ exClear(); if(!exLoadFrom(c.p)) exClear(); exSave(); } }
         else if(tag==SLC_TIX){ if(cl!=TK_LEN) return SLE_FMT; if(apply&&tkLoadFrom(c.p)) tkSave(); }
+#ifdef BORE_NATIVE_EP9
+        else if(tag==SLC_TRIP){
+            if(gotV||!ep9PassportChunk(&ep9Passport,c.p,cl,apply)) return SLE_FMT;
+            gotV=1;
+        }
+#endif
         // anything else: a later version's chunk, skipped on purpose
     }
     return (gotP&&gotC)?SLE_OK:SLE_FMT;
@@ -177,6 +195,9 @@ static int sgLoadPlayer(int slot){   // 0 = the player is in play now, else a SL
     if(slSumOf(b,I.len)!=I.sum) return SLE_BAD;
     int e=sgParse(b,I.len,0); if(e) return e;
     skReset(); lsReset(); memReset(); wdClear(); wdSave(); exHClearAll(); exClear(); exSave(); bdOwn=1; bdSave(); goClear(); goSave(); bfWins=0; bfChamp=0; bfSave(); vTix=0; tkSave();   // old files may have no 'K' chunk
+#ifdef BORE_NATIVE_EP9
+    ep9PassportReset(&ep9Passport,I.pid);
+#endif
     SlR family={0}; sgParse(b,I.len,&family);
     if(family.p){ if(!hhRestore(family.p,family.len)) return SLE_FMT; }
     else hhLoad();
@@ -189,6 +210,9 @@ static int sgLoadPlayer(int slot){   // 0 = the player is in play now, else a SL
 static int sgDeletePid(int pid){
     slScan(); for(int i=0;i<SLOT_N;i++) if(slOwner[i]==i&&slI[i].kind==SLK_PLAYER&&slI[i].pid==pid) slDelete(i);
     if(sgPid==pid) sgPid=0;
+#ifdef BORE_NATIVE_EP9
+    if(ep9Passport.owner==pid) ep9PassportReset(&ep9Passport,0);
+#endif
     return 0;
 }
 static void sgPickHome(void){   // a NEW player: a house lot nobody lives on (their own home), else a new lot on free land
@@ -210,7 +234,11 @@ static void sgAdopt(void){   // the first time: the life already on the cart bec
     if(!simsCheck(SIM_SRAM)) return;
     int l[SLOT_MAX]; if(sgList(l)) return;
     int pid=sgNewPid(); if(!pid) return;
-    sgPid=(u8)pid; if(sgSave()) sgPid=0;
+    sgPid=(u8)pid;
+#ifdef BORE_NATIVE_EP9
+    ep9PassportReset(&ep9Passport,sgPid);
+#endif
+    if(sgSave()) sgPid=0;
 }
 
 // ---------- the PLAYERS screen ----------
