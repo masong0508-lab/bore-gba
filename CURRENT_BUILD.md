@@ -1,5 +1,47 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • Persistent native warehouse scores and wages
+
+At revision `22ed7a465a124df2fd8232dc3f0c2acb73a2ceb5`, the
+[expansion overlay workflow](https://github.com/masong0508-lab/bore-gba/actions/runs/48808797828)
+passed. The [complete EP1–9 cartridge](https://github.com/masong0508-lab/bore-gba/actions/runs/48808797828/artifacts/16535244617),
+[direct Depth refresh](https://github.com/masong0508-lab/bore-gba/actions/runs/48808797828/artifacts/16537485041)
+and [numbered patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48808797828/artifacts/16537356898)
+are verified fallback downloads. The separate
+[native run 48808797954](https://github.com/masong0508-lab/bore-gba/actions/runs/48808797954)
+passed its passport and wrapper checks but stopped in the new full-bank
+host fixture. The fixture's dry run had omitted the household block
+staged by the production writer; its setup now stages the same life
+and household bytes before calculating remaining slot capacity. The
+corrected combined production slot fixture still needs to run in CI.
+
+The native candidate now persists Night Shift's 30 best push scores,
+Gold and Clean medals in an optional 69-byte versioned 'N' player chunk
+(72 bytes including its chunk header). No fixed SRAM address or second
+framebuffer is used. New/legacy players begin with empty records; saved
+player changes restore only that player's own progress. Both records
+are restored on a late household-load failure, not a full native-state
+rollback. The warehouse receives the active player record on entry and
+returns updated progress on exit. Its bests only improve; medals cannot
+be lost by replay. Each newly cleared bay pays 50 native simoleons and
+new Gold/Clean each pay 25. The total is bounded at 3,000 per player;
+the wallet uses the normal capped native money API and normal save flow.
+Keep both purse and progress saved together; older editions may discard
+the optional record when rewriting a file.
+
+Exact committed codec and wrapper source (Git blob hashes checked locally)
+passed GCC ASan/UBSan: 2,048 record round trips, 8,192 malformed records,
+all 90 payable milestones, 3,000 total reward, replay without payment,
+and the native wrapper's purse updates, owner guard and display return.
+The wrapper test uses a deterministic episode boundary, not hardware.
+CI also tests the real production slot routines, then the linked ARM
+warehouse's actual four-push first bay and preserved previous results.
+Those whole-candidate gates, current memory budget and real power-cycle
+QA are still pending. This is source-linked EP5/EP9 work; the fixed
+December 9 overlay and its release remain unchanged. Updated EP4,
+EP6–8 binary content has not yet been merged into this native candidate.
+
+
 ## December 11, 2026 • Native EP5 linkage and player-slot regression candidate
 
 Revision `2b5164530875e2db57d22f6c061eecf957b687c0` passed
