@@ -12,7 +12,7 @@ static const unsigned short simRoomKind[128]={
  ['o']=2048, ['u']=2048, ['t']=4096, ['h']=4096, ['d']=4096,
  ['i']=4096, ['y']=4096
 };
-static int simRoomTarget(const char map[MH][MW],int tx,int ty){
+static int simRoomTarget(const char map[MH][MW+1],int tx,int ty){
  int x0=tx-SIM_ROOM_R,x1=tx+SIM_ROOM_R;
  int y0=ty-SIM_ROOM_R,y1=ty+SIM_ROOM_R;
  if(x0<0)x0=0;
