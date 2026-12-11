@@ -346,3 +346,8 @@ XPF static int goRun(void){
     goSave(); return go.stage;
 }
 static void sgEncGotchi(SlW*w){ goSave(); volatile u8*m=SRAM_BASE+GO_OFF; for(int i=0;i<GO_LEN;i++) slwPut(w,m[i]); }
+
+#ifdef BORE_NATIVE_EP9
+#undef goScene
+#undef goIcons
+#endif
