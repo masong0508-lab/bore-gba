@@ -12,6 +12,33 @@ typedef unsigned int u32;
 #define ROSE RGB(31,9,15)
 #define PALE RGB(29,31,31)
 
+#ifdef BORE_LINKED_GOTCHI
+extern const u8 *goNativePet(void),*goNativeOwner(void);
+extern u32 *goNativeDots(void);
+extern u8 *goNativeValid(void);
+extern u16 *goNativeCostume(void);
+extern void goNativeRect(int,int,int,int,u16),goNativeText(int,int,const char*,u16,int);
+extern void goNativeIcons(int),goNativeLcd(int),goNativeBanner(const char*,int,int);
+extern u16 goNativeKeys(void);
+extern void goNativeWait(void),goNativePresent(void),goNativeSound(int);
+extern void goNativeOriginal(int,int),goNativeResetBanner(void);
+extern unsigned goNativeRandom(void);
+#define pet (goNativePet())
+#define owner (goNativeOwner())
+#define dots (goNativeDots())
+#define valid (*goNativeValid())
+#define costume (*goNativeCostume())
+#define original goNativeOriginal
+#define rect goNativeRect
+#define text goNativeText
+#define icons goNativeIcons
+#define lcd goNativeLcd
+#define banner goNativeBanner
+#define keys goNativeKeys
+#define wait goNativeWait
+#define present goNativePresent
+#define sfx goNativeSound
+#else
 #define pet ((const u8 *)0x02002038)
 #define owner ((const u8 *)0x020235f0)
 #define dots ((u32 *)0x02001ff8)
@@ -25,6 +52,7 @@ typedef unsigned int u32;
 #define wait ((void (*)(void))0x09a21c39)
 #define present ((void (*)(void))0x09a21cb5)
 #define sfx ((void (*)(int))0x09a21cd5)
+#endif
 
 enum { A=1, SELECT=4, BACK=2|8, RIGHT=16, LEFT=32, UP=64, DOWN=128, R=256 };
 
@@ -107,7 +135,11 @@ void care_icons(int selected){
 void shell(void){
     valid=0;
     /* A canceled activity must not leave its round banner over the pet. */
+#ifdef BORE_LINKED_GOTCHI
+    goNativeResetBanner();
+#else
     *(u8 *)0x0203c4d8=0;
+#endif
     rect(0,0,240,160,DARK);
     /* Bevelled enamel, cooling vents, stepped shoulders and rim light. */
     for(int y=0;y<144;y++){
@@ -150,8 +182,10 @@ void shell(void){
 
 /* This halfword is alignment padding between goLcdValid and goDrawn
    in the pinned build. Nothing is serialized. Reset on each goRun. */
+#ifndef BORE_LINKED_GOTCHI
 #define costume (*(volatile u16*)0x02001fb6)
 #define original ((void(*)(int,int))0x09a20011)
+#endif
 
 void open_case(void){
     costume=0;
@@ -508,7 +542,49 @@ static int firefly(int round){
     }
 }
 
+#ifdef BORE_LINKED_GOTCHI
+/* Same falling-star rules as the overlay's Thumb routine: five rounds,
+   a 7-dot basket, six to two steering updates per row, outer lanes. */
+static int star_round(int round,int center){
+    static const u8 shape[5]={4,4,31,14,17};
+    int basket=12;
+    for(int y=0;y<10;y++){
+        int updates=6-round;
+        while(updates--){
+            clear();
+            for(int i=0;i<5;i++)dots[y+i]=(u32)shape[i]<<(center-2);
+            for(int i=12;i<=14;i++)dots[i]|=0x41u<<basket;
+            dots[15]=0x3eu<<basket;
+            lcd(0);present();wait();wait();
+            int k=keys();
+            if(k&BACK)return -1;
+            if(y==9&&!updates)return (unsigned)(center-basket-1)<=4;
+            if((k&(LEFT|RIGHT))==LEFT&&basket>0)basket--;
+            if((k&(LEFT|RIGHT))==RIGHT&&basket<25)basket++;
+        }
+    }
+    return 0;
+}
+static int star_catch(void){
+    int wins=0;
+    for(int round=0;round<5;round++){
+        unsigned lane=(goNativeRandom()>>4)&15u;
+        int center=2+(int)lane+(lane>=8?12:0);
+        banner("STAR CATCH  MOVE LEFT OR RIGHT",round,wins);
+        int result=star_round(round,center);
+        if(result<0)return -1;
+        wins+=result;sfx(result?12:0);
+        banner(result?"A STAR FOR BEEP!":"IT BOUNCED AWAY",round,wins);
+        present();if(!pause_frames(36))return -1;
+    }
+    return wins;
+}
+#endif
 int extra_play(int pick){
+#ifdef BORE_LINKED_GOTCHI
+    if(pick==3)return star_catch();
+    if(pick<4||pick>6)return -1;
+#endif
     static const char *const prompts[]={
         "MOON HOP  PRESS A TO JUMP",
         "FRUIT TRAIL  D PAD  GET ALL DIAMONDS",
