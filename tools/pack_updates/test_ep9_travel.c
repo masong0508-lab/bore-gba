@@ -300,7 +300,41 @@ static void waterfront_state_matrix(void){
  }
  assert(cases==1386);
 }
+#ifdef BORE_RESIDENT_TRIP
+static void resident_continuity(void){
+ unsigned seed=5;
+ for(int j=0;j<1024;j++){
+  unsigned char native[25],original[25];
+  for(int i=0;i<25;i++){seed=seed*1664525u+1013904223u;native[i]=(B)(seed>>24);}
+  memcpy(original,native,sizeof native);
+  Life a={.day=17,.phase=3,.cash=45,.bond=2,.pet=1,.flat=3,.won={1,2,3},.end=1},b={0};
+  importResident(&a,native);
+  assert(a.native&&a.coat<8&&a.face<4&&a.cut<4);
+  BoreResidentLook projected=boreResidentLook(native);
+  assert(!memcmp(&a.resident,&projected,sizeof projected));
+  assert(!memcmp(native,original,sizeof native));
+  char code[9];ticket(&a,code);
+  assert(restore(&b,code)&&!b.native);
+  importResident(&b,native);
+  assert(b.day==a.day&&b.phase==a.phase&&b.cash==a.cash&&b.bond==a.bond&&b.pet==a.pet&&b.flat==a.flat);
+  assert(!memcmp(b.won,a.won,sizeof a.won)&&b.end==a.end);
+  assert(b.coat==a.coat&&b.face==a.face&&b.cut==a.cut&&b.native);
+  assert(!memcmp(&a.resident,&b.resident,sizeof a.resident));
+  if(!j){
+   Life before=a;
+   inputs((int[]){1,1},2);visitStop(&a,0);
+   assert(used==count&&screen_has("LOOK STAYS THE SAME"));
+   assert(!memcmp(&before,&a,sizeof a));
+  }
+ }
+ inputs((int[]){1,1,2},3);trip();
+ assert(used==count&&screen_has("START WITH YOUR BORE"));
+}
+#endif
 int main(void){
+#ifdef BORE_RESIDENT_TRIP
+ resident_continuity();
+#endif
  Life a={0},b={0};
  unsigned v=7;
  for(int j=0;j<8192;j++){
