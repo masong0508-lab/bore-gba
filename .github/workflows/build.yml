@@ -51,6 +51,8 @@ jobs:
         run: |
           python3 tools/test_life_pacing.py
           python3 tools/test_budget.py
+          cc -std=c11 -O2 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie -Isource tools/test_legacy_transfer.c -o /tmp/bore-legacy-transfer
+          ASAN_OPTIONS=detect_leaks=0 /tmp/bore-legacy-transfer
       - name: Preserve neighborhood layouts and save the active traveled lot
         run: |
           python3 tools/test_neighborhood_integrity.py
