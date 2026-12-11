@@ -196,11 +196,20 @@ static int sgLoadPlayer(int slot){   // 0 = the player is in play now, else a SL
     int e=sgParse(b,I.len,0); if(e) return e;
     skReset(); lsReset(); memReset(); wdClear(); wdSave(); exHClearAll(); exClear(); exSave(); bdOwn=1; bdSave(); goClear(); goSave(); bfWins=0; bfChamp=0; bfSave(); vTix=0; tkSave();   // old files may have no 'K' chunk
 #ifdef BORE_NATIVE_EP9
+    /* Do not transfer the trip to the next player until their household
+       actually loads. Restore the outgoing trip on any late failure. */
+    Ep9Passport priorTrip=ep9Passport;
     ep9PassportReset(&ep9Passport,I.pid);
-#endif
+    SlR family={0};
+    e=sgParse(b,I.len,&family);
+    if(e){ ep9Passport=priorTrip; return e; }
+    if(family.p){ if(!hhRestore(family.p,family.len)){ ep9Passport=priorTrip; return SLE_FMT; } }
+    else hhLoad();
+#else
     SlR family={0}; sgParse(b,I.len,&family);
     if(family.p){ if(!hhRestore(family.p,family.len)) return SLE_FMT; }
     else hhLoad();
+#endif
     svCommit(); stLoad(); ageLoad(); if(stId==STY_TVSHOW&&stCh==0&&stKidDay==255) stShown=0;   /* cutfix: the opening was not saved: it plays again */
     twKeep=0; sprKey=0; for(int m=0;m<HH_MAX;m++) hhKey[m]=0; hhSlotsFree(); moodReset(); lscore=0; simLastScore=0;
     sgPid=I.pid; sgDirty=0;
