@@ -250,7 +250,30 @@ static void identities(void){
     }
     puts("9 rival heads with identical palette and pose, 15 haircuts, 6 hat settings, 3 beards, 7 eyewear settings, 16 eye, 15 mouth, 9 brow, 5 mark and 5 pin settings");
 }
+static void visual_proportions(void){
+    const int scales[BZ_NBALL]={
+        244,256,236,236,224,244,244,248,248,240,240,256,256,
+        232,232,244,244,236,236,256,256
+    };
+    int checks=0;
+    for(int body=0;body<3;body++){
+        Bz f={.body=body,.yaw=0,.cnt=0};
+        BzBall joint[BZ_NBALL];
+        bzBalls(&f,joint);
+        for(int j=0;j<BZ_NBALL;j++){
+            int original=joint[j].r;
+            int radius=visualRadius(original,j);
+            REQUIRE(radius==(original*scales[j]+128)/256);
+            REQUIRE(radius<=original);
+            if(original&&scales[j]<256)REQUIRE(radius<original);
+            if(j==11||j==12||j==19||j==20)REQUIRE(radius==original);
+            checks++;
+        }
+    }
+    printf("%d render-only joint radius checks across three body types; fists and footwear preserved\\n",checks);
+}
 int main(void){
+    visual_proportions();
     identities();
     /* Clinch, standard start, zoom breakpoints and opposite boundaries. */
     const int widths[]={BZ_SEP/2+2, 450, 900, 1040, 1599, 1600, 1601, EDGE-1};
