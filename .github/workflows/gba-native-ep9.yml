@@ -12,6 +12,9 @@ on:
       - 'tools/test_ep9_native_wrapper.c'
       - 'tools/test_ep9_player_slots.py'
       - 'tools/test_night_record.c'
+      - 'tools/budget.sh'
+      - 'tools/test_budget.py'
+      - 'tools/test_bortua3d.c'
       - 'tools/test_night_native_wrapper.c'
       - 'tools/pack_updates/night_shift.c'
       - 'tools/pack_updates/rooms.h'
@@ -55,6 +58,8 @@ jobs:
           ASAN_OPTIONS=detect_leaks=0 /tmp/ep9-linked-travel
       - name: Check inherited player-save and neighborhood behavior
         run: |
+          python3 tools/test_budget.py
+          sh tools/test_bortua3d.sh
           python3 tools/test_skategoals_save.py
           python3 tools/test_skategap.py
           python3 tools/test_lineage_save.py
