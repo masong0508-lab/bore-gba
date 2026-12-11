@@ -1,5 +1,45 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • Location Continuity verified; native player-save candidate
+
+Revision `5d5638bd5033e8ae3d637d379c9d50d2ef33ec6d` passed
+[the expansion workflow](https://github.com/masong0508-lab/bore-gba/actions/runs/48717937306),
+[ordinary GBA](https://github.com/masong0508-lab/bore-gba/actions/runs/48717937330)
+and [SNES regression](https://github.com/masong0508-lab/bore-gba/actions/runs/48717937402).
+The verified full EP1–9 cartridge is
+[artifact 16489755152](https://github.com/masong0508-lab/bore-gba/actions/runs/48717937306/artifacts/16489755152).
+The [direct upgrade from Depth](https://github.com/masong0508-lab/bore-gba/actions/runs/48717937306/artifacts/16488881460)
+and [individual patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48717937306/artifacts/16488403749)
+also passed their configured gates. These are the verified fallback.
+
+The next candidate introduces the first actual source-linked player-save
+integration for Last Tram, separately from the pinned December 9 patch
+cartridge. `source/ep9_passport.h` owns a checked, player-bound travel
+card. `source/savegame.h` stores it as an optional versioned 'V' chunk
+through the normal player-save allocation and validation. New players and
+old files without a card start clean. Switching the controlled resident
+within the same player keeps the card. The episode's normal exit through
+Notes updates the live player state and marks it dirty for SAVE GAME.
+`source/ep9link.h` and `tools/pack_updates/ep9.c` use a compiled interface
+for native input, VBlank and framebuffer rather than pinned ROM addresses.
+
+The exact committed passport header and test were copied locally and
+verified by Git blob hashes before GCC ASan/UBSan. 7,168 valid chunks and
+64,512 mutated-chunk cases passed, including legacy cards and owner
+isolation. Additional tests exercise wrapper cancellation/replacement,
+linked continuation, compiled ARM display return, inherited save/lineage
+and neighborhood routes, native memory limits and all 54 original voices.
+These additional tests are pending hosted verification. Full power-cycle
+save/reload of the new native chunk is still outstanding.
+
+A separate `make native-ep9` target and `gba-native-ep9.yml` workflow
+keep ordinary GBA, creator and historical patch builds intact. This native
+candidate contains the seven original native pack slots and linked EP9;
+it is not a replacement for the all-nine-pack patched cartridge and does
+not yet contain the updated EP4–8 binaries. Episode economy, Jo/Rex
+relationships and native household economy remain separate. See
+`docs/NATIVE_EP9.md` for controls and compatibility limits.
+
 ## December 11, 2026 • Complete depth cartridge verified; location and direct upgrade candidate
 
 Exact revision `d4a87993112867c429a585e1c8a36a8b695fff0c` passed
