@@ -48,6 +48,7 @@ enum {
     L = 512,
     A = 1,
     B = 2,
+    SELECT = 4,
     START = 8
 };
 static const u8 order[] = {0, 1, 2, FIGHTER, NIGHT_ID, 7, 4, 5};
@@ -119,6 +120,14 @@ static int night_ready(void) {
     const volatile u32 *sig = (const volatile u32 *)0x099eb000;
     return (HAS_PACK(FIGHTER) != 0) | ((sig[0] == 0x45524f42u && sig[1] == 0x41424735u) << 1);
 }
+/* Optional EP9 resident bridge: the title detour occupies the first
+   32 bytes. Only the new versioned entry is callable from a live shelf. */
+static u32 tram_entry(void) {
+    const volatile u32 *bridge=(const volatile u32 *)0x09b60020;
+    if(bridge[0]!=0x31525442u)return 0;
+    u32 entry=bridge[1];
+    return (entry&1u)&&entry>=0x09b60029u&&entry<0x0a000000u?entry:0;
+}
 static const char *needed(int mask) {
     if (!mask)
         return "INSTALL EP4 AND EP5";
@@ -174,7 +183,7 @@ static void round_box(int x, int y, int w, int h, u16 color) {
     RECT(x + 1, y, w - 2, h, color);
     RECT(x, y + 1, w, h - 2, color);
 }
-static void detail(int id) {
+static void detail(int id, int ingame) {
     int night = id == NIGHT_ID;
     round_box(8, 86, 224, 56, RGB(10, 20, 30));
     round_box(9, 87, 222, 54, RGB(2, 6, 13));
@@ -184,7 +193,7 @@ static void detail(int id) {
         TEXT(48, 93, "Doin' BorverTime", accent(), 1);
         TEXT(48, 103, "WAREHOUSE PUZZLES", MINT, 1);
         TEXT(48, 116, "Push each crate onto a loading pad.", WHITE, 1);
-        TEXT(48, 129, ready == 3 ? "B on the bay list returns here." : needed(ready),
+        TEXT(48, 129, ready == 3 ? (ingame ? "Play as your active Bore." : "Open PAUSE > STORY in your life.") : needed(ready),
              ready == 3 ? DIM : accent(), 1);
     } else {
         const Pack *p = &DATA[id];
@@ -207,10 +216,11 @@ static void detail(int id) {
         if (p->mode)
             right(113, "+ A MODE", accent());
     }
-    const char *action = night ? (night_ready() == 3 ? "A PLAY" : "A DETAILS") : "A OPEN";
+    const char *action = night ? (night_ready() == 3 && ingame ? "A PLAY" : "A DETAILS") : "A OPEN";
     int w = width(action) + 10;
     PILL(5, w, action);
     PILL(9 + w, width("LEFT RIGHT PICK") + 10, "LEFT RIGHT PICK");
+    if(ingame&&tram_entry())right(146,"SELECT EP9",MINT);
 }
 __attribute__((section(".entry"))) void shelf(int ingame) {
     int selected = 0, dirty = 1, crane = -1;
@@ -225,6 +235,10 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
         ++frame;
         if (press & (B | START))
             return;
+        if(ingame&&(press&SELECT)){
+            u32 entry=tram_entry();
+            if(entry){((void (*)(void))entry)();prev=KEYS();dirty=1;continue;}
+        }
         if (press & (RIGHT | R)) {
             selected = (selected + 1) & 7;
             dirty = 1;
@@ -237,11 +251,11 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
         if (press & A) {
             if (id == NIGHT_ID) {
                 int ready = night_ready();
-                if (ready == 3)
+                if (ready == 3 && ingame)
                     NIGHT();
                 else {
                     static const char *const back[] = {"BACK TO SHELF"};
-                    MENU(needed(ready), back, 1);
+                    MENU(ready==3?"OPEN STORY IN YOUR LIFE":needed(ready), back, 1);
                 }
             } else {
                 PACK_SCREEN(id, ingame);
@@ -259,7 +273,7 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
             else
                 BANNER(id, 30, frame, DATA[id].title, shelf_name);
             covers(selected);
-            detail(id);
+            detail(id, ingame);
             PRESENT();
             if (id == NIGHT_ID) {
                 crane = 143 + ((frame >> 2) & 63);
