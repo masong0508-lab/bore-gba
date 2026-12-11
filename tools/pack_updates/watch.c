@@ -5,7 +5,7 @@ typedef unsigned short U;
 typedef unsigned char B;
 typedef struct {B start,goal,n,par,m[4]; const char *title,*note; const B *hint;} Watch;
 #include "watches.h"
-enum { CHAPTERS=20, WATCHES=sizeof decks/sizeof decks[0] };
+enum { CHAPTERS=20, WATCHES=sizeof decks/sizeof decks[0], TURN_LIMIT=99 };
 #define RGB(r,g,b) ((r)|((g)<<5)|((b)<<10))
 #define VR ((volatile U*)0x06000000)
 #define INK RGB(2,3,7)
@@ -87,6 +87,25 @@ static int turn(int z,int mask){
         z=(z&~(3<<k))|((((z>>k)+1)&3)<<k);
     }
     return z;
+}
+static int hint_dial(const Watch *d,int state){
+    return (d->hint[state/4]>>(2*(state%4)))&3;
+}
+static void appointment_status(const Watch *d,int state,int steps){
+    /* The ROM hints descend one edge on a shortest path. Four equal turns
+       cancel, so even a four-dial puzzle needs at most twelve lookups. */
+    int distance=0;
+    while(state!=d->goal){
+        state=turn(state,d->m[hint_dial(d,state)]);
+        distance++;
+    }
+    text(8,116,"MIN LEFT",DUST);
+    num(62,116,distance,MINT);
+    int finish=steps+distance;
+    if(finish>TURN_LIMIT)text(84,116,"99 LIMIT  UNDO OR RETRY",ORANGE);
+    else if(finish==TURN_LIMIT)text(84,116,"99 IN REACH  L+R HINT",GOLD);
+    else if(finish>d->par)text(84,116,"PAR LOST  UNDO OR RETRY",GOLD);
+    else text(84,116,"ON PAR",MINT);
 }
 /* The pocket portrait belongs to this visit to the Watch. Start with the
    real resident's styles and colours, keep every edit on the stack. */
@@ -239,10 +258,11 @@ static void draw(int page,int cursor,int z,int steps,unsigned solved,int full,in
         face(x,(z>>(i*2))&3,(d->goal>>(i*2))&3,!fixed&&cursor==i,!fixed&&(d->m[cursor]>>i&1));
     }
     if(!fixed){
-        text(12,105,steps==99?"OUT OF TURNS":hinted?"HINT  A TURN HERE":"A TURNS GOLD DIALS",GOLD);
+        text(12,105,steps==TURN_LIMIT?"OUT OF TURNS":hinted?"HINT  A TURN HERE":"A TURNS GOLD DIALS",GOLD);
         text(135,105,"TURNS",DUST);num(170,105,steps,LIGHT);
         text(194,105,"PAR",DUST);num(217,105,d->par,MINT);
-        mid(116,steps==99?"TURN LIMIT   UP UNDO OR DOWN RETRY":
+        if(page>=CHAPTERS)appointment_status(d,z,steps);
+        else mid(116,steps==TURN_LIMIT?"TURN LIMIT   UP UNDO OR DOWN RETRY":
             steps>d->par?"OVER PAR   DOWN TO TRY AGAIN":"EACH TURN MOVES ONE QUARTER RIGHT",DUST);
     }else{
         mid(103,d->note,LIGHT);
@@ -274,8 +294,8 @@ static void play(int page){
         int browse=shoulders;
         shoulders=0;
         if(browse==768){
-            if(z!=d->goal&&steps<99){
-                cursor=(d->hint[z/4]>>(2*(z%4)))&3;
+            if(z!=d->goal&&steps<TURN_LIMIT){
+                cursor=hint_dial(d,z);
                 hinted=dirty=1;
             }
             continue;
@@ -291,7 +311,7 @@ static void play(int page){
         }else if(z!=d->goal&&(pr&48)){
             cursor=(cursor+((pr&16)?1:d->n-1))%d->n;hinted=0;dirty=1;
         }else if(z!=d->goal&&(pr&1)){
-            if(steps==99)continue;
+            if(steps==TURN_LIMIT)continue;
             history[head]=z;head=(head+1)&63;if(have<64)have++;
             z=turn(z,d->m[cursor]);steps++;hinted=0;dirty=1;
             if(z==d->goal){solved|=1u<<page;sfx(12);}

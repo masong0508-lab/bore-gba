@@ -132,6 +132,48 @@ class WatchJournal:
         return next((i for i,x in enumerate(self.dial_xs(count))
                      if self.pixel(x,98) == gold), None)
 
+    def screen_text(self, x, y, length):
+        # Read the actual mode-3 glyph pixels. The Watch uses five ROM font
+        # columns per character plus one blank column.
+        if not hasattr(self, 'letters'):
+            data = bytes(self.cpu.mem_read(watch.ep8.CART + watch.ENTRY, 0x10000))
+            offset = data.index(bytes((126,9,9,9,126,127,73,73,73,54)))
+            self.letters = {bytes(5): ' '}
+            for i, ch in enumerate('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-'):
+                self.letters[data[offset+5*i:offset+5*i+5]] = ch
+        background = self.pixel(0,y)
+        word = []
+        for column in range(x, x+length*6, 6):
+            mask = bytes(sum((self.pixel(column+dx,y+dy)!=background)<<dy for dy in range(7))
+                         for dx in range(5))
+            word.append(self.letters.get(mask,'?'))
+        return ''.join(word)
+
+
+def verify_appointment_hud(rom):
+    game = WatchJournal(rom, 19)
+    game.tap(256)
+    previous = 0
+    for moves, distance, status in (
+        (0,3,'ON PAR'), (1,2,'ON PAR'), (2,5,'PAR LOST  UNDO OR RETRY'),
+        (97,2,'99 IN REACH'), (98,5,'99 LIMIT  UNDO OR RETRY')
+    ):
+        for _ in range(moves-previous):
+            game.tap(1)
+        assert game.screen_text(8,116,8) == 'MIN LEFT', 'Missing shortest-distance readout'
+        assert game.screen_text(62,116,2) == f'{distance:02}', moves
+        assert game.screen_text(84,116,len(status)) == status, moves
+        previous = moves
+    game.tap(64)  # the 97-turn position can still finish at exactly 99
+    assert game.screen_text(62,116,2) == '02' and game.screen_text(84,116,11) == '99 IN REACH'
+    for _ in range(2):
+        game.hint()
+        game.tap(1)
+    assert game.hands(3) == TARGETS[0]
+    game.tap(128)
+    assert game.screen_text(62,116,2) == '03' and game.screen_text(84,116,6) == 'ON PAR'
+    game.leave()
+
 
 def verify_native(rom):
     levels = watch.make_levels()
@@ -162,6 +204,7 @@ def verify_native(rom):
 
         for distance in range(minimum_turns(initial, masks, goal), 0, -1):
             before = game.hands(count)
+            assert game.screen_text(62,116,2) == f'{distance:02}', (page, before)
             game.hint()
             assert game.hands(count) == before, 'A hint spent a turn or changed the board'
             selected = game.cursor(count)
@@ -209,7 +252,9 @@ def verify_native(rom):
     game.tap(128)
     assert game.hands(3) == read_hands(levels[0][0], 3)
     game.leave()
+    verify_appointment_hud(rom)
     return dict(native_journal_entries=20, native_appointments=6, native_hint_turns=hints,
+                native_appointment_distance_readouts=hints, native_finish_at_limit=True,
                 native_off_route_hint=True, native_turn_limit_retry=True)
 
 

@@ -1,5 +1,20 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • Rival Circuit and Waterfront Run
+
+The six numbered BPS patches build on `a4064853312a80ea342cd4de564862ec56e1bd1a`.
+Bortua Fighter has three full-health fight cards in both Arcade and BALLZ.
+Bore 1.5 adds three waterfront delivery runs with a two-parcel bag and express
+routes. EP5 tracks session push records, EP6 shows caravan stock, EP7 can mark
+a Firefly Flip move, and EP8 reports turns needed on Appointment watches.
+The EP6 patch carries its guarded caravan hook. EP5 still carries its own shelf
+entry. Each installs with a standard BPS patcher on the December 9 cartridge.
+The complete EP1–9 test ROM has SHA-256
+`b549b28fdffe99525fcd70cf2c989731d47a84312316c98c0cb6818ef02fb4c9`.
+The circuit and delivery runs passed mGBA controller replays. Hardware
+timing remains unverified.
+[Controls and challenge routes](docs/GBA_OVERTIME.md)
+
 ## December 11, 2026 • BORE expansions 4 through 9
 
 The player download contains six standard BPS patches, one each for EP4–EP9.

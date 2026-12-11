@@ -352,16 +352,18 @@ async function inspect(data, output = false) {
       expectedCRC = catalog.priorNine.crc;
     else if (data.length === catalog.priorOvertime?.size && await hash(episode) === catalog.priorOvertime.tail)
       expectedCRC = catalog.priorOvertime.crc;
+    else if (data.length === catalog.priorNumbered?.size && await hash(episode) === catalog.priorNumbered.tail)
+      expectedCRC = catalog.priorNumbered.crc;
     else throw Error('This Last Tram episode does not match a supported version.');
   }
   const prefix = await hash(data.subarray(0,start));
-  const accepted = expanded ? [nine.prefix,nine.legacyPrefix] : [catalog.shelf.prefix,catalog.prefix];
+  const accepted = expanded ? [nine.prefix,nine.legacyPrefix,catalog.priorNumbered?.prefix] : [catalog.shelf.prefix,catalog.prefix,...(catalog.shelf.partialPrefixes || [])];
   if (output ? prefix !== nine.prefix : !accepted.includes(prefix))
     throw Error('This base game does not match the December 9 release or the supported BORE 1.5 build.');
   const states = new Map();
   for (const [id,r] of regions) {
     const digest = await hash(data.subarray(r.lo,r.hi));
-    const key = ['blank','revised','overtime','crew','plus','perspective','previous','original'].find(k => r[k] === digest);
+    const key = ['blank','revised','numbered','overtime','crew','plus','perspective','previous','original'].find(k => r[k] === digest);
     if (!key) throw Error('EP' + id + ' contains unrecognized data. Choose a compatible BORE ROM.');
     states.set(id,key);
   }
@@ -406,7 +408,7 @@ function sync() {
 }
 function showPacks() {
   const labels = {blank:'Ready to install',previous:'Earlier update',perspective:'Perspective',
-                  original:'December 9',overtime:'Overtime edition',crew:'Last Tram edition',plus:'Plus',revised:'Already up to date'};
+                  original:'December 9',numbered:'Earlier numbered patches · Update available', overtime:'Overtime edition',crew:'Last Tram edition',plus:'Plus',revised:'Already up to date'};
   for (const id of ids) {
     const row = $('pack').content.firstElementChild.cloneNode(true);
     const input = row.querySelector('input');

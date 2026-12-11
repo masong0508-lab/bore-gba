@@ -99,10 +99,19 @@ def num(n):
         if n == 0: o.append(0x80 | x); return bytes(o)
         o.append(x); n -= 1
 
-def bps_make(size, lo, hi, tgt, crc, meta):   # base -> base with tgt[lo:hi]: SourceRead outside, the slot's own bytes inside
+def bps_make(size, lo, hi, tgt, crc, meta, prefix_spans=()):
+    """Replace one pack slot and any explicitly listed shared code before it."""
     o = bytearray(b'BPS1') + num(size) + num(size) + num(len(meta)) + meta
     def act(cmd, n): return num(((n - 1) << 2) | cmd)
-    if lo: o += act(0, lo)
+    cursor = 0
+    for start, end in prefix_spans:
+        assert cursor <= start < end <= lo
+        if start > cursor:
+            o += act(0, start - cursor)
+        o += act(1, end - start) + tgt[start:end]
+        cursor = end
+    if lo > cursor:
+        o += act(0, lo - cursor)
     i = lo; lit = bytearray(); tr = 0   # tr: where the last TargetCopy left off (BPS offsets are relative to it)
     def flush():
         nonlocal lit

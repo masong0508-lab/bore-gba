@@ -125,6 +125,70 @@ static void board_routes(void){
   assert(strstr(cards[count-2],endingName[route]));
  }
 }
+/* Real Dispatch desk, contract selection, street controls, and receipts.
+   A copies a parcel only at its sender and delivers it only at its addressee. */
+static void drive_waterfront(const char *route){
+ int t=4;
+ memset(buttons,0,sizeof buttons);
+ for(;*route;route++,t+=2){
+  if(*route=='<'){ /* walk over the boundary from the middle of Dispatch */
+   for(int step=0;step<16;step++)buttons[t++]=32;
+  }
+  if(*route=='R')buttons[t]=256;
+  if(*route=='L')buttons[t]=512;
+  if(*route=='A')buttons[t]=1;
+  if(*route=='B')buttons[t]=2;
+  if(*route=='M')buttons[t]=8;
+ }
+}
+static void waterfront_contracts(void){
+ static const char *const express[]={"RRALARRARRARA","RRARRRALARRRALA","LALALALALALA"};
+ static const int deskKeys[3][6]={{64,1,1,1},{64,1,128,1,1},{64,1,128,128,1,1}};
+ for(int contract=0;contract<3;contract++){
+  Life s={.day=1,.cash=6};
+  inputs(deskKeys[contract],4+contract);drive_waterfront(express[contract]);visitStop(&s,4);
+  assert(s.phase==1&&s.cash==18&&used==count);
+  assert(screen_has("EXPRESS")&&!s.won[2]&&!unlocked(&s,2));
+ }
+ Life s={.day=31,.phase=3,.cash=31,.flat=2,.end=1,.won={2,0,1}};
+ int desk[]={64,1,1,1};
+ inputs(desk,4);drive_waterfront("LRLRRRALARRARRARA");visitStop(&s,4);
+ assert(s.phase==0&&s.day==31&&s.cash==47&&s.won[2]==1);
+ assert(!screen_has("EXPRESS")&&screen_has("DELIVERED"));
+ Life before=s;
+ inputs(desk,4);drive_waterfront("AAAAALRLRLRLRLRLR");visitStop(&s,4);
+ assert(!memcmp(&s,&before,sizeof s)&&screen_has("SHIFT CLOSED"));
+ inputs((int[]){64,1,1,2,1},5);drive_waterfront("MB");visitStop(&s,4);
+ assert(!memcmp(&s,&before,sizeof s)&&used==count);
+ inputs((int[]){64,1,2},3);visitStop(&s,4);
+ assert(!memcmp(&s,&before,sizeof s)&&used==count);
+
+ /* Normal walking counts the same stop crossing as a shoulder hop. Open
+    and close the manifest twice, and keep the shift after the quit prompt. */
+ s.cash=62;
+ inputs((int[]){64,1,64,1,2,1,2,1},8);
+ drive_waterfront("<AMMBLALALALALA");visitStop(&s,4);
+ assert(s.phase==1&&s.day==31&&s.cash==63&&s.won[2]==1);
+ assert(screen_has("EXPRESS")&&screen_has("PAY  10")&&used==count);
+}
+static void waterfront_bag(void){
+ Courier r={.manifest=&manifests[0]};
+ exchange(&r,2); /* No pickup and no parcel addressed here. */
+ assert(!r.bag&&!r.signedCount);
+ exchange(&r,1);exchange(&r,1);exchange(&r,5);exchange(&r,0);
+ assert(r.bag==2&&!r.signedCount&&r.status[1]==AWAITING_PICKUP);
+ assert(strstr(r.feedback,"BAG FULL"));
+ exchange(&r,3);exchange(&r,3);exchange(&r,0);
+ assert(r.bag==2&&r.signedCount==1&&r.status[1]==IN_BAG);
+ exchange(&r,5);exchange(&r,1);exchange(&r,1);
+ assert(!r.bag&&r.signedCount==3);
+
+ r=(Courier){.manifest=&manifests[1]};
+ exchange(&r,0);exchange(&r,3); /* A full bag with both parcels for Neon Stage. */
+ exchange(&r,2);
+ assert(r.bag==1&&r.signedCount==2&&r.status[0]==IN_BAG);
+ assert(strstr(r.feedback,"SIGNED AND LOADED"));
+}
 int main(void){
  Life a={0},b={0};
  unsigned v=7;
@@ -150,7 +214,7 @@ int main(void){
  assert(restore(&a,"22222S3Y")&&a.day==1&&a.cash==6);
  assert(restore(&a,"5ZZZZZZY")&&a.day==31&&a.cash==63&&a.phase==3&&a.cut==3&&a.won[2]==3);
  ticket(&a,code);assert(strcmp(code,"5ZZZZZZY")==0);
- tram_shift();board_routes();
+ tram_shift();board_routes();waterfront_contracts();waterfront_bag();
  inputs((int[]){2},1);trip();assert(used==1);
- puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts and three boarding routes passed");
+ puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts, three boarding routes and three waterfront manifests passed");
 }

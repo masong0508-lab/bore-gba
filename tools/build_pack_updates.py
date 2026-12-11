@@ -63,6 +63,11 @@ OVERTIME={
     7:'8adb918fc6084a42ba710b6e9f4aa650a5f74588d9c29d1c31c7bd0b118e2c27',
     8:'ebc6a473c1937858bac7e2d3d450b44679ec110734edfabbc8abb7dcb34bc50e',
 }
+# Last six numbered patches at a406485, before the circuit and waterfront run.
+NUMBERED_FULL='0f18757a13151fd8adbcebc9e7c244b81c1775dd07f9d8d0fb2d282055152b2c'
+NUMBERED={**OVERTIME,
+          4:'863cf8378e272c3ac8d651dcc8a49e572c47c3eb5e806d06c0b354081a890a80',
+          5:'651ff60c2f3db18441c15bc287a8781b574649f56651a56b45f2fc8ee72e4f39'}
 DEC10={
     4:PREVIOUS_EP4,
     5:'ff59b54c3315ed36c0b0750750665c4c0fa47af6d67bf85c4f165d232c01a524',
@@ -138,12 +143,13 @@ def verify(base,old,new,oldbp,patch,prev4,installed):
         PLUS_FULL: PLUS,
         CREW_FULL: CREW,
         OVERTIME_FULL: OVERTIME,
+        NUMBERED_FULL: NUMBERED,
     }
     for image in installed:
         digest=sha(image)
         assert digest in release_regions, 'Unknown prior installation'
         expected_regions = release_regions[digest]
-        assert image[:ep4.START]==old[:ep4.START]
+        assert image[shelf_install.PREFIX_END:ep4.START]==old[shelf_install.PREFIX_END:ep4.START]
         upgraded=image
         for n in UPDATES:
             a,b=BOUNDS[n]
@@ -153,7 +159,7 @@ def verify(base,old,new,oldbp,patch,prev4,installed):
                 variants[n].append(region)
             assert bps_apply(patch[n],image)==image[:a]+new[a:b]+image[b:]
             upgraded=bps_apply(patch[n],upgraded)
-        assert upgraded==new
+        assert upgraded==image[:shelf_install.PREFIX_END]+new[shelf_install.PREFIX_END:]
     assert bps_apply(patch[4],previous)==new
     # Decode all twelve published and replacement BPS files with full CRC checks.
     for sets,ref in [(oldbp,old),(patch,new)]:
@@ -263,6 +269,7 @@ def main():
     slot_only_sha=sha(new)
     new,shelf=shelf_install.install(new)
     gameplay[5].update(ep5_shelf.verify(new))
+    gameplay[6].update(test_ep6.verify_shared(new))
     menu_patch=shelf_install.write_bps(len(base),crc,new,shelf_install.SPANS,
                                        'BORE Expansion Packs menu / before EP9')
     files[shelf_install.PRE_PATCH]=menu_patch
@@ -273,7 +280,7 @@ def main():
         lo,hi=BOUNDS[n]
         regions.append(dict(id=n,title=TITLES[n],lo=lo,hi=hi,blank=sha(base[lo:hi]),original=sha(old[lo:hi]),
                        revised=sha(new[lo:hi]) if n in UPDATES else None))
-        if n in UPDATES:regions[-1].update(previous=DEC10[n],plus=PLUS[n],crew=CREW[n],overtime=OVERTIME[n])
+        if n in UPDATES:regions[-1].update(previous=DEC10[n],plus=PLUS[n],crew=CREW[n],overtime=OVERTIME[n],numbered=NUMBERED[n])
         if n==4:regions[-1]['perspective']=PERSPECTIVE
     manifest=dict(source=RELEASE,base_sha256=BASE,original_full_sha256=FULL,
                   updated_full_sha256=sha(new),slot_only_full_sha256=slot_only_sha,shelf=shelf,crc32=f'{crc:08x}',size=len(base),

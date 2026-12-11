@@ -44,7 +44,7 @@ jobs:
         run: |
           python tools/build_pack_updates.py ../input ../overtime-packs --test-rom ../overtime-packs.gba
           python tools/build_ep9.py ../input ../overtime-packs ../overtime-tram --test-rom ../overtime-tram.gba
-      - name: Build and verify the EP5 expansion menu
+      - name: Build and verify the six expansion patches
         run: |
           python tools/build_pack_updates.py input new-packs --no-installer --installed previous-packs.gba --installed overtime-packs.gba --test-rom new-packs.gba
           python tools/build_ep9.py input new-packs new-tram --player-patches player --installed previous-packs.gba --installed overtime-packs.gba --prior-ep9 previous-tram.gba --overtime-ep9 overtime-tram.gba --test-rom new-tram.gba

@@ -1,12 +1,13 @@
 """The Land Borefore Time, for the 9 December GBA release.
 
-The engine and the save code live below the slots. Only the 16 XMs records,
-their new exTell pages and the kingdom's own hardware graphics change here.
+The engine and the save code live below the slots. The kingdom owns its
+mission records, exTell pages, hardware graphics and optional dispatch report.
 Addresses below are *relative to EP6*, from the exact release's kingart.h
 arrays and the xmKing table. The slot digest pins their layouts.
 """
 import hashlib
 import struct
+from . import ep6_dispatch
 
 START = 0x1AA0000
 SIZE = 0xC0000
@@ -134,28 +135,32 @@ SURVEYS = (
 DISPATCHES = {
     1: ("Road markers", "Pip needs posts to mark the lane and stones to keep them upright.",
         "wood", "stone", 575,
-        "Set aside the hut supplies first. Stone fetches extra on days 2 to 5, then every 64 days."),
+        "Set aside the hut supplies first.", "stone", 2),
     4: ("Storm sails", "Kit needs cloth for the sails and loose wool to pack the seams.",
         "wool", "cloth", 2400,
-        "A weaver uses two wool per cloth. Allow 30 wool for this load. Cloth fetches extra on days 58 to 61, then every 64 days."),
+        "A weaver uses two wool per cloth. Allow 30 wool for this load.", "cloth", 58),
     8: ("Loose moorings", "The ferry needs new decking and blocks for its mooring posts.",
         "planks", "cut stone", 1650,
-        "Mill 20 wood and cut 20 stone. Planks fetch extra on days 10 to 13, then every 64 days."),
+        "Mill 20 wood and cut 20 stone.", "planks", 10),
     14: ("Winter lanterns", "Kit wants rough crystal for the lamp bases and polished gems to catch the light.",
          "crystal", "polished", 4200,
-         "Allow 30 raw crystal. The cutter needs 20 of them for the polished lot. Polished fetches extra on days 18 to 21, then every 64 days."),
+         "Allow 30 raw crystal. The cutter needs 20 of them for the polished lot.", "polished", 18),
 }
 
 
 def _survey(chapter, story, survey):
     pages = [story, survey]
     if chapter in DISPATCHES:
-        title, request, first, second, pay, hint = DISPATCHES[chapter]
+        title, request, first, second, pay, hint, wanted, day = DISPATCHES[chapter]
+        verb = "fetch" if wanted == "planks" else "fetches"
         pages.extend((
             f"Optional dispatch. {title}. {request} Load 10 {first} and 10 {second}. "
             f"Match one wagon receipt for 20 goods and {pay} simoleons. A for a trading hint.",
-            f"{hint} With empty hands, use L/R for HAND and press A by the wagon at the first storehouse. "
-            "Check WANTED. Sell each row once with A. Press B for the total.",
+            f"{hint} {wanted.title()} {verb} extra on days {day} to {day+3}, then every 64 days. "
+            "With empty hands, use L/R for HAND and press A by the first storehouse wagon.",
+            "Check HAVE on both cargo rows before selling. Each needs 10. The Royal Dispatch row, "
+            "when available, shows the shortfall and next premium. Sell each cargo once with A. "
+            "Press B for the receipt.",
         ))
     return "|".join(pages)
 
@@ -598,6 +603,7 @@ def apply(rom: bytearray):
     _backpacks(data)
     _workers(data)
     _giant_wardrobe(data)
+    report_bytes = ep6_dispatch.install_report(data, DISPATCHES)
     for i, (_, a, b, intro, ending) in enumerate(CHAPTERS):
         at = MISSIONS + i * STRIDE
         _require(data[at+28:at+268] == _fit(a, 120) + _fit(b, 120), "brief readback")
@@ -621,6 +627,7 @@ def apply(rom: bytearray):
                 objectives={"8": "4 cut stone for the landing", "9": "36 road cells",
                             "12": "12 cloth and 60 deliveries per visit"},
                 survey_pages=len(SURVEYS), dispatches={str(i): row[0] for i, row in DISPATCHES.items()},
+                dispatch_report_bytes=report_bytes,
                 tasks=48, rewards={str(i+1): cash*100 for i, (_, cash) in PAY.items()},
                 art="4 forest silhouettes, meadow flowers, gentler grass, two-frame surf, paved roads, violet crystals, "
                     "8 workplace signs, castle stage lights and crown, 4 Nubbin outfits, gold cursor and 4 giant backpacks, new faces and work gear across 36 giant frames",

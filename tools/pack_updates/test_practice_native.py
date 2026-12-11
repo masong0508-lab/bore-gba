@@ -45,7 +45,8 @@ def verify(rom):
             start, hud, actor, stride, health = 0x098e28b2, 0x098e0b08, 0x02001e4c, 168, 20
             leave, cleanup, wins, actor_reg = 0x098e303e, 0x098e3212, 48, UC_ARM_REG_R9
             next_round, victory, defeat = 0x098e3054, 0x098e355c, 0x098e36c0
-        for practice, stage, hp in [(0,0,100), (1,0,100), (9,8,100), (17,0,25), (25,8,25)]:
+        for practice, stage, hp in [(0,0,100), (1,0,100), (9,8,100), (17,0,25), (25,8,25),
+                                    (65,0,100), (69,4,100), (73,8,100)]:
             cpu.mem_write(marker, bytes([practice]))
             cpu.mem_write(sp, bytes(220))
             run(choose, choose+4)
@@ -122,3 +123,113 @@ def verify_labels(rom):
         cpu.emu_start(ep4.GBA+fitting.START+1,stop,count=2500000)
         assert cpu.reg_read(UC_ARM_REG_PC)==stop and next(inputs,None) is None
     return 2
+
+
+def verify_circuit(rom):
+    """Enter through the actual Fight Modes controller and follow full circuit runs."""
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE
+    from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
+                                   UC_ARM_REG_R4, UC_ARM_REG_LR, UC_ARM_REG_SP, UC_ARM_REG_PC)
+
+    cpu = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
+    for address, size in ((0x08000000, 0x2000000), (0x02000000, 0x40000), (0x03000000, 0x8000)):
+        cpu.mem_map(address, size)
+    cpu.mem_write(0x08000000, bytes(rom))
+    menu, arcade, ballz = 0x098e8468, 0x098e226c, 0x098e7420
+    backdrop, banner, text = 0x08038fec, 0x08050280, 0x0300072c
+    marker = 0x02001840
+    def label(addr):
+        return bytes(cpu.mem_read(addr, 40)).split(b'\0')[0].decode()
+
+    def observe(uc, addr, size, ctx):
+        if addr in (backdrop,banner,text):
+            if addr==backdrop:
+                paint.clear()
+                paint.append('background')
+            elif addr==text:
+                paint.append(label(uc.reg_read(UC_ARM_REG_R2)))
+            uc.reg_write(UC_ARM_REG_PC,uc.reg_read(UC_ARM_REG_LR))
+            return
+        event, *args = script.pop(0)
+        if addr == menu:
+            assert event == 'menu', (event,hex(addr))
+            heading, selected = args
+            title = label(uc.reg_read(UC_ARM_REG_R0))
+            assert title == heading, (title, heading)
+            n = uc.reg_read(UC_ARM_REG_R2)
+            entries = struct.unpack(f'<{n}I', uc.mem_read(uc.reg_read(UC_ARM_REG_R1), 4*n))
+            options = [label(p) for p in entries]
+            assert selected is None or selected in options, (selected, options)
+            if heading!='BORTUA FIGHTER':
+                assert 'background' in paint and 'Full HP each bout. No ladder records.' in paint, (heading,paint)
+                paint.clear()
+            value = -1 if selected is None else options.index(selected)
+            assert uc.mem_read(marker, 1)[0] == 0, 'practice marker leaked into a menu'
+        else:
+            mode, rival, result = args
+            assert event == 'round' and addr == (arcade,ballz)[mode]
+            assert uc.mem_read(marker, 1)[0] == 64+rival+1
+            if result is not None:
+                # The native match tail produces this outcome; verify() also runs the real tail.
+                uc.mem_write(marker, bytes([32+result]))
+            value = 0
+        uc.reg_write(UC_ARM_REG_R0, value & 0xffffffff)
+        uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+
+    paint = []
+    for addr in (menu, arcade, ballz, backdrop, banner, text):
+        cpu.hook_add(UC_HOOK_CODE, observe, begin=addr, end=addr)
+
+    mode_names = ('ARCADE MODE   2D','BALLZ MODE   3D')
+    cards = (
+        ('LOCAL OPEN / EASY', ((0,'AKIRA YAWNKI'),(1,'PAI CHAN-MEH'),(2,'LAU SNOOZE'))),
+        ('CLUB CUP / MEDIUM', ((4,'JEFFRY MCSNORE'),(3,'WOLF HAWKYAWN'),(5,'KAGE-MARU-ZZZ'))),
+        ('MASTERS / HARD', ((6,'SARAH BORYANT'),(7,'JACKY BORYANT'),(8,'BORAL'))),
+    )
+    final = ('CIRCUIT LOST  0/3','CIRCUIT LOST  1/3','CIRCUIT WON  2/3','CIRCUIT SWEEP  3/3')
+    def pick(heading, selected):
+        return ('menu',heading,selected)
+
+    def start(mode, card):
+        return [pick('BORTUA FIGHTER','RIVAL CIRCUIT'),pick('RIVAL CIRCUIT',mode_names[mode]),
+                pick('3 BOUTS / WIN 2',cards[card][0])]
+
+    def bouts(mode, card, wins):
+        events = []
+        for i,(rival, name) in enumerate(cards[card][1]):
+            events.extend((pick(f'BOUT {i+1}/3   WINS {sum(wins[:i])}/3',name),
+                           ('round',mode,rival,wins[i])))
+        return events
+
+    def run(events):
+        nonlocal script
+        script = list(events)
+        stop, sp = 0x08010000, 0x03007800
+        cpu.reg_write(UC_ARM_REG_SP,sp)
+        cpu.reg_write(UC_ARM_REG_LR,stop+1)
+        cpu.reg_write(UC_ARM_REG_R4,0x22446688)
+        cpu.emu_start(0x098e8341,stop,count=20000)
+        assert not script and cpu.reg_read(UC_ARM_REG_PC)==stop
+        assert cpu.reg_read(UC_ARM_REG_SP)==sp and cpu.reg_read(UC_ARM_REG_R4)==0x22446688
+        assert cpu.mem_read(marker,1)[0]==0
+
+    script = []
+    back = pick('BORTUA FIGHTER',None)
+    count = 0
+    for mode in range(2):
+        for card in range(3):
+            for wins in ((0,0,0),(0,1,0),(1,0,1),(1,1,1)):
+                run(start(mode,card)+bouts(mode,card,wins)+[pick(final[sum(wins)],'FIGHT MODES'),back])
+                count+=1
+    # A VS-card / pause cancellation has no native result. Stay on the same
+    # bout with its score intact, then accept a real withdrawal on the next.
+    run(start(0,0)+bouts(0,0,[1,0,0])[:2]+[
+        pick('BOUT 2/3   WINS 1/3','PAI CHAN-MEH'), ('round',0,1,None),
+        pick('LEAVE THIS RUN?',None),pick('BOUT 2/3   WINS 1/3','PAI CHAN-MEH'),('round',0,1,1),
+        pick('BOUT 3/3   WINS 2/3',None),pick('LEAVE THIS RUN?','LEAVE CIRCUIT'),
+        pick('3 BOUTS / WIN 2',None),pick('RIVAL CIRCUIT',None),back])
+    wins = (1,0,1)
+    run(start(1,2)+bouts(1,2,wins)+[pick(final[2],'RUN IT BACK')]+bouts(1,2,(0,0,0))+[
+        pick(final[0],'CHANGE CIRCUIT'),pick('3 BOUTS / WIN 2','LOCAL OPEN / EASY')]+
+        bouts(1,0,(1,1,1))+[pick(final[3],None),back])
+    return count+2

@@ -442,7 +442,7 @@ def apply(rom: bytearray):
     rom[OFFSET:OFFSET+SIZE] = slot
     return {'pocket_parts':['HEAD','EYES','MOUTH','BODY','FEET'],'choices_per_part':6,
             'editor_key':'SELECT on care screen','new_game': 'STAR CATCH', 'rounds': 5, 'games': 7, 'extra_games': games[1:],
-            'live_meters': ['HUNGER','HAPPY'], 'shell_and_games_bytes': len(data),
+            'live_meters': ['HUNGER','HAPPY'], 'shell_and_games_bytes': len(data), 'firefly_hint_key':'R',
             'direction_cues': ['COPY CAT', 'WHICH WAY?'],
             'lcd_poses': len(ART), 'care_and_control_hints': len(HINTS),
             'mission_briefs': len(BRIEFS), 'extra_story_pages': len(PAGES),
@@ -483,9 +483,11 @@ def verify_gameplay(rom):
     trail_paths=('rrrddrrr','drruurrddrruu','luullddduuurrrrrrddr',
                  'rruulllrrrrdddrrrluuru','drruuulllrddlldlllruuul')
     frame, commands = 0, iter(())
+    flip_count,legend=None,None
 
     def hook(u, a, size, state):
         nonlocal done, roundNum, winning, actions, frame, commands, video_frames, previous_poll
+        nonlocal flip_count,legend
         a -= BASE
         if saving and a in (0x105E,0x1492):
             return  # Execute the original reward or cancel continuation.
@@ -517,6 +519,13 @@ def verify_gameplay(rom):
                     key=16 if x<16 else 32
                 actions+=1
             u.reg_write(R0,key)
+        elif a+BASE==0x0300072c and pick==6:
+            x,y=u.reg_read(R0),u.reg_read(R1)
+            value=bytes(u.mem_read(u.reg_read(R2),32)).split(b'\0')[0].decode()
+            if (x,y)==(54,122) and value.endswith(' FLIPS'):
+                flip_count=int(value[:2])
+            if (x,y)==(54,132):
+                legend=value
         elif a in (WAIT,PRESENT):
             video_frames+=1
         elif a==0x1C18:
@@ -543,7 +552,7 @@ def verify_gameplay(rom):
                 if pick==6:
                     assert (test_firefly.lights(rows())[0]==511)==bool(mask>>roundNum&1)
             elif pick==6:
-                commands=test_firefly.play(rows,roundNum,mask>>roundNum&1)
+                commands=test_firefly.play(rows,roundNum,mask>>roundNum&1,lambda:(flip_count,legend))
             elif pick==5:
                 # Move away, reset the puzzle, then solve or exhaust the budget.
                 route=trail_paths[roundNum] if mask>>roundNum&1 else ('rl','du','lr','lr','lr')[roundNum]*12
@@ -694,5 +703,6 @@ def verify_gameplay(rom):
                 if look>0:variants.add(rows())
         assert len(variants)==6
     return {'game_routes': runs, 'pocket_part_cases': 60, 'star_catch_win_masks': 32, 'moon_hop_win_masks': 32,
-            'fruit_trail_win_masks': 32, 'firefly_flip_win_masks': 32, 'firefly_save_routes': 3, 'lanes': len(lanes),
+            'fruit_trail_win_masks': 32, 'firefly_flip_win_masks': 32, 'firefly_save_routes': 3,
+            'firefly_hint_cases': test_firefly.verify_hint_states(), 'lanes': len(lanes),
             'basket_positions': len(basket), 'scene_arrow_cases': looks}

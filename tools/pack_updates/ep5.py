@@ -39,7 +39,7 @@ def apply(rom):
     b=compile_game(False,rom)
     assert rom[OFFSET:END]==b'\xff'*(END-OFFSET) and len(b)<END-OFFSET-4
     rom[OFFSET:OFFSET+len(b)]=b
-    return dict(locker_parts=[6,8,6,6,4,5],locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='EP4 Bortua Fighter',launch='Expansion Packs menu, tile 5')
+    return dict(locker_parts=[6,8,6,6,4,5],locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,session_best_bays=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='EP4 Bortua Fighter',launch='Expansion Packs menu, tile 5')
 
 def verify_gameplay(rom):
     assert rom[OFFSET:OFFSET+8]==HEADER

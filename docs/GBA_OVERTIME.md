@@ -4,13 +4,21 @@
 
 Extract the six BPS files. Start with a copy of the December 9 **BORE** GBA base or full ROM. In your BPS patcher, apply EP4 through EP9 in numbered order, using the output of each patch as the input for the next. Your installed EP1–3 carry over.
 
+## Bortua Fighter · Rival Circuit
+
+Open **Expansions → 4 → Fight Modes → Rival Circuit**. Choose Arcade 2D or BALLZ 3D, then **Local Open**, **Club Cup** or **Masters**. Each card draws three different fighters from the nine-rival roster. You start every bout at full health. Two wins take the card, and winning all three earns a sweep. The bout screen names your next rival and shows your score. After the final result you can replay the card or choose another one.
+
+## Bore 1.5 · Waterfront Run
+
+Press **Select** at the BORE title to enter EP9. From the waterfront, go to **Dispatch → Waterfront Run**. Choose **First Service**, **Show Call** or **Night Mail**. Each manifest lists three parcels, their senders and their recipients. Your bag holds two. Walk with Left/Right or use L/R to travel one stop. Press **A** at a listed address to exchange parcels and **Start** to check the manifest. Return to Dispatch and press **A** to sign off. First Service pays express for eight stop crossings, Show Call for ten, and Night Mail for six. Each allows four extra crossings for ordinary pay.
+
 ## Play EP5 · Doin' BorverTime
 
 In BORE, open **Expansions**, select tile **5** and press **A**. EP5 installs its own tile and requires **EP4 Bortua Fighter** to play. Press **B** on the bay list to return to tile 5.
 
 ![Doin' BorverTime selected as tile 5 on the Expansion Packs screen](ep5-borvertime-shelf.png)
 
-The new **Annex** is the fifth zone. Press Up from the Docks preview to jump straight there. Its six bays have minimum push counts of **19, 21, 23, 25, 27 and 29**. Gold means reaching par. A **Clean Shift** also requires finishing the attempt without the guide or undo. Restarting begins a fresh attempt. Medals last for the session.
+The new **Annex** is the fifth zone. Press Up from the Docks preview to jump straight there. Its six bays have minimum push counts of **19, 21, 23, 25, 27 and 29**. Gold means reaching par. A **Clean Shift** also requires finishing the attempt without the guide or undo. Restarting begins a fresh attempt. The bay preview and play screen show your best completed push count for that bay. The result tells you when you set or tie a record. Medals and records last until you leave EP5.
 
 | Button | During a bay |
 | --- | --- |
@@ -21,14 +29,14 @@ The new **Annex** is the fifth zone. Press Up from the Docks preview to jump str
 | R | Restart the bay. |
 | Start / B | Open help / leave the bay. Closing help returns to the screen that opened it. |
 
-## Play the other five challenges
+## More challenges
 
 | Pack | Where to go | What to do |
 | --- | --- | --- |
 | **EP4 · Bortua Fighter** | Fight Modes → Rival Practice → Arcade Comeback or BALLZ Comeback | Beat any of the nine rivals from **25 HP against 100**. The roster shows the guard button for your mode. After a result, choose a rematch, a new rival or the exit. |
-| **EP6 · The Land Borefore Time** | Press Select on chapter **1, 4, 8 or 14** and advance past Pip’s survey | Read the Royal Dispatch order, check the seasonal WANTED good, then take ten units of each requested good to the first storehouse’s wagon. Use HAND with empty hands, press A to sell and B to see the combined receipt. Match its quantity and price to the order. |
-| **EP7 · BOREagotchi!** | Handheld → Play → Firefly Flip | Light all nine fireflies within the flip allowance. Move with the D-pad and press A to toggle the chosen light and its orthogonal neighbors. Select retries the board. B or Start leaves. |
-| **EP8 · BOREpilogue** | Hold R in an active mission journal to enter the Gold Watch | The six Appointments follow the 20 chapter watches. Match each hand to its own mint mark. L/R browses, L+R hints, A turns, Up undoes, and Down retries. From watch one, go back one page to try Sunday Service. |
+| **EP6 · The Land Borefore Time** | Press Select on chapter **1, 4, 8 or 14** and advance past Pip’s survey | Read the Royal Dispatch order, check the seasonal WANTED good, then take ten units of each requested good to the first storehouse’s wagon. Use HAND with empty hands, press A to sell and B to see the combined receipt. Choose **Royal Dispatch** at the wagon and use Left/Right to compare all four orders with your stock, premium day and open receipt. |
+| **EP7 · BOREagotchi!** | Handheld → Play → Firefly Flip | Light all nine fireflies within the flip allowance. Move with the D-pad and press A to toggle the chosen light and its orthogonal neighbors. Tap **R** to mark a lamp on a shortest solution. If you have too few flips left, Select retries the board. B or Start leaves. |
+| **EP8 · BOREpilogue** | Hold R in an active mission journal to enter the Gold Watch | The six Appointments follow the 20 chapter watches. Match each hand to its own mint mark. L/R browses, L+R hints, A turns, Up undoes, and Down retries. **Min Left** shows how many turns the hands still need. If par or the 99-turn limit is out of reach, the display tells you when to undo or retry. From watch one, go back one page to try Sunday Service. |
 | **EP9 · Bore 1.5** | Press Select at the BORE title, take the waterfront to the Last Tram desk and choose Signal Box | Read the destination, use Up to flip the main turnout and Left/Right to flip the branches. Press A to dispatch early or let the timer send the train. Two errors end the shift. The desk also shows the next requirement for each ending. |
 
 The EP6 challenge is scored by comparing the caravan receipt to the order on the survey card. Regular chapter progress and rewards still use the original tasks.

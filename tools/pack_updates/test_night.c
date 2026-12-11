@@ -57,6 +57,41 @@ static void expect_text(int x,int y,const char *s,U color){
  assert(!memcmp(before,buffer,sizeof(before)));
 }
 
+static void complete_route(Run *p,const char *route){
+ for(;*route;route++)assert(p->left && play(p,pad(direction(*route))));
+ assert(p->left==0);
+}
+
+static void session_bests(void){
+ Shift shift={{0},0,0};
+ Run p;p.worn=initial();
+ load(&p,0);
+ title(0,&shift,p.worn);
+ expect_text(200,73,"--",PAPER);
+ /* A longer legal solution establishes a clear without a medal. */
+ complete_route(&p,"rrdrruldllurrr");
+ assert(p.shoved==6 && finish_bay(&shift,&p)==0);
+ assert(shift.best[0]==6 && !shift.gold && !shift.clean);
+ modal(&p,0,0,0);expect_text(26,85,"FIRST RECORD",MINT);
+ load(&p,0);
+ board(&p,0,1,shift.best[0]);expect_text(208,86,"06",MINT);
+ /* Solve at par after undo. The total improves, earning gold. */
+ assert(play(&p,RIGHT)==10 && play(&p,A)==9);
+ complete_route(&p,"rrrr");
+ int old=finish_bay(&shift,&p);
+ assert(old==6 && shift.best[0]==4 && shift.gold==1 && !shift.clean);
+ modal(&p,0,0,old);expect_text(26,85,"NEW BEST",MINT);expect_text(166,85,"06",PAPER);
+ /* An equal unassisted replay adds Clean. A slower one keeps both. */
+ load(&p,0);complete_route(&p,"rrrr");old=finish_bay(&shift,&p);
+ assert(old==4 && shift.best[0]==4 && shift.clean==1);
+ modal(&p,0,0,old);expect_text(26,85,"TIED BEST",MINT);
+ load(&p,0);complete_route(&p,"rrdrruldllurrr");old=finish_bay(&shift,&p);
+ assert(old==4 && shift.best[0]==4 && shift.clean==1 && shift.gold==1);
+ modal(&p,0,0,old);expect_text(26,85,"BEST STANDS",MINT);
+ title(0,&shift,p.worn);expect_text(200,73,"04",PAPER);
+ title(1,&shift,p.worn);expect_text(200,73,"--",PAPER);
+}
+
 /* Read screen columns at native 2x scale. Capitals, the lowercase x-height
  * and the raised apostrophe must survive the title/preview composition. */
 static void expect_title_column(int x,int bits){
@@ -66,7 +101,8 @@ static void expect_title_column(int x,int bits){
 }
 
 static void check_title(void){
- title(0,0,0,0,initial());
+ Shift empty={{0},0,0};
+ title(0,&empty,initial());
  expect_title_column(10,127);  /* D */
  expect_title_column(22,56);   /* o */
  expect_title_column(32,125);  /* i */
@@ -93,21 +129,25 @@ int main(int argc,char **argv){
  }
  check_title();
  rewind_push();
+ session_bests();
  Run counter;
  counter.worn=initial();
  load(&counter,0);
  counter.shoved=123;
- board(&counter,0,1);
+ board(&counter,0,1,0);
  expect_text(178,62,"123",PINK);
  counter.shoved=1000;
- board(&counter,0,0);
+ board(&counter,0,0,0);
  expect_text(178,62,">999",PINK);
- board(&counter,0,1);cue(&counter,0);modal(&counter,0,0);
+ board(&counter,0,1,0);cue(&counter,0);modal(&counter,0,0,0);
  for(int y=145;y<157;y++)for(int x=8;x<232;x++)assert(buffer[240*y+x]==MATTE);
  unsigned all=(1u<<COUNT)-1;
- title(0,all,all,0,counter.worn);
+ Shift completed={{0},all,0};
+ for(int i=0;i<COUNT;i++)completed.best[i]=pars[i];
+ title(0,&completed,counter.worn);
  expect_text(78,8,"PERFECT SHIFT!",SUN);
- title(0,all,all,all,counter.worn);
+ completed.clean=all;
+ title(0,&completed,counter.worn);
  expect_text(78,8,"ALL CLEAN!",SUN);
  Suit test=initial();
  for(int r=0;r<6;r++){
@@ -118,6 +158,7 @@ int main(int argc,char **argv){
   }
  }
  int steps=0,hinted=0,warnings=0;
+ Shift empty={{0},0,0},campaign={{0},0,0};
  assert(COUNT==30 && COUNT<32);
  for(int i=0;i<COUNT;i++){
   assert(strlen(rooms[i])==70 && strlen(paths[i])<=128 && strlen(titles[i])<=18);
@@ -131,16 +172,17 @@ int main(int argc,char **argv){
   assert(seats==1 && p.left==pads && p.left>0);
   if(i>=24)assert(pads>=4 && pars[i]>pars[i-1]);
   B old[70];memcpy(old,p.has,sizeof(old));
-  title(i,0,0,0,p.worn);title(i,(1u<<COUNT)-1,(1u<<COUNT)-1,(1u<<COUNT)-1,p.worn);
-  board(&p,i,1);modal(&p,i,1);
+  title(i,&empty,p.worn);title(i,&completed,p.worn);
+  board(&p,i,1,0);modal(&p,i,1,0);
   for(const char *s=paths[i];*s;s++){
    Guide g;
    assert(p.left && !blocked(&p) && guide(&p,&g));
-   board(&p,i,1);cue(&p,1);
+   board(&p,i,1,0);cue(&p,1);
    assert(play(&p,pad(direction(*s))));steps++;
   }
   assert(!p.left && p.shoved==pars[i]);
-  board(&p,i,1);modal(&p,i,0);
+  assert(finish_bay(&campaign,&p)==0 && campaign.best[i]==pars[i]);
+  board(&p,i,1,0);modal(&p,i,0,0);
   hinted+=follow(i);
   while(p.n)assert(play(&p,A));
   assert(p.pos==start && p.left==remain && p.shoved==0 && !memcmp(old,p.has,sizeof(old)));
@@ -159,6 +201,7 @@ int main(int argc,char **argv){
    }
   }
  }
+ for(int i=0;i<COUNT;i++)assert(campaign.best[i]==pars[i]);
  assert(warnings>0);
  printf("%d solutions, %d moves and undos, %d guided moves, %d warning checks, %d mixed actions passed\n",
         COUNT,steps,hinted,warnings,8000*COUNT);

@@ -26,7 +26,7 @@ typedef unsigned int u32;
 #define present ((void (*)(void))0x09a21cb5)
 #define sfx ((void (*)(int))0x09a21cd5)
 
-enum { A=1, SELECT=4, BACK=2|8, RIGHT=16, LEFT=32, UP=64, DOWN=128 };
+enum { A=1, SELECT=4, BACK=2|8, RIGHT=16, LEFT=32, UP=64, DOWN=128, R=256 };
 
 /* The case is repainted only after an overlay or a menu. */
 static void bevel(int x,int y,int w,int h,u16 c){
@@ -294,9 +294,10 @@ static void counter(int steps,int firefly){
     for(int i=0;i<9;i++)b[i]=(firefly?"00 FLIPS":"00 STEPS")[i];
     b[0]+=(steps/10);b[1]+=(steps%10);
     rect(48,121,144,18,FRAME);
-    text(54,126,b,steps<=(firefly?2:4)?ROSE:AQUA,1);
-    text(112,126,"B  EXIT",PALE,1);
-    text(148,126,firefly?"SEL RESET":"A  RESET",WARM,1);
+    int y=firefly?122:126;
+    text(54,y,b,steps<=(firefly?2:4)?ROSE:AQUA,1);
+    text(112,y,firefly?"R HINT":"B  EXIT",PALE,1);
+    text(148,y,firefly?"B EXIT":"A  RESET",WARM,1);
 }
 
 /* Moon Hop. Each input edge starts a jump. Compute the collision on
@@ -394,10 +395,27 @@ static int trail(int r){
     }
 }
 
-/* Firefly Flip. Each press toggles the chosen lamp and its orthogonal
-   neighbors. Every opening board has a unique solution; round r needs
-   r+1 distinct flips and allows two more to undo a mistaken press. */
-static void firefly_board(unsigned lights,int cursor,int flips){
+/* Cross flips commute and cancel in pairs. Store the nine cells that
+   still need an odd number of flips. Applying all their crosses to an
+   all-lit board reconstructs the current lamps, even after a wrong move. */
+static unsigned firefly_lights(unsigned remaining){
+    unsigned left=(remaining&~0x049u)>>1;   /* skip leftmost column */
+    unsigned right=(remaining&~0x124u)<<1;  /* skip rightmost column */
+    return (0x1ff ^ remaining ^ left ^ right ^ (remaining>>3) ^ (remaining<<3)) & 0x1ff;
+}
+
+enum { NO_HINT=-1, RESET_HINT=-2 };
+static int firefly_hint(unsigned remaining,int flips){
+    int first=NO_HINT;
+    for(int cell=0;cell<9;cell++)if(remaining&(1u<<cell)){
+        if(--flips<0)return RESET_HINT;
+        if(first==NO_HINT)first=cell;
+    }
+    return first;
+}
+
+static void firefly_board(unsigned remaining,int cursor,int flips,int hint){
+    unsigned lights=firefly_lights(remaining);
     clear();
     for(int cell=0;cell<9;cell++){
         int x=2+10*(cell%3),y=5*(cell/3);
@@ -405,6 +423,12 @@ static void firefly_board(unsigned lights,int cursor,int flips){
         dots[y+1]|=(lit?14u:4u)<<(x+1);
         dots[y+2]|=(lit?31u:10u)<<(x+1);
         dots[y+3]|=(lit?14u:4u)<<(x+1);
+        if(cell==hint){
+            unsigned wings=(1u<<(x-2))|(1u<<(x+7));
+            dots[y+1]|=wings;
+            dots[y+2]|=(3u<<(x-2))|(3u<<(x+6));
+            dots[y+3]|=wings;
+        }
         if(cell==cursor){
             dots[y]|=99u<<x;
             dots[y+4]|=99u<<x;
@@ -412,32 +436,37 @@ static void firefly_board(unsigned lights,int cursor,int flips){
     }
     lcd(0);
     counter(flips,1);
+    const char *legend=hint==NO_HINT?"SEL RESET":
+                       hint==RESET_HINT?"TOO FEW FLIPS  SEL RESET":
+                                        "FLIP MARKED LAMP  SEL RESET";
+    text(54,132,legend,hint==RESET_HINT?ROSE:WARM,1);
     present();
 }
 
 static int firefly(int round){
-    static const u16 opening[]={0x145,0x054,0x011,0x1a2,0x1cd};
+    static const u16 opening_flips[]={0x010,0x101,0x10a,0x185,0x133};
     int cursor=4,flips=round+3,prev=keys(),delay=0;
-    unsigned lights=opening[round];
-    firefly_board(lights,cursor,flips);
+    unsigned remaining=opening_flips[round];
+    int hint=NO_HINT;
+    firefly_board(remaining,cursor,flips,hint);
     for(;;){
         int k=keys(),edge=k&~prev,dir=grid_direction(k,prev,&delay);
         prev=k;
         if(k&BACK)return -1;
         if(edge&SELECT){
             cursor=4;
-            lights=opening[round];
+            remaining=opening_flips[round];
+            hint=NO_HINT;
             flips=round+3;
             delay=0;
             sfx(9);
         }else if(edge&A){
-            unsigned bit=1u<<cursor;
-            unsigned cross=bit|(bit<<3)|(bit>>3);
-            if(cursor%3>0)cross|=bit>>1;
-            if(cursor%3<2)cross|=bit<<1;
-            lights^=cross&0x1ff;
+            remaining^=1u<<cursor;
+            hint=NO_HINT;
             --flips;
             sfx(9);
+        }else if(edge&R){
+            hint=firefly_hint(remaining,flips);
         }else{
             if((dir&LEFT) && cursor%3>0)--cursor;
             else if((dir&RIGHT) && cursor%3<2)++cursor;
@@ -445,8 +474,8 @@ static int firefly(int round){
             else if((dir&DOWN) && cursor<6)cursor+=3;
             else{wait();continue;}
         }
-        firefly_board(lights,cursor,flips);
-        if(lights==0x1ff || flips==0)return lights==0x1ff;
+        firefly_board(remaining,cursor,flips,hint);
+        if(!remaining || !flips)return !remaining;
     }
 }
 

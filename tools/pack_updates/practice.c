@@ -6,22 +6,96 @@
 #define trial (*(volatile unsigned char*)0x02001840)
 #define menu ((int(*)(const char*,const char*const*,int))0x098e8469)
 #define ladder ((const char*const*)0x098e3d58)
-/* While fighting, bits 0..3 select a rival and bit 4 enables Comeback.
-   A completed Comeback replaces the marker with 32 + player round wins.
+/* While fighting, bits 0..3 select a rival. Comeback starts at 25 HP, while
+   Circuit requests a single full-health round. Finishing either records
+   32 + player round wins in this byte, bypassing ladder events and saves.
    Quitting the VS card or the pause screen never reaches that hook. */
-enum { COMEBACK = 16, COMPLETE = 32 };
+enum { COMEBACK = 16, COMPLETE = 32, CIRCUIT = 64 };
 static const char *const results[]={"REMATCH","CHANGE RIVAL","LEAVE PRACTICE"};
 static const char *const briefing[]={"25 VS 100 HP / L OR R GUARDS","25 VS 100 HP / R GUARDS"};
+static const char *const circuits[]={"LOCAL OPEN / EASY","CLUB CUP / MEDIUM","MASTERS / HARD"};
+/* Native rival AI ratings rise 0/1/2, 2/3/4, and 5/5/6 respectively. */
+static const unsigned char lineups[][3]={{0,1,2},{4,3,5},{6,7,8}};
+#define backdrop ((void(*)(const char*))0x08038fed)
+#define banner ((void(*)(int,int,int,const char*,const char*))0x08050281)
+#define text ((int(*)(int,int,const char*,unsigned short,int))0x0300072d)
+
+static int circuit_menu(const char *heading,const char *const *options,int count,int mode,int card){
+    backdrop("BORTUA FIGHTER");
+    banner(3,30,card<0?0:30*card,"RIVAL CIRCUIT","BORTUA FIGHTER");
+    if(card>=0)text(10,38,circuits[card],0x7fff,1);
+    if(mode>=0)text(165,38,mode?"BALLZ 3D":"ARCADE 2D",0x7fff,1);
+    text(10,124,"One round per rival. Win two of three.",0x7fff,1);
+    text(10,138,"Full HP each bout. No ladder records.",0x5ef7,1);
+    return menu(heading,options,count);
+}
+
+static unsigned play_round(int mode, int marker){
+    trial=marker;
+    /* Both entries apply and restore the session costume. */
+    ((void(*)(void))(mode?BALLZ_ENTRY:ARCADE_ENTRY))();
+    unsigned result=trial;
+    trial=0;
+    return result;
+}
+
+static int play_circuit(int mode, int card){
+    static const char *const quit[]={"KEEP FIGHTING","LEAVE CIRCUIT"};
+    static const char *const finish[]={"RUN IT BACK","CHANGE CIRCUIT","FIGHT MODES"};
+    static const char *const verdict[]={"CIRCUIT LOST  0/3","CIRCUIT LOST  1/3",
+                                        "CIRCUIT WON  2/3","CIRCUIT SWEEP  3/3"};
+    static const char pattern[]="BOUT 1/3   WINS 0/3";
+    char heading[sizeof pattern];
+    for(unsigned i=0;i<sizeof pattern;i++)heading[i]=pattern[i];
+    int wins=0;
+    for(int bout=0;bout<3;){
+        int rival=lineups[card][bout];
+        const char *choices[]={ladder[5*rival],quit[1]};
+        heading[5]='1'+bout;
+        heading[16]='0'+wins;
+        if(circuit_menu(heading,choices,2,mode,card)==0){
+            unsigned result=play_round(mode,CIRCUIT+rival+1);
+            if(result<CIRCUIT){
+                wins+=result>COMPLETE;
+                ++bout;
+                continue;
+            }
+        }
+        if(circuit_menu("LEAVE THIS RUN?",quit,2,mode,card)==1)return 1;
+    }
+    return circuit_menu(verdict[wins],finish,3,mode,card);
+}
+
+static void choose_circuit(const char *const *modes){
+    for(;;){
+        int mode=circuit_menu("RIVAL CIRCUIT",modes,2,-1,-1);
+        if(mode<0)return;
+        for(;;){
+            int card=circuit_menu("3 BOUTS / WIN 2",circuits,3,mode,-1);
+            if(card<0)break;
+            int next;
+            do {next=play_circuit(mode,card);} while(next==0);
+            if(next!=1)return;
+        }
+    }
+}
+
 __attribute__((section(".entry")))
 int choose_mode(const char *title,const char *const *modes,int count){
-    const char *picks[]={modes[0],modes[1],"CREATE A BORE","RIVAL PRACTICE"};
+    const char *picks[]={modes[0],modes[1],"CREATE A BORE","RIVAL PRACTICE","RIVAL CIRCUIT"};
     const char *rules[4]={modes[0],modes[1],"ARCADE COMEBACK / 25 HP","BALLZ COMEBACK / 25 HP"};
     trial=0;
     for(;;){
-        int choice=menu(title,picks,4);
+        int choice=menu(title,picks,5);
         if(choice<2)return choice;
         if(choice==2){
             ((void(*)(void))0x0999f001)();
+            continue;
+        }
+        if(choice==4){
+            choose_circuit(modes);
+            backdrop(title);
+            banner(3,30,0,title,"FIGHT MODES");
             continue;
         }
         int rule=menu("PRACTICE / NO RECORDS",rules,count+2);
@@ -35,11 +109,7 @@ int choose_mode(const char *title,const char *const *modes,int count){
             if(rule<2){trial=stage+1;return mode;}
             int next;
             do {
-                trial=COMEBACK+stage+1;
-                /* Both entries apply and restore the session costume. */
-                ((void(*)(void))(mode?BALLZ_ENTRY:ARCADE_ENTRY))();
-                unsigned result=trial;
-                trial=0;
+                unsigned result=play_round(mode,COMEBACK+stage+1);
                 if(result<COMPLETE)return -1;
                 next=menu(result>COMPLETE?"COMEBACK CLEARED":"COMEBACK LOST",results,3);
             } while(next==0);

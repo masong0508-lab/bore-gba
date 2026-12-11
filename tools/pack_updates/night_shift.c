@@ -268,6 +268,22 @@ static int play(Run *p,int k){
  if(p->n==128){p->first=(p->first+1)&127;p->n--;}
  p->hist[(p->first+p->n++)&127]=j;p->pos=a;return ret;
 }
+/* A positive score is also the bay's clear marker. All bays start with
+ * an unparked crate, so zero is available for an unplayed bay. */
+typedef struct {int best[COUNT];unsigned gold,clean;} Shift;
+static int finish_bay(Shift *shift,const Run *p){
+ int previous=shift->best[p->id];
+ if(!previous || p->shoved<previous)shift->best[p->id]=p->shoved;
+ if(p->shoved<=pars[p->id]){
+  unsigned bit=1u<<p->id;
+  shift->gold|=bit;
+  if(!p->assisted)shift->clean|=bit;
+ }
+ return previous;
+}
+static void best_number(int x,int y,int best,U ink){
+ if(best)num(x,y,best,ink);else say(x,y,"--",ink,1);
+}
 static const char *const zones[]={"DOCKS","DEPOT","VAULT","TOWER","ANNEX"};
 static const U accent[]={MINT,C(11,24,31),C(31,16,21),C(30,23,7),C(22,18,31)};
 static void shelf(int i,int z){
@@ -289,7 +305,7 @@ static void tile(Run *p,int i){
  }
  if(p->has[i])crate(x,y,p->goal[i]);else if(i==p->pos)worker(x,y,p->face,1,p->worn);
 }
-static void board(Run *p,int id,int full){
+static void board(Run *p,int id,int full,int best){
  /* Restore only squares covered by the previous hint or warning. Redrawing
   * all seventy tiles on each step can drop short presses during music. */
  for(int i=0;i<70;i++)if(p->marks[i]){
@@ -304,6 +320,7 @@ static void board(Run *p,int id,int full){
   for(int i=0;i<70;i++)tile(p,i);
   say(178,27,"CRATES",MINT,1);say(178,51,"PUSHES",PAPER,1);say(178,75,"PAR",SUN,1);
   num(178,86,pars[id],SUN);
+  say(208,75,"BEST",MINT,1);best_number(208,86,best,MINT);
   say(178,117,"R RETRY",PINK,1);say(178,128,"B EXIT",PAPER,1);
   box(8,141,224,1,LINE);
  }
@@ -313,7 +330,7 @@ static void board(Run *p,int id,int full){
  if(p->shoved>pars[id])say(178,102,"OVER PAR",PINK,1);
  else say(178,102,p->assisted?"ASSISTED":"CLEAN RUN",p->assisted?PAPER:SUN,1);
 }
-static void modal(Run *p,int id,int help){
+static void modal(Run *p,int id,int help,int previous){
  box(0,18,240,142,MATTE);box(8,24,224,114,help?MINT:SUN);box(9,25,222,112,MATTE);
  if(help){
   say(23,31,"SHIFT MANUAL",SUN,1);
@@ -323,13 +340,18 @@ static void modal(Run *p,int id,int help){
   say(23,74,"R  RETRY BAY    B  LEAVE BAY",PAPER,1);
   say(23,89,"GOLD   FINISH AT PAR OR BETTER",SUN,1);
   say(23,99,"CLEAN  GOLD WITHOUT GUIDE OR UNDO",PAPER,1);
-  say(23,119,"A / B / START  CLOSE",MINT,1);
+  say(23,109,"BEST   FEWEST PUSHES THIS SESSION",MINT,1);
+  say(23,123,"A / B / START  CLOSE",MINT,1);
  }else{
   const char *result=p->shoved>pars[id]?"BAY CLEAR!":p->assisted?"GOLD SHIFT!":"CLEAN SHIFT!";
   say(25,50,result,SUN,2);
   say(26,74,"PUSHES",PAPER,1);num(68,74,p->shoved,MINT);say(103,74,"PAR",PAPER,1);num(129,74,pars[id],SUN);
-  say(26,95,id+1==COUNT?"A  FINISH SHIFT":"A  NEXT BAY",MINT,1);
-  say(26,110,"R  RETRY BAY     B  BAY SELECT",PAPER,1);
+  const char *record=!previous?"FIRST RECORD":p->shoved<previous?"NEW BEST":
+                     p->shoved==previous?"TIED BEST":"BEST STANDS";
+  say(26,85,record,MINT,1);
+  if(previous){say(134,85,"PREV",PAPER,1);num(166,85,previous,PAPER);}
+  say(26,99,id+1==COUNT?"A  FINISH SHIFT":"A  NEXT BAY",MINT,1);
+  say(26,113,"R  RETRY BAY     B  BAY SELECT",PAPER,1);
  }
 }
 /* Narrow lettering leaves the bay map and skyline visible at 2x scale. */
@@ -350,7 +372,7 @@ static void game_title(int x,int y,U ink){
   x+=2;
  }
 }
-static void title(int id,unsigned won,unsigned gold,unsigned clean,Suit suit){
+static void title(int id,const Shift *shift,Suit suit){
  int z=id/6;
  U light=accent[z];
  for(int i=0;i<16;i++)box(0,10*i,240,10,C(2+i/2+z*2,3+i/3,10+i));
@@ -372,6 +394,7 @@ static void title(int id,unsigned won,unsigned gold,unsigned clean,Suit suit){
   if(a=='@')box(x+1,y+1,4,4,PAPER);
   if(a=='.'){box(x+2,y,1,5,MINT);box(x,y+2,5,1,MINT);}
  }
+ box(168,71,64,10,MATTE);say(170,73,"BEST",MINT,1);best_number(200,73,shift->best[id],PAPER);
  box(89,58,69,18,MATTE);say(95,63,zones[z],light,1);num(140,63,z+1,PAPER);
  say(10,90,"< BAY",light,1);num(48,90,id+1,PAPER);say(65,90,">",light,1);
  say(79,90,titles[id],PAPER,1);
@@ -379,8 +402,8 @@ static void title(int id,unsigned won,unsigned gold,unsigned clean,Suit suit){
  int gs=0,ws=0,cs=0;
  for(int i=0;i<COUNT;i++){
   int x=10+i*7+2*(i/6);
-  int g=gold>>i&1,w=won>>i&1;
-  int c=clean>>i&1;
+  int g=shift->gold>>i&1,w=shift->best[i]!=0;
+  int c=shift->clean>>i&1;
   gs+=g;ws+=w;cs+=c;
   box(x,103,6,6,g?SUN:w?MINT:LINE);
   if(c)box(x+2,104,2,4,PAPER);
@@ -445,15 +468,17 @@ __attribute__((section(".entry"),used)) void night(void){
 #ifdef SOLO
  RAM(0x4000000)=0x403;RAM(0x4000084)=128;RAM(0x4000080)=0x2277;RAM(0x4000082)=2;
 #endif
- Run p;int hints=0,id=0,mode=0,old=keys(),again=0,dirty=1,full=1;unsigned won=0,gold=0,clean=0;int help_return=0;
+ Run p;int hints=0,id=0,mode=0,old=keys(),again=0,dirty=1,full=1;int help_return=0,previous=0;
+ Shift shift;shift.gold=shift.clean=0;
+ for(int i=0;i<COUNT;i++)shift.best[i]=0;
  p.worn=initial();Suit edit=p.worn;int row=0;
  load(&p,id);
  for(;;){
   if(dirty){
-   if(!mode)title(id,won,gold,clean,p.worn);
+   if(!mode)title(id,&shift,p.worn);
    else if(mode==4)locker(&edit,row);
-   else if(mode==1){board(&p,id,full);cue(&p,hints);}
-   else modal(&p,id,mode==2);
+   else if(mode==1){board(&p,id,full,shift.best[id]);cue(&p,hints);}
+   else modal(&p,id,mode==2,previous);
    dirty=full=0;show();
   }else wait();
   int k=keys(),press=k&~old;old=k;
@@ -510,9 +535,7 @@ __attribute__((section(".entry"),used)) void night(void){
     if(action==A)tile(&p,before-d);else if(s!=9)tile(&p,p.pos+d);
    }
    if(!p.left){
-    unsigned bit=1u<<id;
-    mode=3;full=1;won|=bit;
-    if(p.shoved<=pars[id]){gold|=bit;if(!p.assisted)clean|=bit;}
+    previous=finish_bay(&shift,&p);mode=3;full=1;
    }
    fx(s);dirty=1;
   }

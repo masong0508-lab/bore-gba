@@ -4,6 +4,7 @@ from struct import pack
 import os,argparse,base64,json,subprocess,tempfile,zlib
 from build_pack_updates import sha,BASE,FULL,BOUNDS,read,IDS,NAMES,audit,write_installer
 from pack_updates.ep9_installs import generate
+from pack_updates.test_ep6 import verify_shared as verify_dispatch
 from make_packs import bps_apply
 from pack_updates import ep9_engine as engine,ep9_save as save,ep9_city,shelf_install,ep5_shelf,player_patches
 
@@ -20,7 +21,10 @@ PRIOR_TAIL='eccef92076cbabadb04dd014bbd9e95191d31148389c47f7427e416f5c4e8e06'
 PRIOR_PREFIX='4fbe603676146b19dc38f26aea9385fe919a8bae95ccb2d38e3e272d27e810ad'
 OVERTIME_CRC=0x9a4f72f2
 OVERTIME_TAIL='9eb726fb8c12bccdaab37caf43c10925d9c80ad629191ebe051969e1917df569'
-EP9_TAIL='60bd7a74238e47fb807060bf79d898f029fcdbddccd98a9b42ac788bb1b86a51'
+NUMBERED_PREFIX='8c8df475b054524b1ded84006648dc1d75add63e2bec20242597faceebb0fd7f'
+NUMBERED_CRC=0x483d80ba
+NUMBERED_TAIL='60bd7a74238e47fb807060bf79d898f029fcdbddccd98a9b42ac788bb1b86a51'
+EP9_TAIL='e1ffe77ed75b2d09d14ae287e463f036b540bebb0e19da99565cfa5745c66892'
 PATCH='BORE-EP9-1-5.bps'
 REFRESH='BORE-EP9-Overtime-from-Last-Tram.bps'
 SITE='BORE-1-5-Updater.html'
@@ -64,6 +68,7 @@ def catalog(meta,current,new):
     for r in data['regions']:
         r['bytes']=encode(current[r['lo']:r['hi']]) if r['revised'] else None
     data['priorOvertime']=dict(size=PRIOR_SIZE,crc=f'{OVERTIME_CRC:08x}',tail=OVERTIME_TAIL)
+    data['priorNumbered']=dict(size=PRIOR_SIZE,crc=f'{NUMBERED_CRC:08x}',tail=NUMBERED_TAIL,prefix=NUMBERED_PREFIX)
     data['priorNine']=dict(size=PRIOR_SIZE,crc=f'{PRIOR_CRC:08x}',tail=PRIOR_TAIL)
     data['nine']=dict(size=len(new),prefix=sha(new[:BASE_END]),legacyPrefix=PRIOR_PREFIX,crc=f'{zlib.crc32(new):08x}',
         spans=[[a,encode(new[a:b])] for a,b in SPANS],tail=encode(new[END:]))
@@ -106,7 +111,7 @@ def main():
         with a.test_rom.open('xb') as f:f.write(merged)
     refresh=shelf_install.write_bps(PRIOR_SIZE,PRIOR_CRC,revised,shelf_install.SPANS+[(END,len(revised))],
                                     'BORE Overtime and Expansion Packs menu / original Last Tram')
-    menu_after=shelf_install.write_bps(len(revised),OVERTIME_CRC,revised,shelf_install.SPANS+[(END,len(revised))],
+    menu_after=shelf_install.write_bps(PRIOR_SIZE,OVERTIME_CRC,revised,shelf_install.SPANS+[(END,len(revised))],
                                        'BORE Expansion Packs menu / after EP9 Overtime')
     if a.overtime_ep9:
         previous=a.overtime_ep9.read_bytes()
@@ -132,7 +137,7 @@ def main():
             subprocess.run(['cc','-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie',
                             str(HERE/('test_ep9_'+name+'.c')),'-o',exe],check=True)
             results[name]=subprocess.check_output([exe],text=True,env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0")).strip()
-    results.update(shelf_checks=ep5_shelf.verify(merged))
+    results.update(shelf_checks=ep5_shelf.verify(merged),dispatch_checks=verify_dispatch(merged))
     results.update(engine_checks=engine.verify(current,merged),save_checks=save.verify(merged[:END]))
     results["post_ep9"]=generate(revised,merged,full,dest/"after-ep9",IDS,BOUNDS,NAMES,audit)
     (dest/'verification.json').write_text(json.dumps(results,indent=2)+'\n')

@@ -1,20 +1,34 @@
 """Assemble and verify the six numbered expansions for a standard BPS patcher."""
 import zlib
 
-from make_packs import bps_apply
+from make_packs import bps_apply, bps_make
 from . import shelf_install
 
 
 def write(folder, packs, base, full, final, episode, bounds, names):
-    # EP5 needs the shared shelf as well as its own independent game data.
-    slot = bps_apply((packs / 'packs' / names[5]).read_bytes(), base)
-    with_menu = bps_apply((packs / shelf_install.PRE_PATCH).read_bytes(), slot)
-    five = shelf_install.write_bps(len(base), zlib.crc32(base), with_menu,
-                                   [*shelf_install.SPANS, bounds[5]],
-                                   "BORE EP5 Doin' BorverTime / requires EP4 Bortua Fighter")
-    assert bps_apply(five, base) == with_menu
-    items = {i: (packs / 'packs' / names[i]).read_bytes() for i in (4, 6, 7, 8)}
-    items.update({5: five, 9: episode})
+    items = {i: (packs / 'packs' / names[i]).read_bytes() for i in range(4, 9)}
+    items[9] = episode
+    shared = bps_apply((packs / shelf_install.PRE_PATCH).read_bytes(), base)
+    # Each standalone patch carries only the game code needed by that pack.
+    for i, spans, label in (
+        (5, shelf_install.SHELF_SPANS, "BORE EP5 Doin' BorverTime / requires EP4 Bortua Fighter"),
+        (6, shelf_install.DISPATCH_SPANS, "BORE EP6 The Land Borefore Time"),
+    ):
+        target = bytearray(bps_apply(items[i], base))
+        for lo, hi in spans:
+            target[lo:hi] = shared[lo:hi]
+        items[i] = bps_make(len(base), *bounds[i], target, zlib.crc32(base),
+                            label.encode(), prefix_spans=spans)
+        assert bps_apply(items[i], base) == target
+        assert bps_apply(items[i], target) == target
+
+    # Both hooks must coexist before EP9 adds its own title-screen entry.
+    combined = bytearray(shared)
+    for i in (5, 6):
+        lo, hi = bounds[i]
+        combined[lo:hi] = final[lo:hi]
+    for a, b in ((5, 6), (6, 5)):
+        assert bps_apply(items[b], bps_apply(items[a], base)) == combined
 
     # Install the actual six files with every combination of installed EP1–3.
     first, last = bounds[1][0], bounds[3][1]

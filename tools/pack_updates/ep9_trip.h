@@ -214,6 +214,7 @@ static void challenge(Life*s,int id,int rank){
  txt(14,127,points?clear[j]:retry[j],WHITE);
  txt(14,140,"A NEXT",MINT);readkey();
 }
+#include "ep9_waterfront.h"
 static void visitStop(Life*s,int id){
  int row=0,signalLevels=0;
  static const char*const furniture[]={"SOFA / 40","LAMP / 60","RUG / 80","FULLY FITTED"};
@@ -222,12 +223,13 @@ static void visitStop(Life*s,int id){
  static const char*const jo2[]={"BRING A SONG TO THE NEON STAGE.","PICK A SOFA. I'LL BRING THE MUGS.","GET REX AND I'LL PACK THE VAN!","MEET ME AT THE LAST TRAM."};
  for(;;){
   int rank=id==2||id==4||(id==3&&s->pet)||signalLevels;
-  int desk=id==5&&!signalLevels,count=desk?4:3;
+  int desk=id==5&&!signalLevels,count=desk||id==4?4:3;
   const char*rows[4]={"EASY","NORMAL","EXPERT","SIGNAL BOX"};
   const char*hint=s->end?"ENCORE / EXTRA 50 PER WIN":"BEAT ANY LEVEL TO EARN CASH.";
   if(!id){rows[0]="CREATE A BORE";rows[1]=furniture[s->flat];rows[2]="SLEEP";hint=furnitureMsg[s->flat];}
   if(id==1){rows[0]="TALK TO JO";rows[1]="WORK / 50";rows[2]="COOK / 20";hint="A MEAL BRINGS YOU CLOSER.";}
   if(id==3&&!s->pet){rows[0]="ADOPT / 150";rows[1]="FOSTER FREE";rows[2]="VISIT REX";hint="BOTH HOMES UNLOCK FETCH.";}
+  if(id==4){rows[3]="WATERFRONT RUN";if(row==3)hint="PICK UP AND DELIVER A LIVE MANIFEST.";}
   if(desk){
    for(int i=0;i<3;i++)rows[i]=routes[i];
    hint=row==3?"WORK THE PLATFORM SWITCHES FOR PAY.":nextStop(s,row);
@@ -244,7 +246,7 @@ static void visitStop(Life*s,int id){
    if(id==2)txt(131,67,"LIVE",GOLD);
   }
   int px=id?6:112;
-  panel(px,19,121,desk?91:75);txt(px+8,28,signalLevels?"SIGNAL BOX":place[id],GOLD);
+  panel(px,19,121,count==4?91:75);txt(px+8,28,signalLevels?"SIGNAL BOX":place[id],GOLD);
   for(int j=0;j<count;j++){
    int y=44+j*16;if(j==row)rect(px+4,y-4,113,15,MINT);
    txt(px+8,y,rows[j],row==j?INK:WHITE);
@@ -256,6 +258,7 @@ static void visitStop(Life*s,int id){
   if(k&192)row=(row+(k&128?1:count-1))%count;
   if(!(k&1))continue;
   if(desk&&row==3){signalLevels=1;row=0;continue;}
+  if(id==4&&row==3){waterfrontRun(s);return;}
   if(rank){challenge(s,id,row);return;}
   if(id==0){
    if(!row){edit(s);return;}
@@ -297,8 +300,7 @@ static void trip(void){
   int x=60,t=0,prev=keys();
   for(;;){
    int held=keys(),press=held&~prev;prev=held;
-   if(press&768)x=60+120*((x/120+(press&256?1:5))%6);
-   else if(held&48){x+=(held&16)?4:-4;if(x<4)x=4;if(x>716)x=716;}
+   x=streetMove(x,held,press);
    if(press&1){visitStop(&s,x/120);prev=keys();}
    else if(press&14){if(notes(&s))return;prev=keys();}
    street(&s,x,t++,held&48);present();
