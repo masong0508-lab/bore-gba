@@ -136,6 +136,7 @@ int main(void){
 RENDER_PREFIX = r'''
 #include "fsin.h"
 #include "bortua3dcore.h"
+#include "bortua3dvisual.h"
 static Bz bzF[2];static BzCam bzCam;static u16 bzM[2][5][3];
 typedef struct{s16 x,y,r,z;u8 who,ball;}BzSp;
 static BzSp bzSp[2*BZ_NBALL];static u8 bzOrd[2*BZ_NBALL];static int bzNSp;
