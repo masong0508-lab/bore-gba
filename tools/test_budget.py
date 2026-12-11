@@ -12,8 +12,8 @@ with tempfile.TemporaryDirectory() as d:
     (p / "source").mkdir()
     (p / "source/packslots.h").write_text("#define XP_AT0 0x09800000u\n")
     for name, data in (
-        ("arm-none-eabi-size", '#!/bin/sh\n[ "${FAIL_SIZE:-0}" = 0 ] || exit 3\nprintf "%s\\n" "$TEST_SIZES"\n'.replace("\\${","$"+"{")),
-        ("arm-none-eabi-objdump", '#!/bin/sh\n[ "${FAIL_DUMP:-0}" = 0 ] || exit 3\nprintf "%s\\n" "$TEST_SECTIONS"\n'.replace("\\${","$"+"{")),
+        ("arm-none-eabi-size", '#!/bin/sh\n[ "${FAIL_SIZE:-0}" = 0 ] || exit 3\nprintf "%s\\n" "$TEST_SIZES"\n'),
+        ("arm-none-eabi-objdump", '#!/bin/sh\n[ "${FAIL_DUMP:-0}" = 0 ] || exit 3\nprintf "%s\\n" "$TEST_SECTIONS"\n'),
     ):
         tool = p / name
         tool.write_text(data)
