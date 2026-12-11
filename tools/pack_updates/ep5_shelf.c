@@ -122,11 +122,10 @@ static int night_ready(void) {
 }
 /* Optional EP9 resident bridge: the title detour occupies the first
    32 bytes. Only the new versioned entry is callable from a live shelf. */
-static u32 tram_entry(void) {
+#define TRAM ((void (*)(void))0x09b60029u)
+static int tram_ready(void) {
     const volatile u32 *bridge=(const volatile u32 *)0x09b60020;
-    if(bridge[0]!=0x31525442u)return 0;
-    u32 entry=bridge[1];
-    return (entry&1u)&&entry>=0x09b60029u&&entry<0x0a000000u?entry:0;
+    return bridge[0]==0x32525442u && bridge[1]==0x09b60029u;
 }
 static const char *needed(int mask) {
     if (!mask)
@@ -220,7 +219,7 @@ static void detail(int id, int ingame) {
     int w = width(action) + 10;
     PILL(5, w, action);
     PILL(9 + w, width("LEFT RIGHT PICK") + 10, "LEFT RIGHT PICK");
-    if(ingame&&tram_entry())right(146,"SELECT EP9",MINT);
+    if(ingame&&tram_ready())right(146,"SELECT EP9",MINT);
 }
 __attribute__((section(".entry"))) void shelf(int ingame) {
     int selected = 0, dirty = 1, crane = -1;
@@ -236,8 +235,7 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
         if (press & (B | START))
             return;
         if(ingame&&(press&SELECT)){
-            u32 entry=tram_entry();
-            if(entry){((void (*)(void))entry)();prev=KEYS();dirty=1;continue;}
+            if(tram_ready()){TRAM();prev=KEYS();dirty=1;continue;}
         }
         if (press & (RIGHT | R)) {
             selected = (selected + 1) & 7;
