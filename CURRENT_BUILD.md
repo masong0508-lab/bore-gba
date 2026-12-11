@@ -1,5 +1,48 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • Native EP5 linkage and player-slot regression candidate
+
+Revision `2b5164530875e2db57d22f6c061eecf957b687c0` passed
+[ordinary GBA](https://github.com/masong0508-lab/bore-gba/actions/runs/48796207323),
+[all-nine expansion build](https://github.com/masong0508-lab/bore-gba/actions/runs/48796207421)
+and [SNES regression](https://github.com/masong0508-lab/bore-gba/actions/runs/48796207415).
+The complete verified EP1–9 fallback is
+[artifact 16529061222](https://github.com/masong0508-lab/bore-gba/actions/runs/48796207421/artifacts/16529061222).
+
+The separate [native candidate run](https://github.com/masong0508-lab/bore-gba/actions/runs/48796207428)
+passed its host card, wrapper, linked gameplay and inherited save tests.
+It compiled and linked successfully; memory budget reported 250,848 /
+253,952 EWRAM bytes (3,104 free) and 31,872 / 32,512 IWRAM bytes
+(640 free). The subsequent Makefile AWK recipe failed because field
+references and the regex end anchor needed escaped dollars. Corrected
+recipes passed local make/awk synthetic section-size checks for valid
+budgets and deliberately over-budget EWRAM and IWRAM. No native cartridge
+artifact was published from that run.
+
+This follow-up links the actual EP5 warehouse in the separate native
+candidate, with the original 30 bays, active resident, EP4 guard,
+native input/audio/framebuffer interfaces and display-mode restoration.
+It does not allocate another screen buffer, add a character creator, or
+change the fixed December 9 EP5 payload path. Shift medals remain
+session-local. The linked EP5 ARM entry test exercises title → bay →
+title → exit with resident and framebuffer guard checks.
+
+The new `tools/test_ep9_player_slots.py` extracts actual slot writer,
+header, checksum, scan, player allocation, chunk parser and loader
+routines into a host battery fixture. It covers simulated reboot,
+multiple players, legacy files, write failure/retry, malformed and
+duplicate travel chunks, failed late household load, deletion and a
+full-bank slot-growth refusal. The native load restores the outgoing
+passport on a late failure. These new tests have not run locally;
+whole-game power-cycle QA and general native load rollback remain
+outstanding. Also fixed a compiler-reported Dojo black-belt menu
+buffer overflow with a 40-byte local buffer.
+
+The new native candidate needs hosted verification, and is not yet
+the fully updated EP1–9 ROM. The EP4, EP6–8 binary upgrades and
+shared episode/household economics remain separate development work.
+
+
 ## December 11, 2026 • Location Continuity verified; native player-save candidate
 
 Revision `5d5638bd5033e8ae3d637d379c9d50d2ef33ec6d` passed
