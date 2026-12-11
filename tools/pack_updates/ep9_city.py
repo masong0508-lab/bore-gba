@@ -2,7 +2,7 @@
 from pathlib import Path
 import random,re
 
-def scenery():
+def scenery(perspective=False):
     rng=random.Random(908)
     def art(w,h):
         grid=[bytearray(w) for _ in range(h)]
@@ -38,6 +38,15 @@ def scenery():
         r(0,y,960,n,c)
     for x in range(0,960,24):r(x,86,2,12,1);r(x+2,111,1,3,17)
     for x in range(0,960,31):r(x,101,1,9,1);r(x-5,104,5,1,38)
+    if perspective:
+        # Receding paving seams and contact shading are baked in the same
+        # 960x116 background: no additional runtime draw calls or VRAM.
+        for x in range(12,960,48):
+            for row in range(8):
+                r(x+row//2,102+row,2,1,38)
+        for x in range(0,960,48):
+            for row in range(3):
+                r(x-row,111+row,1,1,39)
     def tree(x,y):
         r(x-2,y-26,5,28,1);r(x,y-24,2,24,15)
         for u,v in [(0,-33),(-6,-25),(5,-24)]:
@@ -58,6 +67,20 @@ def scenery():
             continue
         color,trim=[(7,8),(12,11),(10,9),(11,13),(6,7),(16,2)][j]
         y=[55,57,46,0,62,52][j];w=[37,43,46,0,45,44][j]
+        if perspective:
+            # One stable oblique vanishing direction across all six stops.
+            # Draw the darker side and roof thickness behind the front;
+            # keep the authored door, sign, and window positions unchanged.
+            for depth in range(3,11):
+                top=y-3-depth//2
+                bottom=99-depth//4
+                r(x+w+depth,top,1,bottom-top,38 if depth==10 else 37)
+                r(x+w+depth,top,1,3,39)
+                r(x+w+depth,bottom-2,1,2,1)
+            for v in range(max(y+11,70),88,12):
+                r(x+w+5,v-1,4,5,1)
+                r(x+w+6,v,2,3,40)
+            r(x+w+3,98,9,2,1)
         r(x-w-2,y-3,w*2+5,102-y,1);r(x-w,y,w*2,97-y,color)
         for i in range(y+2,96,4):
             r(x-w,i,2*w,1,trim)
@@ -89,8 +112,20 @@ def scenery():
             if c==0:row[x]=sky[y][x%480]
     return sky,street
 
-def write(path):
-    sky,street=scenery()
+def verify_perspective():
+    # Same allocation, palette and entry positions as the previous artwork.
+    old_sky,old_street=scenery()
+    sky,street=scenery(True)
+    assert sky==old_sky and len(street)==116 and all(len(row)==960 for row in street)
+    assert max(max(row) for row in street)<=42
+    assert all(street[83][x]==old_street[83][x] for x in (180,300,420,540,660,780))
+    changed=sum(a!=b for old,row in zip(old_street,street) for a,b in zip(old,row))
+    assert 500<changed<10000
+    return dict(background_width=960,background_height=116,changed_pixels=changed,
+                palette_entries=43,door_centers_preserved=True,extra_runtime_layers=0)
+
+def write(path,perspective=False):
+    sky,street=scenery(perspective)
     source=Path(__file__).with_name('night_shift.c').read_text()
     glyph=re.search(r'static const B glyph.*?};',source,re.S)[0]
     def table(name,rows):
