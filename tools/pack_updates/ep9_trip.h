@@ -1,5 +1,27 @@
 /* City, apartment, character editor, relationships and resumable travel cards. */
-typedef struct {unsigned day,phase,cash,bond,pet,flat,coat,won[3],end,face,cut;} Life;
+#ifdef BORE_RESIDENT_TRIP
+#include "resident_look.h"
+#endif
+typedef struct {unsigned day,phase,cash,bond,pet,flat,coat,won[3],end,face,cut;
+#ifdef BORE_RESIDENT_TRIP
+ unsigned native;
+ BoreResidentLook resident;
+#endif
+} Life;
+#ifdef BORE_RESIDENT_TRIP
+/* The travel code continues to encode only its original 32 bits. On a
+   resident visit, the active character always overrides its appearance. */
+static void importResident(Life*s,const unsigned char *look){
+ if(!look)return;
+ s->native=1;s->resident=boreResidentLook(look);
+ static const unsigned char coatMap[]={0,1,2,3,2};
+ static const unsigned char faceMap[]={0,0,1,2,1,3};
+ static const unsigned char cutMap[]={0,2,3,1,1};
+ s->coat=coatMap[s->resident.v[5]];
+ s->face=faceMap[s->resident.v[3]];
+ s->cut=cutMap[s->resident.v[5]];
+}
+#endif
 static const char alphabet[]="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 static const char*const place[]={"APARTMENT","JO'S CAFE","NEON STAGE","PIER PARK","DISPATCH","LAST TRAM"};
 static const char*const timeName[]={"DAWN","NOON","DUSK","NIGHT"};
@@ -80,7 +102,13 @@ static void tick(Life*s,int wage){
  s->cash=cap((int)s->cash+wage,63);
 }
 #ifndef TRIP_TEST
-static void look(const Life*s){light(s->phase,s->coat);PAL[44]=s->face+4*s->cut;}
+static void look(const Life*s){light(s->phase,s->coat);PAL[44]=s->face+4*s->cut;
+#ifdef BORE_RESIDENT_TRIP
+ static const unsigned short tones[]={0x5b7f,0x3abf,0x2e19,0x1d93,0x14ec,0x572c};
+ PAL[45]=s->native?1+s->resident.v[1]+8*s->resident.v[2]+64*s->resident.v[4]:0;
+ PAL[46]=s->native?tones[s->resident.v[0]]:PAL[SKIN];
+#endif
+}
 typedef struct {int x,stops,bag,signedCount,tracked;const char *message;} StreetPage;
 typedef struct {StreetPage pages[2];} StreetCache;
 static void resetStreet(StreetCache *cache,const Life *s){
@@ -158,6 +186,7 @@ static void home(const Life*s){
  }
  person(85,119,0,0);if(s->pet)dog(54,121,0);
 }
+#ifndef BORE_RESIDENT_TRIP
 static void edit(Life*s){
  Life temp=*s;int j=0;
  static const char*const names[]={"FACE","JACKET","COLOR"};
@@ -179,6 +208,7 @@ static void edit(Life*s){
   if(k&48){unsigned*p=j==0?&temp.face:j==1?&temp.cut:&temp.coat;*p=(*p+(k&16?1:7))&(j==2?7:3);}
  }
 }
+#endif
 static int notes(const Life*s){
  char code[9];ticket(s,code);
  rect(0,0,240,160,INK);txt(9,7,s->end?"ENCORE / TRAVEL CODE":"SAN BOREAS / TRAVEL CODE",GOLD);letters(10,20,code,MINT,2);
@@ -249,7 +279,15 @@ static void visitStop(Life*s,int id){
   int desk=id==5&&!signalLevels,count=desk||id==4?4:3;
   const char*rows[4]={"EASY","NORMAL","EXPERT","SIGNAL BOX"};
   const char*hint=s->end?"ENCORE / EXTRA 50 PER WIN":"BEAT ANY LEVEL TO EARN CASH.";
-  if(!id){rows[0]="CREATE A BORE";rows[1]=furniture[s->flat];rows[2]="SLEEP";hint=furnitureMsg[s->flat];}
+  if(!id){
+#ifdef BORE_RESIDENT_TRIP
+   rows[0]="CHECK IN";
+   hint=!row?(s->native?"YOUR ACTIVE BORE / LOOK LOCKED":"RESUMED TRIP / LOOK LOCKED"):furnitureMsg[s->flat];
+#else
+   rows[0]="CREATE A BORE";hint=furnitureMsg[s->flat];
+#endif
+   rows[1]=furniture[s->flat];rows[2]="SLEEP";
+  }
   if(id==1){rows[0]="TALK TO JO";rows[1]="WORK / 50";rows[2]="COOK / 20";hint="A MEAL BRINGS YOU CLOSER.";}
   if(id==3&&!s->pet){rows[0]="ADOPT / 150";rows[1]="FOSTER FREE";rows[2]="VISIT REX";hint="BOTH HOMES UNLOCK FETCH.";}
   if(id==4){rows[3]="WATERFRONT RUN";if(row==3)hint="PICK UP AND DELIVER A LIVE MANIFEST.";}
@@ -284,7 +322,14 @@ static void visitStop(Life*s,int id){
   if(id==4&&row==3){waterfrontRun(s);return;}
   if(rank){challenge(s,id,row);return;}
   if(id==0){
-   if(!row){edit(s);return;}
+   if(!row){
+#ifdef BORE_RESIDENT_TRIP
+    notice(s,0,"HOME","THE APARTMENT IS YOURS FOR THE TRIP.","YOUR BORE'S LOOK STAYS THE SAME.");
+#else
+    edit(s);
+#endif
+    return;
+   }
    if(row==2){s->day=cap(s->day+1,31);s->phase=0;return;}
    if(s->flat==3)continue;
    if(s->cash<4+s->flat*2){notice(s,0,"FURNITURE SHOP","YOU NEED A LITTLE MORE CASH.","TRY A SHIFT AT JO'S CAFE.");return;}
@@ -311,15 +356,36 @@ static void visitStop(Life*s,int id){
   if(id==5&&unlocked(s,row)){ending(s,row);return;}
  }
 }
+#ifdef BORE_RESIDENT_TRIP
+static void tripResident(const unsigned char *resident){
+#else
 static void trip(void){
+#endif
  for(;;){
   Life s;for(unsigned j=0;j<sizeof(s);j++)((volatile B*)&s)[j]=0;
   s.cash=6;s.day=1;
-  light(2,0);PAL[44]=0;title();int k=readkey();
+#ifdef BORE_RESIDENT_TRIP
+  importResident(&s,resident);look(&s);
+#else
+  light(2,0);PAL[44]=0;
+#endif
+  title();int k=readkey();
   if(k&2)return;
-  if(k&4){if(!enter(&s))continue;}
-  else if(k&1)notice(&s,0,"A NOTE FROM JO","THE LAST TRAM IS STILL RUNNING.","FIND ME AT THE CAFE.  R NEXT STOP.");
-  else continue;
+  if(k&4){
+   if(!enter(&s))continue;
+#ifdef BORE_RESIDENT_TRIP
+   importResident(&s,resident);
+#endif
+  }
+  else if(k&1){
+#ifdef BORE_RESIDENT_TRIP
+   if(!resident){
+    story("START WITH YOUR BORE","LOAD YOUR LIFE AND OPEN STORY.","SELECT EP9 ON THE PACK SHELF.");
+    continue;
+   }
+#endif
+   notice(&s,0,"A NOTE FROM JO","THE LAST TRAM IS STILL RUNNING.","FIND ME AT THE CAFE.  R NEXT STOP.");
+  }else continue;
   int x=60,t=0,prev=keys();
   StreetCache cache;resetStreet(&cache,&s);
   for(;;){
@@ -331,4 +397,7 @@ static void trip(void){
   }
  }
 }
+#ifdef BORE_RESIDENT_TRIP
+static void trip(void){tripResident(0);}
+#endif
 #endif
