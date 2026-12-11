@@ -71,6 +71,26 @@ static void goMinute(void){   // sims.h simMinute: it lives on while you play, a
 // Both bitmaps together use 128 bytes instead of the old 512-byte byte grid.
 static u32 goDot[16] EWRAM_BSS, goDrawn[16] EWRAM_BSS;
 static u8 goLcdValid EWRAM_BSS, goLcdDark EWRAM_BSS;
+#ifdef BORE_NATIVE_EP9
+/* No guessed addresses: these accessors point to the native live pet,
+   original LCD cache and current player's look. Costume is session-only. */
+static u16 goPocketCostume EWRAM_BSS;
+_Static_assert(__builtin_offsetof(Gotchi,fl)==9,"linked pet layout");
+extern void shell(void),open_case(void),care_icons(int),pet_scene(int,int);
+extern int care_keys(void),extra_play(int);
+const u8 *goNativePet(void){return (const u8*)&go;}
+const u8 *goNativeOwner(void){return look;}
+u32 *goNativeDots(void){return goDot;}
+u8 *goNativeValid(void){return &goLcdValid;}
+u16 *goNativeCostume(void){return &goPocketCostume;}
+void goNativeRect(int x,int y,int w,int h,u16 c){rect(x,y,w,h,c);}
+void goNativeText(int x,int y,const char*s,u16 c,int z){text(x,y,s,c,z);}
+u16 goNativeKeys(void){return keyNow();}
+void goNativeWait(void){vsync();}
+void goNativePresent(void){uiPresent();}
+void goNativeSound(int effect){sfxPlay(effect);}
+unsigned goNativeRandom(void){return rnd8();}
+#endif
 static void gdClear(void){ for(int y=0;y<16;y++) goDot[y]=0; }
 static void gdArt(const char* const*a,int h,int x0,int y0,int fl){ for(int r=0;r<h;r++){ const char*s=a[r]; for(int q=0;s[q];q++){ if(s[q]!='#') continue; int x=x0+(fl?(int)(15-q):q), y=y0+r; if(x>=0&&x<32&&y>=0&&y<16) goDot[y]|=1u<<x; } } }
 static const char* const gaEgg[2][12]={{"....####....","..##....##..",".#..##....#.","#..####....#","#...##..#..#","#......###.#","#.#.....#..#","#.##.......#",".#....##..#.","..##.####...","....####....","............"},
@@ -102,6 +122,10 @@ static void goScene(int fr,int look){   // the blob on the LCD (look: -1 left, 1
     if(go.fl&GF_SICK) gdArt(gaSkull,5,1,1,0);
     if(go.fl&GF_SLEEP) gdArt(gaZ,5,24,1,0);
 }
+#ifdef BORE_NATIVE_EP9
+void goNativeOriginal(int frame,int facing){goScene(frame,facing);}
+#define goScene pet_scene
+#endif
 static void goLcd(int dark){   // repaint changed dots; palette changes and an overwritten LCD redraw the complete panel
     u16 bg=dark?RGB(5,8,4):RGB(19,23,14), on=dark?RGB(9,12,7):RGB(4,6,3), off=dark?RGB(6,9,5):RGB(17,21,12);
     int full=!goLcdValid||goLcdDark!=(dark!=0);
@@ -131,6 +155,9 @@ static void goIcon(int i,int x,int y,int on,int lit){   // 9 x 7 icons above and
     if(on){ rect(x-3,y-3,24,20,RGB(31,31,31)); rect(x-2,y-2,22,18,RGB(20,6,16)); for(int r=0;r<7;r++) for(int q=0;q<9;q++) if(ic[i][r][q]=='#') rect(x+q*2,y+r*2,2,2,c); }
 }
 static void goBody(void){   // the keychain egg (drawn once)
+#ifdef BORE_NATIVE_EP9
+    shell();
+#else
     goLcdValid=0;   // menus, games and re-entry overwrite the LCD's background
     for(int y=0;y<SH;y++){ int g=y*12/SH; rect(0,y,SW,1,RGB(2+g/3,1,4+g/2)); }
     for(int y=8;y<158;y++){ int dy=y-84, half=(int)(isqrtI(98*98-dy*dy*98*98/(76*76))); if(half<=0) continue; u16 c=RGB(26-(y-8)/12,10+(y-8)/20,22-(y-8)/14); rect(120-half,y,half*2,1,c); rect(120-half,y,3,1,RGB(31,20,28)); }
@@ -138,12 +165,21 @@ static void goBody(void){   // the keychain egg (drawn once)
     s2rr(GL_X-10,GL_Y-30,32*GL_P+20,16*GL_P+68,RGB(8,2,8));
     text(120-tw("BOREAGOTCHI",1)/2,GL_Y+16*GL_P+38,"BOREAGOTCHI",RGB(31,22,28),1);
     disc(96,146,5,RGB(31,26,6)); disc(120,150,5,RGB(31,26,6)); disc(144,146,5,RGB(31,26,6));   // the three buttons
+#endif
 }
 static void goIcons(int sel){ for(int i=0;i<8;i++){ int x=GL_X-4+(i&3)*34, y=i<4?GL_Y-26:GL_Y+16*GL_P+8; goIcon(i,x,y,i==sel,i==7&&(go.fl&GF_CALL)); } }
+#ifdef BORE_NATIVE_EP9
+void goNativeIcons(int selected){goIcons(selected);}
+void goNativeLcd(int dark){goLcd(dark);}
+#define goIcons care_icons
+#endif
 static const char*goMa; static const char*goMb; static u8 goMT;   // the message on show (redrawn with the rest) and how long it stays
 static void goMsgDraw(void){ rect(0,0,SW,9,RGB(2,1,4)); if(goMa) text(120-tw(goMa,1)/2,1,goMa,RGB(31,26,6),1);
     rect(GL_X-6,GL_Y+16*GL_P+26,32*GL_P+12,10,RGB(8,2,8)); if(goMb) text(120-tw(goMb,1)/2,GL_Y+16*GL_P+27,goMb,WHITE,1); }
 static void goMsg(const char*a,const char*b){ goMa=a; goMb=b; goMT=150; goMsgDraw(); }   // a line at the top, one under the LCD
+#ifdef BORE_NATIVE_EP9
+void goNativeResetBanner(void){goMT=0;goMa=goMb=0;}
+#endif
 static void goStats(void){   // STATS: hearts and numbers on the LCD's place
     goLcdValid=0;
     u16 prev=keyNow();
@@ -169,6 +205,9 @@ static int goGameWait(int frames,u16*prev){   // every game's result/watch pause
 static void goRoundMsg(const char*title,int round,int won){
     static char b[20] EWRAM_BSS; char*e=slCat(b,"ROUND "); e=slNum(e,round+1); e=slCat(e,"  WINS "); slNum(e,won); goMsg(title,b);
 }
+#ifdef BORE_NATIVE_EP9
+void goNativeBanner(const char*title,int round,int won){goRoundMsg(title,round,won);}
+#endif
 static int goPlay(void){   // WHICH WAY? it looks left or right: guess first. 5 rounds, 3 to win
     int won=0; u16 prev=keyNow();
     for(int r=0;r<5;r++){
@@ -250,8 +289,16 @@ static void goAct(int i){
         else { if(go.hap<4) go.hap++; if(go.wt<98) go.wt+=2; if(go.snk<250) go.snk++; goMsg("CRUNCH","A SNACK  IT LOOKS VERY RELAXED"); stQEvent(QE_GOTCHI,GA_SNACK); }
         sfxPlay(SFX_MUNCH); break; }
     case 1: go.fl^=GF_DARK; goMsg(go.fl&GF_DARK?"LIGHTS OUT":"LIGHTS ON",sl?"GOOD NIGHT":"IT IS NOT SLEEPY"); stQEvent(QE_GOTCHI,GA_LIGHT); break;
-    case 2: { static const char* const games[3]={"WHICH WAY?","COPY CAT","HEARTBEAT"}; int pick=menu("PLAY",games,3); goBody(); if(pick<0) return;
-        int w=pick==0?goPlay():pick==1?goMemory():goHeartbeat(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
+    case 2: {
+#ifdef BORE_NATIVE_EP9
+        static const char* const games[7]={"WHICH WAY?","COPY CAT","HEARTBEAT","STAR CATCH","MOON HOP","FRUIT TRAIL","FIREFLY FLIP"};
+        int pick=menu("PLAY",games,7); goBody(); if(pick<0) return;
+        int w=pick==0?goPlay():pick==1?goMemory():pick==2?goHeartbeat():extra_play(pick);
+#else
+        static const char* const games[3]={"WHICH WAY?","COPY CAT","HEARTBEAT"}; int pick=menu("PLAY",games,3); goBody(); if(pick<0) return;
+        int w=pick==0?goPlay():pick==1?goMemory():goHeartbeat();
+#endif
+        goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
     case 3: if(!(go.fl&GF_SICK)){ goMsg("IT IS NOT SICK","IT SPITS IT OUT"); return; } go.fl&=(u8)~GF_SICK; goMsg("ALL BETTER",0); stQEvent(QE_GOTCHI,GA_MED); break;
     case 4: if(!go.poop){ goMsg("NOTHING TO CLEAN",0); return; } go.poop=0; goMsg("FLUSHED",0); sfxPlay(SFX_FLUSH); stQEvent(QE_GOTCHI,GA_CLEAN); break;
     case 5: goStats(); goBody(); break;
@@ -266,12 +313,22 @@ static void goAct(int i){
 XPF static int goRun(void){
     objHideAll(); REG_DISPCNT=0x0403;
     if(!(go.fl&GF_ON)){ goNew(); goSave(); }
-    goBody(); int sel=0, fr=0; u16 prev=keyNow(); static char nb[28]; goMa=goMb=0; goMT=0;
+#ifdef BORE_NATIVE_EP9
+    open_case();
+#else
+    goBody();
+#endif
+    int sel=0, fr=0; u16 prev=keyNow(); static char nb[28]; goMa=goMb=0; goMT=0;
     goScene(0,0); goLcd(0); goIcons(sel);
     if(go.stage==GS_EGG) goMsg("A NEW EGG","KEEP IT CLOSE"); else goMT=0;
     uiPresent();
     for(int t=0;;t++){
+#ifdef BORE_NATIVE_EP9
+        u16 k=(u16)care_keys(), pr=k&~prev; prev=k;
+        if(k==(K_LEFT|K_RIGHT))pr=K_LEFT|K_RIGHT;
+#else
         u16 k=keyNow(), pr=k&~prev; prev=k;
+#endif
         if(pr&(K_B|K_START)) break;
         int redraw=0;
         if(pr&K_RIGHT){ sel=(sel+1)&7; redraw=1; } if(pr&K_LEFT){ sel=(sel+7)&7; redraw=1; }
