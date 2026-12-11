@@ -34,15 +34,17 @@ static void ticket(const Life*s,char*t){
  unsigned v=s->day|s->phase<<5|s->cash<<7|s->bond<<13|s->pet<<15|s->flat<<16|s->coat<<18|
             s->won[0]<<21|s->won[1]<<23|s->won[2]<<25|s->end<<27|s->face<<28|s->cut<<30;
  unsigned check=9;
+#ifdef BORE_RESIDENT_TRIP
  for(int j=6;j>=0;j--){
   unsigned digit=v&31;
-#ifdef BORE_RESIDENT_TRIP
   /* Older cards use only the low two bits of the first digit. Store
      a return stop in its three spare bits, without lengthening the code. */
   if(!j&&s->resumeStop<=6)digit|=s->resumeStop<<2;
-#endif
   t[j]=alphabet[digit];check=check*13+digit;v>>=5;
  }
+#else
+ for(int j=6;j>=0;j--){t[j]=alphabet[v&31];check=check*13+(v&31);v>>=5;}
+#endif
  t[7]=alphabet[check&31];t[8]=0;
 }
 static int restore(Life*s,const char*t){
@@ -52,18 +54,22 @@ static int restore(Life*s,const char*t){
 #endif
  for(int j=6;j>=0;j--){
   unsigned i=0;while(i<32&&alphabet[i]!=t[j])i++;
-  if(i>=32)return 0;
 #ifdef BORE_RESIDENT_TRIP
+  if(i>=32)return 0;
   if(!j){stop=i>>2;if(stop>6)return 0;}
 #else
-  if(!j&&i>3)return 0;
+  if(i>=32||(!j&&i>3))return 0;
 #endif
   check=check*13+i;
  }
  if(t[7]!=alphabet[check&31])return 0;
  for(int j=0;j<7;j++){
   unsigned i=0;while(alphabet[i]!=t[j])i++;
+#ifdef BORE_RESIDENT_TRIP
   v=v*32+(j?i:i&3);
+#else
+  v=v*32+i;
+#endif
  }
  if(!(v&31))return 0;
 #ifdef BORE_RESIDENT_TRIP
@@ -499,12 +505,14 @@ static void trip(void){
    int held=keys(),press=held&~prev;prev=held;
    x=streetMove(x,held,press);
    if(press&1){visitStop(&s,x/120);prev=keys();resetStreet(&cache,&s);}
-   else if(press&14){
 #ifdef BORE_RESIDENT_TRIP
+   else if(press&14){
     s.resumeStop=(unsigned)(x/120)+1;
-#endif
     if(notes(&s))return;prev=keys();resetStreet(&cache,&s);
    }
+#else
+   else if(press&14){if(notes(&s))return;prev=keys();resetStreet(&cache,&s);}
+#endif
 #ifdef BORE_RESIDENT_TRIP
    else if(press&192){route=cycleRoute(route,press);resetStreet(&cache,&s);}
    int previousX=cache.pages[backIndex()].x;
