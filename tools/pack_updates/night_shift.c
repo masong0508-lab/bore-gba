@@ -418,6 +418,7 @@ static void modal(Run *p,int id,int help,int previous){
   say(23,99,"CLEAN  GOLD WITHOUT GUIDE OR UNDO",PAPER,1);
 #ifdef BORE_LINKED_NIGHT
   say(23,109,"BEST   FEWEST PUSHES IN YOUR LIFE",MINT,1);
+  say(23,116,"CLEAR 50 / GOLD 25 / CLEAN 25",SUN,1);
 #else
   say(23,109,"BEST   FEWEST PUSHES THIS SESSION",MINT,1);
 #endif
