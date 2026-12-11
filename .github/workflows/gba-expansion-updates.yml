@@ -1,5 +1,13 @@
 name: Build optional GBA expansion updates
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/pack_updates/**'
+      - 'tools/build_ep9.py'
+      - 'tools/build_pack_updates.py'
+      - '.github/workflows/gba-expansion-updates.yml'
 permissions:
   contents: read
   actions: read
@@ -47,9 +55,16 @@ jobs:
       - name: Build and verify the six expansion patches
         run: |
           python tools/build_pack_updates.py input new-packs --no-installer --installed previous-packs.gba --installed overtime-packs.gba --test-rom new-packs.gba
-          python tools/build_ep9.py input new-packs new-tram --player-patches player --installed previous-packs.gba --installed overtime-packs.gba --prior-ep9 previous-tram.gba --overtime-ep9 overtime-tram.gba --test-rom new-tram.gba
+          python tools/build_ep9.py input new-packs new-tram --resident-candidate --player-patches player --installed previous-packs.gba --installed overtime-packs.gba --prior-ep9 previous-tram.gba --overtime-ep9 overtime-tram.gba --test-rom new-tram.gba
       - uses: actions/upload-artifact@v4
         with:
-          name: BORE-EP4-9-Patches
+          name: BORE-EP4-9-Resident-Candidate-Patches
           path: player/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BORE-EP4-9-Resident-Candidate-Checks
+          path: |
+            new-packs/verification.json
+            new-tram/verification.json
           if-no-files-found: error
