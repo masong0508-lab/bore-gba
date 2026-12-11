@@ -53,6 +53,9 @@ static int readkey(void){
  return menu[used++];
 }
 #include "ep9_games.h"
+#ifdef BORE_LINKED_TRIP
+#define EP9_LINK_TEST 1
+#endif
 #include "ep9_trip.h"
 
 static void inputs(const int *actions,int n){
@@ -417,7 +420,30 @@ static void resident_continuity(void){
  assert(used==count&&screen_has("START WITH YOUR BORE"));
 }
 #endif
+#ifdef BORE_LINKED_TRIP
+static void native_saved_visit(void){
+ unsigned char lookData[25]={0};
+ Life start={.day=9,.phase=2,.cash=34,.bond=3,.pet=1,.flat=2,.won={2,1,3},.end=1,.resumeStop=5};
+ char card[9],old[9];ticket(&start,card);memcpy(old,card,9);
+ inputs((int[]){2},1);tripResident(lookData,card);
+ assert(!memcmp(card,old,9)&&used==count);
+ /* Continue at Dispatch, hop to the tram, and exit through Notes.
+    Every nonappearance field and the new location must survive. */
+ inputs((int[]){1,4},2);memset(buttons,0,sizeof buttons);
+ buttons[1]=256;buttons[3]=8;
+ tripResident(lookData,card);
+ Life resumed={0};assert(restore(&resumed,card));
+ assert(resumed.day==start.day&&resumed.phase==start.phase&&resumed.cash==start.cash);
+ assert(resumed.bond==start.bond&&resumed.pet==start.pet&&resumed.flat==start.flat);
+ assert(!memcmp(resumed.won,start.won,sizeof start.won)&&resumed.end==start.end);
+ assert(resumed.resumeStop==6&&used==count&&screen_has("LAST TRAM"));
+ puts("Linked episode: cancel preserves previous card; saved visit resumes and records the next stop");
+}
+#endif
 int main(void){
+#ifdef BORE_LINKED_TRIP
+ native_saved_visit();
+#endif
 #ifdef BORE_RESIDENT_TRIP
  resident_continuity();waterfront_progression();story_route_guide();return_locations();
 #endif
