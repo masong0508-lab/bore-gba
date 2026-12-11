@@ -212,12 +212,29 @@ static void kpTrade(KmMem*m,KView*V,const char**say){
     if(h->k){ *say="PUT THAT DOWN FIRST"; sfxPlay(SFX_BONK); return; }
     kvHwLeave(); int sold=0, total=0, cur=0;
     for(;;){
-        char bl[KG_GOODS][40]; const char*bi[KG_GOODS]; char ttl[40];
-        for(int g=0;g<KG_GOODS;g++){ char*e=khCat(bl[g],kaGoodNm[g]); e=khCat(e,"  "); e=khNum(e,kaPrice[g]); e=khCat(e," EACH  HAVE "); e=khNum(e,m->R->goods[g]); if(g==kaWanted(S)) khCat(e,"  WANTED"); bi[g]=bl[g]; }
+        char bl[KG_GOODS][40]; const char*bi[KG_GOODS+1]; char ttl[40];
+        for(int g=0;g<KG_GOODS;g++){
+            int n=kaSaleCount(m->R->goods[g]); char*e=khCat(bl[g],kaGoodNm[g]);
+            e=khCat(e,"  HAVE "); e=khNum(e,m->R->goods[g]); e=khCat(e,"  ");
+            if(n){ e=khNum(e,n); e=khCat(e," FOR "); khNum(e,kaPay(S,g,n)); }
+            else khCat(e,"EMPTY");
+            bi[g]=bl[g];
+        }
+        bi[KG_GOODS]="MARKET CALENDAR";
         { char*e=khCat(ttl,"THE CARAVAN WANTS "); khCat(e,kaGoodNm[kaWanted(S)]); }
         rect(0,0,SW,SH,RGB(2,5,12)); rect(0,0,SW,13,RGB(5,12,22)); text(8,3,"THE LAND BOREFORE TIME",GOLD,1);
-        int c=menu(ttl,bi,KG_GOODS); if(c<0) break; cur=c;
-        int n=m->R->goods[c]; if(n>10) n=10; if(n<=0){ toast("NONE IN THE STOREHOUSE"); continue; }
+        int c=menu(ttl,bi,KG_GOODS+1); if(c<0) break;
+        if(c==KG_GOODS){
+            for(int g=0;g<KG_GOODS;g++){
+                int days=kaPremiumWait(m->R->day,g); char*e=khCat(bl[g],kaGoodNm[g]);
+                if(!days) khCat(e,"  PREMIUM NOW");
+                else {e=khCat(e,"  PREMIUM IN "); e=khNum(e,days); khCat(e,days==1?" DAY":" DAYS");}
+            }
+            menu("NEXT PREMIUM VISITS",bi,KG_GOODS);
+            continue;
+        }
+        cur=c;
+        int n=kaSaleCount(m->R->goods[c]); if(!n){ toast("NONE IN THE STOREHOUSE"); continue; }
         int v=kaPay(S,c,n); m->R->goods[c]=(u16)(m->R->goods[c]-n); S->made[c]-=n; simMoneyAdd((money_t)v); sold+=n; total+=v; sfxPlay(SFX_CASH);
         { char*e=khCat(sb,"SOLD "); e=khNum(e,n); e=khCat(e," "); e=khCat(e,kaGoodNm[c]); e=khCat(e,"  +"); e=khNum(e,v); khCat(e," SIMOLEONS"); toast(sb); } }
     (void)cur; kvHwEnter(V,S);
