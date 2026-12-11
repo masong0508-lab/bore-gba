@@ -1,5 +1,40 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • Resident build passed; slimmer fighters and depth candidate
+
+The previous resident checkpoint, exact main revision
+`d4b18da2fffa09a1854bb4cf60d90accaa788922`, completed all configured
+[expansion workflow gates](https://github.com/masong0508-lab/bore-gba/actions/runs/48710754544).
+The [six-patch artifact](https://github.com/masong0508-lab/bore-gba/actions/runs/48710754544/artifacts/16486750553)
+and [verification manifests](https://github.com/masong0508-lab/bore-gba/actions/runs/48710754544/artifacts/16486411125)
+are the current verified resident fallback. Combined EP1–9 SHA-256:
+`0aa8f6639faa2d445d04f1a2ccbb859f4fc8038eda31106d245645ca5a76db85`.
+The native checks passed 45 shelf routes and 257 crane frames; the real
+compiled bridge fixture restored 76,800 framebuffer bytes, preserved
+16,384 sprite bytes and left the 25-byte resident snapshot untouched.
+The 24,000-layout matrix and all EP6–8 additions passed. No physical
+hardware timing or full household migration is claimed.
+
+This follow-up is a new unverified source candidate. EP4 tapers visual
+joint radii across all three body types (approximately 3–13% reductions
+depending on the joint, with fists and shoes unchanged), leaving combat
+geometry and animation centers untouched. Both preview and live rendering
+use the same taper. The builder still reconstructs the previous renderer
+and requires its exact native pixel hash. It separately verifies the new
+OAM/palette/transfer invariants and measures the projected joint area.
+EP5's crates and shelves have shaded oblique faces, tested for isolation
+within their original 16x16 footprints; puzzle layouts are unchanged.
+EP9 adds baked waterfront sidewalls and receding paving within its existing
+960x116 image allocation, without introducing runtime layers. The new
+art is intentionally scoped to the resident candidate; legacy art remains
+the default for historical builders.
+
+The workflow additionally packages the complete all-packs candidate GBA
+with SHA256SUMS and verification data only after the existing gates pass.
+The original numbered six-patch artifact remains separate. The new source
+changes have not completed hosted checks yet. Actual 3D scenery and broader
+household/base-game integration remain outstanding.
+
 ## December 11, 2026 • Kingdom, pet and legacy playability follow-up
 
 [Expansion run 48709850043](https://github.com/masong0508-lab/bore-gba/actions/runs/48709850043)
