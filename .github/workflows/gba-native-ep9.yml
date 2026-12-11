@@ -12,6 +12,7 @@ on:
       - 'tools/test_ep9_native_wrapper.c'
       - 'tools/test_ep9_player_slots.py'
       - 'tools/test_night_record.c'
+      - 'tools/test_night_native_wrapper.c'
       - 'tools/pack_updates/night_shift.c'
       - 'tools/pack_updates/rooms.h'
       - 'Makefile'
@@ -45,6 +46,8 @@ jobs:
           ASAN_OPTIONS=detect_leaks=0 /tmp/ep9-wrapper
           cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/test_night_record.c -o /tmp/night-record
           ASAN_OPTIONS=detect_leaks=0 /tmp/night-record
+          cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/test_night_native_wrapper.c -o /tmp/night-wrapper
+          ASAN_OPTIONS=detect_leaks=0 /tmp/night-wrapper
           python3 tools/test_ep9_player_slots.py
           cc -O2 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/pack_updates/test_night.c -o /tmp/native-night
           ASAN_OPTIONS=detect_leaks=0 /tmp/native-night
