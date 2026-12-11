@@ -19,6 +19,10 @@ def verify(rom):
                      (0x06000000, 0x20000)):
         cpu.mem_map(at, size)
     cpu.mem_write(0x08000000, bytes(rom))
+    # Copy the same native IWRAM routines as crt0, including formatting
+    # helpers reached when the shelf paints an installed pack.
+    source, iwram, end = struct.unpack_from('<III', rom, 0x1dc)
+    cpu.mem_write(iwram, bytes(rom[source-0x08000000:source-0x08000000+end-iwram]))
     stop, sp = 0x08010000, 0x03007400
     key, pack, night, menu = 0x080279C4, 0x080B49CC, 0x099EB008, 0x0804870C
     want = []
