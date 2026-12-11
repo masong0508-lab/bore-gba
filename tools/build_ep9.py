@@ -29,7 +29,7 @@ PATCH='BORE-EP9-1-5.bps'
 REFRESH='BORE-EP9-Overtime-from-Last-Tram.bps'
 SITE='BORE-1-5-Updater.html'
 
-def program():
+def program(resident_candidate=False):
     with tempfile.TemporaryDirectory() as tmp:
         d=Path(tmp)
         ep9_city.write(d/'coast.h')
@@ -40,11 +40,12 @@ def program():
         }''')
         subprocess.run(['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-O2','-fno-unwind-tables',
                         '-ffreestanding','-fno-builtin','-nostdlib','-fno-strict-aliasing','-I.',
+                        *(['-DBORE_RESIDENT_TRIP'] if resident_candidate else []),
                         '-Wl,-T,visit.ld','-o','visit.elf',str(HERE/'ep9.c'),'-lgcc'],cwd=d,check=True)
         subprocess.run(['arm-none-eabi-objcopy','-O','binary','visit.elf','visit.bin'],cwd=d,check=True)
         return (d/'visit.bin').read_bytes()
 
-def enhance(base,shelf):
+def enhance(base,shelf,resident_candidate=False):
     assert len(base)==END and base[HOOK:HOOK+8]==bytes.fromhex('55f730f90c9ba34a')
     assert base[0xd2e38:0xd2e3c]==pack('<I',0xa9f0)
     rom=bytearray(base)
@@ -54,7 +55,16 @@ def enhance(base,shelf):
     for offset,payload in shelf['spans']:
         patch=base64.b64decode(payload,validate=True)
         rom[offset:offset+len(patch)]=patch
-    game=program()
+    game=program(resident_candidate)
+    if resident_candidate:
+        # The new entry is separate from the original title detour. Check
+        # its version, Thumb address, ROM bounds and deterministic payload.
+        from struct import unpack_from
+        magic,entry=unpack_from('<II',game,32)
+        assert magic==0x31525442 and entry&1
+        assert 0x08000000+END+40<=entry<0x08000000+END+len(game)
+        assert game==program(True)
+        results['resident_bridge']=dict(version=1,entry=hex(entry),read_only=True)
     assert len(game)+END<=0x2000000
     rom.extend(game)
     rom.extend(b'\xff'*(-len(rom)%0x10000))
@@ -82,6 +92,7 @@ def main():
     p.add_argument('--player-patches',type=Path,help='Output the six individual EP4–EP9 patches')
     p.add_argument('--prior-ep9',type=Path,help='Verify migration from an existing Last Tram ROM')
     p.add_argument('--overtime-ep9',type=Path,help='Verify the previous Overtime cartridge')
+    p.add_argument('--resident-candidate',action='store_true',help='Build the new resident bridge; do not claim the historical release hash')
     a=p.parse_args()
     base=read(a.gba/'bore-base.gba',BASE)
     full=read(a.gba/'bore.gba',FULL)
@@ -91,8 +102,10 @@ def main():
     for path in packs:current=bps_apply(path.read_bytes(),current)
     meta=json.loads((a.packs/'verification.json').read_text())
     assert sha(current)==meta['slot_only_full_sha256'] and sha(base[:BASE_END])==meta['prefix']
-    revised,results=enhance(base,meta['shelf'])
-    assert sha(revised[END:])==EP9_TAIL
+    revised,results=enhance(base,meta['shelf'],a.resident_candidate)
+    if not a.resident_candidate:
+        assert sha(revised[END:])==EP9_TAIL
+    results.update(resident_candidate=a.resident_candidate,episode_sha256=sha(revised[END:]))
     patch=shelf_install.write_bps(len(base),zlib.crc32(base),revised,SPANS+[(END,len(revised))],
                                   'BORE / Expansion Pack 9: Bore 1.5')
     menu=(a.packs/shelf_install.PRE_PATCH).read_bytes()
@@ -135,9 +148,10 @@ def main():
         for name in ('games','travel'):
             exe=Path(tmp)/name
             subprocess.run(['cc','-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie',
+                            *(['-DBORE_RESIDENT_TRIP'] if a.resident_candidate else []),
                             str(HERE/('test_ep9_'+name+'.c')),'-o',exe],check=True)
             results[name]=subprocess.check_output([exe],text=True,env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0")).strip()
-    results.update(shelf_checks=ep5_shelf.verify(merged),dispatch_checks=verify_dispatch(merged))
+    results.update(shelf_checks=ep5_shelf.verify(merged),dispatch_checks=verify_dispatch(merged),combined_rom_sha256=sha(merged))
     results.update(engine_checks=engine.verify(current,merged),save_checks=save.verify(merged[:END]))
     results["post_ep9"]=generate(revised,merged,full,dest/"after-ep9",IDS,BOUNDS,NAMES,audit)
     (dest/'verification.json').write_text(json.dumps(results,indent=2)+'\n')
