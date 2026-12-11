@@ -294,10 +294,15 @@ static void counter(int steps,int firefly){
     for(int i=0;i<9;i++)b[i]=(firefly?"00 FLIPS":"00 STEPS")[i];
     b[0]+=(steps/10);b[1]+=(steps%10);
     rect(48,121,144,18,FRAME);
-    int y=firefly?122:126;
-    text(54,y,b,steps<=(firefly?2:4)?ROSE:AQUA,1);
-    text(112,y,firefly?"R HINT":"B  EXIT",PALE,1);
-    text(148,y,firefly?"B EXIT":"A  RESET",WARM,1);
+    text(54,122,b,steps<=(firefly?2:4)?ROSE:AQUA,1);
+    if(firefly){
+        text(112,122,"R HINT",PALE,1);
+        text(148,122,"B EXIT",WARM,1);
+    }else{
+        text(112,122,"SEL UNDO",PALE,1);
+        text(54,132,"A RESET",WARM,1);
+        text(148,132,"B EXIT",PALE,1);
+    }
 }
 
 /* Moon Hop. Each input edge starts a jump. Compute the collision on
@@ -364,6 +369,10 @@ static void board(const Trail *m,int pos,u32 left,int steps){
 static int trail(int r){
     const Trail *m=levels+r;
     int pos=m->start,steps=m->limit,prev=keys(),delay=0;
+    /* Every valid step spends one move; at most 24 can be recorded.
+       Store the previous cell and the fruit flag, not whole LCD frames. */
+    u8 history[24];
+    int used=0;
     u32 left=m->berries;
     board(m,pos,left,steps);
     for(;;){
@@ -372,7 +381,15 @@ static int trail(int r){
         prev=k;
         if(k&BACK)return -1;
         if(edge&A){
-            pos=m->start;left=m->berries;steps=m->limit;delay=0;
+            pos=m->start;left=m->berries;steps=m->limit;delay=used=0;
+            sfx(9);
+        }else if(edge&SELECT){
+            if(!used){sfx(0);wait();continue;}
+            unsigned move=history[--used];
+            if(move&32)left|=1u<<pos;
+            pos=move&31;
+            steps++;
+            delay=0;
             sfx(9);
         }else{
             int n=pos;
@@ -385,8 +402,10 @@ static int trail(int r){
                 wait();
                 continue;
             }
+            unsigned fruit=(left>>n)&1;
+            history[used++]=(u8)(pos|(fruit<<5));
             pos=n;
-            if((left>>n)&1)sfx(12);
+            if(fruit)sfx(12);
             left&=~(1u<<n);
             steps--;
         }
