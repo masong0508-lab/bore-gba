@@ -26,8 +26,11 @@ for native input, VBlank and framebuffer rather than pinned ROM addresses.
 The exact committed passport header and test were copied locally and
 verified by Git blob hashes before GCC ASan/UBSan. 7,168 valid chunks and
 64,512 mutated-chunk cases passed, including legacy cards and owner
-isolation. Additional tests exercise wrapper cancellation/replacement,
-linked continuation, compiled ARM display return, inherited save/lineage
+isolation. The exact committed native wrapper and its fixture also
+passed local ASan/UBSan for menu cancellation, new/resumed visits,
+restart confirmation, replacement, dirty flags and player isolation.
+Additional tests exercise linked continuation, compiled ARM display
+return, inherited save/lineage
 and neighborhood routes, native memory limits and all 54 original voices.
 These additional tests are pending hosted verification. Full power-cycle
 save/reload of the new native chunk is still outstanding.
