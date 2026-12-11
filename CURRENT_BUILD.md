@@ -1,5 +1,56 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • Native fighter RAM and market continuation
+
+Revision `924c7125703938609f2ce17efa0f4a2e293fe197` passed
+[the fixed nine-pack expansion workflow](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738).
+The verified [complete cartridge](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16537524585),
+[Depth upgrade](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16536133835)
+and [six patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16535744169)
+remain the playable fallback.
+
+[Native run 48811659931](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659931)
+passed the actual production player-slot fixture for both EP5 and EP9,
+all codec/wrapper/wage tests and inherited save/lineage/neighborhood
+checks. ARM compilation and linking completed, with 250,888 / 253,952
+EWRAM bytes (3,064 free) and 31,872 / 32,512 IWRAM bytes (640 free).
+The redundant IWRAM AWK Makefile recipe still had unescaped dollar
+references and blocked packaging. Removed both duplicate native checks
+and made tools/budget.sh enforce all three ceilings directly, including
+ROM load addresses for initialized RAM and overlays. Exact committed
+script and regression copied locally with Git blob hashes matching;
+all eight synthetic budget cases passed. No native ROM artifact was
+published by that failed run.
+
+EP4 native BALLZ now stores the original circle half-widths as a
+1,035-byte triangular immutable table in its pack instead of a
+2,025-byte EWRAM array and initialization flag. Every width matches
+the old integer-square-root expression. The native renderer uses the
+same tapered visual joint scale as the upgraded overlay, without
+changing pose centers, movement, hitboxes, or collision maths.
+A local C sanitizer fixture used the exact committed header
+(blob hash matched) and the original integer square root, passing
+1,035 width comparisons and 10,773 radius cases. The production host
+fighter suite now also checks every width and three body types at
+16 headings. Actual linked RAM totals and frame timing remain pending.
+
+EP6 native caravan now shows actual proceeds for min(stock,10),
+including wanted-good premiums, and offers a read-only calendar of
+the next premium visit for each of eight commodities. It reuses
+the original payment routine and does not change the sale ledger
+or prices. Extracted C calculations passed 1,536 calendar comparisons
+against brute force and 32,256 batch quote checks under ASan/UBSan,
+including unsigned day wraparound. The full native tests include the
+new calendar and quotes. This is a partial native port, not the full
+Royal Dispatch contracts or receipt interface from the overlay.
+
+All new source changes need hosted verification. Native EP5/EP9
+save logic is now host-verified, but compiled entry, whole-game
+power-cycle QA, and the remaining updated EP4/EP6–8 integration are
+still outstanding. The pinned complete cartridge above is unchanged
+and is not the new source-linked candidate.
+
+
 ## December 11, 2026 • Persistent native warehouse scores and wages
 
 At revision `22ed7a465a124df2fd8232dc3f0c2acb73a2ceb5`, the
