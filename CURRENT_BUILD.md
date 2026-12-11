@@ -1,5 +1,9 @@
 # BORE 1 current build and continuation
 
+## EP9 cross-game objective — Legacy Transfer
+
+EP9 remains part of the original BORE, not a separate BORE 1.5 product. Add original-character export and compatible stats/effects transfer to the actual sequel according to [the shared Legacy Transfer plan](docs/LEGACY_TRANSFER.md). This is planned work; the original share-code behavior and all verified build artifacts remain unchanged.
+
 ## December 11, 2026 • Native fighter RAM and market continuation
 
 Revision `924c7125703938609f2ce17efa0f4a2e293fe197` passed
