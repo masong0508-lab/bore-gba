@@ -332,6 +332,36 @@ static void waterfront_state_matrix(void){
  assert(cases==1386);
 }
 #ifdef BORE_RESIDENT_TRIP
+static void return_locations(void){
+ unsigned seed=0x524f5554;
+ for(int j=0;j<1024;j++){
+  seed=seed*1664525u+1013904223u;
+  Life a={.day=1+seed%31,.phase=(seed>>5)&3,.cash=(seed>>7)&63,
+          .bond=(seed>>13)&3,.pet=(seed>>15)&1,.flat=(seed>>16)&3,
+          .coat=(seed>>18)&7,.won={(seed>>21)&3,(seed>>23)&3,(seed>>25)&3},
+          .end=(seed>>27)&1,.face=(seed>>28)&3,.cut=seed>>30};
+  for(unsigned stop=1;stop<=6;stop++){
+   char code[9];a.resumeStop=stop;
+   ticket(&a,code);
+   Life b={0};assert(restore(&b,code));
+   assert(!memcmp(&a,&b,sizeof a));
+   assert(((unsigned)(strchr(alphabet,code[0])-alphabet)>>2)==stop);
+   for(int k=0;k<8;k++){
+    char old=code[k];
+    code[k]=alphabet[(strchr(alphabet,old)-alphabet+1)&31];
+    assert(!restore(&b,code)&&!memcmp(&a,&b,sizeof a));
+    code[k]=old;
+   }
+   if(!j){
+    inputs((int[]){4},1);assert(notes(&a));
+    assert(screen_has(place[stop-1]));
+   }
+  }
+ }
+ Life legacy={.resumeStop=6};
+ assert(restore(&legacy,"22222S3Y")&&legacy.resumeStop==0&&legacy.day==1);
+ puts("6144 return-location round trips and 49152 single-symbol typo checks passed");
+}
 static void story_route_guide(void){
  Life s={.day=1};
  assert(routeStep(&s,0).stop==1&&!unlocked(&s,0));
@@ -389,7 +419,7 @@ static void resident_continuity(void){
 #endif
 int main(void){
 #ifdef BORE_RESIDENT_TRIP
- resident_continuity();waterfront_progression();story_route_guide();
+ resident_continuity();waterfront_progression();story_route_guide();return_locations();
 #endif
  Life a={0},b={0};
  unsigned v=7;
