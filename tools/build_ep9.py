@@ -61,10 +61,14 @@ def enhance(base,shelf,resident_candidate=False):
         # its version, Thumb address, ROM bounds and deterministic payload.
         from struct import unpack_from
         magic,entry=unpack_from('<II',game,32)
-        assert magic==0x31525442 and entry&1
-        assert 0x08000000+END+40<=entry<0x08000000+END+len(game)
+        assert magic==0x32525442 and entry==0x09b60029
+        opcode,branch=unpack_from('<HH',game,40)
+        assert opcode&0xff00==0x4b00 and branch==0x4718
+        literal=((40+4)&~3)+(opcode&255)*4
+        target=unpack_from('<I',game,literal)[0]
+        assert target&1 and 0x09b60030<=target<0x08000000+END+len(game)
         assert game==program(True)
-        results['resident_bridge']=dict(version=1,entry=hex(entry),read_only=True)
+        results['resident_bridge']=dict(version=2,entry=hex(entry),target=hex(target),read_only=True)
     assert len(game)+END<=0x2000000
     rom.extend(game)
     rom.extend(b'\xff'*(-len(rom)%0x10000))
