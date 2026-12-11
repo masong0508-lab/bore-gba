@@ -4,7 +4,7 @@ import struct
 
 
 def verify(rom):
-    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UC_HOOK_MEM_INVALID
     from unicorn.arm_const import (
         UC_ARM_REG_R0,
         UC_ARM_REG_R1,
@@ -38,6 +38,8 @@ def verify(rom):
             opened.append("night")
         elif addr == tram:
             opened.append("tram")
+            assert opened == want[: len(opened)], (opened, want)
+            return  # Execute the fixture's actual Thumb BX LR.
         elif addr == menu:
             p = uc.reg_read(UC_ARM_REG_R0)
             opened.append(bytes(uc.mem_read(p, 40)).split(b"\0")[0].decode())
@@ -76,6 +78,13 @@ def verify(rom):
         0x0803953C,
     ):
         cpu.hook_add(UC_HOOK_CODE, monitor, begin=address, end=address)
+
+    def unmapped(uc, access, address, size, value, ctx):
+        raise AssertionError(f"shelf bus fault: PC={uc.reg_read(UC_ARM_REG_PC):#010x}, "
+                             f"LR={uc.reg_read(UC_ARM_REG_LR):#010x}, "
+                             f"address={address:#010x}, size={size}, "
+                             f"opened={opened}, remaining={keys}")
+    cpu.hook_add(UC_HOOK_MEM_INVALID, unmapped)
 
     # With a mission active, the shelf starts at its native pack. One press
     # can navigate and open simultaneously. No render stubs choose the route.
@@ -140,7 +149,11 @@ def verify(rom):
     # of launching the global preview character. EP9 is live-only here.
     attempt(4, [0, 17, 0, 2], ["OPEN STORY IN YOUR LIFE"])
     cases += 1
-    bridge=cpu.mem_read(0x09b60020,8)
+    bridge=bytes(cpu.mem_read(0x09b60020,8))
+    original_entry=bytes(cpu.mem_read(tram,2))
+    # The first build exercises a ROM without EP9. Its synthetic target
+    # must contain a valid return opcode, not an empty page of ARM data.
+    cpu.mem_write(tram, b"\x70\x47")
     cpu.mem_write(0x09b60020,struct.pack("<II",0x31525442,tram+1))
     attempt(4,[0,4,4,0,2],["tram"],ingame=1)
     attempt(4,[0,4,0,2],[],ingame=0)
@@ -148,7 +161,8 @@ def verify(rom):
         cpu.mem_write(0x09b60020,struct.pack("<II",signature,entry))
         attempt(4,[0,4,0,2],[],ingame=1)
         cases += 1
-    cpu.mem_write(0x09b60020,bytes(bridge))
+    cpu.mem_write(0x09b60020,bridge)
+    cpu.mem_write(tram,original_entry)
     cases += 2
 
     # The native idle path uses the static shadow as its backing store. Give
