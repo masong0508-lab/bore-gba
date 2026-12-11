@@ -1,5 +1,30 @@
 # BORE 1 current build and continuation
 
+## December 11, 2026 • Kingdom, pet and legacy playability follow-up
+
+[Expansion run 48709850043](https://github.com/masong0508-lab/bore-gba/actions/runs/48709850043)
+passed the focused host gates and the 24,000-layout compatibility matrix.
+Its shelf fixture recorded the EP9 entry and then faulted in the native
+mission-count routine at 0x08037640 during the shelf redraw. The new
+fixture initializes native IWRAM helpers, supplies display-only mission
+counts for its deliberately unloaded player state, and asserts both counts
+are requested for EP4 after the return. It retains the real shelf control
+flow and the separate compiled EP9 display-bridge test. Both native checks
+now run immediately after the pinned cartridge download.
+
+EP6 Royal Dispatch opens the active premium order, or the nearest upcoming
+premium window when none is active. A native calendar regression covers
+128 days. EP7 Fruit Trail adds Select undo: the 24-entry stack records the
+previous cell and whether a fruit was collected, restoring both fruit and
+the move allowance. The native test checks pickup, undo, re-pickup and
+reset using actual LCD rows. EP8 Gold Watch retains all 99 legal turns
+instead of a 64-turn ring; native tests rewind the complete sequence.
+The original mission IDs, reward paths and battery layouts remain unchanged.
+
+These are unverified source changes, not newly released cartridges.
+The older expansion package remains the fallback. BALLZ geometry and the
+larger base-game/household integration are still outstanding.
+
 ## December 11, 2026 • Stable resident bridge and waterfront story tracking
 
 The ordinary GBA build at `f08192275441b19bcd47d83790df65d979d97913`
