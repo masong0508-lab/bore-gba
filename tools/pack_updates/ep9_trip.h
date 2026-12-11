@@ -465,7 +465,9 @@ static void visitStop(Life*s,int id){
   if(id==5&&unlocked(s,row)){ending(s,row);return;}
  }
 }
-#ifdef BORE_RESIDENT_TRIP
+#if defined(BORE_LINKED_TRIP)
+static void tripResident(const unsigned char *resident,char *savedCard){
+#elif defined(BORE_RESIDENT_TRIP)
 static void tripResident(const unsigned char *resident){
 #else
 static void trip(void){
@@ -473,12 +475,19 @@ static void trip(void){
  for(;;){
   Life s;for(unsigned j=0;j<sizeof(s);j++)((volatile B*)&s)[j]=0;
   s.cash=6;s.day=1;
+#ifdef BORE_LINKED_TRIP
+  int resumed=savedCard&&restore(&s,savedCard);
+#endif
 #ifdef BORE_RESIDENT_TRIP
   importResident(&s,resident);look(&s);
 #else
   light(2,0);PAL[44]=0;
 #endif
-  title();int k=readkey();
+  title();
+#ifdef BORE_LINKED_TRIP
+  if(resumed){rect(0,132,240,12,INK);center(134,"A CONTINUE / SELECT IMPORT CODE",MINT);}
+#endif
+  int k=readkey();
   if(k&2)return;
   if(k&4){
    if(!enter(&s))continue;
@@ -492,6 +501,9 @@ static void trip(void){
     story("START WITH YOUR BORE","LOAD YOUR LIFE AND OPEN STORY.","SELECT EP9 ON THE PACK SHELF.");
     continue;
    }
+#endif
+#ifdef BORE_LINKED_TRIP
+   if(!resumed)
 #endif
    notice(&s,0,"A NOTE FROM JO","THE LAST TRAM IS STILL RUNNING.","FIND ME AT THE CAFE.  R NEXT STOP.");
   }else continue;
@@ -508,7 +520,12 @@ static void trip(void){
 #ifdef BORE_RESIDENT_TRIP
    else if(press&14){
     s.resumeStop=(unsigned)(x/120)+1;
-    if(notes(&s))return;prev=keys();resetStreet(&cache,&s);
+    if(notes(&s)){
+#ifdef BORE_LINKED_TRIP
+     if(savedCard)ticket(&s,savedCard);
+#endif
+     return;
+    }prev=keys();resetStreet(&cache,&s);
    }
 #else
    else if(press&14){if(notes(&s))return;prev=keys();resetStreet(&cache,&s);}
@@ -525,7 +542,11 @@ static void trip(void){
   }
  }
 }
-#ifdef BORE_RESIDENT_TRIP
+#ifdef BORE_LINKED_TRIP
+#ifdef EP9_LINK_TEST
+static void trip(void){tripResident(0,0);}
+#endif
+#elif defined(BORE_RESIDENT_TRIP)
 static void trip(void){tripResident(0);}
 #endif
 #endif
