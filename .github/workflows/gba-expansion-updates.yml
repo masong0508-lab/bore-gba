@@ -8,6 +8,9 @@ on:
       - 'tools/build_ep9.py'
       - 'tools/build_pack_updates.py'
       - '.github/workflows/gba-expansion-updates.yml'
+concurrency:
+  group: bore-expansion-candidate-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read
@@ -25,6 +28,15 @@ jobs:
           /tmp/bore-venv/bin/pip install unicorn==2.1.4
           echo /tmp/bore-venv/bin >> "$GITHUB_PATH"
       - uses: actions/checkout@v4
+      - name: Run focused resident and courier host regressions first
+        run: |
+          python -m py_compile tools/build_ep9.py tools/build_pack_updates.py tools/pack_updates/test_ep5_shelf.py tools/pack_updates/player_patches.py
+          for suite in travel games; do
+            cc -O2 -DBORE_RESIDENT_TRIP -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie "tools/pack_updates/test_ep9_${suite}.c" -o "/tmp/ep9-${suite}"
+            ASAN_OPTIONS=detect_leaks=0 "/tmp/ep9-${suite}"
+          done
+          cc -O2 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/pack_updates/test_night.c -o /tmp/ep5-night
+          ASAN_OPTIONS=detect_leaks=0 /tmp/ep5-night
       - name: Read the previous released source
         uses: actions/checkout@v4
         with:
