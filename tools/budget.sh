@@ -22,8 +22,8 @@ if [ -n "$SLOT0" ]; then
   sections=$(arm-none-eabi-objdump -h "$ELF")
   printf '%s\n' "$sections" | awk -v slot="$SLOT0" '
     function hex(s,  i,c,v){ v=0; s=tolower(s); for(i=1;i<=length(s);i++){ c=index("0123456789abcdef",substr(s,i,1))-1; v=v*16+c } return v }
-    /^ *[0-9]+ /{ n=$2; sz=hex($3); va=hex($4); if(n ~ /^\.xp[0-9]/||n ~ /^\.debug/||n=="\.comment") next; if(va>=134217728&&va<167772160){ end=va+sz; if(end>top) top=end } }
-    END{ base=top-134217728; room=slot-134217728; s=sprintf("%d",base);
+    /^ *[0-9]+ /{ n=$2; sz=hex($3); la=hex($5); if(n ~ /^\.xp[0-9]/||n ~ /^\.debug/||n==".comment") next; if(sz&&la>=134217728&&la<167772160){ end=la+sz; if(end>top) top=end } }
+    END{ if(!top){print "ERROR: no base ROM load sections found"; exit 1} base=top-134217728; room=slot-134217728;
       printf("BUDGET ROM   base game %d of %d B (%.1f%%, %d B free before the first pack slot at %#x)\n",base,room,100*base/room,room-base,slot);
       if(base>room){ printf("ERROR: the base game (%d B) runs into the expansion packs'"'"' slots (they start at %d B). Cut ROM data (see docs/SIZE_ROADMAP.md) or move the slots in tools/make_packs.py.\n",base,room); exit 1 }
       if(base*100>room*95) printf("NOTE: the base game is over 95%% of its ROM (%d B left): a big song or picture will not fit\n",room-base) }'
