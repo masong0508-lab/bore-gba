@@ -332,6 +332,31 @@ static void waterfront_state_matrix(void){
  assert(cases==1386);
 }
 #ifdef BORE_RESIDENT_TRIP
+static void story_route_guide(void){
+ Life s={.day=1};
+ assert(routeStep(&s,0).stop==1&&!unlocked(&s,0));
+ s.cash=4;assert(routeStep(&s,0).stop==0);
+ s.flat=1;assert(routeStep(&s,0).stop==3);
+ s.pet=1;assert(routeStep(&s,0).stop==1);
+ s.bond=3;assert(routeStep(&s,0).stop==5&&unlocked(&s,0));
+ assert(routeStep(&s,1).stop==2);
+ s.won[0]=1;s.bond=0;assert(routeStep(&s,1).stop==1);
+ s.bond=1;assert(routeStep(&s,1).stop==5&&unlocked(&s,1));
+ assert(routeStep(&s,2).stop==3);
+ s.won[1]=1;assert(routeStep(&s,2).stop==4);
+ s.won[2]=1;assert(routeStep(&s,2).stop==5&&unlocked(&s,2));
+ assert(routeStep(&s,-1).stop==-1&&routeStep(&s,3).stop==-1);
+ int route=-1;
+ for(int j=0;j<4;j++){route=cycleRoute(route,128);assert(route==(j+1)%4-1);}
+ for(int j=0;j<4;j++){route=cycleRoute(route,64);assert(route==((3-j)&3)-1);}
+ Life before=s;
+ for(int r=0;r<3;r++)for(int at=0;at<6;at++){
+  routeHud(&s,at,r);
+  assert(strstr(lines[142],r?"READY TO BOARD":"VISIT JO'S CAFE TO BOND"));
+ }
+ s.bond=3;routeHud(&s,5,0);assert(strstr(lines[133],"A ENTER"));
+ s=before;assert(!memcmp(&before,&s,sizeof s));
+}
 static void resident_continuity(void){
  unsigned seed=5;
  for(int j=0;j<1024;j++){
@@ -364,7 +389,7 @@ static void resident_continuity(void){
 #endif
 int main(void){
 #ifdef BORE_RESIDENT_TRIP
- resident_continuity();waterfront_progression();
+ resident_continuity();waterfront_progression();story_route_guide();
 #endif
  Life a={0},b={0};
  unsigned v=7;
