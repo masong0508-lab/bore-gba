@@ -246,6 +246,7 @@ def main():
     new=bytearray(old)
     changes={}
     patch={}
+    ballz_reference=None
     for n,mod in UPDATES.items():
         lo,hi=BOUNDS[n]
         single=bytearray(old)
@@ -253,7 +254,17 @@ def main():
         if n==4:
             prev4=bytes(compensate(single[lo:hi]))
             assert sha(prev4)==PREVIOUS_EP4
-            changes[n].update(arcade=arcade_view.apply(single),ballz=ballz_view.apply(single),
+            arcade=arcade_view.apply(single)
+            # Reconstruct the exact classic renderer in a scratch cartridge.
+            # Its pixel hash remains mandatory; only the new silhouette is
+            # allowed to differ in the native candidate comparison.
+            reference=bytearray(single)
+            ballz_view.apply(reference,classic=True)
+            practice.apply(reference)
+            atelier.apply(reference)
+            ballz_reference=test_ballz_native.verify(reference)
+            del reference
+            changes[n].update(arcade=arcade,ballz=ballz_view.apply(single),
                               practice=practice.apply(single),atelier=atelier.apply(single),
                               optional_ep5_menu=False)
         if n==8:changes[n].update(watch.apply(single))
@@ -271,7 +282,9 @@ def main():
     gameplay[4].update(practice.verify(new))
     gameplay[8].update(watch.verify(new))
     gameplay[4].update(arcade=arcade_view.verify(new),ballz=ballz_view.verify(new))
-    gameplay[4]['ballz_native']=test_ballz_native.verify(new)
+    assert ballz_reference is not None
+    gameplay[4]['ballz_classic_reference']=ballz_reference
+    gameplay[4]['ballz_native']=test_ballz_native.verify(new,reference=ballz_reference)
     print('Checking BPS and compatibility',flush=True)
     matrix=verify(base,old,new,oldbp,patch,prev4,[p.read_bytes() for p in args.installed])
     print(matrix,flush=True)
