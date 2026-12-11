@@ -54,8 +54,8 @@ bore-native-ep9.elf: source/main.c source/logo.c $(wildcard source/*.h) $(wildca
 	sh tools/bss2ewram.sh $(OBJDUMP) $(OBJCOPY) main-native-ep9.o
 	$(CC) main-native-ep9.o logo.o native-ep9.o $(LDFLAGS) -o $@
 	@sh tools/budget.sh $@
-	@arm-none-eabi-size -A $@ | awk -v lim=$(EWRAM_STATIC_MAX) '$1==".sbss"||$1==".ewram"{e+=$2} END{ if(e>lim){printf("EP9 EWRAM overflow: %d > %d\n",e,lim);exit 1} }'
-	@arm-none-eabi-size -A $@ | awk -v lim=$(IWRAM_MAX) '$1==".bss"||$1==".data"||$1==".iwram"{i+=$2} $1~/^\.iwram[0-9]$/{if($2>o)o=$2} END{if(i+o>lim){printf("EP9 IWRAM overflow: %d > %d\n",i+o,lim);exit 1} }'
+	@arm-none-eabi-size -A $@ | awk -v lim=$(EWRAM_STATIC_MAX) '$$1==".sbss"||$$1==".ewram"{e+=$$2} END{ if(e>lim){printf("EP9 EWRAM overflow: %d > %d\n",e,lim);exit 1} }'
+	@arm-none-eabi-size -A $@ | awk -v lim=$(IWRAM_MAX) '$$1==".bss"||$$1==".data"||$$1==".iwram"{i+=$$2} $$1~/^\.iwram[0-9]$/{if($$2>o)o=$$2} END{if(i+o>lim){printf("EP9 IWRAM overflow: %d > %d\n",i+o,lim);exit 1} }'
 bore-native-ep9.gba: bore-native-ep9.elf
 	$(OBJCOPY) -O binary --gap-fill 0xff $< $@
 	gbafix $@ -tBORE
