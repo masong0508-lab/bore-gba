@@ -31,6 +31,18 @@ static void fx(int i){
  RAM(0x4000068)=0x8100|48;
  RAM(0x400006c)=0xc000|(i==12?1870:i==10?1730:i==9?1510:930);
 }
+#elif defined(BORE_LINKED_NIGHT)
+extern U *nightNativeFrame(void);
+extern const B *nightNativeLook(void);
+extern void nightNativeShow(void);
+extern void nightNativeSound(int);
+extern void ep9NativeWait(void);
+extern U ep9NativeKeys(void);
+#define FB (nightNativeFrame())
+static int keys(void){return ep9NativeKeys();}
+static void show(void){nightNativeShow();}
+static void wait(void){ep9NativeWait();}
+static void fx(int i){nightNativeSound(i);}
 #else
 #define FB ((U*)0x02027270)
 static int keys(void){return ((U(*)(void))0x080279c5u)();}
@@ -123,6 +135,8 @@ static const B limits[]={6,8,6,6,4,5};
 static Suit initial(void){
 #if defined(HOST)||defined(SOLO)
  Suit a={{1,0,5,0,1,4}};
+#elif defined(BORE_LINKED_NIGHT)
+ Suit a=boreResidentLook(nightNativeLook());
 #else
  Suit a=boreResidentLook((const B*)0x020235f0);
 #endif
@@ -532,7 +546,11 @@ static void cue(Run *p,int hints){
  say(91,147,p->hint==REJOIN?"REJOIN":"A UNDO",MINT,1);say(163,147,"L HIDE",PAPER,1);
 }
 #ifndef HOST
+#ifdef BORE_LINKED_NIGHT
+void nightNativeVisit(void){
+#else
 __attribute__((section(".entry"),used)) void night(void){
+#endif
 #ifdef SOLO
  RAM(0x4000000)=0x403;RAM(0x4000084)=128;RAM(0x4000080)=0x2277;RAM(0x4000082)=2;
 #endif
