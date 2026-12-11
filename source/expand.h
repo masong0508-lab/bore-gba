@@ -1703,7 +1703,13 @@ static void exStoryTile(void){   // pause menu > STORY: the mission, the story j
         if(exP){ const XMs*x=exMs(); char*e=simCat(mt,"MISSION  "); simCat(e,x?x->nm:"PACK NOT INSTALLED"); it[n]=mt; id[n++]=0; }
         if(hzOn){ it[n]=hzWar?"GIVE UP THE BATTLE":"GIVE UP THE HORDE"; id[n++]=3; }
         it[n]="STORY JOURNAL"; id[n++]=1; it[n]="EXPANSION PACKS"; id[n++]=2;
+#ifdef BORE_NATIVE_EP9
+        if(!hzOn&&!arOn){ it[n]="LAST TRAM / BORE 1.5"; id[n++]=5; }
+#endif
         int c=menu("STORIES AND PACKS",it,n); if(c<0) return;
+#ifdef BORE_NATIVE_EP9
+        if(id[c]==5){ ep9OpenNative(); continue; }
+#endif
         if(id[c]==0) exJournal(); else if(id[c]==1){ storyScreen(); return; } else if(id[c]==3){ static const char* const yn[2]={"KEEP FIGHTING","GIVE UP"}; if(menu(hzWar?"GIVE UP THE BATTLE?":"GIVE UP THE HORDE?",yn,2)==1){ hzEnd(3); return; } } else if(id[c]==4){ exPackScreen(XP_BASE,1); if(exModal) return; } else { exShelf(1); if(exModal) return; }
     }
 }
