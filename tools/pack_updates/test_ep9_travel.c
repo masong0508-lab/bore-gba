@@ -242,6 +242,64 @@ static void waybill_directions(void){
  exchange(&r,1);assert(r.signedCount==3);
  inputs((int[]){128,64,1},3);liveManifest(&r);assert(!r.tracked);
 }
+/* Exhaustively exercise the real courier state machine, including all
+   combinations of pickups/deliveries, every stop, and every legal pin.
+   A full bag must never guide the player to an unavailable pickup. */
+static void waterfront_state_matrix(void){
+ int cases=0;
+ for(unsigned m=0;m<sizeof manifests/sizeof manifests[0];m++){
+  for(int state=0;state<27;state++){
+   Courier start={.manifest=&manifests[m]};
+   int digits=state;
+   for(int i=0;i<3;i++){
+    start.status[i]=digits%3;digits/=3;
+    start.bag+=start.status[i]==IN_BAG;
+    start.signedCount+=start.status[i]==SIGNED;
+   }
+   if(start.bag>2)continue;
+   for(int pin=0;pin<=3;pin++){
+    if(pin&&start.status[pin-1]==SIGNED)continue;
+    start.tracked=pin;
+    for(int stop=0;stop<6;stop++){
+     int expected=pin-1;
+     if(pin&&start.bag==2&&start.status[pin-1]==AWAITING_PICKUP){
+      int best=7;
+      for(int i=0;i<3;i++)if(start.status[i]==IN_BAG){
+       int dest=start.manifest->parcel[i].to;
+       int clockwise=(dest-stop+6)%6;
+       int counter=(stop-dest+6)%6;
+       int hops=clockwise<counter?clockwise:counter;
+       if(hops<best){best=hops;expected=i;}
+      }
+      assert(expected>=0&&start.status[expected]==IN_BAG);
+     }
+     assert(pinTarget(&start,stop)==expected);
+     Courier r=start;
+     exchange(&r,stop);
+     int bag=0,signedCount=0;
+     for(int i=0;i<3;i++){
+      assert(r.status[i]>=start.status[i]&&r.status[i]<=SIGNED);
+      if(start.status[i]==SIGNED)assert(r.status[i]==SIGNED);
+      if(start.status[i]==IN_BAG)
+       assert(r.status[i]==(start.manifest->parcel[i].to==stop?SIGNED:IN_BAG));
+      if(start.status[i]==AWAITING_PICKUP&&r.status[i]!=AWAITING_PICKUP)
+       assert(r.status[i]==IN_BAG&&start.manifest->parcel[i].from==stop);
+      bag+=r.status[i]==IN_BAG;signedCount+=r.status[i]==SIGNED;
+     }
+     assert(r.bag==bag&&bag<=2&&r.signedCount==signedCount);
+     assert(r.tracked==(pin&&r.status[pin-1]!=SIGNED?pin:0));
+     if(pin&&r.tracked&&r.bag<2)assert(pinTarget(&r,stop)==pin-1);
+     /* Revisiting the same address cannot sign or load a parcel twice. */
+     Courier again=r;exchange(&again,stop);
+     assert(again.bag==r.bag&&again.signedCount==r.signedCount&&again.tracked==r.tracked);
+     assert(!memcmp(again.status,r.status,sizeof r.status));
+     cases++;
+    }
+   }
+  }
+ }
+ assert(cases==1386);
+}
 int main(void){
  Life a={0},b={0};
  unsigned v=7;
@@ -267,7 +325,7 @@ int main(void){
  assert(restore(&a,"22222S3Y")&&a.day==1&&a.cash==6);
  assert(restore(&a,"5ZZZZZZY")&&a.day==31&&a.cash==63&&a.phase==3&&a.cut==3&&a.won[2]==3);
  ticket(&a,code);assert(strcmp(code,"5ZZZZZZY")==0);
- tram_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();
+ tram_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();
  inputs((int[]){2},1);trip();assert(used==1);
- puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts, three boarding routes and three waterfront manifests passed");
+ puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts, three boarding routes and three waterfront manifests and 1386 bag/pin/stop cases passed");
 }
