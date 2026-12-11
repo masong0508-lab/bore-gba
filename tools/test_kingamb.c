@@ -51,6 +51,30 @@ int main(void){
     { int seen=0; for(int v=0;v<8;v++){ R.day=(u32)(v*8+3); seen|=1<<kaWanted(&S); } CHECK(seen==255,"every good is wanted in turn (%02x)",seen); }
     { R.day=3; int wx,wy; CHECK(kaWagonCell(&S,&wx,&wy),"a wagon cell"); CHECK(kaNearWagon(&S,wx,wy)&&kaNearWagon(&S,wx+2,wy-2)&&!kaNearWagon(&S,wx+3,wy),"near the wagon is within two cells"); R.day=0; CHECK(!kaNearWagon(&S,wx,wy),"nobody trades with a wagon that is not there"); }
     { R.day=3; int w=kaWanted(&S), o=(w+1)&7; CHECK(kaPay(&S,o,4)==kaPrice[o]*4,"plain price"); CHECK(kaPay(&S,w,4)==kaPrice[w]*4*3/2,"the wanted good pays half as much again"); }
+    // The calendar agrees with a brute-force search over full market cycles,
+    // including unsigned day wrap. Batch quotes use the exact sold quantity.
+    int quotes=0,calendar=0;
+    for(unsigned k=0;k<192;k++){
+        u32 day=k<128?k:0xffffffffu-(k-128);
+        R.day=day;
+        for(int g=0;g<KG_GOODS;g++){
+            int until=0;
+            for(;until<64;until++){
+                u32 d=day+(u32)until;
+                if((d&7)>=2&&(d&7)<=5&&(((d>>3)*3u+1u)&7)==(unsigned)g)break;
+            }
+            CHECK(until<64&&kaPremiumWait(day,g)==until,"premium day %u good %d",(unsigned)day,g);
+            calendar++;
+            for(int stock=0;stock<=20;stock++){
+                int n=kaSaleCount(stock),want=stock>10?10:stock,v=kaPrice[g]*want;
+                if(g==kaWanted(&S))v+=v/2;
+                CHECK(n==want&&kaPay(&S,g,n)==v,"batch quote %u/%d/%d",(unsigned)day,g,stock);
+                quotes++;
+            }
+        }
+    }
+    CHECK(kaSaleCount(-1)==0&&kaSaleCount(65535)==10,"sale count bounds");
+    printf("%d premium calendar dates and %d exact batch quote cases\n",calendar,quotes);
     // the books: a sale leaves nothing unbalanced
     { R.day=3; ksGift(&S,G_WOOD,30); CHECK(ksLedger(&S)==0,"books at the start"); int g=G_WOOD; int have=R.goods[g]; int n=have>10?10:have; R.goods[g]=(u16)(R.goods[g]-n); S.made[g]-=n; CHECK(ksLedger(&S)==0,"books after a sale (%d)",ksLedger(&S)); CHECK(R.goods[g]==have-n,"the stockpile fell by what was sold"); }
     // winter and the work
