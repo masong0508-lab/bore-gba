@@ -41,7 +41,13 @@ static void manifestCard(const Courier *r,int picking,int focus){
  txt(8,21,m->name,GOLD);
  txt(130,21,picking?"UP/DOWN CONTRACT":focus?"TRACK WAYBILL":"AUTO GUIDANCE",ICE);
  txt(8,34,"STOPS LEFT",GRAY);num(75,34,m->express+4-r->stops,WHITE);
+#ifdef BORE_RESIDENT_TRIP
+ int left=m->express-r->stops;
+ txt(130,34,"EXPRESS LEFT",GRAY);
+ if(left<0)txt(211,34,"--",PINK);else num(211,34,left,WHITE);
+#else
  txt(130,34,"EXPRESS IN",GRAY);num(198,34,m->express,WHITE);
+#endif
  for(int i=0;i<3;i++){
   const Parcel *p=&m->parcel[i];
   int y=46+25*i,c=r->status[i]==SIGNED?MINT:r->status[i]==IN_BAG?GOLD:ICE;
@@ -164,6 +170,12 @@ static void contractReceipt(Life *s,const Courier *r,int x,int success){
  if(success){
   pay=9+3*fast+2*(s->flat>=2)+5*s->end;
   pay=cap(pay,63-s->cash);tick(s,pay);
+#ifdef BORE_RESIDENT_TRIP
+  /* Real deliveries count toward Key Run as an alternate career route.
+     Preserve a higher courier rank already earned in the arcade. */
+  unsigned rank=fast?2:1;
+  if(s->won[2]<rank)s->won[2]=rank;
+#endif
  }
  street(s,x,0,0);panel(6,85,228,69);
  txt(14,92,fast?"EXPRESS DELIVERY":success?"ROUTE DELIVERED":"SHIFT CLOSED",success?GOLD:PINK);
@@ -172,6 +184,9 @@ static void contractReceipt(Life *s,const Courier *r,int x,int success){
  txt(14,118,"PAY",ICE);num(43,118,pay*10,MINT);
  if(fast)txt(90,118,"EXPRESS BONUS EARNED",GOLD);
  if(!success)txt(90,118,"NO TIME OR CASH LOST",WHITE);
+#ifdef BORE_RESIDENT_TRIP
+ if(success)txt(14,130,"KEY RUN / COURIER QUALIFIED",MINT);
+#endif
  txt(14,139,"A RETURN TO DISPATCH",MINT);readkey();
 }
 static void waterfrontRun(Life *s){
