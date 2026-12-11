@@ -23,7 +23,8 @@ def verify(rom):
     key, pack, night, menu = 0x080279C4, 0x080B49CC, 0x099EB008, 0x0804870C
     want = []
     observe_poll = None
-    tram = 0x09b60040
+    tram = 0x09b60028
+    bus_fault = []
 
     def monitor(uc, addr, size, ctx):
         value = 0
@@ -38,8 +39,6 @@ def verify(rom):
             opened.append("night")
         elif addr == tram:
             opened.append("tram")
-            assert opened == want[: len(opened)], (opened, want)
-            return  # Execute the fixture's actual Thumb BX LR.
         elif addr == menu:
             p = uc.reg_read(UC_ARM_REG_R0)
             opened.append(bytes(uc.mem_read(p, 40)).split(b"\0")[0].decode())
@@ -80,10 +79,9 @@ def verify(rom):
         cpu.hook_add(UC_HOOK_CODE, monitor, begin=address, end=address)
 
     def unmapped(uc, access, address, size, value, ctx):
-        raise AssertionError(f"shelf bus fault: PC={uc.reg_read(UC_ARM_REG_PC):#010x}, "
-                             f"LR={uc.reg_read(UC_ARM_REG_LR):#010x}, "
-                             f"address={address:#010x}, size={size}, "
-                             f"opened={opened}, remaining={keys}")
+        bus_fault.append((hex(uc.reg_read(UC_ARM_REG_PC)), hex(uc.reg_read(UC_ARM_REG_LR)),
+                          hex(address), size, list(opened), list(keys)))
+        return False
     cpu.hook_add(UC_HOOK_MEM_INVALID, unmapped)
 
     # With a mission active, the shelf starts at its native pack. One press
@@ -98,7 +96,14 @@ def verify(rom):
         cpu.reg_write(UC_ARM_REG_LR, stop + 1)
         cpu.reg_write(UC_ARM_REG_R0, ingame)
         cpu.reg_write(UC_ARM_REG_R4, 0x1234ABCD)
-        cpu.emu_start(0x080B6939, stop, count=500000)
+        bus_fault.clear()
+        try:
+            cpu.emu_start(0x080B6939, stop, count=500000)
+        except Exception as exc:
+            raise AssertionError(f"shelf fault: PC={cpu.reg_read(UC_ARM_REG_PC):#x}, "
+                                 f"LR={cpu.reg_read(UC_ARM_REG_LR):#x}, "
+                                 f"SP={cpu.reg_read(UC_ARM_REG_SP):#x}, "
+                                 f"opened={opened}, remaining={keys}, bus={bus_fault}") from exc
         assert opened == expected, (opened, expected)
         assert not keys and cpu.reg_read(UC_ARM_REG_PC) == stop
         assert cpu.reg_read(UC_ARM_REG_SP) == sp and cpu.reg_read(UC_ARM_REG_R4) == 0x1234ABCD
@@ -154,10 +159,10 @@ def verify(rom):
     # The first build exercises a ROM without EP9. Its synthetic target
     # must contain a valid return opcode, not an empty page of ARM data.
     cpu.mem_write(tram, b"\x70\x47")
-    cpu.mem_write(0x09b60020,struct.pack("<II",0x31525442,tram+1))
+    cpu.mem_write(0x09b60020,struct.pack("<II",0x32525442,tram+1))
     attempt(4,[0,4,4,0,2],["tram"],ingame=1)
     attempt(4,[0,4,0,2],[],ingame=0)
-    for signature,entry in ((0,tram+1),(0x31525442,tram),(0x31525442,0x08000001),(0x31525442,0xffffffff)):
+    for signature,entry in ((0,tram+1),(0x31525442,tram+1),(0x32525442,tram),(0x32525442,tram+3),(0x32525442,0x08000001),(0x32525442,0xffffffff)):
         cpu.mem_write(0x09b60020,struct.pack("<II",signature,entry))
         attempt(4,[0,4,0,2],[],ingame=1)
         cases += 1
