@@ -54,6 +54,19 @@ jobs:
           name: bore-gba
           github-token: ${{ github.token }}
           path: input
+      - name: Verify native shelf and EP9 entry before the long compatibility matrix
+        run: |
+          PYTHONPATH=tools python - <<'PY'
+          from pathlib import Path
+          from build_pack_updates import read, FULL
+          from build_ep9 import program
+          from pack_updates import ep5_shelf, test_ep9_bridge
+          rom = bytearray(read(Path('input/bore.gba'), FULL))
+          ep5_shelf.apply(rom)
+          print(ep5_shelf.verify(rom), flush=True)
+          rom.extend(program(True))
+          print(test_ep9_bridge.verify(rom), flush=True)
+          PY
       - name: Reconstruct the earlier Night Shift and Last Tram
         working-directory: previous-source
         run: |
