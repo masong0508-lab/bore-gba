@@ -34,8 +34,12 @@ static void sgEncPlace(SlW*w){
 }
 #ifdef BORE_NATIVE_EP9
 #define SLC_TRIP 'V'
+#define SLC_NIGHT 'N'
 static void sgEncTrip(SlW*w){
     slwPut(w,1); for(int i=0;i<EP9_CARD_BYTES;i++) slwPut(w,(u8)ep9Passport.code[i]);
+}
+static void sgEncNight(SlW*w){
+    for(int i=0;i<NIGHT_RECORD_BYTES;i++) slwPut(w,nightRecordByte(&nightRecord.progress,i));
 }
 #endif
 static void sgEncDna(SlW*w){ slwPut16(w,pDna); slwPut16(w,pUnl); }
@@ -83,6 +87,7 @@ static int sgBuild(SlW*w){
     slChunk(w,SLC_MEMS,sgEncMems);
 #ifdef BORE_NATIVE_EP9
     if(ep9PassportPresent(&ep9Passport,sgPid)) slChunk(w,SLC_TRIP,sgEncTrip);
+    if(nightRecordPresent(&nightRecord,sgPid)) slChunk(w,SLC_NIGHT,sgEncNight);
 #endif
     slwPut(w,0); return w->pos;
 }
@@ -136,7 +141,7 @@ static int sgParse(volatile u8*body,int len,SlR*family){   // null family: check
     int apply=family!=0;
     SlR r={body,0,len,0}; int gotC=0, gotP=0;
 #ifdef BORE_NATIVE_EP9
-    int gotV=0;
+    int gotV=0,gotN=0;
 #endif
     while(r.pos<len){
         int tag=slrGet(&r); if(tag==0) break;
@@ -169,6 +174,10 @@ static int sgParse(volatile u8*body,int len,SlR*family){   // null family: check
             if(gotV||!ep9PassportChunk(&ep9Passport,c.p,cl,apply)) return SLE_FMT;
             gotV=1;
         }
+        else if(tag==SLC_NIGHT){
+            if(gotN||!nightRecordChunk(&nightRecord,c.p,cl,apply)) return SLE_FMT;
+            gotN=1;
+        }
 #endif
         // anything else: a later version's chunk, skipped on purpose
     }
@@ -199,11 +208,13 @@ static int sgLoadPlayer(int slot){   // 0 = the player is in play now, else a SL
     /* Do not transfer the trip to the next player until their household
        actually loads. Restore the outgoing trip on any late failure. */
     Ep9Passport priorTrip=ep9Passport;
+    NightRecord priorNight=nightRecord;
     ep9PassportReset(&ep9Passport,I.pid);
+    nightRecordReset(&nightRecord,I.pid);
     SlR family={0};
     e=sgParse(b,I.len,&family);
-    if(e){ ep9Passport=priorTrip; return e; }
-    if(family.p){ if(!hhRestore(family.p,family.len)){ ep9Passport=priorTrip; return SLE_FMT; } }
+    if(e){ ep9Passport=priorTrip; nightRecord=priorNight; return e; }
+    if(family.p){ if(!hhRestore(family.p,family.len)){ ep9Passport=priorTrip; nightRecord=priorNight; return SLE_FMT; } }
     else hhLoad();
 #else
     SlR family={0}; sgParse(b,I.len,&family);
@@ -221,6 +232,7 @@ static int sgDeletePid(int pid){
     if(sgPid==pid) sgPid=0;
 #ifdef BORE_NATIVE_EP9
     if(ep9Passport.owner==pid) ep9PassportReset(&ep9Passport,0);
+    if(nightRecord.owner==pid) nightRecordReset(&nightRecord,0);
 #endif
     return 0;
 }
@@ -246,6 +258,7 @@ static void sgAdopt(void){   // the first time: the life already on the cart bec
     sgPid=(u8)pid;
 #ifdef BORE_NATIVE_EP9
     ep9PassportReset(&ep9Passport,sgPid);
+    nightRecordReset(&nightRecord,sgPid);
 #endif
     if(sgSave()) sgPid=0;
 }
