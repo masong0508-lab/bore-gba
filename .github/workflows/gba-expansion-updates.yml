@@ -7,6 +7,9 @@ on:
       - 'tools/pack_updates/**'
       - 'tools/build_ep9.py'
       - 'tools/build_pack_updates.py'
+      - 'source/roomscore.h'
+      - 'source/sims.h'
+      - 'tools/test_roomscore.c'
       - '.github/workflows/gba-expansion-updates.yml'
 concurrency:
   group: bore-expansion-candidate-${{ github.ref }}
@@ -37,6 +40,8 @@ jobs:
           done
           cc -O2 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/pack_updates/test_night.c -o /tmp/ep5-night
           ASAN_OPTIONS=detect_leaks=0 /tmp/ep5-night
+          cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/test_roomscore.c -o /tmp/roomscore
+          ASAN_OPTIONS=detect_leaks=0 /tmp/roomscore
       - name: Read the previous released source
         uses: actions/checkout@v4
         with:
@@ -54,6 +59,13 @@ jobs:
           name: bore-gba
           github-token: ${{ github.token }}
           path: input
+      - name: Get the verified complete depth-edition cartridge
+        uses: actions/download-artifact@v4
+        with:
+          run-id: '48712227923'
+          name: BORE-EP4-9-Resident-Candidate-Cartridge
+          github-token: ${{ github.token }}
+          path: previous-depth
       - name: Verify native shelf and EP9 entry before the long compatibility matrix
         run: |
           PYTHONPATH=tools python - <<'PY'
@@ -81,6 +93,18 @@ jobs:
         run: |
           python tools/build_pack_updates.py input new-packs --no-installer --installed previous-packs.gba --installed overtime-packs.gba --test-rom new-packs.gba
           python tools/build_ep9.py input new-packs new-tram --resident-candidate --player-patches player --installed previous-packs.gba --installed overtime-packs.gba --prior-ep9 previous-tram.gba --overtime-ep9 overtime-tram.gba --test-rom new-tram.gba
+      - name: Verify direct upgrade from the depth edition
+        run: |
+          PYTHONPATH=tools python - <<'PY'
+          from pathlib import Path
+          from build_pack_updates import read, BASE, BOUNDS
+          from build_ep9 import SPANS
+          from pack_updates.resident_refresh import make
+          print(make(Path('previous-depth/BORE-Expansion-Set.gba').read_bytes(),
+                     Path('new-tram.gba').read_bytes(),
+                     read(Path('input/bore-base.gba'), BASE),
+                     BOUNDS, SPANS, Path('refresh')), flush=True)
+          PY
       - name: Assemble the complete playable candidate after verification
         run: |
           mkdir -p cartridge
@@ -100,8 +124,14 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
+          name: BORE-EP4-9-Refresh-from-Depth
+          path: refresh/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
           name: BORE-EP4-9-Resident-Candidate-Checks
           path: |
             new-packs/verification.json
             new-tram/verification.json
+            refresh/refresh-verification.json
           if-no-files-found: error
