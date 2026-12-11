@@ -156,7 +156,11 @@ static void streetHud(const Life *s,int id){
  rect(0,130,240,30,INK);rect(0,130,240,1,SLATE);
  txt(6,136,"A ENTER",MINT);txt(65,136,"L/R NEXT STOP",WHITE);txt(164,136,"START NOTES",GOLD);
  for(int j=0;j<6;j++)rect(6+17*j,150,14,4,j==id?MINT:SLATE);
+#ifdef BORE_RESIDENT_TRIP
+ txt(119,147,"UP/DOWN TRACK",GRAY);
+#else
  txt(119,147,"LEFT RIGHT WALK",GRAY);
+#endif
 }
 static void streetScene(const Life*s,int x,int t,int walking,int sameCamera){
  int id=x/120;
