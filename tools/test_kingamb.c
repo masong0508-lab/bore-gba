@@ -29,8 +29,26 @@ static int fresh(void){ memset(&R,0,sizeof R); memset(B,0,sizeof B); R.tier=0; R
 /* Reuse the actual caravan price and economy functions. Opening a
  * dispatch report must never mutate the realm, stock, money or ledger. */
 static void dispatchTest(void){
-    static const int days[4]={2,58,10,18};
-    int cases=0;
+    static const int days[KA_ORDER_N]={2,58,10,18,42,26,50,34};
+    static const int targets[KA_ORDER_N]={575,2400,1650,4200,900,875,1600,1375};
+    int cases=0,seen=0;
+    CHECK(KA_ORDER_N==8,"all eight seasonal commissions");
+    for(int i=0;i<KA_ORDER_N;i++){
+        const KaOrder*o=&kaOrders[i];
+        CHECK(o->first!=o->second&&(o->premium==o->first||o->premium==o->second),"distinct goods and included premium");
+        CHECK(!(seen&(1<<o->premium))&&o->target==targets[i],"distinct premium and authored payout");
+        seen|=1<<o->premium;
+        int normal=(kaPrice[o->first]+kaPrice[o->second])*10;
+        CHECK(o->target==normal+kaPrice[o->premium]*5,"exact premium payout");
+    }
+    CHECK(seen==255,"every premium covered");
+    for(unsigned day=0;day<64;day++){
+        R.day=day;
+        int order=kaOrderPick(day);
+        if((day&7)>=2&&(day&7)<=5){
+            CHECK(kaOrders[order].premium==kaWanted(&S)&&kaPremiumWait(day,kaOrders[order].premium)==0,"live commission at day %u",day);
+        }
+    }
     for(unsigned d=0;d<128;d++){
         int best=64,want=-1;
         for(int i=0;i<KA_ORDER_N;i++){
@@ -70,7 +88,7 @@ static void dispatchTest(void){
             cases++;
         }
     }
-    printf("%d Royal Dispatch calendar and original receipt scenarios checked\n",cases);
+    printf("%d Royal Dispatch calendar and eight-commission receipt scenarios checked\n",cases);
     int batches=0;
     for(int i=0;i<KA_ORDER_N;i++)for(int day=0;day<4;day++)for(int a=0;a<=10;a++)for(int b=0;b<=10;b++){
         CHECK(fresh()==KSE_OK,"batch fresh realm");
@@ -100,6 +118,7 @@ static void dispatchTest(void){
         }
         batches++;
     }
+    CHECK(batches==3872,"all eight commissions and partial cargo combinations");
     printf("%d complete and partial dispatch batches, exact payment, stale refusal and ledger conservation checked\n",batches);
 }
 int main(void){

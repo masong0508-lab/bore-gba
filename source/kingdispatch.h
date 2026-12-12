@@ -1,14 +1,18 @@
-/* EP6's four original Royal Dispatch commissions, using the native realm
+/* EP6's eight Royal Dispatch commissions, using the native realm
  * and caravan price functions. The receipt is local to one paused visit. */
 #ifndef BORE_KINGDISPATCH_H
 #define BORE_KINGDISPATCH_H
-enum { KA_ORDER_N=4, KA_ORDER_UNITS=10 };
+enum { KA_ORDER_N=8, KA_ORDER_UNITS=10 };
 typedef struct {const char*name;u8 first,second,premium;u16 target;} KaOrder;
 static const KaOrder kaOrders[KA_ORDER_N]={
     {"ROAD MARKERS",0,1,1,575},
     {"STORM SAILS",2,6,6,2400},
     {"LOOSE MOORINGS",4,5,4,1650},
-    {"WINTER LANTERNS",3,7,7,4200}
+    {"WINTER LANTERNS",3,7,7,4200},
+    {"FERRY REPAIRS",0,4,0,900},
+    {"CAMP SUPPLIES",2,0,2,875},
+    {"BEACON GLASS",3,1,3,1600},
+    {"BRIDGE STONES",5,1,5,1375}
 };
 typedef struct {u16 opening[KG_GOODS];int units,paid;} KaReceipt;
 enum { KA_ORDER_NEXT, KA_ORDER_EXTRA, KA_ORDER_MATCH, KA_ORDER_PAYOUT,

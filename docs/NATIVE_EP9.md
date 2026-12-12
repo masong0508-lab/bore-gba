@@ -120,3 +120,7 @@ The native candidate failed its controller replay at the original 2,400-frame li
 ## EP7 Lantern Dash
 
 The handheld now has eight games. Lantern Dash is a five-round, three-lane obstacle challenge: each approaching gate blocks two lanes, the top LCD row previews the next gate, and Left/Right moves one lane. The five rounds contain 4–8 gates (30 total), progressively faster and mirrored using the existing RNG. Collision is judged from the final visible lane. Three or more round wins use the original play/happiness/weight/mission rules; cancellation grants nothing. No saved fields, new static buffers or replacement of the active pet. The host suite adds all win/loss and cancellation routes, reward checks, 324 exact gate/preview/runner combinations, and mirrored full-win/full-loss replays. Native compilation and timing remain gated.
+
+## EP6 all-season Royal Dispatch commissions
+
+Royal Dispatch now has eight commissions instead of four, retaining the original four and adding Ferry Repairs (wood and planks, 900), Camp Supplies (wool and wood, 875), Beacon Glass (crystal and stone, 1,600), and Bridge Stones (cut stone and stone, 1,375). Each asks for ten of each good at its exact premium-window price. Every one of the eight premium goods now has a matching commission over the 64-day caravan cycle. The existing confirmed sale, partial receipt, purse limit, ledger and duplicate refusal rules are unchanged. Tests cover the complete premium calendar and 3,872 complete/partial combinations. No new saved flags or extra cash grant. Await hosted verification.
