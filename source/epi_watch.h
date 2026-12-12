@@ -43,7 +43,15 @@ static inline unsigned ewTurn(unsigned state,unsigned mask){
 /* Linked turns commute and four repeats cancel. Each count vector in
  * [0,3]^n represents every possible sequence. At most 256 vectors.
  * Recompute only when a puzzle changes, not in the idle frame loop. */
+#include "epi_watch_tables.h"
 static inline int ewDistance(const EpiWatch*d,unsigned state,int*hint){
+ /* The authored decks are completely covered by the checked ROM table.
+    Keep the original bounded solver for any future non-authored deck. */
+ for(int i=0;i<EW_DECKS;i++)if(d==&ewDeck[i]&&state<(1u<<(2*d->n))){
+  unsigned v=ewPacked[ewOffset[i]+state];int distance=v&15;
+  if(hint)*hint=distance?(int)((v>>4)&3):-1;
+  return distance;
+ }
  int best=100,first=-1;
  for(unsigned v=0;v<(1u<<(2*d->n));v++){
   int cost=0;unsigned s=state;int next=-1;
