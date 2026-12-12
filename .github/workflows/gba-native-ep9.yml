@@ -18,6 +18,7 @@ on:
       - 'tools/test_bortua_expansion.py'
       - 'tools/test_kingamb.c'
       - 'tools/test_epi_watch.c'
+      - 'tools/test_watch_record.c'
       - 'tools/test_gotchi_games.py'
       - 'tools/test_legacy_export.py'
       - 'tools/test_legacy_expansion.py'
@@ -86,6 +87,8 @@ jobs:
           python3 tools/test_gotchi_games.py
           cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/test_epi_watch.c -o /tmp/epi-watch
           ASAN_OPTIONS=detect_leaks=0 /tmp/epi-watch
+          cc -std=c11 -O2 -Wall -Wextra -Werror=implicit-function-declaration -fno-pie -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all tools/test_watch_record.c -o /tmp/watch-record
+          ASAN_OPTIONS=detect_leaks=0 /tmp/watch-record
       - name: Build independent source-linked Last Tram candidate
         run: |
           export DEVKITPRO=/opt/devkitpro
