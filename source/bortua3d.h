@@ -66,8 +66,13 @@ static void bzShadow(const Bz*f){
 // Discs and shadows share the exact immutable ROM lookup; no entry-time bake.
 static void bzDisc(int cx,int cy,int r,u16 col){ if(r<1) r=1; if(r>BZ_RMAX) r=BZ_RMAX; discLut(cx,cy,r,col,bzHalfWidths(r)); }   // (discLut: main.c, in IWRAM)
 static void bzBallDraw(int x,int y,int r,const u16*m){   // a sphere: a dark rim, the body, a lit patch
-    if(r<=4){ bzDisc(x,y,r,m[1]); return; }
+    if(r<1) r=1;
     if(r>BZ_RMAX) r=BZ_RMAX;
+    // Both highlight discs fit inside the outer sphere's bounding box.
+    // Off-screen spheres need neither their three clipped raster passes
+    // nor their row arithmetic. Partial spheres retain the exact art.
+    if(x+r<cX0||y+r<cY0||x-r>=cX0+(int)cW||y-r>=cY0+(int)cH)return;
+    if(r<=4){ bzDisc(x,y,r,m[1]); return; }
     bzDisc(x,y,r,m[0]); bzDisc(x-r/6,y-r/6,r*4/5,m[1]); if(r>=9) bzDisc(x-r*2/5,y-r*2/5,r*2/5,m[2]);
 }
 static void bzSpark(const BzSpark*k){
@@ -129,11 +134,12 @@ static void bzPad(u16 k,BzIn*in,u16 pr){
     in->a=(k&K_A)!=0; in->b=(k&K_B)!=0; in->guard=(k&K_R)!=0; in->pa=(pr&K_A)!=0; in->pb=(pr&K_B)!=0; in->pj=(pr&K_L)!=0;
 }
 // ---- one match (best of three). 1 = you won, 0 = you lost, -1 = you quit ----
+#include "fight_input.h"
 static int bzMatch(int stage,int targetWins,int startHealth){
     Bz*p=&bzF[0], *o=&bzF[1]; (void)stage; p->wins=o->wins=0;
     for(int round=1;;round++){
         bzBegin(); p->hp=p->trail=startHealth; bzCallT=0; bzCall=0;
-        int phase=0, pt=0, secs=30, winner=-1; const char*why=0; u16 prev=keyNow();
+        int phase=0, pt=0, secs=30, winner=-1; const char*why=0; u16 prev=keyNow(); FightInput input={0};
         char rname[12]; { char*e=slCat(rname,round==3?"FINAL ROUND":"ROUND "); if(round<3) slNum(e,round); }
         bzHud(30); bzScene(); bzPresent();
         voxSay(hhPUid,V_lets_fight);
@@ -144,12 +150,15 @@ static int bzMatch(int stage,int targetWins,int startHealth){
             u16 k=keyNow(), pr=k&~prev; prev=k;
             if(pr&K_SEL){ bzCamSel=(bzCamSel+1)%BC_N; }
             if((pr&K_START)&&phase==1){ if(bfPause(1)) return -1;
-                prev=keyNow(); bzHud(secs); tmStart(); tl=R_TM2D; acc=0; continue; }
-            for(int st=0;st<steps&&!done;st++){ if(st) pr=0;
+                prev=keyNow(); fight_input_clear(&input); bzHud(secs); tmStart(); tl=R_TM2D; acc=0; continue; }
+            if(phase==1)fight_input_latch(&input,k,pr,K_A|K_B|K_L);
+            for(int st=0;st<steps&&!done;st++){
                 if(bzShake>0) bzShake--;
                 if(bzStop>0){ bzStop--; continue; }
                 pt++;
-                BzIn pin, ain={0}; bzPad(k,&pin,pr);
+                BzIn pin, ain={0}; u16 step_k=k,step_pr=0;
+                if(phase==1)step_pr=fight_input_take(&input,k,&step_k);
+                bzPad(step_k,&pin,step_pr);
                 p->ev=o->ev=0;
                 if(phase==0){ if(pt>=100){ phase=1; pt=0; } bzStep(p,o,&ain); bzStep(o,p,&ain); if(pt==60) sfxPlay(SFX_BELL); }
                 else if(phase==1){
@@ -263,26 +272,33 @@ static void bfPracticePick(int mode,int rule){
 }
 static void bfCircuitPick(void){
     static const char*const modes[]={"ARCADE 2D","BALLZ 3D"};
-    static const char*const cards[]={"LOCAL OPEN","CLUB CUP","MASTERS"};
+    static const char*const cards[]={"LOCAL OPEN / 3","CLUB CUP / 3","MASTERS / 3","COMEBACK CUP / 5","GRAND CIRCUIT / 9"};
+    _Static_assert(sizeof cards/sizeof *cards==BF_CIRCUITS,"circuit menu");
     static const char*const finish[]={"RUN IT BACK","CHANGE CIRCUIT","FIGHT MODES"};
     static const char*const quit[]={"KEEP FIGHTING","LEAVE CIRCUIT"};
     int mode=menu("RIVAL CIRCUIT",modes,2);if(mode<0||mode>1)return;
     for(;;){
-        int card=menu("3 BOUTS / WIN 2",cards,3);if(card<0||card>=3)return;
+        int card=menu("WIN A MAJORITY OF BOUTS",cards,BF_CIRCUITS);if(card<0||card>=BF_CIRCUITS)return;
         int repeat;
         do{
             BfCircuit c;bfCircuitStart(&c,card);
-            while(c.bout<3){
-                int rival=bfCircuitRival(&c);
+            int length=bfCircuitLength(&c);
+            while(c.bout<length){
+                int rival=bfCircuitRival(&c),rule=bfCircuitRule(&c);
                 char heading[]="BOUT 1/3   WINS 0/3";
-                heading[5]=(char)('1'+c.bout);heading[16]=(char)('0'+c.wins);
-                const char*rows[]={bfLadder[rival].nm,"SCOUTING REPORT","LEAVE CIRCUIT"};
+                heading[5]=(char)('1'+c.bout);heading[7]=heading[18]=(char)('0'+length);
+                heading[16]=(char)('0'+c.wins);
+                char opponent[40],*end=slCat(opponent,bfLadder[rival].nm);
+                if(rule==BF_RULE_COMEBACK)slCat(end," / 25 HP");
+                const char*rows[]={opponent,"SCOUTING REPORT","LEAVE CIRCUIT"};
                 int choice=menu(heading,rows,3);
                 if(choice==1){bfScout(mode,rival);continue;}
-                if(choice==0&&bfCircuitResult(&c,bfPlayTrial(mode,rival,BF_RULE_CIRCUIT)))continue;
+                if(choice==0&&bfCircuitResult(&c,bfPlayTrial(mode,rival,rule)))continue;
                 if(menu("LEAVE THIS RUN?",quit,2)==1)return;
             }
-            repeat=menu(c.wins==3?"CIRCUIT SWEEP 3/3":c.wins==2?"CIRCUIT WON 2/3":c.wins==1?"CIRCUIT LOST 1/3":"CIRCUIT LOST 0/3",finish,3);
+            char summary[32],*end=slCat(summary,c.wins==length?"CIRCUIT SWEEP ":c.wins>=bfCircuitTarget(&c)?"CIRCUIT WON ":"CIRCUIT LOST ");
+            end=slNum(end,c.wins);end=slCat(end,"/");slNum(end,length);
+            repeat=menu(summary,finish,3);
         }while(repeat==0);
         if(repeat!=1)return;
     }

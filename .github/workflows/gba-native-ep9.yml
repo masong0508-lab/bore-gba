@@ -2,7 +2,7 @@ name: Native Last Tram player-save candidate
 on:
   workflow_dispatch:
   push:
-    branches: [main, legacy-household-transfer-candidate, native-expansion-records-next]
+    branches: [main, legacy-household-transfer-candidate, native-expansion-records-next, ep4-9-playability-polish, ep4-9-handheld-guidance, ep4-9-combat-market, ep4-9-notebook-retry, ep4-9-waterfront-planner, ep4-9-render-planner, ep4-9-kingdom-logistics, ep4-9-care-logistics, ep4-9-waterfront-six-contracts, ep4-9-six-shifts-grand-circuits, ep4-9-expanded-replay-fix, ep4-9-lantern-dash, ep4-9-lantern-eight-commissions]
     paths:
       - 'source/**'
       - 'tools/pack_updates/ep9*'
@@ -17,6 +17,7 @@ on:
       - 'tools/test_bortua3d.c'
       - 'tools/test_bortua_expansion.py'
       - 'tools/test_kingamb.c'
+      - 'tools/test_kingadv.c'
       - 'tools/test_epi_watch.c'
       - 'tools/test_watch_record.c'
       - 'tools/test_gotchi_games.py'
@@ -29,6 +30,7 @@ on:
       - 'tools/make_packs.py'
       - 'tools/test_night_native_wrapper.c'
       - 'tools/pack_updates/night_shift.c'
+      - 'tools/pack_updates/test_night.c'
       - 'tools/pack_updates/rooms.h'
       - 'Makefile'
       - '.github/workflows/gba-native-ep9.yml'
@@ -76,6 +78,7 @@ jobs:
           sh tools/test_bortua3d.sh
           python3 tools/test_bortua_expansion.py
           sh tools/test_kingamb.sh
+          sh tools/test_kingadv.sh
           python3 tools/test_skategoals_save.py
           python3 tools/test_skategap.py
           python3 tools/test_lineage_save.py

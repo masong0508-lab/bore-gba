@@ -40,6 +40,60 @@ static inline int kaAdvise(const KSim*S,KAdv*out,int max){
     #undef TIP
     return n;
 }
+/* On-demand haul-network snapshot. Match kinglog.h's maximum supported
+ * route (254 road steps). Start from every finished storehouse door, so
+ * one flood finds the closest usable store for every road and building.
+ * This deliberately leaves the simulation's live maps, work counters,
+ * reservations and carriers alone. Stack scratch exists only in this
+ * paused report; no permanent RAM or player-save fields are added. */
+enum { KAN_NOT_NEEDED, KAN_STORE, KAN_NO_STORE, KAN_NO_ROAD, KAN_UNREACHABLE, KAN_CONNECTED };
+typedef struct {u16 roads,served;u8 status[KS_MAXB],steps[KS_MAXB];} KaNetwork;
+static inline int kaRoadIndex(const KSim*S,int cell){
+    int lo=0,hi=S->nN-1;
+    while(lo<=hi){int mid=(lo+hi)>>1,v=S->nodeCell[mid];
+        if(v==cell)return mid;
+        if(v<cell)lo=mid+1;else hi=mid-1;
+    }
+    return -1;
+}
+static inline void kaNetworkReport(const KSim*S,KaNetwork*out){
+    u8 dist[KS_MAXN];u16 q[KS_MAXN];int head=0,tail=0,stores=0,d=S->dim;
+    __builtin_memset(out,0,sizeof *out);__builtin_memset(dist,255,sizeof dist);
+    out->roads=(u16)S->nN;
+    for(int i=0;i<S->R->nB;i++){
+        const KBld*b=&S->B[i];
+        if(!b->lvl||ksT(b->type)->kind!=KK_STORE)continue;
+        stores++;
+        int adj[8],n=ksAdj(S,b,adj);
+        for(int j=0;j<n;j++){
+            int at=kaRoadIndex(S,adj[j]);
+            if(at>=0&&dist[at]==255){dist[at]=0;q[tail++]=(u16)at;}
+        }
+    }
+    while(head<tail){
+        int at=q[head++],v=dist[at],cell=S->nodeCell[at],x=cell%d;
+        if(v>=254)continue;
+        int nb[4]={x+1<d?cell+1:-1,x?cell-1:-1,cell+d,cell-d};
+        for(int j=0;j<4;j++){
+            if(!ksIsRoad(S,nb[j]))continue;
+            int next=kaRoadIndex(S,nb[j]);
+            if(next>=0&&dist[next]==255){dist[next]=(u8)(v+1);q[tail++]=(u16)next;}
+        }
+    }
+    out->served=(u16)tail;
+    for(int i=0;i<S->R->nB;i++){
+        const KBld*b=&S->B[i];int kind=ksT(b->type)->kind;
+        if(b->lvl&&(kind==KK_HOME||kind==KK_COMFORT||(kind==KK_CASTLE&&S->R->castle>=KG_CASTLE)))continue;
+        int adj[8],n=ksAdj(S,b,adj),best=255,road=0;
+        for(int j=0;j<n;j++){
+            int at=kaRoadIndex(S,adj[j]);
+            if(at>=0){road=1;if(dist[at]<best)best=dist[at];}
+        }
+        out->steps[i]=(u8)best;
+        out->status[i]=(u8)(!road?KAN_NO_ROAD:b->lvl&&kind==KK_STORE?KAN_STORE:
+            !stores?KAN_NO_STORE:best==255?KAN_UNREACHABLE:KAN_CONNECTED);
+    }
+}
 // one tip as words (at most 40 characters including the end)
 static inline char* kaCat(char*d,const char*s){ while(*s) *d++=*s++; *d=0; return d; }
 static inline void kaText(const KSim*S,const KAdv*t,char*b){

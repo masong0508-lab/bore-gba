@@ -219,7 +219,7 @@ static void locker(const Suit *w,int row){
  * other boxes. Any square this cannot reach is unsafe even in an empty bay. */
 static const int delta[4]={1,-1,10,-10};
 enum Notice { QUIET, EMPTY_HISTORY, NO_PUSH, SHELF_AHEAD, NO_PUSH_SPACE };
-enum Hint { UNCHECKED, ON_ROUTE, REJOIN, OFF_ROUTE };
+enum Hint { UNCHECKED, ON_ROUTE, REJOIN, OFF_ROUTE, REJOIN_TWO };
 typedef struct{B pos,assisted,notice,hint,stand,crate,wall[70],goal[70],has[70],safe[70],marks[70],hist[128];int first,n,shoved,face,left,id;Suit worn;} Run;
 static void load(Run *p,int id){
  B q[70];int end=0;
@@ -265,6 +265,26 @@ static int walk_map(const B *wall,const B *boxes,int start,int target,B *from){
  }
  return from[target];
 }
+/* Bounded two-push recovery of one displaced crate. Check both actual
+ * pushes and the worker's reachable side between them, then the next
+ * authored stand in the final layout. No speculative route is displayed.
+ * Called only on a changed board while Guide is enabled. */
+static int rejoin_two(const Run *p,const B *reachable,const B *target,int extra,int missing,int next){
+ B middle[70],from[70];
+ for(int i=0;i<4;i++){
+  int d=delta[i],m=extra+d,stand=extra-d,e=missing-m;
+  if(stand<0||stand>=70||m<0||m>=70||!reachable[stand]||p->wall[m]||p->has[m])continue;
+  if(e!=1&&e!=-1&&e!=10&&e!=-10)continue;
+  int second=m-e;
+  if(second<0||second>=70||p->wall[second])continue;
+  for(int j=0;j<70;j++)middle[j]=p->has[j];
+  middle[extra]=0;middle[m]=1;
+  if(!walk_map(p->wall,middle,extra,second,from))continue;
+  if(next&&!walk_map(p->wall,target,m,next,from))continue;
+  return stand;
+ }
+ return 0;
+}
 /* Scan the authored route only when the crates change. With exactly one
  * extra crate, the two sums are the actual extra and missing tile indices.
  * One legal push can restore the layout only if these tiles are neighbors.
@@ -278,6 +298,7 @@ static void pick_hint(Run *p,const B *reachable){
   if(!p->has[i] && boxes[i])missing+=i;
  }
  p->hint=OFF_ROUTE;
+ int two_stand=0,two_crate=0;
  for(const char *s=paths[p->id];;s++){
   int d=*s?direction(*s):0,a=pos+d;
   if(*s && !boxes[a]){pos=a;continue;}
@@ -292,6 +313,10 @@ static void pick_hint(Run *p,const B *reachable){
      p->hint=REJOIN;p->stand=stand;p->crate=extra;
     }
    }
+   if(p->hint!=REJOIN){
+    int stand=rejoin_two(p,reachable,boxes,extra,missing,*s?pos:0);
+    if(stand){two_stand=stand;two_crate=extra;}
+   }
   }
   if(!*s)break;
   int dest=a+d;
@@ -299,6 +324,9 @@ static void pick_hint(Run *p,const B *reachable){
   if(p->has[a]){extras++;extra+=a;}else missing-=a;
   if(p->has[dest]){extras--;extra-=dest;}else missing+=dest;
   pos=a;
+ }
+ if(p->hint==OFF_ROUTE&&two_stand){
+  p->hint=REJOIN_TWO;p->stand=two_stand;p->crate=two_crate;
  }
 }
 static int guide(Run *p,Guide *g){
@@ -559,7 +587,7 @@ static void cue(Run *p,int hints){
  int walk=p->pos!=g.stand;
  if(walk)d=next-p->pos;
  say(9,147,walk?"WALK":"PUSH",SUN,1);say(39,147,d==1?"RIGHT":d==-1?"LEFT":d==10?"DOWN":"UP",SUN,1);
- say(91,147,p->hint==REJOIN?"REJOIN":"A UNDO",MINT,1);say(163,147,"L HIDE",PAPER,1);
+ say(91,147,p->hint==REJOIN_TWO?"2 PUSH FIX":p->hint==REJOIN?"REJOIN":"A UNDO",MINT,1);say(163,147,"L HIDE",PAPER,1);
 }
 #ifndef HOST
 #ifdef BORE_LINKED_NIGHT
