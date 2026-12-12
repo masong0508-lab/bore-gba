@@ -281,6 +281,18 @@ int main(int argc,char **argv){
  int steps=0,hinted=0,warnings=0,rejoins=0;
  Shift empty={{0},0,0},campaign={{0},0,0};
  assert(COUNT==30 && COUNT<32);
+ for(int i=0;i<COUNT;i++)assert(next_goal(&empty,i)==(i+1)%COUNT);
+ Shift goals={{0},0,0};
+ for(int i=0;i<COUNT;i++)goals.best[i]=pars[i];
+ goals.best[17]=0;
+ for(int i=0;i<COUNT;i++)assert(next_goal(&goals,i)==17);
+ goals.best[17]=pars[17];goals.gold=all&~(1u<<9);
+ for(int i=0;i<COUNT;i++)assert(next_goal(&goals,i)==9);
+ goals.gold=all;goals.clean=all&~(1u<<25);
+ for(int i=0;i<COUNT;i++)assert(next_goal(&goals,i)==25);
+ goals.clean=all;
+ for(int i=0;i<COUNT;i++)assert(next_goal(&goals,i)==i);
+
  for(int i=0;i<COUNT;i++){
   assert(strlen(rooms[i])==70 && strlen(paths[i])<=128 && strlen(titles[i])<=18);
   int seats=0,pads=0;
