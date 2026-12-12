@@ -343,6 +343,61 @@ static void waybill_directions(void){
 /* Exhaustively exercise the real courier state machine, including all
    combinations of pickups/deliveries, every stop, and every legal pin.
    A full bag must never guide the player to an unavailable pickup. */
+static int courierState(const Courier*r){return r->status[0]+3*r->status[1]+9*r->status[2];}
+static Courier courierFrom(const Manifest*m,int state){
+ Courier r={.manifest=m};
+ for(int i=0;i<3;i++){r.status[i]=state%3;state/=3;r.bag+=r.status[i]==IN_BAG;r.signedCount+=r.status[i]==SIGNED;}
+ return r;
+}
+/* Independent forward shortest-path search using production exchange. */
+static int courierReference(const Courier*r,int stop){
+ int dist[162],done[162]={0};
+ for(int i=0;i<162;i++)dist[i]=1000;
+ dist[6*courierState(r)+stop]=0;
+ for(int step=0;step<162;step++){
+  int at=-1,best=1000;
+  for(int i=0;i<162;i++)if(!done[i]&&dist[i]<best){at=i;best=dist[i];}
+  if(at<0)return -1;
+  if(at==26*6+4)return best;
+  done[at]=1;
+  int state=at/6,p=at%6;
+  Courier current=courierFrom(r->manifest,state);
+  exchange(&current,p);
+  int edges[]={6*courierState(&current)+p,6*state+(p+1)%6,6*state+(p+5)%6};
+  for(int i=0;i<3;i++){int cost=best+(i!=0);if(cost<dist[edges[i]])dist[edges[i]]=cost;}
+ }
+ return -1;
+}
+static void courier_planner(void){
+ int checked=0;
+ for(int m=0;m<3;m++)for(int state=0;state<27;state++)for(int stop=0;stop<6;stop++){
+  Courier r=courierFrom(&manifests[m],state),before=r;
+  int plan=courierPlan(&r,stop);
+  if(r.bag>2){assert(plan==255);continue;}
+  int need=courierReference(&r,stop);
+  assert(need>=0&&need==(plan&31)&&!memcmp(&r,&before,sizeof r));
+  int pos=stop,hops=0,actions=0;
+  for(;;){
+   assert(++actions<40);
+   int next=courierPlan(&r,pos),action=next>>5;
+   assert((next&31)==need-hops);
+   if(action==CO_SIGNOFF){assert(pos==4&&r.signedCount==3&&hops==need);break;}
+   if(action==CO_EXCHANGE){int previous=courierState(&r);exchange(&r,pos);assert(courierState(&r)>previous);}
+   else{assert(action==CO_RIGHT||action==CO_LEFT);pos=(pos+(action==CO_RIGHT?1:5))%6;hops++;}
+  }
+  checked++;
+ }
+ assert(checked==468);
+ for(int m=0;m<3;m++){
+  Courier r={.manifest=&manifests[m]};int plan=courierPlan(&r,4);
+  assert((plan&31)==r.manifest->express);
+  manifestCard(&r,1,0);assert(screen_has("RETURN TO DISPATCH / MIN"));
+  routeBudget(&r,4);assert(screen_has("EXPRESS OK"));
+  r.stops=1;routeBudget(&r,4);assert(screen_has("STANDARD ONLY"));
+  r.stops=5;routeBudget(&r,4);assert(screen_has("OUT OF ROUTE"));
+ }
+ printf("Waterfront planner: %d legal states, optimal stop counts, bag capacity and full return paths verified\n",checked);
+}
 static void waterfront_state_matrix(void){
  int cases=0;
  for(unsigned m=0;m<sizeof manifests/sizeof manifests[0];m++){
@@ -535,7 +590,7 @@ int main(void){
  assert(restore(&a,"22222S3Y")&&a.day==1&&a.cash==6);
  assert(restore(&a,"5ZZZZZZY")&&a.day==31&&a.cash==63&&a.phase==3&&a.cut==3&&a.won[2]==3);
  ticket(&a,code);assert(strcmp(code,"5ZZZZZZY")==0);
- cafe_wages();challenge_quotes();tram_shift();replay_failed_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();
+ cafe_wages();challenge_quotes();tram_shift();replay_failed_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();courier_planner();
  inputs((int[]){2},1);trip();assert(used==1);
  puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts, three boarding routes and three waterfront manifests and 1386 bag/pin/stop cases passed");
 }
