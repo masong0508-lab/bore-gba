@@ -1679,6 +1679,7 @@ static void exJournal(void){   // pause menu > STORY > the mission: what it asks
         u16 k=keyNow(), pr=k&~prev; prev=k; cnt++;
         { int ct; if((pr&K_A)&&exPlace(&ct)){ int lot=ct==-2?nbT.home:trvPlace(ct); if(lot>=0&&trvGo(lot)){ sfxPlay(SFX_CASH); toast("THE CAB IS HERE"); } else if(lot<0) toast("NO SUCH PLACE IN TOWN"); return; } }
         if((pr&K_R)&&(p==XP_ZOMB||p==XP_WAR)){ exFieldGuide(p); prev=keyNow(); lt=~0u; continue; }
+        if((pr&K_R)&&p==XP_EPI){ exEpiWatch(exM); prev=keyNow(); lt=~0u; continue; }
         if(pr&K_SEL){ static const char* const yn[2]={"KEEP GOING","GIVE IT UP"}; if(menu("GIVE UP THIS MISSION?",yn,2)==1){ exQuit(); toast("MISSION OVER  START IT AGAIN ANY TIME"); return; } prev=keyNow(); lt=~0u; continue; }
         if(pr&(K_A|K_B|K_START)) return;
         exMqT=cnt; if(!pr&&(cnt>>sh)==lt){ exBannerLive(p,3,3,234,19,(int)cnt,"MISSION",xPk[p].nm); continue; } lt=cnt>>sh;
@@ -1693,7 +1694,8 @@ static void exJournal(void){   // pause menu > STORY > the mission: what it asks
         { int ct,w=50; if(exPlace(&ct)){ char b[34]; char*e=slCat(b,"A GO TO "); slCat(e,ct==-2?"HOME":ctNm[ct]); w=tw(b,1)+10; s2pill(5,147,w,b); }
           else s2pill(5,147,w,"B BACK");
           int give=tw("SEL GIVE UP",1)+10; s2pill(9+w,147,give,"SEL GIVE UP");
-          if((p==XP_ZOMB||p==XP_WAR)&&13+w+give+tw("R GUIDE",1)+10<=235) s2pill(13+w+give,147,tw("R GUIDE",1)+10,"R GUIDE"); }
+          const char*extra=p==XP_EPI?"R WATCH":(p==XP_ZOMB||p==XP_WAR)?"R GUIDE":0;
+          if(extra&&13+w+give+tw(extra,1)+10<=235) s2pill(13+w+give,147,tw(extra,1)+10,extra); }
         present();
     }
 }
