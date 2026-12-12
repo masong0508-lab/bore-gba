@@ -5,7 +5,7 @@ This **experimental, separately linked** GBA edition is not the fixed December 9
 ## Entry and saving
 
 1. Open a saved player life, not the title creator or test map.
-2. Pause → Story → EXPANSIONS 4-9 / LEGACY → EP9 LAST TRAM.
+2. Pause → Story → EXPANSION PACKS (1–9) → EP9 LAST TRAM.
 3. A begins or continues the saved trip; Select can import an existing eight-character card. Use the active character's look.
 4. Open Notes on the waterfront with Start and press Select to return to the main life. This checkpoints the trip in the live player file state.
 5. Use the normal SAVE GAME action or the existing save-on-leave flow. The native save policy, slot allocation and error handling are unchanged.
@@ -15,11 +15,11 @@ The card records episode day, phase, cash, friendship, pet/furniture progress, r
 
 ## Native Night Shift
 
-From a saved life, open Pause → Story → EXPANSIONS 4-9 / LEGACY → EP5 NIGHT SHIFT (requires installed EP4). Your controlled Bore is the warehouse worker; there is no extra creator or locker. All 30 bays, guide, undo, retry and shift medals use the existing warehouse code and normal native input, sound and framebuffer. B leaves a bay; B on its preview returns to Story. The native candidate now returns all 30 best push counts and Gold/Clean medals to the current player file. Complete a bay, return to Story, and save normally. New clear milestones pay 50 simoleons, Gold adds 25, and Clean adds 25, for at most 3,000 across all 30 bays. Existing earned medals and better scores are retained; replays of earned milestones do not pay again. The pinned binary overlay retains its original session-only warehouse records.
+From a saved life, open Pause → Story → EXPANSION PACKS (1–9) → EP5 NIGHT SHIFT (requires installed EP4). Your controlled Bore is the warehouse worker; there is no extra creator or locker. All 30 bays, guide, undo, retry and shift medals use the existing warehouse code and normal native input, sound and framebuffer. B leaves a bay; B on its preview returns to Story. The native candidate now returns all 30 best push counts and Gold/Clean medals to the current player file. Complete a bay, return to Story, and save normally. New clear milestones pay 50 simoleons, Gold adds 25, and Clean adds 25, for at most 3,000 across all 30 bays. Existing earned medals and better scores are retained; replays of earned milestones do not pay again. The pinned binary overlay retains its original session-only warehouse records.
 
 ## Later expansion navigation
 
-The new directory shows installed packs and live completion counts. EP5 remains conditional on EP4; Select on its preview jumps to outstanding clears, Gold, then Clean medals. EP8's active journal offers R WATCH; arrows select/undo/reset, A turns, Select hints, L/R browse, and B returns. The transfer entry also remains available in the regular resident interface; cards display their actual page count and set identifier. Household relationship records are export data only until BORE 2 imports them.
+The unified numbered directory shows all nine episodes, live mission completion counts, EP5 clear/Gold/Clean counts, and the current player's saved Last Tram day/encore status. The classic visual shelf remains accessible. Legacy Transfer and Export Expansion History are in the same directory. EP5 remains conditional on EP4; Select on its preview jumps to outstanding clears, Gold, then Clean medals. EP8's active journal offers R WATCH; arrows select/undo/reset, A turns, Select hints, L/R browse, and B returns. The transfer entry also remains available in the regular resident interface; cards display their actual page count and set identifier. Household relationship records are export data only until BORE 2 imports them.
 
 The next source candidate also brings the five original Firefly Flip boards into EP7. Light all nine cells; A toggles a cross, R marks a shortest solution, Select resets, B exits. The display shows remaining flips and the exact minimum needed. The original PLAY event and reward rules stay in use. Export Expansion History now provides a separate optional record of cartridge-wide mission progress and current-player arcade, pet, warehouse and tram history. It is not a sequel importer or automatic award grant.
 
@@ -36,6 +36,12 @@ EP6's caravan now has Royal Dispatch beside Market Calendar. The four original c
 Choose Create a Bore in EP4 Fight Modes to edit a fighter for the current visit only. Build, skin, hair and gear colors are resolved from the active resident with optional overrides. The editor shows the actual Arcade idle sprite or the native BALLZ model; Start toggles the preview, L/R changes the two tabs, Up/Down selects a field, Left/Right changes it, Select resets, A applies and B cancels. 2D seat and trim are sprite-only, while 3D head and hair change display silhouette only. The nine rivals also have individual 3D head/hair silhouettes. No live resident appearance, unlock, save field or attack/collision attribute changes; the fitting choices reset when leaving Fight Modes. EP5 and EP9 continue to use the active save's resident with no creator.
 
 EP8's shelf now opens Gold Watch directly, without requiring a live mission; closing credits remain gated by completed story missions. A visit tracks best turns, solved and Gold counts for all 26 boards. A completed board advances to an unfinished board, then one needing Gold. A 4,928-byte immutable lookup plus 52-byte offset table replaces the authored deck's search on input; exact distance/hints are independently checked by the reverse-BFS regression. No new battery fields.
+
+## Native release family and saved passport review
+
+Choose VIEW TRAVEL CARD in Last Tram's saved-trip menu to read the existing eight-symbol backup code, day/time, return stop, wallet, Jo relationship, Rex status, apartment upgrades, three game ranks and ending state without entering or changing the episode. The source-linked title now identifies itself as BORE EP9. The older pinned overlay title is unchanged.
+
+The native delivery manifest identifies the exact source commit, all nine episode numbers, the seven ordinary BPS slot patches, the two linked episodes and SHA-256 checksums for the ROMs, patches and documentation. The packaging gate independently reconstructs each pack and the whole cartridge in forward/reverse patch order. EP5 requires EP4; EP9 requires a saved life. Do not mix these files with the regular seven-pack ROM or the pinned December 9 overlay patch family.
 
 ## Compatibility and test limits
 
