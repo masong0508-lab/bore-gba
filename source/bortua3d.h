@@ -292,14 +292,14 @@ static void bfCircuitPick(void){
  * reads its indexed pixels. No second framebuffer or permanent tile cache. */
 static void bfFitPreview2D(void){
     Bf*p=&bfF[0];p->shown=-1;bfReset(p,60,1);bfTiles(0);
-    const volatile u16*tiles=(const volatile u16*)OBJ_VRAM;
+    const volatile u16*frameTiles=(const volatile u16*)OBJ_VRAM;
     for(int y=0;y<128;y++){
         int start=0,prior=0;
         for(int x=0;x<=64;x++){
             int c=0;
             if(x<64){
                 int k=((y>>3)*8+(x>>3))*16+(y&7)*2+((x&7)>>2);
-                c=(tiles[k]>>((x&3)*4))&15;
+                c=(frameTiles[k]>>((x&3)*4))&15;
             }
             if(c!=prior){if(prior)rect(20+start,14+y,x-start,1,p->pal[prior]);start=x;prior=c;}
         }
