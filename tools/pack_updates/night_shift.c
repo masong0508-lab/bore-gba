@@ -342,6 +342,15 @@ static int play(Run *p,int k){
 /* A positive score is also the bay's clear marker. All bays start with
  * an unparked crate, so zero is available for an unplayed bay. */
 typedef struct {int best[COUNT];unsigned gold,clean;} Shift;
+/* Prefer remaining clears, then Gold, then Clean. Start after the current
+   bay so Select advances around the current goal tier without trapping it. */
+static int next_goal(const Shift*s,int current){
+ for(int tier=0;tier<3;tier++)for(int step=1;step<=COUNT;step++){
+  int i=(current+step)%COUNT;unsigned bit=1u<<i;
+  if(tier==0?!s->best[i]:tier==1?!(s->gold&bit):!(s->clean&bit))return i;
+ }
+ return current;
+}
 static int finish_bay(Shift *shift,const Run *p){
  int previous=shift->best[p->id];
  if(!previous || p->shoved<previous)shift->best[p->id]=p->shoved;
@@ -501,7 +510,7 @@ static void title(int id,const Shift *shift,Suit suit){
 #ifdef SOLO
  say(99,147,"SELECT LOOK",MINT,1);
 #else
- say(99,147,"YOUR BORE",MINT,1);
+ say(99,147,"SEL NEXT",MINT,1);
 #endif
  say(170,147,"START HELP",PAPER,1);
 #ifndef SOLO
@@ -602,6 +611,8 @@ __attribute__((section(".entry"),used)) void night(void){
   if(!mode){
 #ifdef SOLO
    if(press&SEL){edit=p.worn;row=0;mode=4;dirty=1;fx(9);continue;}
+#else
+   if(press&SEL){id=next_goal(&shift,id);dirty=1;fx(9);continue;}
 #endif
 #ifndef SOLO
    if(press&BACK){
