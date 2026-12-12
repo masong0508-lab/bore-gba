@@ -46,18 +46,23 @@ static void toast(const char*s){(void)s;}
 static void vsync(void){}
 static int picks[3],menus,frame,keysAt,keys[40],keyCount;
 static char page[90];
-static int reviewMode,reviewFrames,reviewMask,reviewSeen;
+static int reviewMode,reviewFrames,reviewMask,reviewSeen,houseReview,houseFrames,houseScores,houseWarnings;
 static unsigned reviewMax;
 static const char*const reviewTitles[]={"IDENTITY AND NEEDS","SKILL HISTORY","SOURCE EFFECT HISTORY","LIFETIME RECORD 1/2","LIFETIME RECORD 2/2"};
 static int menu(const char*t,const char*const*it,int n){
     assert(menus<3);if(!menus){assert(!strcmp(t,"EXPORT WHICH BORE?")&&n==4&&!strcmp(it[1],"MOSS")&&!strcmp(it[3],"ENTIRE HOUSEHOLD"));}
-    else if(picks[0]==3)assert(!strcmp(t,"HOUSEHOLD LEGACY CARDS")&&n==4&&!strcmp(it[0],"RELATIONSHIP COMPANION"));
+    else if(picks[0]==3)assert(!strcmp(t,"HOUSEHOLD LEGACY CARDS")&&n==5&&!strcmp(it[0],"RELATIONSHIP COMPANION")&&!strcmp(it[4],"REVIEW FAMILY LINKS"));
     else assert(!strcmp(t,"HOW MUCH TO TRANSFER?")&&n==4);
     return picks[menus++];
 }
 static u16 keyNow(void){assert(keysAt<keyCount);return (u16)keys[keysAt++];}
 static int text(int x,int y,const char*s,u16 c,int z){
     (void)c;(void)z;assert(x>=0&&y>=0&&y<160);
+    if(houseReview){
+        if(!strcmp(s,"DAILY -100  LIFE 100")||!strcmp(s,"DAILY 73  LIFE -21"))houseScores++;
+        if(!strcmp(s,"PARENT/PARTNER AGE CONFLICT"))houseWarnings++;
+        return x;
+    }
     if(reviewMode&&y==8){
         for(int i=0;i<5;i++)if(!strcmp(s,reviewTitles[i]))reviewSeen|=1<<i;
     }
@@ -74,6 +79,7 @@ static int text(int x,int y,const char*s,u16 c,int z){
 #include "legacy_transfer.h"
 static LtPages received;
 static void uiPresent(void){
+    if(houseReview){houseFrames++;return;}
     if(!page[0]){assert(reviewMode);reviewFrames++;return;}
     assert(lt_page_add(&received,page));page[0]=0;frame++;
 }
@@ -126,6 +132,24 @@ static void exerciseHouse(void){
     ltCapture(&r,-1);r.age++;assert(lh_card_slot(&h,&r)<0);
     hhM[1].uid=1;assert(!ltCaptureHouse(&h,members));hhM[1].uid=2;
     kin[1][0]=13;assert(!ltCaptureHouse(&h,members));kin[1][0]=10;
+}
+static void exerciseHouseReview(void){
+    LhHouse h;int members[LH_N];assert(ltCaptureHouse(&h,members));
+    assert(ltHousePreflight(&h,members)==LHP_OK);
+    u8 original=stage;stage=1;
+    assert(ltCaptureHouse(&h,members)&&ltHousePreflight(&h,members)==LHP_AGE);
+    LhHouse before=h;houseReview=1;houseFrames=houseScores=houseWarnings=0;
+    picks[0]=3;picks[1]=4;picks[2]=-1;menus=frame=keysAt=keyCount=0;
+    keys[keyCount++]=0;keys[keyCount++]=0;
+    keys[keyCount++]=K_R;keys[keyCount++]=0;
+    keys[keyCount++]=K_R;keys[keyCount++]=0;
+    keys[keyCount++]=K_R;keys[keyCount++]=0;
+    keys[keyCount++]=K_L;keys[keyCount++]=0;
+    keys[keyCount++]=K_B;
+    ltExport();
+    assert(menus==3&&houseFrames==5&&houseScores==4&&houseWarnings==5&&keysAt==keyCount);
+    assert(ltCaptureHouse(&h,members)&&!memcmp(&h,&before,sizeof h));
+    houseReview=0;stage=original;
 }
 static void exerciseHouseWire(void){
     LhHouse h={0},out={0};h.count=LH_N;
@@ -188,9 +212,9 @@ int main(void){
     for(int i=0;i<8;i++)for(int j=0;j<18;j++)lsAll[i][j]=(u32)(i*1000+j);
     exercise(0,0,10,15);exercise(0,1,7,11);exercise(0,2,5,0);
     exercise(1,0,9,5);exercise(1,1,6,1);exercise(1,2,5,0);
-    exerciseHouse();exerciseHouseWire();
+    exerciseHouse();exerciseHouseReview();exerciseHouseWire();
     for(int kind=0;kind<3;kind++)exerciseReview(kind);
-    puts("Original export: all six resident/card-size routes, household companion, maximum-size wire round trips and all 15 selected-card review pages passed");
+    puts("Original export: all six resident/card-size routes, household companion, bidirectional link review, age warnings, maximum-size wire round trips and all 15 selected-card review pages passed");
 }
 '''
 with tempfile.TemporaryDirectory() as d:
