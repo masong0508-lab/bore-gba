@@ -249,8 +249,8 @@ static int mg_link(int x,int y){
 static int mg_stop(const MgRound *g,int n){
     static const unsigned char stops[3][12]={
       {4,23,13,1,26,14,5,21,12,15,6,22},
-      {7,9,16,24,22,15,3,5,12,19,26,20},
-      {2,11,18,25,27,20,13,6,5,10,17,23}
+      {17,9,26,2,25,7,27,5,15,4,22,1},
+      {4,11,24,5,12,21,6,25,2,27,9,13}
     };
     return stops[mg_set(g)][n+g->level*2];
 }
