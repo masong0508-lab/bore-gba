@@ -35,6 +35,7 @@ static void num(int x,int y,int n,int color){char s[16];snprintf(s,sizeof s,"%d"
 static void center(int y,const char*s,int c){txt(120-3*len(s),y,s,c);}
 static void letters(int x,int y,const char*s,int c,int z){(void)z;txt(x,y,s,c);}
 static int buttons[2400],frame,menu[12],used,count;
+static const char *replayLabel="travel";
 static const char *wantedSite,*wantedShoulder;
 static int wantedDistance,sawDirection,retryShift,retryFrame;
 static int backIndex(void){return frame&1;}
@@ -45,7 +46,7 @@ static void present(void){
   if(sscanf(lines[134],"%3s %d",side,&stops)==2&&
      !strcmp(side,wantedShoulder)&&stops==wantedDistance)sawDirection=1;
  }
- assert(++frame<2400);
+ if(++frame>=2400){fprintf(stderr,"Replay timed out: %s, menu %d/%d, HUD %.40s / %.40s\n",replayLabel,used,count,lines[134],lines[148]);assert(frame<2400);}
 }
 static int readkey(void){
  assert(used<count && "the stop must return after the scripted actions");
@@ -227,6 +228,7 @@ static void waterfront_contracts(void){
   Life s={.day=1,.cash=6};
   int keys[12]={64,1};for(int j=0;j<contract;j++)keys[2+j]=128;
   keys[2+contract]=keys[3+contract]=1;
+  replayLabel=manifests[contract].name;
   inputs(keys,4+contract);drive_waterfront(express[contract]);visitStop(&s,4);
   assert(s.phase==1&&s.cash==18&&used==count);
 #ifdef BORE_RESIDENT_TRIP
@@ -245,6 +247,7 @@ static void waterfront_contracts(void){
  {
   Life late={.day=1,.cash=6};
   int keys[]={64,1,64,1,1}; /* Up from first wraps to Homeward Run. */
+  replayLabel="Homeward Run full budget";
   inputs(keys,5);drive_waterfront("LRLRRARALLALLARRAA");visitStop(&late,4);
   assert(late.day==1&&late.phase==1&&late.cash==15&&used==count);
   assert(screen_has("ROUTE DELIVERED")&&!screen_has("EXPRESS"));
@@ -265,7 +268,10 @@ static void waterfront_contracts(void){
  /* Normal walking counts the same stop crossing as a shoulder hop. Open
     and close the manifest twice, and keep the shift after the quit prompt. */
  s.cash=62;
- inputs((int[]){64,1,64,1,2,1,2,1},8);
+ /* Explicitly select Night Mail (third contract); Up now wraps to the
+    sixth contract, not the third. Keep the original walking replay. */
+ replayLabel="Night Mail walking and manifest replay";
+ inputs((int[]){64,1,128,128,1,2,1,2,1},9);
  drive_waterfront("<AMMBLALALALALA");visitStop(&s,4);
 #ifdef BORE_RESIDENT_TRIP
  assert(s.phase==1&&s.day==31&&s.cash==63&&s.won[2]==2);
@@ -273,6 +279,7 @@ static void waterfront_contracts(void){
  assert(s.phase==1&&s.day==31&&s.cash==63&&s.won[2]==1);
 #endif
  assert(screen_has("EXPRESS")&&screen_has("PAY  10")&&used==count);
+ replayLabel="travel";
 }
 #ifdef BORE_RESIDENT_TRIP
 static void waterfront_progression(void){

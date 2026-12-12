@@ -112,3 +112,7 @@ The original three contracts remain unchanged. Morning Rush (8 crossings) collec
 ## EP4 longer Rival Circuit competitions
 
 The three existing three-bout cards retain their original rival order and rules. Comeback Cup adds five distinct rivals (win three) and a final 25-versus-100-HP challenge; Grand Circuit adds all nine rivals in a new order (win five). Each bout uses the existing actual Arcade or BALLZ controller. The display reports bout and score totals and identifies the comeback handicap before play. Cancelling a bout retains its place, and replaying either card grants no career, mission, championship or duplicate save reward. No persistent fields. The expanded controller fixture exercises all 1,136 win/loss patterns in both modes, plus the existing cancellation, practice and fitting routes. Native and standard builds are required before promotion.
+
+## Six-contract replay correction
+
+The native candidate failed its controller replay at the original 2,400-frame limit. The old Night Mail walking fixture selected Up from the first entry, which now selects the sixth contract rather than Night Mail. Select the third entry explicitly and retain the original route, walking, manifest and quit/resume assertions. Add timeout diagnostics with replay name and HUD. The standard GBA build passed; native rerun is required. Do not relax the frame limit.
