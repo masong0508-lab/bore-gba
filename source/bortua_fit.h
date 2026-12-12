@@ -15,7 +15,7 @@ static const unsigned short bfFitColor[8]={
  BFF_RGB(6,5,9),BFF_RGB(28,28,29),BFF_RGB(27,5,7),BFF_RGB(6,13,29),
  BFF_RGB(6,24,16),BFF_RGB(27,19,6),BFF_RGB(19,8,25),BFF_RGB(28,15,7)
 };
-static const char*const bfFitLabel[BFF_N]={"BUILD","SEAT FIT","SKIN","HAIR COLOR","TOP","BOTTOM","TRIM","SHOES","3D HEAD","3D HAIR"};
+static const char*const bfFitLabel[BFF_N]={"BUILD","2D SEAT","SKIN","HAIR COLOR","TOP","BOTTOM","2D TRIM","SHOES","3D HEAD","3D HAIR"};
 static const char*const bfFitBuild[4]={"RESIDENT","STANDARD","HEAVY","SLIM"};
 static const char*const bfFitSeat[4]={"RESIDENT","FLAT","ROUND","FULL"};
 static const char*const bfFitTone[7]={"RESIDENT","PORCELAIN","WARM","TAN","BROWN","DEEP","TEAL"};
@@ -33,6 +33,7 @@ static inline void bfFitStep(BfFit*f,int field,int delta){
  f->v[field]=(unsigned char)((v+(delta<0?n-1:1))%n);
 }
 static inline const char*bfFitName(const BfFit*f,int field){
+ if(field<0||field>=BFF_N)return "";
  unsigned v=f->v[field];if(v>=bfFitCount[field])v=0;
  if(field==BFF_BUILD)return bfFitBuild[v];
  if(field==BFF_SEAT)return bfFitSeat[v];
