@@ -152,6 +152,7 @@ static void toast(const char*s){ if(!strcmp(s,"MISSION ALREADY ACTIVE")) activeT
 #define exDay8() 42
 #define exDayStart() (exDay=42)
 #define exEpiJournal(...) ((void)0)
+#define exEpiWatch(...) assert(0)
 #define exFieldNotes(...) ((void)0)
 static void exFieldGuide(int p){ assert(!"unexpected field guide in unrelated pack"); (void)p; }
 #define exScTick(x) ((void)0)
