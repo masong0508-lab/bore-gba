@@ -14,6 +14,7 @@ b=MAIN.index("LK_N };",a)+len("LK_N };")
 ENUM=MAIN[a:b]
 PRE=r'''
 #include <assert.h>
+#include <stdlib.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -46,6 +47,7 @@ static void toast(const char*s){(void)s;}
 static void vsync(void){}
 static int picks[3],menus,frame,keysAt,keys[128],keyCount;
 static char page[90];
+static int fixtureGroup=-1;
 static int reviewMode,reviewFrames,reviewMask,reviewSeen,houseReview,houseFrames,houseScores,houseWarnings;
 static unsigned reviewMax;
 static int trackerMode,trackerN,trackerPage,trackerMarked,trackerYes,trackerTotal;
@@ -85,7 +87,15 @@ static LtPages received;
 static void uiPresent(void){
     if(houseReview){houseFrames++;return;}
     if(!page[0]){assert(reviewMode);reviewFrames++;return;}
-    assert(lt_page_add(&received,page));page[0]=0;
+    assert(lt_page_add(&received,page));
+    /* Copy the real displayed characters, never regenerate a page for the
+       receiving game. Only whitespace and presentation separators vanish. */
+    if(fixtureGroup>=0){
+        printf("GBA_PAGE %d ",fixtureGroup);
+        for(const char*p=page;*p;p++){int d=lt_digit((unsigned char)*p);if(d>=0)putchar(lt_alphabet[d]);}
+        putchar('\n');
+    }
+    page[0]=0;
     if(trackerMode){assert(frame<trackerN&&trackerPage==expectPage[frame]&&trackerMarked==expectMarked[frame]&&trackerYes==expectYes[frame]);}
     frame++;
 }
@@ -255,6 +265,14 @@ int main(void){
     exercise(1,0,9,5);exercise(1,1,6,1);exercise(1,2,5,0);
     exerciseHouse();exerciseHouseReview();exerciseHouseWire();
     for(int kind=0;kind<3;kind++){exerciseReview(kind);exerciseChecklist(kind);}
+    const char*fixture=getenv("BORE_CROSSPORT_FIXTURE");
+    if(fixture&&!strcmp(fixture,"1")){
+        fixtureGroup=0;exercise(0,0,10,15);
+        fixtureGroup=1;exercise(1,0,9,5);
+        fixtureGroup=2;exercise(2,0,9,5);
+        fixtureGroup=3;exerciseHouse();
+        fixtureGroup=-1;
+    }
     puts("Copied-page guide: all three card lengths, toggling, skipped marks, wraparound, completion, new-session reset and unchanged packet bytes passed");
     puts("Original export: all six resident/card-size routes, household companion, bidirectional link review, age warnings, maximum-size wire round trips and all 15 selected-card review pages passed");
 }
