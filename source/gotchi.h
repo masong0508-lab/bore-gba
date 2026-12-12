@@ -368,24 +368,28 @@ static void goTrailScene(const GtLevel*l,const GtRun*r){
         for(int i=0;i<4;i++,shape>>=4)goDot[y+i]|=(shape&15u)<<x;
     }
 }
-static void goTrailDraw(int round,const GtLevel*l,const GtRun*r){
-    char*e=slCat(goPuzzleMsg,"R");e=slNum(e,round+1);e=slCat(e," STEPS ");slNum(e,l->limit-r->used);
+static void goTrailDraw(int round,const GtLevel*l,const GtRun*r,int hint){
+    static const char*const directions[]={"FRUIT TRAIL  GO LEFT","FRUIT TRAIL  GO RIGHT","FRUIT TRAIL  GO UP","FRUIT TRAIL  GO DOWN"};
+    int distance=gt_distance(round,r),steps=l->limit-r->used;
+    char*e=slCat(goPuzzleMsg,"R");e=slNum(e,round+1);e=slCat(e," STEPS ");e=slNum(e,steps);
+    e=slCat(e," NEED ");slNum(e,distance);
     goTrailScene(l,r);goLcd(0);
-    goMsg("FRUIT TRAIL  A RESET  SEL UNDO",goPuzzleMsg);uiPresent();
+    goMsg(distance>steps?"FRUIT TRAIL  UNDO OR A RESET":hint>=0&&hint<4?directions[hint]:"FRUIT TRAIL A RESET SEL UNDO R HINT",goPuzzleMsg);uiPresent();
 }
 static int goFruitTrail(void){
     int won=0;u16 prev=keyNow();
     for(int round=0;round<GT_ROUNDS;round++){
         const GtLevel*l=&gtLevels[round];GtRun run;gt_reset(l,&run);
-        int dirty=1;
+        int dirty=1,hint=-1;
         while(run.left&&run.used<l->limit){
-            if(dirty){goTrailDraw(round,l,&run);dirty=0;}else vsync();
+            if(dirty){goTrailDraw(round,l,&run,hint);dirty=0;}else vsync();
             u16 k=keyNow(),pr=k&~prev;prev=k;
             if(pr&(K_B|K_START))return -1;
-            if(pr&K_A){gt_reset(l,&run);dirty=1;continue;}
-            if(pr&K_SEL){if(gt_undo(&run))dirty=1;continue;}
+            if(pr&K_A){gt_reset(l,&run);hint=-1;dirty=1;continue;}
+            if(pr&K_SEL){if(gt_undo(&run)){hint=-1;dirty=1;}continue;}
+            if(pr&K_R){hint=gt_hint(round,&run);dirty=1;continue;}
             int dir=pr&K_LEFT?0:pr&K_RIGHT?1:pr&K_UP?2:pr&K_DOWN?3:-1;
-            if(dir>=0){int moved=gt_move(l,&run,dir);if(moved){dirty=1;sfxPlay(moved==2?SFX_STICK:SFX_TICK);}}
+            if(dir>=0){int moved=gt_move(l,&run,dir);if(moved){hint=-1;dirty=1;sfxPlay(moved==2?SFX_STICK:SFX_TICK);}}
         }
         int ok=!run.left;won+=ok;
         goTrailScene(l,&run);goLcd(0);goMsg(ok?"ALL FRUIT COLLECTED":"OUT OF STEPS",ok?"A HAPPY HARVEST":"TRY THE NEXT ROUND");
