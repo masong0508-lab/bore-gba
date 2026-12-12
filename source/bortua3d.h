@@ -129,11 +129,12 @@ static void bzPad(u16 k,BzIn*in,u16 pr){
     in->a=(k&K_A)!=0; in->b=(k&K_B)!=0; in->guard=(k&K_R)!=0; in->pa=(pr&K_A)!=0; in->pb=(pr&K_B)!=0; in->pj=(pr&K_L)!=0;
 }
 // ---- one match (best of three). 1 = you won, 0 = you lost, -1 = you quit ----
+#include "fight_input.h"
 static int bzMatch(int stage,int targetWins,int startHealth){
     Bz*p=&bzF[0], *o=&bzF[1]; (void)stage; p->wins=o->wins=0;
     for(int round=1;;round++){
         bzBegin(); p->hp=p->trail=startHealth; bzCallT=0; bzCall=0;
-        int phase=0, pt=0, secs=30, winner=-1; const char*why=0; u16 prev=keyNow();
+        int phase=0, pt=0, secs=30, winner=-1; const char*why=0; u16 prev=keyNow(); FightInput input={0};
         char rname[12]; { char*e=slCat(rname,round==3?"FINAL ROUND":"ROUND "); if(round<3) slNum(e,round); }
         bzHud(30); bzScene(); bzPresent();
         voxSay(hhPUid,V_lets_fight);
@@ -144,12 +145,15 @@ static int bzMatch(int stage,int targetWins,int startHealth){
             u16 k=keyNow(), pr=k&~prev; prev=k;
             if(pr&K_SEL){ bzCamSel=(bzCamSel+1)%BC_N; }
             if((pr&K_START)&&phase==1){ if(bfPause(1)) return -1;
-                prev=keyNow(); bzHud(secs); tmStart(); tl=R_TM2D; acc=0; continue; }
-            for(int st=0;st<steps&&!done;st++){ if(st) pr=0;
+                prev=keyNow(); fight_input_clear(&input); bzHud(secs); tmStart(); tl=R_TM2D; acc=0; continue; }
+            if(phase==1)fight_input_latch(&input,k,pr,K_A|K_B|K_L);
+            for(int st=0;st<steps&&!done;st++){
                 if(bzShake>0) bzShake--;
                 if(bzStop>0){ bzStop--; continue; }
                 pt++;
-                BzIn pin, ain={0}; bzPad(k,&pin,pr);
+                BzIn pin, ain={0}; u16 step_k=k,step_pr=0;
+                if(phase==1)step_pr=fight_input_take(&input,k,&step_k);
+                bzPad(step_k,&pin,step_pr);
                 p->ev=o->ev=0;
                 if(phase==0){ if(pt>=100){ phase=1; pt=0; } bzStep(p,o,&ain); bzStep(o,p,&ain); if(pt==60) sfxPlay(SFX_BELL); }
                 else if(phase==1){

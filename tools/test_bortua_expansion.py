@@ -65,7 +65,9 @@ ARCADE_PREFIX = r'''
 #define BF_BAN1 90
 #define BFA_RINGL 29
 #define BFA_RINGR 210
-#define TICKS_FRAME 1
+#include "fight_input.h"
+static int tick_quantum=1;
+#define TICKS_FRAME tick_quantum
 #define VRAM_ADDR 0
 static u16 R_TM2D;
 static u32 REG_DMA3SAD,REG_DMA3DAD,REG_DMA3CNT;
@@ -81,10 +83,26 @@ static int bfShownHp[2],bfShownTr[2],bfShownT,bfShownW;
 static const char *bfCall;static int bfCallT;static char bfCallB[12];
 static int bfMayMoon,bfCodeOn,hhPUid;
 static int round_count,frames,live_steps,script[3],pause_mode,pause_used,menu_calls,expected_health=100;
+static int input_test,input_sent,input_seen;
 static void vsync(void){assert(++frames<5000);R_TM2D++;}
-static u16 keyNow(void){if(pause_mode&&!pause_used&&bfLive&&live_steps==2){pause_used=1;return K_START;}return 0;}
+static u16 keyNow(void){
+ if(input_test&&!input_sent&&bfLive&&live_steps==2){input_sent=1;return K_A|K_RIGHT;}
+ if(pause_mode&&!pause_used&&bfLive&&live_steps==2){pause_used=1;return K_START;}
+ return 0;
+}
 static void bfReset(Bf*f,int x,int face){f->x=x*256;f->y=0;f->face=face;f->hp=f->trail=100;f->st=FS_IDLE;f->popped=0;if(f==bfF){round_count++;live_steps=0;}}
-static void bfStep(Bf*f,Bf*o,u16 k,u16 pr){(void)o;(void)k;(void)pr;if(f==bfF&&bfLive&&++live_steps>=6){int winner=script[round_count-1];bfF[1-winner].hp=0;bfF[1-winner].st=FS_KO;}}
+static void bfStep(Bf*f,Bf*o,u16 k,u16 pr){
+ (void)o;
+ if(f==bfF&&bfLive){
+  ++live_steps;
+  if(input_test){
+   if(live_steps==2&&input_test==1)bfStop=3;
+   if(live_steps==3){assert(pr==K_A&&k==(K_A|K_RIGHT));input_seen++;}
+   else assert(!pr);
+  }
+  if(live_steps>=6){int winner=script[round_count-1];bfF[1-winner].hp=0;bfF[1-winner].st=FS_KO;}
+ }
+}
 static int bfFree(const Bf*f){return f->st==FS_IDLE;}
 static u16 bfAi(Bf*f,Bf*o){(void)f;(void)o;return 0;}
 static int bfDist(void){return 80;}
@@ -135,6 +153,27 @@ int main(void){
         assert(bfMatch(0,1,hp)==!result&&round_count==1&&bfF[result].wins==1);cases++;
     }
     expected_health=100;
+    for(int kind=1;kind<=2;kind++){
+        input_test=kind;input_sent=input_seen=0;tick_quantum=kind==1?1:2;
+        round_count=frames=live_steps=bfLive=0;script[0]=0;memset(bfF,0,sizeof bfF);
+        assert(bfMatch(0,1,100)==1&&input_sent==1&&input_seen==1);
+    }
+    input_test=0;tick_quantum=1;
+    for(unsigned held=0;held<1024;held++)for(unsigned edge=0;edge<1024;edge++){
+        FightInput q={0};u16 state=0;
+        fight_input_latch(&q,(u16)held,(u16)edge,K_A|K_B|K_L);
+        fight_input_latch(&q,0,0,K_A|K_B|K_L);
+        unsigned expected=edge&(K_A|K_B|K_L);
+        assert(fight_input_take(&q,K_DOWN,&state)==expected&&state==(expected?held:K_DOWN));
+        assert(!fight_input_take(&q,K_DOWN,&state)&&state==K_DOWN);
+    }
+    {FightInput q={0};u16 held=0;
+     fight_input_latch(&q,K_A|K_LEFT,K_A,K_A|K_B);
+     fight_input_latch(&q,K_B|K_RIGHT,K_B,K_A|K_B);
+     assert(fight_input_take(&q,0,&held)==K_B&&held==(K_B|K_RIGHT));
+     fight_input_latch(&q,K_A,K_A,K_A|K_B);fight_input_clear(&q);
+     assert(!fight_input_take(&q,0,&held)&&held==0);}
+    puts("Arcade actual hit-stop and zero-step input replay, 1,048,576 latch combinations and no invented throw passed");
     printf("%d Arcade fresh-score, best-of-three, ladder, rematch, pause/resume and quit routes passed\n",cases);
 }
 '''

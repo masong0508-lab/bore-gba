@@ -76,3 +76,9 @@ The warehouse Guide retains exact authored and one-push rejoins, and now recogni
 ## Native EP7 Fruit Trail route guidance
 
 All five original Fruit Trail boards now show both steps left and the exact shortest number needed to collect the remaining fruit. R displays a legal next direction only if a full solution fits the budget; if not, the screen recommends Undo or Reset. The original movement, reversible pickups, authored limits, care rewards and player save stay unchanged. A 2560-byte immutable ROM distance table plus its 12-byte offsets replaces runtime path search; the minimum routes are 8, 13, 20, 22, 23 steps. The host regression compares every indexed state against independent forward searches and solves all five rounds through the actual R-hint controller path. Native builds remain gated.
+
+## EP4 input and EP6 caravan follow-up
+
+Arcade and BALLZ retain the most recent combat-button edge, with its original held modifiers, until a live physics step. A skipped render step or impact freeze no longer discards the press. No input crosses a pause or round boundary; separate presses are not merged into a throw. The host Arcade controller fixture replays both timing cases and the shared latch across 1,048,576 combinations. Native timing and 3D feel still need verification.
+
+Royal Dispatch now offers an explicit, confirmed sale of only the remaining required cargo, using the current receipt, premium schedule, actual stock and remaining wallet capacity. A quote is rechecked before the sale; an already complete, mispriced, short or unaffordable commission is not charged again. Odd-unit split-sale rounding that makes the exact target impossible is reported early. No new persistent flags, money grants or save changes. The economy fixture checks 1,936 full/partial combinations and ledger conservation; hosted builds remain required.

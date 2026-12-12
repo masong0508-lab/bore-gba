@@ -71,6 +71,36 @@ static void dispatchTest(void){
         }
     }
     printf("%d Royal Dispatch calendar and original receipt scenarios checked\n",cases);
+    int batches=0;
+    for(int i=0;i<KA_ORDER_N;i++)for(int day=0;day<4;day++)for(int a=0;a<=10;a++)for(int b=0;b<=10;b++){
+        CHECK(fresh()==KSE_OK,"batch fresh realm");
+        R.day=(u32)(days[i]+day);
+        const KaOrder*o=&kaOrders[i];int goods[2]={o->first,o->second},sold[2]={a,b};
+        for(int g=0;g<KG_GOODS;g++)ksGift(&S,g,30);
+        KaReceipt r;kaReceiptStart(&r,&S);
+        for(int part=0;part<2;part++){
+            int g=goods[part],n=sold[part],pay=kaPay(&S,g,n);
+            R.goods[g]-=n;S.made[g]-=n;r.units+=n;r.paid+=pay;
+        }
+        int rem=kaPay(&S,goods[0],10-a)+kaPay(&S,goods[1],10-b);
+        int possible=(a<10||b<10)&&r.paid+rem==o->target;
+        KaDispatchBatch q={0};KRealm before=R;KaReceipt receipt=r;int made[KG_GOODS];
+        for(int g=0;g<KG_GOODS;g++)made[g]=S.made[g];
+        CHECK(kaDispatchQuote(&S,&r,i,100000,&q)==possible,"batch availability %d %d %d",i,a,b);
+        CHECK(!memcmp(&before,&R,sizeof R)&&!memcmp(&receipt,&r,sizeof r),"quote mutated state");
+        if(possible){
+            CHECK(q.pay==rem&&q.qty[0]==10-a&&q.qty[1]==10-b,"batch quote");
+            KaDispatchBatch wrong=q;wrong.qty[0]^=1;
+            CHECK(!kaDispatchSell(&S,&r,i,100000,&wrong)&&!kaDispatchSell(&S,&r,i,rem-1,&q),"stale or unaffordable sale");
+            CHECK(!memcmp(&before,&R,sizeof R)&&!memcmp(&receipt,&r,sizeof r),"rejected batch mutated state");
+            for(int g=0;g<KG_GOODS;g++)CHECK(made[g]==S.made[g],"rejected batch ledger");
+            CHECK(kaDispatchSell(&S,&r,i,rem,&q)==rem,"batch sale");
+            CHECK(!ksLedger(&S)&&r.units==20&&r.paid==o->target,"batch ledger and receipt");
+            CHECK(kaOrderView(&S,&r,i,100000).status==KA_ORDER_MATCH&&!kaDispatchSell(&S,&r,i,100000,&q),"repeat rejected");
+        }
+        batches++;
+    }
+    printf("%d complete and partial dispatch batches, exact payment, stale refusal and ledger conservation checked\n",batches);
 }
 int main(void){
     CHECK(fresh()==KSE_OK,"init");
