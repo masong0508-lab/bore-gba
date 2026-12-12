@@ -39,9 +39,12 @@ def program(resident_candidate=False):
          .vars : { *(.data*) *(.bss*) *(COMMON) }
          ASSERT(SIZEOF(.vars)==0,"must not have mutable global data")
         }''')
+        # A Thumb-1 return can pop the link address into r1. GCC IPA-RA
+        # reused that register as the Dispatch label's Y coordinate after
+        # courierPlan. Keep the normal caller-saved ABI for this episode.
         subprocess.run(['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-O2','-fno-unwind-tables',
                         '-ffreestanding','-fno-builtin','-nostdlib','-fno-strict-aliasing','-I.',
-                        *(['-DBORE_RESIDENT_TRIP'] if resident_candidate else []),
+                        *(['-DBORE_RESIDENT_TRIP','-fno-ipa-ra'] if resident_candidate else []),
                         '-Wl,-T,visit.ld','-o','visit.elf',str(HERE/'ep9.c'),'-lgcc'],cwd=d,check=True)
         subprocess.run(['arm-none-eabi-objcopy','-O','binary','visit.elf','visit.bin'],cwd=d,check=True)
         return (d/'visit.bin').read_bytes()

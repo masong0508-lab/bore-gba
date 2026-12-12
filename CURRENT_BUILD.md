@@ -1,5 +1,11 @@
 # BORE 1 current build and continuation
 
+## December 12, 2026 • Dispatch route label and final EP4–9 reference
+
+Follow-up to `3405a0d520e5c1c5f3fde4ce9db93c9e19fb8c6d`. mGBA showed the correct minimum crossing count on all six waterfront cards but the label was missing. GCC reused r1 after a Thumb-1 return had replaced it with the link address. `tools/build_ep9.py` and the native EP9 target in `Makefile` now use the normal caller-saved register convention with `-fno-ipa-ra`. `tools/pack_updates/test_ep9_bridge.py` drives the guest through the actual Dispatch menu and reads all six cards from GBA video memory. It reproduced the missing text on the prior build and passed with the correction.
+
+The new December 9 full-input reference is **28,966,912 bytes**, SHA-256 `3a19463e6408a2cab569099894e090abeb2fe9f8fdc11676f7444031dc0683d4`. The EP4–8 patches are byte-identical to the preceding checkpoint. All six files passed Flips on base, full and Circuit copies. Episode 9 remains 210,198 bytes before cartridge padding. mGBA displayed each label and minimum, cleared all six express routes, delivered the final Homeward Run parcel on the last ordinary crossing, checked an expired shift and replayed Soundcheck. All 131,072 battery bytes after the initial BORE startup were unchanged through the visit. The December 9 original and updated ROMs initialized identical batteries. The guide below still applies. Check hosted player patch hashes against this reference. Real cartridge timings remain open.
+
 ## December 12, 2026 • BORE expansion packs 4–9
 
 Started from freshly fetched main `2ca8fb2f30c4fff5ccbe297d53be7e9a014e7f47`. Integration checkpoint `0001f13990bc0db2147ce36194fb00a0f6c4a9ff` contains the outstanding original BORE work through #117 `b6e15ac3bd7869d1ceae451f360b0b0985f2afca` and #107 `6ff5ac01871c68f978e8e8a5b98d97062641117c`. The original game stays BORE. The ninth expansion is Bore 1.5.

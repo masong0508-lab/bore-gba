@@ -50,7 +50,7 @@ bore-native-ep9.elf: source/main.c source/logo.c $(wildcard source/*.h) $(wildca
 	PYTHONPATH=tools python3 -c "from pathlib import Path; from pack_updates.ep9_city import write; write(Path('build/native-ep9/coast.h'),perspective=True)"
 	$(CC) $(CFLAGS) -DBORE_NATIVE_EP9 -c source/main.c -o main-native-ep9.o
 	$(CC) $(CFLAGS) -c source/logo.c -o logo.o
-	$(CC) $(CFLAGS) -DBORE_RESIDENT_TRIP -DBORE_LINKED_TRIP -Ibuild/native-ep9 -c tools/pack_updates/ep9.c -o native-ep9.o
+	$(CC) $(CFLAGS) -fno-ipa-ra -DBORE_RESIDENT_TRIP -DBORE_LINKED_TRIP -Ibuild/native-ep9 -c tools/pack_updates/ep9.c -o native-ep9.o
 	$(CC) $(CFLAGS) -DBORE_LINKED_NIGHT -c tools/pack_updates/night_shift.c -o native-night.o
 	sh tools/bss2ewram.sh $(OBJDUMP) $(OBJCOPY) main-native-ep9.o
 	$(CC) main-native-ep9.o logo.o native-ep9.o native-night.o $(LDFLAGS) -o $@

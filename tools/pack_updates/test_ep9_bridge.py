@@ -1,5 +1,7 @@
 """Execute the compiled EP9 bridge against a small GBA display-bus fixture."""
 
+from pathlib import Path
+import re
 from struct import pack, unpack
 
 
@@ -24,9 +26,20 @@ def verify(rom):
     resident = 0x020235f0
     waits, transfers = [], []
 
+    # Capture actual mode-4 pixels before each flip. A host text log alone
+    # cannot catch a Thumb return that clobbers a draw call's coordinates.
+    route = []
+    cards = []
     def key_wait(cpu, address, size, context):
         display = unpack("<H", cpu.mem_read(reg, 2))[0]
         waits.append(display)
+        if route and display in (0x404, 0x414):
+            press, capture = route.pop(0)
+            if capture:
+                page = vram + (0 if display & 16 else 0xa000)
+                cards.append(bytes(cpu.mem_read(page, 240*160)))
+            cpu.mem_write(key, pack("<H", 0x3ff ^ press))
+            return
         # The first mode-4 present draws the title. Press B to return,
         # and release on the next vertical wait.
         if display == 0x414 and waits.count(0x414) == 1:
@@ -91,6 +104,34 @@ def verify(rom):
     assert not reads and 0x414 in waits
     assert bytes(uc.mem_read(palette, len(colors))) == colors
     assert bytes(uc.mem_read(vram, len(pixels))) == pixels
+    # Guest -> new trip -> two left hops -> Dispatch -> Waterfront Run.
+    # Read all six cards, back out to the street, leave via Notes.
+    route.extend((k, False) for k in (1, 0, 1, 0, 512, 0, 512, 0, 1, 64, 1))
+    for i in range(6):
+        if i:
+            route.append((0, True))
+        route.append((128 if i < 5 else 2, i == 0))
+    route.extend([(8, False), (4, False), (0, False)])
+    call(0x403, guest)
+    assert not route and len(cards) == 6 and not reads
+    assert bytes(uc.mem_read(vram, len(pixels))) == pixels
+    font = Path(__file__).with_name("night_shift.c").read_text().split("static const B glyph[][5]={")[1].split("};")[0]
+    columns = re.findall(r"\{([0-9,]+)\}", font)
+    glyph = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-", (list(map(int, row.split(","))) for row in columns)))
+
+    def check_label(image, x, y, label, color):
+        for i, ch in enumerate(label):
+            for j, mask in enumerate(glyph[ch] if ch != " " else [0]*5):
+                at = y*240+x+i*6+j
+                actual = sum((image[at+240*k] == color) << k for k in range(7))
+                assert actual == mask, (label, i, ch, mask, actual)
+
+    for i, card in enumerate(cards):
+        check_label(card, 104, 21, str(i+1), 5)
+        check_label(card, 8, 137, "RETURN TO DISPATCH / MIN", 4)
+        check_label(card, 158, 137, str((8, 10, 6, 8, 6, 8)[i]), 6)
+        check_label(card, 182, 137, "STOPS", 4)
+
     call(0x403)
     assert reads == list(range(resident, resident+25))
     assert 0x414 in waits and waits[-1] == 0x483
@@ -100,7 +141,7 @@ def verify(rom):
     assert bytes(uc.mem_read(vram + 0x14000, len(sprites))) == sprites
     assert bytes(uc.mem_read(palette, len(colors))) == colors
     assert bytes(uc.mem_read(resident, len(appearance))) == appearance
-    return {"invalid_display_modes_rejected": 2,
+    return {"invalid_display_modes_rejected": 2, "dispatch_cards_drawn": len(cards),
             "live_title_return": True, "guest_title_return": True, "native_frame_bytes_restored": len(pixels),
             "resident_bytes_unchanged": len(appearance),
             "sprite_bytes_preserved": len(sprites), "dma_transfers": len(transfers)}
