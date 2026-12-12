@@ -43,6 +43,10 @@ Choose VIEW TRAVEL CARD in Last Tram's saved-trip menu to read the existing eigh
 
 The native delivery manifest identifies the exact source commit, all nine episode numbers, the seven ordinary BPS slot patches, the two linked episodes and SHA-256 checksums for the ROMs, patches and documentation. The packaging gate independently reconstructs each pack and the whole cartridge in forward/reverse patch order. EP5 requires EP4; EP9 requires a saved life. Do not mix these files with the regular seven-pack ROM or the pinned December 9 overlay patch family.
 
+## New record review candidate
+
+Native EP5's saved-shift menu now offers View Bay Records, showing all five warehouse zones, exact best push counts and medals, and the remaining one-time milestone wages. The review never enters gameplay or changes money, resident appearance or the save. The expansion history archive includes the new EP8 best scores when available and offers three read-only review panels. These changes are candidates pending their own tests.
+
 ## Compatibility and test limits
 
 The optional 'V' player chunk contains one version byte and eight checked travel-code characters. A separate optional 'N' chunk contains 69 bytes: version, thirty unsigned little-endian 16-bit best scores, and two 30-bit medal masks. An optional 'J' chunk contains 27 bytes: version 1 followed by 26 best turn counts (zero unsolved, otherwise the board's verified par through 99). All three use the existing checked player-file writer, and are absent until progress is earned. No battery address range is reserved or overwritten. The game uses the ordinary save-slot sizing, checksum and allocation. Missing chunks are valid older saves and start a new trip. Duplicate, malformed or wrong-version chunks reject that player-file load before applying it. Older readers skip unknown chunks; saving a native candidate file in an older edition can discard its trip card, warehouse and Watch records (do not downgrade a native save if retaining earned wages/medals). Back up your battery and keep a manual travel code.
