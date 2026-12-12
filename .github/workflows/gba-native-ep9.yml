@@ -68,6 +68,8 @@ jobs:
           ASAN_OPTIONS=detect_leaks=0 /tmp/native-night
           cc -O2 -DBORE_RESIDENT_TRIP -DBORE_LINKED_TRIP -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/pack_updates/test_ep9_travel.c -o /tmp/ep9-linked-travel
           ASAN_OPTIONS=detect_leaks=0 /tmp/ep9-linked-travel
+          cc -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/pack_updates/test_ep9_games.c -o /tmp/ep9-rounds
+          ASAN_OPTIONS=detect_leaks=0 /tmp/ep9-rounds
       - name: Check inherited player-save and neighborhood behavior
         run: |
           python3 tools/test_budget.py
