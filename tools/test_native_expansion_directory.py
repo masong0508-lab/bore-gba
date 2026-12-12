@@ -13,12 +13,14 @@ prefix=r'''
 #include <string.h>
 #include "ep9_passport.h"
 #include "night_record.h"
+#include "watch_record.h"
 enum {XP_SPACE,XP_ZOMB,XP_WAR,XP_FIGHT,XP_GOTCHI,XP_EPI,XP_BASE,XP_KING,XP_N};
 static unsigned installed,owner=7;
 static unsigned char sgPid=7,exP,exModal;
 static int menuInit,selected,menus,expectedCursor=-1;
 static int enteredPack=-1,nightCalls,tramCalls,legacyCalls,archiveCalls,shelfCalls,toasts,missionReads;
 static NightRecord nightRecord;
+static WatchRecord watchRecord;
 static Ep9Passport ep9Passport;
 static const int order[9]={XP_SPACE,XP_ZOMB,XP_WAR,XP_FIGHT,-1,XP_KING,XP_GOTCHI,XP_EPI,-1};
 static const int counts[XP_N]={5,5,10,5,15,20,10,16};
@@ -46,6 +48,8 @@ static int menu(const char*title,const char*const*rows,int n){
  }
  if(!xpHave(XP_FIGHT))assert(strstr(rows[4],"NEEDS EP4"));
  else assert(strstr(rows[4],sgPid==owner?"2/30 G1 C1":"0/30 G0 C0"));
+ if(xpHave(XP_EPI)&&sgPid==owner)assert(strstr(rows[7],"W2 G1"));
+ else assert(!strstr(rows[7],"W2 G1"));
  assert(strstr(rows[8],sgPid==owner?"DAY 31 ENCORE":"NEW TRIP"));
  assert(!strcmp(rows[9],"LEGACY TRANSFER TO BORE 2")&&!strcmp(rows[10],"EXPORT EXPANSION HISTORY")&&!strcmp(rows[11],"CLASSIC PACK SHELF"));
  return menus++?12:selected;
@@ -66,6 +70,8 @@ static void run(int choice){
 int main(void){
  NightProgress p={0};p.best[0]=4;p.best[29]=29;p.gold=p.clean=1;
  assert(nightRecordStore(&nightRecord,7,&p));assert(ep9PassportStore(&ep9Passport,7,"5ZZZZZZY"));
+ watchRecordReset(&watchRecord,7);watchRecord.best[0]=watchPar[0];watchRecord.best[1]=watchPar[1]+4;
+ WatchRecord savedWatch=watchRecord;
  NightRecord savedNight=nightRecord;Ep9Passport savedTram=ep9Passport;
  int cases=0;
  for(int mask=0;mask<256;mask++){
@@ -74,7 +80,7 @@ int main(void){
  }
  installed=255;exP=XP_KING+1;expectedCursor=5;run(9);
  sgPid=8;run(4);run(8);
- assert(!memcmp(&savedNight,&nightRecord,sizeof nightRecord)&&!memcmp(&savedTram,&ep9Passport,sizeof ep9Passport));
+ assert(!memcmp(&savedNight,&nightRecord,sizeof nightRecord)&&!memcmp(&savedTram,&ep9Passport,sizeof ep9Passport)&&!memcmp(&savedWatch,&watchRecord,sizeof watchRecord));
  printf("Native nine-pack directory: %d installation/selection routes, correct episode progress, owner isolation and active mission cursor passed\n",cases);
 }
 '''
