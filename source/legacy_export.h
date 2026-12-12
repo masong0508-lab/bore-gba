@@ -1,7 +1,7 @@
 /* Original BORE: export a snapshot of a real resident. Never switches the
  * controlled Sim, consumes an item, modifies the source save or writes SRAM. */
 #include "legacy_transfer.h"
-#include "legacy_household.h"
+#include "legacy_household_plan.h"
 static const u8 ltSourceLook[LT_LOOK_N]={
     LK_SHAPE,LK_SKIN,LK_EYES,LK_MOUTH,LK_EARS,LK_HSTYLE,LK_HCOL,LK_TOP,LK_BOT,LK_BASE,LK_EARSZ,LK_EARLF,
     LK_TAIL,LK_HORNS,LK_BACK,LK_HAT,LK_HATCOL,LK_BEARD,LK_TOPSTY,LK_BOTSTY,LK_SHOE,LK_BROW,LK_NOSE,LK_CHEEK,
@@ -181,6 +181,7 @@ static int ltCaptureHouse(LhHouse*h,int*members){
 static void ltHouseExport(void){
     LhHouse h;int members[LH_N];u8 packet[LT_MAX];
     if(!ltCaptureHouse(&h,members)){toast("HOUSEHOLD CANNOT BE MATCHED SAFELY");return;}
+    LhPlan plan;int canMap=lhp_graph(&h,&plan)==LHP_OK;
     int n=lh_encode(&h,packet,sizeof packet);
     if(!n){toast("HOUSEHOLD NEEDS NEWER FORMAT");return;}
     const char*items[LH_N+1];char names[LH_N][32];items[0]="RELATIONSHIP COMPANION";
@@ -195,7 +196,7 @@ static void ltHouseExport(void){
         if(c<0)return;
         if(c==0){
             ltShowPacket(packet,n,"HOUSEHOLD RELATIONSHIPS","RELATIONSHIP","COMPANION",
-                         "COPY EVERY FULL MEMBER CARD","SEQUEL FAMILY IMPORT NOT READY",0);
+                         canMap?"COPY EVERY FULL MEMBER CARD":"FAMILY LINKS NEED REVIEW","SEQUEL FAMILY IMPORT NOT READY",0);
         }else{
             LtRecord r;int changed=ltCapture(&r,members[c-1]);
             if(lh_card_slot(&h,&r)!=c-1){toast("HOUSEHOLD CHANGED  REOPEN EXPORT");return;}
