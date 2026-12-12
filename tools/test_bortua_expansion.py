@@ -339,17 +339,20 @@ static BfFit bfFit;
 static int edits;
 static void bfFitEdit(void){edits++;bfFitStep(&bfFit,BFF_BUILD,1);}
 static const struct {const char*nm;} bfLadder[9]={{"R0"},{"R1"},{"R2"},{"R3"},{"R4"},{"R5"},{"R6"},{"R7"},{"R8"}};
-static int menus[48],nmenu,at,results[12],nresult,resultAt,chosenMode,chosenCard,expectedRival[12],expectedRule,scouts;
+static int menus[48],nmenu,at,results[12],nresult,resultAt,chosenMode,chosenCard,expectedRival[12],expectedRule,expectedRules[12],scouts;
+static char expectedSummary[32];
 static int menu(const char*t,const char*const*items,int n){
     assert(at<nmenu&&items&&n>0);
     int c=menus[at++];assert(c>=-1&&c<n);
-    if(!strncmp(t,"BOUT",4)){assert(n==3);assert(!strcmp(items[1],"SCOUTING REPORT"));}
+    if(!strncmp(t,"BOUT",4)){assert(n==3);assert(!strcmp(items[1],"SCOUTING REPORT"));
+        if(expectedRule<0){assert(resultAt<nresult);assert(!!strstr(items[0],"25 HP")== (expectedRules[resultAt]==BF_RULE_COMEBACK));}}
+    if(expectedSummary[0]&&!strncmp(t,"CIRCUIT ",8)&&!strcmp(items[0],"RUN IT BACK"))assert(!strcmp(t,expectedSummary));
     return c;
 }
 static void helpScreen(const char*t,const char*const*l,int n){assert(!strcmp(t,"RIVAL SCOUT")&&n==5&&l[0]);scouts++;}
 static int trial(int mode,int rival,int rule){
-    assert(mode==chosenMode&&rival==expectedRival[resultAt]&&rule==expectedRule);
     assert(resultAt<nresult);
+    assert(mode==chosenMode&&rival==expectedRival[resultAt]&&rule==(expectedRule<0?expectedRules[resultAt]:expectedRule));
     return results[resultAt++];
 }
 static int bfRun(int rival,int rule){return trial(0,rival,rule);}
@@ -362,19 +365,27 @@ static void setup(const int*keys,int nk,const int*outcomes,int nr){
 }
 int main(void){
     int routes=0;
-    for(int mode=0;mode<2;mode++)for(int card=0;card<3;card++)for(int mask=0;mask<8;mask++){
-        chosenMode=mode;chosenCard=card;expectedRule=BF_RULE_CIRCUIT;
-        BfCircuit c;assert(bfCircuitStart(&c,card));int seen=0,wins=0,score[3];
-        for(int i=0;i<3;i++){
+    static const int lengths[]={3,3,3,5,9};
+    for(int mode=0;mode<2;mode++)for(int card=0;card<BF_CIRCUITS;card++)for(int mask=0;mask<(1<<lengths[card]);mask++){
+        chosenMode=mode;chosenCard=card;expectedRule=-1;
+        BfCircuit c;assert(bfCircuitStart(&c,card));int seen=0,wins=0,score[BF_CIRCUIT_MAX];
+        int length=lengths[card];assert(bfCircuitLength(&c)==length&&bfCircuitTarget(&c)==length/2+1);
+        for(int i=0;i<length;i++){
             int rival=bfCircuitRival(&c);assert(rival>=0&&rival<9&&!(seen&(1<<rival)));seen|=1<<rival;
             expectedRival[i]=rival;score[i]=(mask>>i)&1;
+            int rule=card==3&&i==4?BF_RULE_COMEBACK:BF_RULE_CIRCUIT;
+            expectedRules[i]=rule;assert(bfCircuitRule(&c)==rule);
+            assert(bfRoundsNeeded(rival,rule)==1&&bfStartingHealth(rival,rule)==(rule==BF_RULE_COMEBACK?25:100));
             BfCircuit old=c;assert(!bfCircuitResult(&c,-1)&&!memcmp(&old,&c,sizeof c));
             assert(bfCircuitResult(&c,score[i]));wins+=score[i];
         }
-        assert(c.wins==wins&&c.bout==3&&bfCircuitRival(&c)<0&&!bfCircuitResult(&c,1));
-        int keys[]={5,mode,card,1,0,0,0,2};
-        setup(keys,8,score,3);assert(bfModePick()==0&&at==nmenu&&resultAt==nresult&&scouts==1);routes++;
+        assert(c.wins==wins&&c.bout==length&&bfCircuitRival(&c)<0&&!bfCircuitResult(&c,1));
+        if(card==4)assert(seen==511);
+        snprintf(expectedSummary,sizeof expectedSummary,"CIRCUIT %s %d/%d",wins==length?"SWEEP":wins>length/2?"WON":"LOST",wins,length);
+        int keys[16]={5,mode,card,1};for(int i=0;i<length;i++)keys[4+i]=0;keys[4+length]=2;
+        setup(keys,5+length,score,length);assert(bfModePick()==0&&at==nmenu&&resultAt==nresult&&scouts==1);routes++;
     }
+    assert(routes==1136);expectedSummary[0]=0;
     // Cancelled bout does not consume its rival; leaving confirmation can resume.
     chosenMode=0;expectedRule=BF_RULE_CIRCUIT;expectedRival[0]=expectedRival[1]=0;expectedRival[2]=1;expectedRival[3]=2;
     {int keys[]={5,0,0,0,0,0,0,0,2},scores[]={-1,1,1,0};

@@ -272,26 +272,33 @@ static void bfPracticePick(int mode,int rule){
 }
 static void bfCircuitPick(void){
     static const char*const modes[]={"ARCADE 2D","BALLZ 3D"};
-    static const char*const cards[]={"LOCAL OPEN","CLUB CUP","MASTERS"};
+    static const char*const cards[]={"LOCAL OPEN / 3","CLUB CUP / 3","MASTERS / 3","COMEBACK CUP / 5","GRAND CIRCUIT / 9"};
+    _Static_assert(sizeof cards/sizeof *cards==BF_CIRCUITS,"circuit menu");
     static const char*const finish[]={"RUN IT BACK","CHANGE CIRCUIT","FIGHT MODES"};
     static const char*const quit[]={"KEEP FIGHTING","LEAVE CIRCUIT"};
     int mode=menu("RIVAL CIRCUIT",modes,2);if(mode<0||mode>1)return;
     for(;;){
-        int card=menu("3 BOUTS / WIN 2",cards,3);if(card<0||card>=3)return;
+        int card=menu("WIN A MAJORITY OF BOUTS",cards,BF_CIRCUITS);if(card<0||card>=BF_CIRCUITS)return;
         int repeat;
         do{
             BfCircuit c;bfCircuitStart(&c,card);
-            while(c.bout<3){
-                int rival=bfCircuitRival(&c);
+            int length=bfCircuitLength(&c);
+            while(c.bout<length){
+                int rival=bfCircuitRival(&c),rule=bfCircuitRule(&c);
                 char heading[]="BOUT 1/3   WINS 0/3";
-                heading[5]=(char)('1'+c.bout);heading[16]=(char)('0'+c.wins);
-                const char*rows[]={bfLadder[rival].nm,"SCOUTING REPORT","LEAVE CIRCUIT"};
+                heading[5]=(char)('1'+c.bout);heading[7]=heading[18]=(char)('0'+length);
+                heading[16]=(char)('0'+c.wins);
+                char opponent[40],*end=slCat(opponent,bfLadder[rival].nm);
+                if(rule==BF_RULE_COMEBACK)slCat(end," / 25 HP");
+                const char*rows[]={opponent,"SCOUTING REPORT","LEAVE CIRCUIT"};
                 int choice=menu(heading,rows,3);
                 if(choice==1){bfScout(mode,rival);continue;}
-                if(choice==0&&bfCircuitResult(&c,bfPlayTrial(mode,rival,BF_RULE_CIRCUIT)))continue;
+                if(choice==0&&bfCircuitResult(&c,bfPlayTrial(mode,rival,rule)))continue;
                 if(menu("LEAVE THIS RUN?",quit,2)==1)return;
             }
-            repeat=menu(c.wins==3?"CIRCUIT SWEEP 3/3":c.wins==2?"CIRCUIT WON 2/3":c.wins==1?"CIRCUIT LOST 1/3":"CIRCUIT LOST 0/3",finish,3);
+            char summary[32],*end=slCat(summary,c.wins==length?"CIRCUIT SWEEP ":c.wins>=bfCircuitTarget(&c)?"CIRCUIT WON ":"CIRCUIT LOST ");
+            end=slNum(end,c.wins);end=slCat(end,"/");slNum(end,length);
+            repeat=menu(summary,finish,3);
         }while(repeat==0);
         if(repeat!=1)return;
     }
