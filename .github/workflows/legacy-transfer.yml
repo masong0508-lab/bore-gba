@@ -6,6 +6,10 @@ on:
       - 'source/legacy*'
       - 'tools/test_legacy_transfer.c'
       - 'tools/test_legacy_export.py'
+      - 'tools/test_legacy_expansion.py'
+      - 'source/expand.h'
+      - 'source/night_record.h'
+      - 'source/ep9_passport.h'
       - 'source/mysim.h'
       - 'source/main.c'
       - '.github/workflows/legacy-transfer.yml'
@@ -25,4 +29,6 @@ jobs:
           cc -std=c11 -O2 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie -Isource tools/test_legacy_transfer.c -o /tmp/bore-legacy-transfer
           ASAN_OPTIONS=detect_leaks=0 /tmp/bore-legacy-transfer
       - name: Verify resident and household export, all displayed pages and graph compatibility
-        run: python3 tools/test_legacy_export.py
+        run: |
+          python3 tools/test_legacy_export.py
+          python3 tools/test_legacy_expansion.py
