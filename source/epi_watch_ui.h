@@ -1,7 +1,7 @@
 #include "epi_watch.h"
 /* Original EP8 watch boards, drawn with current native menu primitives.
-   Play is a read-only diversion from the active mission. No rewards or
-   progress flags are written and the user's active Bore is unchanged. */
+   Play is independent of the active mission and writes no campaign flags
+   or rewards. The native edition can retain best scores per player. */
 XPF static void exEpiWatch(int chapter){
     static const char* const appointments[6]={"LAST BUS","BAKERY WINDOW","PLATFORM CHANGE","DOUBLE FEATURE","KETTLE QUARTET","SUNDAY SERVICE"};
     static const char* const arrow[4]={"UP","RIGHT","DOWN","LEFT"};
