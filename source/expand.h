@@ -1765,7 +1765,11 @@ static void exAllPacks(void){
             int p=packs[i];
             if(p>=0){
                 if(!xpHave(p))slCat(e,"PATCH");
-                else {e=slNum(e,exPackDone(p));e=slCat(e,"/");slNum(e,exPackPlay(p));}
+                else {e=slNum(e,exPackDone(p));e=slCat(e,"/");e=slNum(e,exPackPlay(p));
+                    if(p==XP_EPI&&watchRecordPresent(&watchRecord,sgPid)){
+                        e=slCat(e," W");e=slNum(e,watchRecordSolved(&watchRecord));e=slCat(e," G");slNum(e,watchRecordGold(&watchRecord));
+                    }
+                }
             }else if(i==4){
                 if(!xpHave(XP_FIGHT))slCat(e,"NEEDS EP4");
                 else {
