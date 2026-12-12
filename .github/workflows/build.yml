@@ -55,6 +55,8 @@ jobs:
           ASAN_OPTIONS=detect_leaks=0 /tmp/bore-legacy-transfer
           python3 tools/test_legacy_export.py
           python3 tools/test_legacy_expansion.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -fno-pie -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all tools/test_legacy_household_plan.c -o /tmp/legacy-household-plan
+          ASAN_OPTIONS=detect_leaks=0 /tmp/legacy-household-plan
       - name: Preserve neighborhood layouts and save the active traveled lot
         run: |
           python3 tools/test_neighborhood_integrity.py
