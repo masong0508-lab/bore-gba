@@ -1469,6 +1469,7 @@ static void exCover(int p,int x,int y,int w,int h,int on){   // a pack's box: it
     rect(x+2,y+h-14,w-4,11,RGB(2,3,6)); { char b[4]; b[0]=P->no?(char)('0'+P->no):'B'; b[1]=0; text(x+(w-tw(b,1))/2,y+h-12,b,on?GOLD:DIMC,1); }   // ('B': the base game)
 }
 static int exModeRun(int p);   // the packs' modes (bortua.h, gotchi.h)
+static void exEpiWatch(int chapter);   // native Gold Watch, accessible even after the finale
 // ---- PACK: its missions ----
 static void exNotIn(int p){   // a pack that is not in this ROM: what to do about it
     u16 prev=keyNow(); u32 cnt=0;
@@ -1497,7 +1498,7 @@ static void exFieldGuide(int p);   // independent EP2/EP3 manuals, available bef
 static void exPackScreen(int p,int ingame){
     if(!xpHave(p)){ exNotIn(p); return; }
     const XPk*P=&xPk[p]; int credits=p==XP_EPI&&exPackDone(p)==P->n;
-    int hasMode=P->mode!=XMODE_NONE||credits, rows=P->n+hasMode, sel=0, top=0;
+    int hasMode=P->mode!=XMODE_NONE||p==XP_EPI, rows=P->n+hasMode, sel=0, top=0;
     // Mission completion runs in the life loop, which is paused throughout this visit.
     const char*title=p==XP_BASE?"STORY MISSIONS":P->nm;
     char progress[24]; char*e=slNum(progress,exPackDone(p)); e=slCat(e," OF "); e=slNum(e,exPackPlay(p)); slCat(e," DONE");
@@ -1517,7 +1518,15 @@ static void exPackScreen(int p,int ingame){
             prev=keyNow(); dirty=1; continue; }
         if(pr&K_A){
             if(hasMode&&sel==0){
-                if(credits) exCredits();
+                if(p==XP_EPI){
+                    static const char*const activities[]={"GOLD WATCH","CLOSING CREDITS"};
+                    int q=menu("BOREPILOGUE ACTIVITIES",activities,credits?2:1);
+                    if(q==0){int chapter=0;
+                        if(exP==p+1&&exM<P->n)chapter=exM;
+                        else for(int m=0;m<P->n;m++)if(!exDone(p,m)){chapter=m;break;}
+                        exEpiWatch(chapter);
+                    }else if(q==1&&credits)exCredits();
+                }
                 else if(p==XP_ZOMB||p==XP_WAR){ if(!ingame) toast("PLAY YOUR LIFE  THEN PAUSE  STORY  PACKS"); else if(hzOn) toast(hzWar?"A BATTLE IS ALREADY RUNNING":"A HORDE IS ALREADY RUNNING"); else { hzWar=(u8)(p==XP_WAR); if(hzSetup()) return; } }
                 else exModeRun(p);
                 prev=keyNow(); dirty=1; continue; }
@@ -1543,7 +1552,7 @@ static void exPackScreen(int p,int ingame){
         int tr=P->b&31, tg=(P->b>>5)&31, tb=(P->b>>10)&31;   // (the chosen row is lit in the pack's own colour)
         for(int r=0;r<EXR&&top+r<rows;r++){ int i=top+r, y=37+r*10, on=i==sel;
             if(on){ s2grad(8,y-1,224,10,tr*6/10,tg*6/10,tb*6/10,tr*2/10,tg*2/10,tb*2/10); rect(8,y-1,2,10,GOLD); }
-            if(hasMode&&i==0){ const char*pl=((p==XP_ZOMB||p==XP_WAR)&&!hordeOpen)?"LOCKED":"PLAY"; rect(11,y+1,8,7,RGB(31,22,4)); text(23,y,credits?"THE CLOSING CREDITS":P->modeNm,on?WHITE:GOLD,1); text(229-tw(pl,1),y,pl,pl[0]=='L'?RGB(12,16,22):GOLD,1); continue; }
+            if(hasMode&&i==0){ const char*pl=((p==XP_ZOMB||p==XP_WAR)&&!hordeOpen)?"LOCKED":"PLAY"; rect(11,y+1,8,7,RGB(31,22,4)); text(23,y,p==XP_EPI?"GOLD WATCH / ACTIVITIES":P->modeNm,on?WHITE:GOLD,1); text(229-tw(pl,1),y,pl,pl[0]=='L'?RGB(12,16,22):GOLD,1); continue; }
             int m=i-hasMode, done=exDone(p,m), soon=exSoon(p,m), open=exOpen(p,m), cur=exP==p+1&&exM==m;
             u16 bx=done?RGB(8,26,10):cur?GOLD:open?RGB(14,22,30):RGB(7,10,16); rect(11,y+1,8,7,bx); rect(12,y+2,6,5,RGB(2,6,13));
             if(done) text(12,y,"+",WHITE,1); else if(soon) text(13,y,"?",DIMC,1);
@@ -1552,7 +1561,7 @@ static void exPackScreen(int p,int ingame){
             if(!rt){ char*e=slCat(pb,"+"); e=slNum(e,xPk[p].ms[m].pay*100); rt=pb; }
             text(229-tw(rt,1),y,rt,cur?GOLD:soon||!open?RGB(12,16,22):RGB(14,24,16),1); }
         rect(8,121,224,1,RGB(14,26,31));
-        if(hasMode&&sel==0){ if(credits){ text(12,125,"The last chapter, for the whole song.",RGB(20,26,31),1); text(12,134,"Replay the two-part closing roll.",RGB(17,29,31),1); }
+        if(hasMode&&sel==0){ if(p==XP_EPI){ text(12,125,"Fix 26 watches. Beat your best.",RGB(20,26,31),1); text(12,134,credits?"Closing credits also unlocked.":"Finish the story to unlock credits.",RGB(17,29,31),1); }
           else if(p==XP_ZOMB){ text(12,125,"Horde: 100 waves, endless and short runs.",RGB(20,26,31),1); text(12,134,hordeOpen?"Setup: R contracts. L new Outbreaks.":"Finish all five missions to open it.",RGB(17,29,31),1); }
           else if(p==XP_WAR){ text(12,125,"Front Line: waves, squads and Operations.",RGB(20,26,31),1); text(12,134,hordeOpen?"Setup: L for six short Operations.":"Finish all ten missions to open it.",RGB(17,29,31),1); }
           else { text(12,125,"A mode of its own. No life needed.",RGB(20,26,31),1); text(12,134,P->bl[2],RGB(17,29,31),1); } }
