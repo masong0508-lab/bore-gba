@@ -2,7 +2,7 @@ name: Build optional GBA expansion updates
 on:
   workflow_dispatch:
   push:
-    branches: [main, legacy-household-transfer-candidate]
+    branches: [main, legacy-household-transfer-candidate, native-expansion-records-next]
     paths:
       - 'tools/pack_updates/**'
       - 'tools/build_ep9.py'
