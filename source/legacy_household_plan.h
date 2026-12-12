@@ -50,6 +50,20 @@ static inline int lhp_graph(const LhHouse*h,LhPlan*out){
     }
     *out=p;return LHP_OK;
 }
+/* Age checks also serve the source-side preview. Stages follow manifest
+ * order, so a source menu need not retain eight full resident records. */
+static inline int lhp_ages(const LhPlan*p,const uint8_t*stages){
+    if(p->count<2||p->count>LH_N)return LHP_INVALID;
+    for(int i=0;i<p->count;i++){
+        if(stages[i]>4)return LHP_AGE;
+        for(int j=0;j<2;j++){
+            unsigned parent=p->parent[i][j];
+            if(parent!=LHP_NONE&&(parent>=p->count||stages[parent]<3))return LHP_AGE;
+        }
+        if(p->partner[i]!=LHP_NONE&&(p->partner[i]>=p->count||stages[i]<2))return LHP_AGE;
+    }
+    return LHP_OK;
+}
 /* Input cards may arrive in any order. Validate every card and map it
  * by its canonical packet checksum; no name-based or positional guesses. */
 static inline int lhp_stage(const LhHouse*h,const LtRecord*cards,unsigned n,unsigned capacity,LhPlan*out){
@@ -62,14 +76,10 @@ static inline int lhp_stage(const LhHouse*h,const LtRecord*cards,unsigned n,unsi
         if(s<0||p.card_index[s]!=LHP_NONE)return LHP_CARD;
         p.card_index[s]=(uint8_t)i;
     }
-    for(int i=0;i<h->count;i++){
-        const LtRecord*r=&cards[p.card_index[i]];
-        for(int j=0;j<2;j++){
-            unsigned parent=p.parent[i][j];
-            if(parent!=LHP_NONE&&cards[p.card_index[parent]].stage<3)return LHP_AGE;
-        }
-        if(p.partner[i]!=LHP_NONE&&r->stage<2)return LHP_AGE;
-    }
+    uint8_t stages[LH_N];
+    for(int i=0;i<h->count;i++)stages[i]=cards[p.card_index[i]].stage;
+    status=lhp_ages(&p,stages);
+    if(status!=LHP_OK)return status;
     *out=p;return LHP_OK;
 }
 /* Bind only after the normal destination household creator has allocated
