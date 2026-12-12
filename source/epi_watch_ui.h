@@ -1,4 +1,31 @@
 #include "epi_watch.h"
+#include "epi_portrait.h"
+static void ephEdit(u8*v,u16 skin,u16 hair,u16 coat){
+    u8 draft[EPH_ROWS];memcpy(draft,v,EPH_ROWS);
+    int row=0,dirty=1;u16 prev=keyNow();
+    for(;;){
+        if(dirty){
+            box(3,1,234,157);text(12,8,"WATCH PORTRAIT",GOLD,1);text(145,8,"THIS VISIT",DIMC,1);
+            disc(57,77,48,EPH_GOLD);disc(57,77,46,EPH_OCEAN);
+            ephPortrait(21,43,4,draft,skin,hair,coat);
+            for(int i=0;i<EPH_ROWS;i++){
+                int y=22+17*i;
+                rect(110,y,122,15,i==row?RGB(10,20,24):RGB(5,9,15));
+                text(114,y+4,ephFields[i],i==row?GOLD:DIMC,1);
+                text(158,y+4,ephStyles[i][draft[i]],WHITE,1);
+            }
+            text(12,130,"UP/DOWN PICK  LEFT/RIGHT CHANGE",DIMC,1);
+            text(12,145,"A WEAR  B CANCEL",GOLD,1);uiPresent();dirty=0;
+        }else vsync();
+        u16 k=keyNow(),pr=k&~prev;prev=k;
+        if(pr&(K_B|K_START))return;
+        if(pr&K_A){memcpy(v,draft,EPH_ROWS);return;}
+        if(pr&(K_UP|K_DOWN))row=(row+(pr&K_UP?EPH_ROWS-1:1))%EPH_ROWS;
+        else if(pr&(K_LEFT|K_RIGHT))draft[row]=(draft[row]+(pr&K_LEFT?ephCount[row]-1:1))%ephCount[row];
+        else continue;
+        dirty=1;
+    }
+}
 /* Original EP8 watch boards, drawn with current native menu primitives.
    Play is independent of the active mission and writes no campaign flags
    or rewards. The native edition can retain best scores per player. */
@@ -7,7 +34,9 @@ XPF static void exEpiWatch(int chapter){
     static const char* const arrow[4]={"UP","RIGHT","DOWN","LEFT"};
     int level=chapter>=0&&chapter<20?chapter:0,sel=0,steps=0,dirty=1;
     unsigned state=ewDeck[level].start;
-    u8 history[EW_LIMIT];EwProgress progress={0};u16 prev=keyNow();
+    u8 history[EW_LIMIT],portrait[EPH_ROWS];EwProgress progress={0};u16 prev=keyNow();
+    ephSeed(portrait,look[LK_HSTYLE],look[LK_HAT],look[LK_BEARD],look[LK_GLASS],look[LK_EYES],look[LK_TOPSTY]);
+    u16 skin=base[1],hair=base[5],coat=base[6];
 #ifdef BORE_NATIVE_EP9
     u8 owner=sgPid;
     _Static_assert(EW_DECKS==WATCH_BOARDS&&EW_LIMIT==WATCH_MAX_TURNS,"watch save ABI");
@@ -16,7 +45,8 @@ XPF static void exEpiWatch(int chapter){
     for(;;){
         const EpiWatch*d=&ewDeck[level];
         u16 k=keyNow(),pr=k&~prev;prev=k;
-        if(pr&(K_B|K_START))break;
+        if(pr&K_B)break;
+        if(pr&K_START){ephEdit(portrait,skin,hair,coat);prev=keyNow();dirty=1;continue;}
         if(pr&(K_L|K_R)){
             level=(level+((pr&K_R)?1:EW_DECKS-1))%EW_DECKS;
             state=ewDeck[level].start;steps=sel=0;dirty=1;d=&ewDeck[level];
@@ -32,6 +62,7 @@ XPF static void exEpiWatch(int chapter){
         if(!dirty){vsync();continue;}dirty=0;
         int distance=ewDistance(d,state,0);char b[40],*e=slCat(b,"GOLD WATCH  ");e=slNum(e,level+1);e=slCat(e,"/");slNum(e,EW_DECKS);
         box(3,1,234,157);text(12,8,b,GOLD,1);
+        rect(212,4,22,19,EPH_OCEAN);ephPortrait(214,5,1,portrait,skin,hair,coat);
         text(12,22,level<20?xmEpi[level].nm:appointments[level-20],WHITE,1);
         e=slCat(b,"SOLVED ");e=slNum(e,ewSolved(&progress));e=slCat(e,"/26  GOLD ");slNum(e,ewGold(&progress));
         text(12,34,b,GOLD,1);
@@ -53,7 +84,7 @@ XPF static void exEpiWatch(int chapter){
         text(12,120,b,WHITE,1);
         text(12,130,state==d->goal?(steps<=d->par?"GOLD  A NEXT":"FIXED  A NEXT"):steps+distance>EW_LIMIT?"UNDO OR RETRY  99 TURN LIMIT":steps+distance>d->par?"PAR LOST  UNDO OR RETRY":"MATCH THE GREEN MARKS",GOLD,1);
         text(12,140,"A TURN  UP UNDO  DOWN RESET",DIMC,1);
-        text(12,149,"L/R BOARD  SEL HINT  B BACK",DIMC,1);
+        text(12,149,"L/R BOARD  SEL HINT  START LOOK",DIMC,1);
         uiPresent();
     }
 #ifdef BORE_NATIVE_EP9
