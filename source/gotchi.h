@@ -4,7 +4,7 @@
 //   NEEDS     HUNGER and HAPPY (four hearts each), DISCIPLINE, WEIGHT. It poops, it gets sick when the poop sits, it sleeps at night (turn the light
 //             off). When it needs something the ATTENTION icon lights up; leave it lit too long and that is a CARE MISTAKE. Sometimes it calls for
 //             nothing at all: that is a test, and SCOLD is the answer. Neglect it badly and it goes back to its home planet (a new egg is waiting).
-//   ICONS     LEFT RIGHT pick, A uses: FEED (a MEAL or a SNACK), LIGHT, PLAY (WHICH WAY?, COPY CAT, HEARTBEAT, STAR CATCH, FIREFLY FLIP), MEDICINE, CLEAN, STATS,
+//   ICONS     LEFT RIGHT pick, A uses: FEED (a MEAL or a SNACK), LIGHT, PLAY (WHICH WAY?, COPY CAT, HEARTBEAT, STAR CATCH, FIREFLY FLIP, MOON HOP, FRUIT TRAIL), MEDICINE, CLEAN, STATS,
 //             SCOLD, and the ATTENTION light. B leaves.
 //   TIME      runs while you hold it (a tick every half second) and while you live your life (a tick every game minute), so it keeps you company.
 //             While you play, a hungry or messy blob BEEPS at you now and then.
@@ -288,12 +288,12 @@ static void goFireScene(unsigned remaining,int cursor,int hint){
         if(i==hint){goDot[y+1]|=(1u<<(x-2))|(1u<<(x+7));goDot[y+3]|=(1u<<(x-2))|(1u<<(x+7));}
     }
 }
+static char goPuzzleMsg[36] EWRAM_BSS;
 static void goFireDraw(int round,unsigned remaining,int cursor,int flips,int hint){
-    static char b[36] EWRAM_BSS;
-    char*e=slCat(b,"R");e=slNum(e,round+1);e=slCat(e," FLIPS ");e=slNum(e,flips);
+    char*e=slCat(goPuzzleMsg,"R");e=slNum(e,round+1);e=slCat(e," FLIPS ");e=slNum(e,flips);
     e=slCat(e," NEED ");slNum(e,gf_min(remaining));
     goFireScene(remaining,cursor,hint);goLcd(0);
-    goMsg(hint==-2?"TOO FEW FLIPS  SELECT RESET":"FIREFLY FLIP  A FLIP  R HINT",b);uiPresent();
+    goMsg(hint==-2?"TOO FEW FLIPS  SELECT RESET":"FIREFLY FLIP  A FLIP  R HINT",goPuzzleMsg);uiPresent();
 }
 static int goFirefly(void){
     int won=0;u16 prev=keyNow();
@@ -321,6 +321,77 @@ static int goFirefly(void){
     }
     return won;
 }
+#include "gotchi_trail.h"
+/* The original Moon Hop approach, judged against the visible LCD obstacle. */
+static void goHopScene(int round,int x,int jump){
+    int rise=gh_height[jump],base=13-rise,h=2+round/2,wide=round>=3?3:2;
+    gdClear();goDot[0]=0x01800000;goDot[1]=0x00c00000;
+    goDot[2]=0x00c00100|(1u<<((x+11)&31));goDot[3]=0x01800000;
+    goDot[5]|=1u<<((x+22)&31);goDot[14]=0xffffffffu;goDot[15]=0x11111111u<<(x&3);
+    goDot[base-4]|=14u<<3;goDot[base-3]|=23u<<3;
+    goDot[base-2]|=31u<<3;goDot[base-1]|=14u<<3;
+    goDot[base]|=(jump?10u:(x&1)?17u:6u)<<3;
+    for(int i=0;i<h;i++)goDot[13-i]|=((1u<<wide)-1u)<<x;
+}
+static int goMoonHop(void){
+    int won=0;u16 prev=keyNow();
+    for(int r=0;r<GT_ROUNDS;r++){
+        int jump=0,ok=1,pace=4-r/2;
+        for(int x=29;x>=0;x--){
+            goHopScene(r,x,jump);goLcd(0);
+            if(x==29){goRoundMsg("MOON HOP  A TO JUMP",r,won);uiPresent();}
+            else uiPresentRect(GL_X-4,GL_Y-4,GL_X+32*GL_P+4,GL_Y+16*GL_P+4);
+            int press=0;
+            for(int t=0;t<pace;t++){
+                u16 k=keyNow(),pr=k&~prev;prev=k;
+                if(pr&(K_B|K_START))return -1;
+                if(pr&K_A)press=1;
+                if(t+1<pace)vsync();
+            }
+            if(!gh_clear(r,x,jump)){ok=0;break;}
+            jump=gh_next(jump,press);
+        }
+        won+=ok;goMsg(ok?"OVER THE MOON":"MIND THE ROCK",ok?"A SAFE LANDING":"TRY THE NEXT ROUND");
+        uiPresent();sfxPlay(ok?SFX_STICK:SFX_BONK);
+        if(!goGameWait(45,&prev))return -1;
+    }
+    return won;
+}
+/* Four dots per tile; immutable original mazes, reversible bounded moves. */
+static void goTrailScene(const GtLevel*l,const GtRun*r){
+    gdClear();
+    for(int k=0;k<32;k++){
+        int x=(k&7)*4,y=(k>>3)*4;
+        unsigned shape=k==r->pos?0x7d57u:(r->left>>k)&1?0x0272u:(l->walls>>k)&1?0xf9ffu:0;
+        for(int i=0;i<4;i++,shape>>=4)goDot[y+i]|=(shape&15u)<<x;
+    }
+}
+static void goTrailDraw(int round,const GtLevel*l,const GtRun*r){
+    char*e=slCat(goPuzzleMsg,"R");e=slNum(e,round+1);e=slCat(e," STEPS ");slNum(e,l->limit-r->used);
+    goTrailScene(l,r);goLcd(0);
+    goMsg("FRUIT TRAIL  A RESET  SEL UNDO",goPuzzleMsg);uiPresent();
+}
+static int goFruitTrail(void){
+    int won=0;u16 prev=keyNow();
+    for(int round=0;round<GT_ROUNDS;round++){
+        const GtLevel*l=&gtLevels[round];GtRun run;gt_reset(l,&run);
+        int dirty=1;
+        while(run.left&&run.used<l->limit){
+            if(dirty){goTrailDraw(round,l,&run);dirty=0;}else vsync();
+            u16 k=keyNow(),pr=k&~prev;prev=k;
+            if(pr&(K_B|K_START))return -1;
+            if(pr&K_A){gt_reset(l,&run);dirty=1;continue;}
+            if(pr&K_SEL){if(gt_undo(&run))dirty=1;continue;}
+            int dir=pr&K_LEFT?0:pr&K_RIGHT?1:pr&K_UP?2:pr&K_DOWN?3:-1;
+            if(dir>=0){int moved=gt_move(l,&run,dir);if(moved){dirty=1;sfxPlay(moved==2?SFX_STICK:SFX_TICK);}}
+        }
+        int ok=!run.left;won+=ok;
+        goTrailScene(l,&run);goLcd(0);goMsg(ok?"ALL FRUIT COLLECTED":"OUT OF STEPS",ok?"A HAPPY HARVEST":"TRY THE NEXT ROUND");
+        uiPresent();sfxPlay(ok?SFX_STICK:SFX_BONK);
+        if(!goGameWait(45,&prev))return -1;
+    }
+    return won;
+}
 static void goAct(int i){
     if(!(go.fl&GF_ON)) return;
     if(go.stage==GS_EGG&&i!=5){ goMsg("IT IS STILL AN EGG","GIVE IT A MINUTE"); return; }
@@ -332,8 +403,8 @@ static void goAct(int i){
         else { if(go.hap<4) go.hap++; if(go.wt<98) go.wt+=2; if(go.snk<250) go.snk++; goMsg("CRUNCH","A SNACK  IT LOOKS VERY RELAXED"); stQEvent(QE_GOTCHI,GA_SNACK); }
         sfxPlay(SFX_MUNCH); break; }
     case 1: go.fl^=GF_DARK; goMsg(go.fl&GF_DARK?"LIGHTS OUT":"LIGHTS ON",sl?"GOOD NIGHT":"IT IS NOT SLEEPY"); stQEvent(QE_GOTCHI,GA_LIGHT); break;
-    case 2: { static const char* const games[5]={"WHICH WAY?","COPY CAT","HEARTBEAT","STAR CATCH","FIREFLY FLIP"}; int pick=menu("PLAY",games,5); goBody(); if(pick<0) return;
-        int w=pick==0?goPlay():pick==1?goMemory():pick==2?goHeartbeat():pick==3?goStarCatch():goFirefly(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
+    case 2: { static const char* const games[7]={"WHICH WAY?","COPY CAT","HEARTBEAT","STAR CATCH","FIREFLY FLIP","MOON HOP","FRUIT TRAIL"}; int pick=menu("PLAY",games,7); goBody(); if(pick<0) return;
+        int w=pick==0?goPlay():pick==1?goMemory():pick==2?goHeartbeat():pick==3?goStarCatch():pick==4?goFirefly():pick==5?goMoonHop():goFruitTrail(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
     case 3: if(!(go.fl&GF_SICK)){ goMsg("IT IS NOT SICK","IT SPITS IT OUT"); return; } go.fl&=(u8)~GF_SICK; goMsg("ALL BETTER",0); stQEvent(QE_GOTCHI,GA_MED); break;
     case 4: if(!go.poop){ goMsg("NOTHING TO CLEAN",0); return; } go.poop=0; goMsg("FLUSHED",0); sfxPlay(SFX_FLUSH); stQEvent(QE_GOTCHI,GA_CLEAN); break;
     case 5: goStats(); goBody(); break;
