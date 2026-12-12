@@ -46,7 +46,7 @@ PACKS = [
     (['bortua.h', 'bortuaart.h', 'bortuawtf.h', 'bortua3dcore.h', 'bortua3dvisual.h', 'bortua3d.h'], ['bfSum', 'bfSave', 'bfLoadFrom', 'bfLoad', 'sgEncArcade'], ['xmFight', 'bfaArt']),   # (bfaArt: the fighters' and the arena's art, .incbin'd into .rodata.bfaArt)
     (['gotchi.h', 'gotchi_firefly.h'], ['goSum', 'goPack', 'goUnpack', 'goClear', 'goSave', 'goLoad', 'goHas', 'goNew', 'goNeeds', 'goTick', 'goMinute',
                     'sgEncGotchi', 'goNames', 'goStNm', 'goFormNm'], ['xmGotchi'] + ['xg%d%s' % (n, w) for n in range(11, 15) for w in ('In', 'Out')]),
-    (['expcredits.h', 'expilogue.h', 'epi_watch.h'], [], ['xmEpi'] + ['xe%d%s' % (n, w) for n in range(11, 20) for w in ('In', 'Out')]),
+    (['expcredits.h', 'expilogue.h', 'epi_watch.h', 'epi_watch_ui.h'], [], ['xmEpi'] + ['xe%d%s' % (n, w) for n in range(11, 20) for w in ('In', 'Out')]),
     ([], [], ['xmKing', 'kaTile', 'kaWaterB', 'kaPal', 'kaBldTile', 'kaBldBank', 'kaGiant0', 'kaGiant1', 'kaGiant2', 'kaGiant3', 'kaGiants', 'kaNub', 'kaGood', 'kaSmoke', 'kaCursor','kaCrowd', 'kaObjPal', 'kaGiantPal']),   # EP6 THE LAND BOREFORE TIME (its mission table; the kingdom's code goes here in later phases)
 ]
 
