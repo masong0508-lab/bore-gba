@@ -419,7 +419,7 @@ static void visitStop(Life*s,int id){
   }
   if(signalLevels)hint=row==0?"6 TRAINS / ONE WRONG STOP ALLOWED":row==1?"8 TRAINS / LESS TIME PER TRAIN":"10 TRAINS / FASTEST DEPARTURES";
 #ifndef EP9_SMOKE
-  else if(rank&&row<3){MgRound today={0};today.timetable=((s->day-1)*4+s->phase)%12;hint=mg_schedule_name(&today,id-2);}
+  else if(rank&&row<3)hint=mg_schedule_name((s->day-1)*4+s->phase,id-2);
 #endif
   street(s,id*120+60,0,0);
   if(!id)home(s);
