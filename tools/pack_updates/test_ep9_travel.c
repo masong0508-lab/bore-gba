@@ -157,9 +157,40 @@ static void cafe_wages(void){
   else assert(s.phase==3&&s.day==1&&screen_has("YOUR WALLET IS FULL."));
  }
 }
+static void cafe_service(void){
+ static const int stops[]={4,7,10};
+ static const int tickets[]={0,2,1,0,1,2};
+ int keys[]={64,1,1,1}; /* Cafe fourth entry, Easy, receipt. */
+ Life s={.day=1,.cash=6};
+ inputs(keys,4);
+ int at=1,t=3;
+ for(int i=0;i<6;i++){
+  int destinations[]={1,stops[tickets[i]]};
+  for(int j=0;j<2;j++){
+   int dest=destinations[j];
+   while(at!=dest){
+    int key=at/4<dest/4?128:at/4>dest/4?64:at%4<dest%4?16:32;
+    for(int f=0;f<6;f++)buttons[t++]=key;
+    at+=key==128?4:key==64?-4:key==16?1:-1;
+   }
+   buttons[t++]=1;t++;
+  }
+ }
+ visitStop(&s,1);
+ assert(used==count&&s.phase==1&&s.cash==15&&!s.won[0]&&!s.won[1]&&!s.won[2]&&!s.bond);
+ assert(screen_has("GREAT RUN!")&&screen_has("MEALS")&&screen_has("JO THANKS YOU"));
+ Life before=s;
+ inputs((int[]){64,1,2,2},4);visitStop(&s,1);
+ assert(used==count&&!memcmp(&s,&before,sizeof s));
+ inputs((int[]){64,1,1},3);buttons[20]=2;visitStop(&s,1);
+ assert(used==count&&!memcmp(&s,&before,sizeof s));
+ inputs((int[]){64,1,1,1},4);visitStop(&s,1);
+ assert(used==count&&!memcmp(&s,&before,sizeof s)&&screen_has("NO TIME OR CASH LOST"));
+ puts("Cafe venue: played shift, ordinary capped pay, no story rank, cancelled menu/round and failure isolation passed");
+}
 static void challenge_quotes(void){
  int checks=0;
- for(int id=0;id<4;id++)for(int rank=0;rank<3;rank++)
+ for(int id=0;id<5;id++)for(int rank=0;rank<3;rank++)
  for(int grade=0;grade<=2;grade++)for(int cash=0;cash<64;cash++)
  for(int flat=0;flat<4;flat++)for(int end=0;end<2;end++){
   Life s={.day=9,.cash=(unsigned)cash,.flat=(unsigned)flat,.end=(unsigned)end};
@@ -609,7 +640,7 @@ int main(void){
  assert(restore(&a,"22222S3Y")&&a.day==1&&a.cash==6);
  assert(restore(&a,"5ZZZZZZY")&&a.day==31&&a.cash==63&&a.phase==3&&a.cut==3&&a.won[2]==3);
  ticket(&a,code);assert(strcmp(code,"5ZZZZZZY")==0);
- cafe_wages();challenge_quotes();tram_shift();replay_failed_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();courier_planner();
+ cafe_wages();cafe_service();challenge_quotes();tram_shift();replay_failed_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();courier_planner();
  inputs((int[]){2},1);trip();assert(used==1);
  puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts, three boarding routes and six waterfront manifests and 2772 bag/pin/stop cases passed");
 }

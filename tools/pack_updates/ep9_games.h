@@ -11,9 +11,9 @@ typedef struct {
 
 static int mg_abs(int x){return x<0?-x:x;}
 static void mg_common(const MgRound *g,int id){
-    static const char *const labels[]={"STAGE","FETCH","COURIER","SIGNALS"};
-    static const char *const tips[]={"LEFT/UP/RIGHT/A ON LINE","A OR UP  JUMP","D PAD  MOVE TO GOLD","UP MAIN  LEFT/RIGHT BRANCH"};
-    static const char *const scores[]={"HITS","DISCS","DROPS","SENT"};
+    static const char *const labels[]={"STAGE","FETCH","COURIER","SIGNALS","CAFE"};
+    static const char *const tips[]={"LEFT/UP/RIGHT/A ON LINE","A OR UP  JUMP","D PAD  MOVE TO GOLD","UP MAIN  LEFT/RIGHT BRANCH","D PAD WALK  A SERVE"};
+    static const char *const scores[]={"HITS","DISCS","DROPS","SENT","MEALS"};
     rect(0,0,240,17,INK);
     rect(0,17,240,1,id==0?PINK:id==1?MINT:GOLD);
     txt(6,5,labels[id],WHITE);
@@ -25,8 +25,8 @@ static void mg_common(const MgRound *g,int id){
         txt(164,5,"ERRORS",ICE);num(207,5,g->misses,g->misses?PINK:MINT);
         txt(216,5,"/2",GRAY);
     }else{
-        txt(175,5,id==2?"TIME":"GOAL",ICE);
-        num(208,5,id==2?g->seconds:g->goal,id==2&&g->seconds<=5?RED:MINT);
+        txt(175,5,id==2||id==4?"TIME":"GOAL",ICE);
+        num(208,5,id==2||id==4?g->seconds:g->goal,(id==2||id==4)&&g->seconds<=1?RED:MINT);
     }
     rect(0,144,240,16,INK);
     txt(7,149,tips[id],WHITE);
@@ -41,12 +41,13 @@ static const char*mg_schedule_name(unsigned timetable,int id){
   {"FETCH / PIER DASH","FETCH / LOW TIDE","FETCH / PARK CIRCUIT"},
   {"COURIER / MARKET","COURIER / DOCKS","COURIER / CROSS TOWN"}
  };
- return id==3?"SIGNAL BOX / ROUTE TO WANTED":names[id][timetable%3u];
+ static const char*const cafe[]={"CAFE / BREAKFAST","CAFE / LUNCH","CAFE / EVENING"};
+ return id==4?cafe[timetable%3u]:id==3?"SIGNAL BOX / ROUTE TO WANTED":names[id][timetable%3u];
 }
 static void mg_intro(const MgRound*g,int id){
-    static const char *const first[]={"MATCH THE FALLING ARROW OR A","JUMP THE FENCES WITH A OR UP","FOLLOW THE ROADS WITH THE D PAD","UP FLIPS THE MAIN SWITCH"};
-    static const char *const second[]={"TAP AT THE STRIPE FOR A HIT","CATCH HIGH AND LOW DISCS","REACH EACH GOLD MAILBOX","LEFT/RIGHT FLIP THE SIDE POINTS"};
-    static const char *const third[]={"CHAIN HITS FOR A GREAT SHOW","THREE CRASHES END YOUR RUN","CARS COST TIME   BLUE NEXT","A SENDS EARLY. TWO ERRORS END IT"};
+    static const char *const first[]={"MATCH THE FALLING ARROW OR A","JUMP THE FENCES WITH A OR UP","FOLLOW THE ROADS WITH THE D PAD","UP FLIPS THE MAIN SWITCH","A COLLECTS AT THE COUNTER"};
+    static const char *const second[]={"TAP AT THE STRIPE FOR A HIT","CATCH HIGH AND LOW DISCS","REACH EACH GOLD MAILBOX","LEFT/RIGHT FLIP THE SIDE POINTS","WALK TO THE GOLD TABLE. A SERVES."};
+    static const char *const third[]={"CHAIN HITS FOR A GREAT SHOW","THREE CRASHES END YOUR RUN","CARS COST TIME   BLUE NEXT","A SENDS EARLY. TWO ERRORS END IT","SERVE BEFORE THE ORDER EXPIRES"};
     int c=id==0?PINK:id==1?MINT:GOLD;
     rect(16,40,212,94,INK);
     rect(13,36,212,94,c);
@@ -392,8 +393,110 @@ static int mg_dispatch(MgRound *g,int press){
     return MG_PLAY;
 }
 
+/* TABLE SERVICE: a small furnished room in perspective. The same
+ * resident sprite used on the waterfront walks between counter and tables.
+ * Each ticket needs a fresh pickup and delivery; late tickets are lost,
+ * not silently credited. Timetable rotates three authored order lists. */
+static const unsigned char mgCafeTables[]={4,7,10};
+static int mg_cafe_period(int level){return 120-22*level;}
+static int mg_cafe_table(const MgRound*g,int i){
+    static const unsigned char orders[3][10]={
+        {0,2,1,0,1,2,0,2,1,2},
+        {1,0,2,1,2,0,1,0,2,0},
+        {2,1,0,2,0,1,2,1,0,1}
+    };
+    return orders[mg_set(g)][(i+2*g->level)%10];
+}
+static int mg_cafe_cell(const MgRound*g){return g->x+4*g->y;}
+static int mg_cafe_target(const MgRound*g){return g->points?mgCafeTables[mg_cafe_table(g,g->score+g->misses)]:1;}
+static int mg_cafe_px(int x,int y){return 46+44*x+4*y;}
+static int mg_cafe_py(int y){return 50+36*y;}
+static void mg_cafe_furniture(int cell,int target){
+    int x=mg_cafe_px(cell%4,cell/4),y=mg_cafe_py(cell/4),counter=cell==1;
+    int color=target?GOLD:counter?TEAL:BROWN;
+    rect(x-15,y-4,30,6,DEEP);
+    rect(x-12,y-15,24,12,INK);
+    rect(x-13,y-16,26,8,color);
+    rect(x-11,y-16,22,2,target?WHITE:ICE);
+    rect(x-11,y-7,3,7,INK);rect(x+8,y-7,3,7,INK);
+    rect(x-5,y-13,10,4,WHITE);
+    rect(x-2,y-14,4,3,counter?MINT:ORANGE);
+    rect(x-9,y+3,18,3,target?GOLD:SLATE);
+    if(!counter){
+        int table=cell==4?1:cell==7?2:3;
+        num(x-3,y+8,table,target?GOLD:WHITE);
+    }else txt(x-12,y+8,"PICK",target?GOLD:WHITE);
+}
+static void mg_cafe_scene(const MgRound*g){
+    rect(0,0,240,160,DEEP);
+    /* Back wall, window and receding floor strips. All drawing is
+       bounded and uses the episode's existing mode-4 rectangle fills. */
+    rect(6,18,228,25,BLUE);
+    for(int i=0;i<3;i++){
+        int x=14+i*76;
+        rect(x,21,58,14,INK);rect(x+2,23,54,10,SKY);
+        rect(x+27,23,2,10,DEEP);rect(x+2,29,54,2,DEEP);
+    }
+    for(int y=41;y<130;y+=3){
+        int width=192+(y-41)/2;
+        rect((240-width)/2,y,width,3,(y/9)&1?SLATE:BLUE);
+    }
+    int px=mg_cafe_px(g->x,g->y)+(44*g->dx+4*g->dy)*g->move/6;
+    int py=mg_cafe_py(g->y)+36*g->dy*g->move/6;
+    int target=mg_cafe_target(g);
+    /* Depth order by feet: furniture in the foreground can cover a
+       resident walking behind it, without changing the walkable cells. */
+    int drawn=0;
+    for(int row=0;row<3;row++){
+        int fy=mg_cafe_py(row);
+        if(!drawn&&py<fy){person(px,py,0,g->move?g->frame:0);drawn=1;}
+        for(int x=0;x<4;x++){
+            int cell=row*4+x;
+            if(cell==1||cell==4||cell==7||cell==10)mg_cafe_furniture(cell,cell==target);
+            else rect(mg_cafe_px(x,row)-2,fy+3,5,2,SLATE);
+        }
+        if(!drawn&&py==fy){person(px,py,0,g->move?g->frame:0);drawn=1;}
+    }
+    if(!drawn)person(px,py,0,g->move?g->frame:0);
+    if(g->points){rect(px+5,py-10,9,3,WHITE);rect(px+7,py-13,5,3,ORANGE);}
+    rect(0,130,240,14,INK);
+    txt(5,131,g->points?"SERVE TABLE":"PICK UP ORDER",g->points?GOLD:MINT);
+    num(94,131,mg_cafe_table(g,g->score+g->misses)+1,WHITE);
+    txt(123,131,"NEXT",ICE);
+    if(g->score+g->misses+1<g->total)num(154,131,mg_cafe_table(g,g->score+g->misses+1)+1,WHITE);
+    else txt(154,131,"-",GRAY);
+    rect(176,134,58,4,SLATE);
+    rect(176,134,58*g->budget/mg_cafe_period(g->level),4,g->budget<24?RED:GOLD);
+}
+static int mg_cafe_step(MgRound*g,int held,int press){
+    int complete=0;
+    if(!g->move){
+        g->dx=g->dy=0;
+        if(press&1){
+            if(mg_cafe_cell(g)==mg_cafe_target(g)){
+                if(!g->points)g->points=1;
+                else {g->points=0;g->score++;complete=1;}
+            }else g->budget-=8;
+        }else if((held&64)&&g->y>0)g->dy=-1;
+        else if((held&128)&&g->y<2)g->dy=1;
+        else if((held&16)&&g->x<3)g->dx=1;
+        else if((held&32)&&g->x>0)g->dx=-1;
+    }
+    if((g->dx||g->dy)&&++g->move==6){
+        g->x+=g->dx;g->y+=g->dy;g->dx=g->dy=g->move=0;
+    }
+    if(!complete&&--g->budget<=0){g->misses++;g->points=0;complete=1;}
+    if(complete){
+        if(g->score+g->misses==g->total)
+            return g->score<g->goal?MG_MISS:g->misses?MG_CLEAR:MG_GREAT;
+        g->budget=mg_cafe_period(g->level);
+    }
+    g->seconds=(g->budget+29)/30;
+    return MG_PLAY;
+}
+
 static int game(int id,int difficulty,unsigned timetable,int *score,int *total){
-    if((unsigned)id>3||(unsigned)difficulty>2)return MG_CANCEL;
+    if((unsigned)id>4||(unsigned)difficulty>2)return MG_CANCEL;
     MgRound g;
     /* Keep the freestanding image free of libc initialization calls. */
     for(unsigned k=0;k<sizeof g;k++)((volatile unsigned char *)&g)[k]=0;
@@ -404,13 +507,17 @@ static int game(int id,int difficulty,unsigned timetable,int *score,int *total){
     g.seconds=18+7*difficulty;g.budget=g.seconds*30;
     if(id==3){
         g.total=6+2*difficulty;g.goal=g.total-1;g.budget=mg_signal_period(difficulty);
+    }else if(id==4){
+        g.total=6+2*difficulty;g.goal=(g.total*2+2)/3;
+        g.budget=mg_cafe_period(difficulty);g.seconds=(g.budget+29)/30;g.x=1;
     }
     int previous=keys(),ready=0;
     for(;;){
         if(!id)mg_stage(&g);
         else if(id==1)mg_fetch(&g);
         else if(id==2)mg_city(&g);
-        else mg_signals(&g);
+        else if(id==3)mg_signals(&g);
+        else mg_cafe_scene(&g);
         /* Sample between draw passes too. A short tap can start and end
            while an instruction panel and the next frame are being drawn. */
         int mid=keys();
@@ -425,7 +532,7 @@ static int game(int id,int difficulty,unsigned timetable,int *score,int *total){
         if((held|press)&2)return MG_CANCEL;
         if(!ready){if(press&1)ready=1;continue;}
         int result=id==0?mg_tap(&g,press):id==1?mg_run(&g,press):
-                   id==2?mg_ride(&g,held|press):mg_dispatch(&g,press);
+                   id==2?mg_ride(&g,held|press):id==3?mg_dispatch(&g,press):mg_cafe_step(&g,held|press,press);
         if(result!=MG_PLAY){*score=g.score;*total=g.total;return result;}
         g.frame++;
     }

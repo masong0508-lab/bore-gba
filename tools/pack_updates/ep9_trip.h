@@ -166,7 +166,7 @@ static int cafePay(const Life*s){return cap(5,63-(int)s->cash);}
 /* The venue preview and actual receipt use exactly the same wage policy.
  * Keep the original caps, encore and furniture bonuses. */
 static inline int challengePay(const Life*s,int gameId,int rank,int grade){
- if(gameId<0||gameId>3||rank<0||rank>2||grade<1||grade>2)return 0;
+ if(gameId<0||gameId>4||rank<0||rank>2||grade<1||grade>2)return 0;
  int pay=(grade==2?9:6)+rank*3;
  if(s->end)pay+=5;
  if(gameId==2&&s->flat>=2)pay+=2;
@@ -364,10 +364,10 @@ static void ending(Life*s,int route){
  street(s,633,0,0);story("BORE 2  /  SAN BOREAS","THE TRAM DOORS SLIDE OPEN.","YOUR NEW NEIGHBORS ARE WAITING.");
 }
 static void challenge(Life*s,int id,int rank){
- static const char *const scores[]={"HITS","DISCS","DROPS","SENT"};
- static const char *const clear[]={"JO SAVED THE RECORDING.","REX DOES A VICTORY LAP.","THE BOSS ADDS YOU TO THE ROSTER.","THE CONDUCTOR SIGNS YOUR TIMECARD."};
- static const char *const retry[]={"TAP THE SHOWN KEY AT THE STRIPE.","JUMP FOR HIGH DISCS. RUN FOR LOW.","FOLLOW GOLD. BLUE MARKS THE NEXT.","TRACE THE GOLD RAIL TO WANTED."};
- int j=id-2;
+ static const char *const scores[]={"HITS","DISCS","DROPS","SENT","MEALS"};
+ static const char *const clear[]={"JO SAVED THE RECORDING.","REX DOES A VICTORY LAP.","THE BOSS ADDS YOU TO THE ROSTER.","THE CONDUCTOR SIGNS YOUR TIMECARD.","JO THANKS YOU FOR THE SHIFT."};
+ static const char *const retry[]={"TAP THE SHOWN KEY AT THE STRIPE.","JUMP FOR HIGH DISCS. RUN FOR LOW.","FOLLOW GOLD. BLUE MARKS THE NEXT.","TRACE THE GOLD RAIL TO WANTED.","PICK UP THEN SERVE GOLD TABLE."};
+ int j=id==1?4:id-2;
  for(;;){
   int score,total;
   int points=game(j,rank,(s->day-1)*4+s->phase,&score,&total);
@@ -392,14 +392,15 @@ static void challenge(Life*s,int id,int rank){
 }
 #include "ep9_waterfront.h"
 static void visitStop(Life*s,int id){
- int row=0,signalLevels=0;
+ int row=0,signalLevels=0,cafeLevels=0;
  static const char*const furniture[]={"SOFA / 40","LAMP / 60","RUG / 80","FULLY FITTED"};
  static const char*const furnitureMsg[]={"COME HOME TO REST.","THE LAMP ADDS 20 TO ROUTE PAY.","THE RUG ADDS 30 TO STAGE PAY.","ALL THREE UPGRADES ARE YOURS."};
  static const char*const jo1[]={"I KEPT YOUR OLD TABLE.","MOVING DAY IS COMING UP FAST.","YOU STILL WANT A ROOMMATE.","THE KEYS ARE IN MY APRON."};
  static const char*const jo2[]={"BRING A SONG TO THE NEON STAGE.","PICK A SOFA. I'LL BRING THE MUGS.","GET REX AND I'LL PACK THE VAN!","MEET ME AT THE LAST TRAM."};
  for(;;){
-  int rank=id==2||id==4||(id==3&&s->pet)||signalLevels;
-  int desk=id==5&&!signalLevels,count=desk||id==4?4:3;
+  int rank=id==2||id==4||(id==3&&s->pet)||signalLevels||cafeLevels;
+  int desk=id==5&&!signalLevels,count=desk||id==4||(id==1&&!cafeLevels)?4:3;
+  int gameId=cafeLevels?4:id-2;
   const char*rows[4]={"EASY","NORMAL","EXPERT","SIGNAL BOX"};
   const char*hint=s->end?"ENCORE / EXTRA 50 PER WIN":"BEAT ANY LEVEL TO EARN CASH.";
   if(!id){
@@ -411,10 +412,10 @@ static void visitStop(Life*s,int id){
 #endif
    rows[1]=furniture[s->flat];rows[2]="SLEEP";
   }
-  if(id==1){
+  if(id==1&&!cafeLevels){
    static const char*const shifts[]={"WALLET FULL","WORK / 10","WORK / 20","WORK / 30","WORK / 40","WORK / 50"};
-   rows[0]="TALK TO JO";rows[1]=shifts[cafePay(s)];rows[2]="COOK / 20";
-   hint=row==1?"ACTUAL PAY FITS YOUR WALLET.":"A MEAL BRINGS YOU CLOSER.";
+   rows[0]="TALK TO JO";rows[1]=shifts[cafePay(s)];rows[2]="COOK / 20";rows[3]="TABLE SERVICE";
+   hint=row==3?"WALK, COLLECT AND SERVE MEALS.":row==1?"ACTUAL PAY FITS YOUR WALLET.":"A MEAL BRINGS YOU CLOSER.";
   }
   if(id==3&&!s->pet){rows[0]="ADOPT / 150";rows[1]="FOSTER FREE";rows[2]="VISIT REX";hint="BOTH HOMES UNLOCK FETCH.";}
   if(id==4){rows[3]="WATERFRONT RUN";if(row==3)hint="PICK UP AND DELIVER A LIVE MANIFEST.";}
@@ -425,7 +426,7 @@ static void visitStop(Life*s,int id){
   }
   if(signalLevels)hint=row==0?"6 TRAINS / ONE WRONG STOP ALLOWED":row==1?"8 TRAINS / LESS TIME PER TRAIN":"10 TRAINS / FASTEST DEPARTURES";
 #ifndef EP9_SMOKE
-  else if(rank&&row<3)hint=mg_schedule_name((s->day-1)*4+s->phase,id-2);
+  else if(rank&&row<3)hint=mg_schedule_name((s->day-1)*4+s->phase,gameId);
 #endif
   street(s,id*120+60,0,0);
   if(!id)home(s);
@@ -437,22 +438,23 @@ static void visitStop(Life*s,int id){
    if(id==2)txt(131,67,"LIVE",GOLD);
   }
   int px=id?6:112;
-  panel(px,19,121,count==4?91:75);txt(px+8,28,signalLevels?"SIGNAL BOX":place[id],GOLD);
+  panel(px,19,121,count==4?91:75);txt(px+8,28,signalLevels?"SIGNAL BOX":cafeLevels?"TABLE SERVICE":place[id],GOLD);
   for(int j=0;j<count;j++){
    int y=44+j*16;if(j==row)rect(px+4,y-4,113,15,MINT);
    txt(px+8,y,rows[j],row==j?INK:WHITE);
-   if((rank&&id!=5&&s->won[id-2]>(unsigned)j)||(desk&&j<3&&unlocked(s,j)))txt(px+103,y,"!",row==j?INK:GOLD);
+   if((rank&&id>=2&&id<=4&&s->won[id-2]>(unsigned)j)||(desk&&j<3&&unlocked(s,j)))txt(px+103,y,"!",row==j?INK:GOLD);
   }
   if(rank&&row<3){
-   rect(0,114,240,15,INK);txt(8,118,"CLEAR PAY",ICE);num(69,118,challengePay(s,id-2,row,1)*10,MINT);
-   txt(121,118,"GREAT PAY",ICE);num(182,118,challengePay(s,id-2,row,2)*10,GOLD);
+   rect(0,114,240,15,INK);txt(8,118,"CLEAR PAY",ICE);num(69,118,challengePay(s,gameId,row,1)*10,MINT);
+   txt(121,118,"GREAT PAY",ICE);num(182,118,challengePay(s,gameId,row,2)*10,GOLD);
   }
   rect(0,130,240,30,INK);center(135,hint,WHITE);center(148,"UP DOWN PICK   A GO   B BACK",MINT);
   int k=readkey();
-  if(k&2){if(signalLevels){signalLevels=0;row=3;continue;}return;}
+  if(k&2){if(signalLevels||cafeLevels){signalLevels=cafeLevels=0;row=3;continue;}return;}
   if(k&192)row=(row+(k&128?1:count-1))%count;
   if(!(k&1))continue;
   if(desk&&row==3){signalLevels=1;row=0;continue;}
+  if(id==1&&!cafeLevels&&row==3){cafeLevels=1;row=0;continue;}
   if(id==4&&row==3){waterfrontRun(s);return;}
   if(rank){challenge(s,id,row);return;}
   if(id==0){
