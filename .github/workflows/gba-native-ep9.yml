@@ -2,7 +2,7 @@ name: Native Last Tram player-save candidate
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, legacy-household-transfer-candidate]
     paths:
       - 'source/**'
       - 'tools/pack_updates/ep9*'
@@ -16,6 +16,11 @@ on:
       - 'tools/test_budget.py'
       - 'tools/test_bortua3d.c'
       - 'tools/test_kingamb.c'
+      - 'tools/test_epi_watch.c'
+      - 'tools/test_gotchi_games.py'
+      - 'tools/test_legacy_export.py'
+      - 'tools/test_expansion_menu.py'
+      - 'tools/make_packs.py'
       - 'tools/test_night_native_wrapper.c'
       - 'tools/pack_updates/night_shift.c'
       - 'tools/pack_updates/rooms.h'
@@ -67,6 +72,10 @@ jobs:
           python3 tools/test_lineage_save.py
           python3 tools/test_neighborhood_integrity.py
           python3 tools/test_expansion_menu.py
+          python3 tools/test_legacy_export.py
+          python3 tools/test_gotchi_games.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/test_epi_watch.c -o /tmp/epi-watch
+          ASAN_OPTIONS=detect_leaks=0 /tmp/epi-watch
       - name: Build independent source-linked Last Tram candidate
         run: |
           export DEVKITPRO=/opt/devkitpro
