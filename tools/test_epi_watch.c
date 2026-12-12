@@ -25,5 +25,24 @@ int main(void){
    cases++;
   }
  }
+ EwProgress progress={0};
+ assert(ewSolved(&progress)==0&&ewGold(&progress)==0);
+ for(int i=0;i<EW_DECKS;i++){
+  const EpiWatch*d=&ewDeck[i];
+  assert(!ewRecord(&progress,i,d->start,1));
+  assert(!ewRecord(&progress,i,d->goal,0)&&!ewRecord(&progress,i,d->goal,100));
+  assert(ewRecord(&progress,i,d->goal,d->par+1));
+  assert(!ewRecord(&progress,i,d->goal,d->par+2));
+  assert(ewSolved(&progress)==i+1&&ewGold(&progress)==0);
+  if(i+1<EW_DECKS)assert(ewNextGoal(&progress,i)==i+1);
+ }
+ for(int i=0;i<EW_DECKS;i++){
+  assert(ewNextGoal(&progress,(i+EW_DECKS-1)%EW_DECKS)==i);
+  assert(ewRecord(&progress,i,ewDeck[i].goal,ewDeck[i].par));
+  assert(ewGold(&progress)==i+1);
+ }
+ assert(ewSolved(&progress)==26&&ewGold(&progress)==26&&ewNextGoal(&progress,25)==0);
+ assert(!ewRecord(&progress,-1,0,1)&&!ewRecord(&progress,26,0,1));
+ puts("All 26 visit-local best scores, gold upgrades, unfinished navigation and replay guards passed");
  printf("All 26 Gold Watch boards: %d reachable states, exact shortest distances, hints and original par verified\n",cases);
 }
