@@ -236,6 +236,28 @@ static void fitting(B *v){
         dirty=1;
     }
 }
+/* Signed one-based watch numbers. Negative stops rewind, positive ones
+   advance. A detour costs four turns because quarter-turns commute. */
+enum { STOPS=3 };
+typedef struct {
+    const char *name,*ending;
+    signed char board[STOPS];
+    B spare;
+} Relay;
+static const Relay routes[]={
+    {"FIRST LIGHT","THE DRIVER SAVED YOU THE FIRST ROLL",{21,-1,22},8},
+    {"GHOST TRAIN","A COLD HAND PUNCHES YOUR TICKET",{9,-26,23},4},
+    {"ENCORE","THE KETTLE TAKES A SECOND BOW",{-24,10,-25},0}
+};
+enum { ROUTES=sizeof routes/sizeof routes[0] };
+typedef struct {B selected,best[ROUTES];} RelayVisit;
+typedef struct {
+    const Relay *route;
+    B *best;
+    int stop,par,limit,spent,reserve;
+} RelayRun;
+static int relay_page(int board){return (board<0?-board:board)-1;}
+static void relays(RelayVisit *visit,B *look);
 static void book_row(int i,int selected,int reverse,const EwProgress *p){
     int y=22+(i%5)*20,par=ewModePar(ewDeck+i,reverse),best=p->best[i];
     U paper=selected?OCEAN:INK;
@@ -247,16 +269,18 @@ static void book_row(int i,int selected,int reverse,const EwProgress *p){
     if(best)num(119,y+9,best,LIGHT);else text(119,y+9,"--",DUST);
     text(166,y+9,!best?"NEW":best<=par?"GOLD":"SOLVED",best&&best<=par?GOLD:DUST);
 }
-static int notebook(const EwProgress records[2],int page,int reverse){
+static int notebook(const EwProgress records[2],int page,int reverse,RelayVisit *visit,B *look){
     enum { ROWS_PER_PAGE=5, PAGES=(WATCHES+ROWS_PER_PAGE-1)/ROWS_PER_PAGE };
     int at=page,prev=key(),old=-1,old_mode=-1;
-    box(0,0,240,160,INK);
-    box(0,17,240,1,ORANGE);box(0,124,240,1,SLATE);
-    mid(128,"LEFT/RIGHT DECK   L/R PAGE   A OPEN",LIGHT);
-    mid(139,"UP/DOWN PICK   SELECT NEXT GOAL",MINT);
-    mid(150,"B BACK   RECORDS FOR THIS VISIT",DUST);
     for(;;){
         vsync();
+        if(old_mode<0){
+            box(0,0,240,160,INK);
+            box(0,17,240,1,ORANGE);box(0,124,240,1,SLATE);
+            mid(128,"LEFT/RIGHT DECK   L/R PAGE   A OPEN",LIGHT);
+            mid(139,"UP/DOWN PICK   SELECT NEXT GOAL",MINT);
+            mid(150,"START RELAY   B BACK   THIS VISIT ONLY",GOLD);
+        }
         const EwProgress *p=records+reverse;
         if(old_mode!=reverse){
             box(0,0,240,17,OCEAN);
@@ -273,7 +297,8 @@ static int notebook(const EwProgress records[2],int page,int reverse){
         }
         old=at;old_mode=reverse;
         int now=key(),pr=now&~prev;prev=now;
-        if(pr&(2|8))return -1;
+        if(pr&2)return -1;
+        if(pr&8){relays(visit,look);prev=key();old_mode=-1;continue;}
         if(pr&1)return at+reverse*WATCHES;
         if(pr&4)at=ewModeNextGoal(p,at,reverse);
         else if(pr&192)at=(at+(pr&64?WATCHES-1:1))%WATCHES;
@@ -286,25 +311,62 @@ static int notebook(const EwProgress records[2],int page,int reverse){
     }
 }
 typedef struct {int state,cursor,hinted;} WatchView;
-static void draw(int page,int cursor,int z,int steps,const EwProgress *record,int reverse,int full,int hinted,const B *look,WatchView *previous){
+static void relay_status(const RelayRun *run,const EpiWatch *d,int state,int steps,int reverse,int hinted){
+    int used=run->spent+steps,left=run->limit-used;
+    int need=run->reserve+ewModeDistance(d,state,reverse,0);
+    if(!need){
+        text(12,105,"TURNS",DUST);num(48,105,used,LIGHT);
+        text(91,105,"PAR",DUST);num(116,105,run->par,MINT);
+        text(166,105,"BEST",DUST);num(200,105,*run->best,GOLD);
+        mid(116,run->route->ending,LIGHT);
+        return;
+    }
+    const char *action=!left?"OUT OF TURNS":state==d->goal?(need>left?"STOP OVER PAR":"A NEXT STOP"):
+                       hinted?"HINT  A TURN HERE":reverse?"A TURN LEFT":"A TURN RIGHT";
+    text(12,105,action,GOLD);
+    text(132,105,"TURNS LEFT",DUST);num(200,105,left,LIGHT);
+    text(8,116,"RUN MIN",DUST);num(62,116,need,MINT);
+    if(need>left)text(84,116,"TOO FEW TURNS  UP UNDO",ORANGE);
+    else if(need==left)text(84,116,"NO SPARE TURNS",GOLD);
+    else {text(84,116,"SPARE",DUST);num(120,116,left-need,MINT);}
+}
+static void draw(int page,int cursor,int z,int steps,const EwProgress *record,int reverse,int full,int hinted,const B *look,WatchView *previous,const RelayRun *run){
     const EpiWatch*d=ewDeck+page;
     int fixed=z==d->goal;
     int old_fixed=previous->state==d->goal;
     if(full){
         box(0,0,240,160,INK);
         box(0,0,240,18,RGB(10,5,10));box(0,17,240,1,ORANGE);
-        text(8,5,reverse?"THE REVERSE WATCH":page<CHAPTERS?"THE GOLD WATCH":"THE APPOINTMENTS",GOLD);portrait(214,0,1,look);
-        text(144,5,"L/R",DUST);num(170,5,page+1,LIGHT);text(182,5,"/",LIGHT);num(188,5,WATCHES,LIGHT);
-        for(int i=0;i<WATCHES;i++)box(10+220*i/WATCHES,20,220/WATCHES-2,2,page==i?GOLD:record->best[i]?MINT:SLATE);
+        portrait(214,0,1,look);
         mid(27,labels[page].title,LIGHT);
         box(0,126,240,1,SLATE);
-        mid(129,"LEFT/RIGHT PICK   UP UNDO   DOWN RETRY",LIGHT);
-        mid(140,"L/R PAGE  L+R HINT  SELECT LOOK  B BACK",DUST);
-        mid(151,page<CHAPTERS?"R+DOWN APPOINTMENTS   L+DOWN JOURNAL":"R+DOWN CHAPTERS   L+DOWN JOURNAL",MINT);
+        if(run){
+            text(8,5,run->route->name,GOLD);
+            text(132,5,"STOP",DUST);num(170,5,run->stop+1,LIGHT);text(182,5,"/",LIGHT);num(188,5,STOPS,LIGHT);
+            for(int i=0;i<STOPS;i++)box(10+74*i,20,72,2,i<run->stop?MINT:i==run->stop?GOLD:SLATE);
+            mid(140,"SELECT LOOK   DOWN RESTART RELAY",DUST);
+        }else{
+            text(8,5,reverse?"THE REVERSE WATCH":page<CHAPTERS?"THE GOLD WATCH":"THE APPOINTMENTS",GOLD);
+            text(144,5,"L/R",DUST);num(170,5,page+1,LIGHT);text(182,5,"/",LIGHT);num(188,5,WATCHES,LIGHT);
+            for(int i=0;i<WATCHES;i++)box(10+220*i/WATCHES,20,220/WATCHES-2,2,page==i?GOLD:record->best[i]?MINT:SLATE);
+            mid(129,"LEFT/RIGHT PICK   UP UNDO   DOWN RETRY",LIGHT);
+            mid(140,"L/R PAGE  L+R HINT  SELECT LOOK  B BACK",DUST);
+            mid(151,page<CHAPTERS?"R+DOWN APPOINTMENTS   L+DOWN JOURNAL":"R+DOWN CHAPTERS   L+DOWN JOURNAL",MINT);
+        }
     }
     if(full||fixed!=old_fixed){
         if(!full)box(0,38,240,7,INK);
-        mid(38,fixed?"RIGHT ON TIME":d->goal?"MATCH EACH HAND TO ITS MINT MARK":"POINT EVERY HAND UP",fixed?MINT:DUST);
+        int finish=run&&run->stop==STOPS-1&&fixed;
+        const char *message=finish?(run->spent+steps==run->par?"RELAY GOLD":"RELAY CLEAR"):
+                            fixed?"RIGHT ON TIME":d->goal?"MATCH EACH HAND TO ITS MINT MARK":"POINT EVERY HAND UP";
+        int blocked=run&&fixed&&run->limit-run->spent-steps<run->reserve;
+        mid(38,blocked?"BEHIND SCHEDULE":message,blocked?ORANGE:fixed?MINT:DUST);
+        if(run){
+            box(10+74*run->stop,20,72,2,fixed?MINT:GOLD);
+            if(!full){box(0,129,240,7,INK);box(0,151,240,7,INK);}
+            mid(129,fixed?"UP UNDO LAST TURN":"LEFT/RIGHT PICK   UP UNDO   L+R HINT",LIGHT);
+            mid(151,finish?"A OR B ROUTES":"B ROUTES",MINT);
+        }
     }
     int linked=fixed?0:d->mask[cursor];
     int old_linked=full||old_fixed?0:d->mask[previous->cursor];
@@ -330,6 +392,7 @@ static void draw(int page,int cursor,int z,int steps,const EwProgress *record,in
         if(score_changed)box(0,103,240,20,INK);
         else box(12,105,108,7,INK);
     }
+    if(run){relay_status(run,d,z,steps,reverse,hinted);return;}
     int par=ewModePar(d,reverse);
     if(!fixed){
         text(12,105,steps==TURN_LIMIT?"OUT OF TURNS":hinted?"HINT  A TURN HERE":reverse?"A REWINDS DIALS":"A TURNS GOLD DIALS",GOLD);
@@ -345,20 +408,119 @@ static void draw(int page,int cursor,int z,int steps,const EwProgress *record,in
         box(10+220*page/WATCHES,20,220/WATCHES-2,2,MINT);
     }
 }
+/* The notebook owns this subgame. Its stack and records are independent
+   of the board suspended underneath it, including a pending winning undo. */
+static void relay_play(RelayRun *run,B *look){
+    B history[TURN_LIMIT];
+    WatchView previous={-1,0,0};
+    int prev=key(),shoulders=0;
+    for(;;){
+        int board=run->route->board[run->stop],page=relay_page(board),reverse=board<0;
+        const EpiWatch *d=ewDeck+page;
+        run->reserve-=ewModePar(d,reverse);
+        int z=d->start,cursor=0,steps=0,hinted=0,full=1,dirty=1;
+        for(;;){
+            vsync();
+            if(dirty){
+                draw(page,cursor,z,steps,0,reverse,full,hinted,look,&previous,run);
+                dirty=full=0;
+            }
+            int now=key(),pr=now&~prev;prev=now;
+            if(pr&2)return;
+            if(pr&4){fitting(look);prev=key();shoulders=0;full=dirty=1;continue;}
+            shoulders|=pr&768;
+            if(now&768)continue;
+            int hint=shoulders==768;shoulders=0;
+            int left=run->limit-run->spent-steps;
+            if(hint){
+                if(z!=d->goal&&left){
+                    ewModeDistance(d,z,reverse,&cursor);
+                    hinted=dirty=1;
+                }
+                continue;
+            }
+            if(pr&128){
+                run->stop=run->spent=0;run->reserve=run->par;
+                break;
+            }
+            if((pr&64)&&steps)z=history[--steps];
+            else if(z!=d->goal&&(pr&48))cursor=(cursor+(pr&16?1:d->n-1))%d->n;
+            else if((pr&1)&&z==d->goal){
+                if(run->stop==STOPS-1)return;
+                /* The player must be able to finish from the next stop.
+                   Keep undo available until they commit a viable split. */
+                if(left<run->reserve)continue;
+                run->spent+=steps;run->stop++;
+                break;
+            }else if((pr&1)&&left){
+                history[steps++]=z;
+                z=ewModeTurn(z,d->mask[cursor],reverse);
+                int used=run->spent+steps;
+                if(z==d->goal&&run->stop==STOPS-1&&(!*run->best||used<*run->best))*run->best=used;
+                sfx(z==d->goal?12:9);
+            }else continue;
+            hinted=0;dirty=1;
+        }
+    }
+}
+static void relays(RelayVisit *visit,B *look){
+    int prev=key(),dirty=1,par=0;
+    for(;;){
+        int at=visit->selected;
+        const Relay *route=routes+at;
+        vsync();
+        if(dirty){
+            box(0,0,240,160,INK);
+            box(0,0,240,18,OCEAN);box(0,17,240,1,ORANGE);
+            text(8,5,"WATCH RELAY",GOLD);
+            text(141,5,"ROUTE",DUST);num(182,5,at+1,LIGHT);text(194,5,"/",DUST);num(200,5,ROUTES,LIGHT);
+            mid(24,route->name,GOLD);
+            par=0;
+            for(int i=0;i<STOPS;i++){
+                int board=route->board[i],page=relay_page(board);
+                int y=40+19*i,value=ewModePar(ewDeck+page,board<0);
+                par+=value;
+                box(7,y-4,226,16,OCEAN);
+                text(12,y,board<0?"LEFT":"RIGHT",board<0?MINT:GOLD);
+                text(50,y,labels[page].title,LIGHT);
+                num(216,y,value,DUST);
+            }
+            text(11,100,"LIMIT",DUST);num(47,100,par+route->spare,LIGHT);
+            text(91,100,"PAR",DUST);num(116,100,par,MINT);
+            text(166,100,"BEST",DUST);
+            if(visit->best[at])num(200,100,visit->best[at],GOLD);else text(200,100,"--",DUST);
+            mid(115,"ALL THREE STOPS SHARE THE TURN LIMIT",LIGHT);
+            box(0,126,240,1,SLATE);
+            mid(130,"LEFT/RIGHT ROUTE   A PLAY   B JOURNAL",MINT);
+            mid(145,"FEWEST TURNS THIS VISIT",DUST);
+            dirty=0;
+        }
+        int now=key(),pr=now&~prev;prev=now;
+        if(pr&2)return;
+        if(pr&1){
+            RelayRun run={route,&visit->best[at],0,par,par+route->spare,0,par};
+            relay_play(&run,look);
+            prev=key();
+        }else if(pr&48)visit->selected=(at+((pr&16)?1:ROUTES-1))%ROUTES;
+        else continue;
+        dirty=1;
+    }
+}
 static void play(int page,int open_book){
     /* Every legal turn fits in this small, bounded session history. */
     B history[TURN_LIMIT],look[ROWS];
     resident(look);
+    RelayVisit visit={0};
     EwProgress records[2];
     for(int mode=0;mode<2;mode++)for(int i=0;i<WATCHES;i++)records[mode].best[i]=0;
     int reverse=0;
     int cursor=0,steps=0,have=0,prev=key(),full=1,dirty=1;
     int shoulders=0,hinted=0,jump=0,other_set=CHAPTERS;
-    WatchView previous={0};
+    WatchView previous={-1,0,0};
     int z=ewDeck[page].start;
     for(;;){
         if(open_book){
-            int choice=notebook(records,page,reverse);
+            int choice=notebook(records,page,reverse,&visit,look);
             prev=key();open_book=0;
             if(choice>=0&&choice!=page+reverse*WATCHES){
                 int next=choice%WATCHES;
@@ -369,7 +531,7 @@ static void play(int page,int open_book){
             full=dirty=1;
         }
         vsync();
-        if(dirty){draw(page,cursor,z,steps,&records[reverse],reverse,full,hinted,look,&previous);dirty=full=0;}
+        if(dirty){draw(page,cursor,z,steps,&records[reverse],reverse,full,hinted,look,&previous,0);dirty=full=0;}
         int now=key(),pr=now&~prev;prev=now;
         if(pr&(2|8)){
             while(key()&(2|8|256|512))vsync();

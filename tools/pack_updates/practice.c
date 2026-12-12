@@ -142,20 +142,133 @@ static void choose_circuit(const char *const *modes){
     }
 }
 
+/* Survival borrows Circuit's single-round controllers. Only completed
+   bouts consume kits. Scores live in choose_mode's stack frame. */
+enum { SURVIVORS=9, KITS=3, GOLD=0x233f, MINT=0x63ca, WHITE=0x7fff };
+typedef struct {
+    int mode,wins,kits,score;
+    unsigned char points[SURVIVORS];
+} Survival;
+
+static CIRCUIT_CODE void stat(int x,const char *label,int number,int color){
+    char line[20];
+    char *p=copy_label(line,label);
+    *p++='0'+(number>=10);
+    *p++='0'+(number>=10?number-10:number);
+    *p=0;
+    text(x,38,line,color,1);
+}
+
+static CIRCUIT_CODE void survival_card(const Survival *s,int best,int lost){
+    backdrop("BORTUA FIGHTER");
+    banner(3,30,30*s->wins,"SURVIVAL","BORTUA FIGHTER");
+    text(10,38,s->mode?"BALLZ 3D":"ARCADE 2D",WHITE,1);
+    char kits[7];
+    copy_label(kits,"KITS 0");
+    kits[5]+=s->kits;
+    text(67,38,kits,MINT,1);
+    stat(118,"SCORE ",s->score,GOLD);
+    stat(183,"BEST ",best,WHITE);
+    /* Nine slots in the same back buffer used by the native menu.
+       One bar per point, a bright outline for the next opponent. */
+    unsigned short *fb=(unsigned short*)0x02027270;
+    for(int i=0;i<SURVIVORS;i++){
+        int edge=i==s->wins?(lost?0x39bf:WHITE):0x4d66;
+        for(int y=0;y<7;y++)for(int x=0;x<22;x++){
+            int c=0x1c83;
+            if(x==0||y==0||x==21||y==6)c=edge;
+            else if(y!=3 && i<s->wins){
+                if(s->points[i]==2)c=GOLD;
+                else if(y>3)c=MINT;
+            }
+            fb[(115+y)*240+13+i*24+x]=c;
+        }
+    }
+    if(s->wins<SURVIVORS){
+        text(10,127,scout_tips[s->wins],WHITE,1);
+        text(10,138,s->mode?"R guards.":"L or R guards.",MINT,1);
+        text(86,138,"A+B throws up close.",MINT,1);
+        text(10,148,lost?"Defeated by":s->wins==8?"FINAL RIVAL":"UP NEXT",GOLD,1);
+        text(70,148,ladder[5*(s->wins+(!lost&&s->wins<8))],WHITE,1);
+    }else{
+        text(10,128,s->kits==KITS?"PERFECT SCORE   18/18":"ALL NINE RIVALS BEATEN",GOLD,1);
+        text(10,139,s->kits==KITS?"Nine wins at 25 HP. Even BORAL fell.":
+                                      "Try a sweep without using a kit.",WHITE,1);
+        text(10,149,"Rematch starts a new run.",MINT,1);
+    }
+}
+
+static CIRCUIT_CODE int play_survival(int mode,int *best){
+    static const char *const choices[]={"FIGHT  25 HP   /   2 PTS","KIT  100 HP   /   1 PT","LEAVE RUN"};
+    static const char *const empty[]={"FIGHT  25 HP   /   2 PTS","LEAVE RUN"};
+    static const char *const quit[]={"KEEP FIGHTING","LEAVE RUN"};
+    static const char *const finish[]={"REMATCH","CHANGE MODE","FIGHT MODES"};
+    Survival s;
+    s.mode=mode;s.wins=s.score=0;s.kits=KITS;
+    char title[32];
+    while(s.wins<SURVIVORS){
+        survival_card(&s,*best,0);
+        char *end=copy_label(title,"1/9   ");
+        title[0]+=s.wins;
+        copy_label(end,ladder[5*s.wins]);
+        int choice=s.kits?menu(title,choices,3):menu(title,empty,2);
+        if(choice==0 || (choice==1 && s.kits)){
+            int marker=(CIRCUIT | (choice?0:COMEBACK))+s.wins+1;
+            unsigned result=play_round(mode,marker);
+            if(result>=COMPLETE && result<CIRCUIT){
+                s.kits-=choice;
+                if(result==COMPLETE)break;
+                s.points[s.wins++]=2-choice;
+                s.score+=2-choice;
+                if(s.score>*best)*best=s.score;
+                continue;
+            }
+        }
+        survival_card(&s,*best,0);
+        if(menu("LEAVE THIS RUN?",quit,2)==1)return 1;
+    }
+    int lost=s.wins<SURVIVORS;
+    survival_card(&s,*best,lost);
+    char *end=copy_label(title,lost?"RUN OVER   ":s.kits==KITS?"NO KIT SWEEP   ":"SURVIVED   ");
+    *end++='0'+s.wins;
+    copy_label(end,"/9");
+    return menu(title,finish,3);
+}
+
+static CIRCUIT_CODE void choose_survival(const char *const *modes,int *best){
+    for(;;){
+        backdrop("BORTUA FIGHTER");
+        banner(3,30,0,"SURVIVAL","BORTUA FIGHTER");
+        stat(10,"ARCADE BEST ",best[0],GOLD);
+        stat(135,"BALLZ BEST ",best[1],GOLD);
+        text(10,112,"Nine rivals. One round each. Three kits.",WHITE,1);
+        text(10,124,"Win at 25 HP for 2 points.",GOLD,1);
+        text(10,136,"Use a kit for 100 HP and win 1 point.",MINT,1);
+        text(10,148,"Bests reset when you exit Fight Modes.",WHITE,1);
+        int mode=menu("ONE LOSS ENDS THE RUN",modes,2);
+        if(mode<0)return;
+        int next;
+        do {next=play_survival(mode,&best[mode]);} while(next==0);
+        if(next!=1)return;
+    }
+}
+
 __attribute__((section(".entry")))
 int choose_mode(const char *title,const char *const *modes,int count){
-    const char *picks[]={modes[0],modes[1],"CREATE A BORE","RIVAL PRACTICE","RIVAL CIRCUIT"};
+    const char *picks[]={modes[0],modes[1],"CREATE A BORE","RIVAL PRACTICE","RIVAL CIRCUIT","SURVIVAL"};
+    int best[2]={0,0};
     const char *rules[4]={modes[0],modes[1],"ARCADE COMEBACK / 25 HP","BALLZ COMEBACK / 25 HP"};
     trial=0;
     for(;;){
-        int choice=menu(title,picks,5);
+        int choice=menu(title,picks,6);
         if(choice<2)return choice;
         if(choice==2){
             ((void(*)(void))0x0999f001)();
             continue;
         }
-        if(choice==4){
-            choose_circuit(modes);
+        if(choice>=4){
+            if(choice==5)choose_survival(modes,best);
+            else choose_circuit(modes);
             backdrop(title);
             banner(3,30,0,title,"FIGHT MODES");
             continue;

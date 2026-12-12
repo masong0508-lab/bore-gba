@@ -8,7 +8,7 @@
 static U frame[240*160] __attribute__((aligned(4)));
 static B resident[25];
 typedef struct {int key,x,y,scale;U color;const char *label;} Input;
-static Input inputs[6000];
+static Input inputs[10000];
 static int count,cursor;
 U *nightNativeFrame(void){return frame;}
 const B *nightNativeLook(void){return resident;}
@@ -46,6 +46,23 @@ static void solve_contract(int detours){
  expect(12,43,"BAY CLEAR",MINT,1);tap(A);walk(paths[29]);
  expect(12,43,"CONTRACT FILLED",MINT,1);
 }
+static void card(const char *name,const char *budget,const char *par,const char *best){
+ expect(28,42,name,PAPER,1);
+ expect(60,79,budget,SUN,1);expect(114,79,par,PAPER,1);
+ expect(92,98,best,PAPER,1);
+}
+static void stage(int bay,int mirror,const char *left,const char *allowance,int final){
+ expect(9,6,mirror?"MIR":"BAY",accent[(bay-1)/6],1);
+ expect(110,6,titles[bay-1],PAPER,1);
+ expect(177,39,left,SUN,1);expect(177,65,allowance,PAPER,1);
+ for(const char *s=paths[bay-1];*s;s++){
+  char c=*s;
+  if(mirror)c=c=='l'?'r':c=='r'?'l':c;
+  step(c);
+ }
+ expect(12,43,final?"CONTRACT FILLED":"BAY CLEAR",MINT,1);
+ if(!final)tap(A);
+}
 int main(void){
  NightProgress saved={{4},1,1},after=saved;
  send((Input){0});tap(L); /* Enter from Mirror and return to its same bay. */
@@ -56,10 +73,31 @@ int main(void){
  expect(92,98,"83",PAPER,1);tap(A);
  solve_contract(0);expect(92,91,"81",PAPER,1);tap(R);
  solve_contract(1);expect(92,91,"81",PAPER,1);tap(BACK);
- expect(92,98,"81",PAPER,1);tap(BACK);
+ card("ANNEX TRIO","83","81","81");
+ tap(LEFT);card("GRAND TOUR","80","78","--");
+ tap(RIGHT);tap(RIGHT);card("EARLY BIRD","22","18","--");tap(A);
+ stage(3,0,"22","08",0);tap(BACK);card("EARLY BIRD","22","18","--");tap(A);
+ stage(3,0,"22","08",0);stage(5,0,"18","10",0);stage(8,0,"12","12",1);
+ expect(92,91,"18",PAPER,1);tap(A);
+ tap(RIGHT);card("CROSSTOWN","40","38","--");tap(A);
+ stage(10,0,"40","11",0);stage(17,0,"31","15",0);stage(23,0,"18","18",1);
+ expect(92,91,"38",PAPER,1);tap(BACK);
+ tap(RIGHT);card("MIRROR RUN","63","63","--");tap(A);
+ stage(25,1,"63","19",0);stage(26,1,"44","21",0);stage(27,1,"23","23",1);
+ expect(92,91,"63",PAPER,1);tap(A);
+ tap(RIGHT);card("GRAND TOUR","80","78","--");tap(A);
+ stage(6,0,"80","09",0);stage(12,1,"73","13",0);stage(18,0,"62","16",0);
+ stage(24,1,"48","19",0);stage(30,0,"31","31",1);
+ expect(92,91,"78",PAPER,1);tap(BACK);tap(BACK);
+ /* Re-enter from the manual. Per-card records survive a return to bay select. */
+ tap(START);tap(R);card("ANNEX TRIO","83","81","81");
+ tap(RIGHT);card("EARLY BIRD","22","18","18");
+ tap(RIGHT);card("CROSSTOWN","40","38","38");
+ tap(RIGHT);card("MIRROR RUN","63","63","63");
+ tap(RIGHT);card("GRAND TOUR","80","78","78");tap(BACK);
  expect(10,8,"MIR",SUN,1);expect(200,73,"--",PAPER,1);
  tap(L);expect(200,73,"04",PAPER,1);tap(BACK);
  nightNativeVisit(&after);
  assert(nightProgressEqual(&saved,&after) && nightProgressWage(&saved,&after)==0);
- puts("Precision Shift: linked controls, stuck and budget failures, 83/81/83 clears, mirror return and zero wages passed");
+ puts("Precision Shift: linked controls, stuck and budget failures, 83/81/83 clears, five independent cards, mirror return and zero wages passed");
 }

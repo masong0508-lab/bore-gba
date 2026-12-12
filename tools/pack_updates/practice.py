@@ -1,4 +1,4 @@
-"""Install EP4's native Arcade, BALLZ, wardrobe, Rival Practice and Rival Circuit choices."""
+"""Install EP4's native Arcade, BALLZ, wardrobe, Rival Practice, Rival Circuit and Survival choices."""
 from hashlib import sha256
 from pathlib import Path
 import tempfile
@@ -8,7 +8,7 @@ import struct
 from . import ep4,fitting,test_practice_native
 
 AT=0x19cc900
-SCOUT=0x199e000  # reclaimed Arcade pose data, before the independent wardrobe
+SCOUT=0x199d000  # reclaimed Arcade pose data, before the independent wardrobe
 MARK=0x02001840
 def apply(rom):
     src=Path(__file__).with_suffix('.c').resolve()
@@ -23,7 +23,7 @@ def apply(rom):
         runners.append(f'-D{name}_ENTRY={ep4.GBA+target+1:#x}')
     with tempfile.TemporaryDirectory() as td:
         d=Path(td)
-        (d/'p.ld').write_text('SECTIONS { . = 0x099cc900; .code : { KEEP(*(.entry)) *(.text*) } .scout 0x0999e000 : { *(.scout_code) *(.scout_data) *(.rodata*) } .vars : { *(.bss*) *(.data*) *(COMMON) } ASSERT(SIZEOF(.vars)==0,"no persistent state") }')
+        (d/'p.ld').write_text('SECTIONS { . = 0x099cc900; .code : { KEEP(*(.entry)) *(.text*) } .scout 0x0999d000 : { *(.scout_code) *(.scout_data) *(.rodata*) } .vars : { *(.bss*) *(.data*) *(COMMON) } ASSERT(SIZEOF(.vars)==0,"no persistent state") }')
         subprocess.run(['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-fno-unwind-tables','-Os','-ffreestanding','-fno-builtin','-nostdlib','-Wall','-Werror','-Wl,-T,p.ld',*runners,str(src),'-o','p.elf','-lgcc'],check=True,cwd=d)
         subprocess.run(['arm-none-eabi-objcopy','-O','binary','-j','.code','p.elf','p.bin'],check=True,cwd=d)
         subprocess.run(['arm-none-eabi-objcopy','-O','binary','-j','.scout','p.elf','scout.bin'],check=True,cwd=d)
@@ -51,7 +51,8 @@ def apply(rom):
     assert sha256(old_gate).hexdigest()=='68a42304ebe37b8f1409cf146b8051c85cdcb567d39878962dd7fd9562bfd48e'
     rom[ep4.GATE:ep4.GATE+len(old_gate)]=b'\xff'*len(old_gate)
     return dict(practice_rivals=9,practice_modes=2,comeback_start_hp=25,practice_bytes=len(buf),
-                circuit_cards=5,circuit_bouts=[3,3,3,5,9],circuit_modes=2,scouting_bytes=len(scout),**wardrobe)
+                circuit_cards=5,circuit_bouts=[3,3,3,5,9],circuit_modes=2,
+                survival_rivals=9,survival_modes=2,survival_kits=3,scouting_bytes=len(scout),**wardrobe)
 
 
 def verify(rom):
@@ -118,7 +119,7 @@ def verify(rom):
         uc.mem_write(base+ep4.BONUS,mark)
         expected=['ARCADE MODE   2D','BALLZ MODE   3D','CREATE A BORE']
         key=len(expected)
-        expected.extend(('RIVAL PRACTICE','RIVAL CIRCUIT'))
+        expected.extend(('RIVAL PRACTICE','RIVAL CIRCUIT','SURVIVAL'))
         tests=[([i],[] if i<0 else [i],0) for i in range(-1,key-1)]
         tests.extend([([key-1,-1],["editor"],0),([key-1,1],["editor",1],0)])
         tests.extend([([key,-1,-1],[],0),([key,1,-1,0],[0],0)])
@@ -155,4 +156,5 @@ def verify(rom):
                     count+=1
     return dict(thumb_menu_routes=count,round_hook_cases=test_practice_native.verify(rom),
                 rival_circuit_routes=test_practice_native.verify_circuit(rom),
+                survival_routes=test_practice_native.verify_circuit(rom,survival=True),
                 ep5_wardrobe_labels=test_practice_native.verify_labels(rom))

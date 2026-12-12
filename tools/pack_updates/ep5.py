@@ -33,13 +33,14 @@ def compile_game(solo,original,placement=OFFSET):
         header[178]=0x96
         header[189]=(-0x19-sum(header[160:189]))&255
         assert len(header)==192 and (sum(header[160:190])+0x19)&255==0
+        assert len(header)+len(game)<=32768, 'Standalone Night Shift exceeds 32 KiB'
         return bytes(header+game).ljust(32768,b'\xff')
 
 def apply(rom):
     b=compile_game(False,rom)
     assert rom[OFFSET:END]==b'\xff'*(END-OFFSET) and len(b)<END-OFFSET-4
     rom[OFFSET:OFFSET+len(b)]=b
-    return dict(resident_appearance_locked=True,title_guest_look=True,precision_bays=[28,29,30],precision_budget=83,precision_session_only=True,standalone_locker_parts=[6,8,6,6,4,5],standalone_locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,session_best_bays=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='EP4 Bortua Fighter',launch='Title or active life: Expansion Packs, tile 5')
+    return dict(resident_appearance_locked=True,title_guest_look=True,precision_bays=[28,29,30],precision_budget=83,precision_cards=5,precision_selector="LEFT/RIGHT on briefing",precision_session_only=True,standalone_locker_parts=[6,8,6,6,4,5],standalone_locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,session_best_bays=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='EP4 Bortua Fighter',launch='Title or active life: Expansion Packs, tile 5')
 
 def verify_gameplay(rom):
     assert rom[OFFSET:OFFSET+8]==HEADER

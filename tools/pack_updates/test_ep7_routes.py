@@ -40,8 +40,18 @@ class Dash:
     patterns=((1,0,2,1),(2,0,1,2,0),(0,2,1,0,1,2),
               (1,2,0,2,1,0,2),(2,1,0,2,0,1,2,0))
 
-    def __init__(self,round_num,seed):
-        self.pattern=self.patterns[round_num]
+    # Upper case means hold A at contact. Lower case means release it.
+    courses=('cLrCrl','RlCrLcR','lRLcrLrC','CrLrlRcLR','rLcLRlRCrL')
+
+    def __init__(self,round_num,seed,rush=False):
+        course=self.courses[round_num]
+        self.rush=rush
+        self.pattern=tuple('lcr'.index(c.lower()) for c in course) if rush else self.patterns[round_num]
+        self.stars=tuple(c.isupper() and rush for c in course)
+        self.ticks=(5-round_num//2 if rush else 6-round_num)*9
+        self.polls=0
+        self.failure='GATE HIT'
+
         if seed>>24&1:
             self.pattern=tuple(2-x for x in self.pattern)
         self.gate=-1
@@ -65,24 +75,44 @@ class Dash:
             return sum(127<<(2+10*i) for i in range(3) if i!=safe)
         safe=self.pattern[self.gate]
         if self.gate+1<len(self.pattern):
-            expected[0]=bars(self.pattern[self.gate+1])
+            preview=self.pattern[self.gate+1]
+            expected[0]=bars(preview)
+            if self.stars[self.gate+1]:
+                expected[0]|=1<<(5+10*preview)
         expected[y]|=bars(safe)
         expected[y+1]|=bars(safe)
+        if self.stars[self.gate]:
+            for dy,shape in ((-1,2),(0,7),(1,2)):
+                expected[y+dy]|=shape<<(4+10*safe)
         shift=4+10*self.lane
+        if self.rush and self.previous_key&1:
+            expected[14]|=17<<(shift-1)
         for row,shape in ((13,2),(14,7),(15,7)):
             expected[row]|=shape<<shift
         assert tuple(expected)==rows
 
-    def key(self,win):
+    def key(self,win,miss_star=False):
         key=0
-        if self.gate>=0 and not self.previous_key:
+        if self.gate>=0:
+            self.polls+=1
+            if self.rush:
+                # Leave the input change until the last poll, so judging or
+                # displaying A one frame too early will fail this replay.
+                on=self.stars[self.gate]
+                if not win and miss_star:
+                    self.failure='HOLD A ON STARS' if on else 'RELEASE A ON PLAIN GATES'
+                    on=not on
+                key=int(on if self.polls%self.ticks==self.ticks-1 else not on)
+        if self.gate>=0 and not self.previous_key&48:
             safe=self.pattern[self.gate]
-            target=safe if win else (safe+1)%3
-            key=32 if target<self.lane else 16 if target>self.lane else 0
+            target=safe if win or miss_star else (safe+1)%3
+            key|=32 if target<self.lane else 16 if target>self.lane else 0
         self.previous_key=key
         return key
 
     def finished(self,win):
         assert self.height==11
         assert self.gate==(len(self.pattern)-1 if win else 0)
-        assert (self.lane==self.pattern[self.gate])==win
+        assert self.polls+1==(self.gate+1)*self.ticks
+        correct=self.lane==self.pattern[self.gate] and bool(self.previous_key&1)==self.stars[self.gate]
+        assert correct==win

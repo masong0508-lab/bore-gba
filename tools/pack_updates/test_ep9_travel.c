@@ -48,10 +48,12 @@ static void present(void){
  }
  if(++frame>=2400){fprintf(stderr,"Replay timed out: %s, menu %d/%d, HUD %.40s / %.40s\n",replayLabel,used,count,lines[134],lines[148]);assert(frame<2400);}
 }
+static void (*playNext)(int);
 static int readkey(void){
  assert(used<count && "the stop must return after the scripted actions");
  memcpy(cards[used],lines[100],sizeof cards[used]);
  int key=menu[used++];
+ if(playNext)playNext(key);
  if(retryShift&&(key&256)&&strstr(lines[100],"TRY AGAIN")){
   retryFrame=frame;
   int start=frame,side=0,points[2]={0};
@@ -590,6 +592,95 @@ static void resident_continuity(void){
  buttons[1]=256;buttons[3]=8;trip();
  assert(used==count&&strstr(cards[1],"A NOTE FROM JO")&&screen_has("JO'S CAFE"));
 }
+#include "test_ep9_path.h"
+/* The host plays the actual timed rounds from the venue sheet. No
+   substitution of results. Fresh input per job keeps frame counts bounded. */
+static int shiftIndex,shiftLevel,shiftClock,shiftCard,shiftFail,shiftQuit,failAt,missTrain;
+static void playShift(int key){
+ static const int jobs[3][3]={{4,0,3},{4,2,3},{2,0,3}};
+ if(key!=1&&key!=256)return;
+ if(screen_has("SHIFT COMPLETE")||screen_has("RUN ENDED"))return;
+ int job=jobs[shiftCard][shiftIndex],at=job==4,t=4;
+ MgRound g={.level=shiftLevel,.timetable=shiftClock};
+ frame=0;memset(buttons,0,sizeof buttons);buttons[2]=1;
+ if(shiftQuit==shiftIndex){buttons[8]=2;return;}
+ if(shiftFail&&shiftIndex==failAt){shiftFail--;return;}
+ shiftIndex++;
+ if(job==4){
+  for(int i=0;i<6+shiftLevel*2;i++)for(int drop=0;drop<2;drop++){
+   int dest=drop?mgCafeTables[mg_cafe_table(&g,i)]:1;
+   while(at!=dest){
+    int k=at/4<dest/4?128:at/4>dest/4?64:at%4<dest%4?16:32;
+    for(int j=0;j<6;j++)buttons[t++]=k;
+    at+=k==128?4:k==64?-4:k==16?1:-1;
+   }
+   buttons[t++]=1;t++;
+  }
+ }else if(job==0){
+  for(int i=0;i<12+shiftLevel*4;i++)buttons[3+mg_beat(&g,i)]=(int[]){32,64,16,1}[mg_stage_lane(&g,i)];
+ }else if(job==2){
+  t=3;
+  for(int i=0;i<4+shiftLevel*2;i++){
+   int dest=mg_stop(&g,i);
+   while(at!=dest){
+    int k=step(at,dest);
+    for(int j=0;j<8;j++)buttons[t++]=k;
+    at+=k==128?7:k==64?-7:k==16?1:-1;
+   }
+  }
+ }else{
+  int destinations[10];
+  for(int i=0;i<6+shiftLevel*2;i++)destinations[i]=1+mg_platform(&g,i);
+  if(missTrain)destinations[0]=destinations[0]%4+1;
+  send_trains(destinations,6+shiftLevel*2);
+ }
+}
+static void last_call_replays(void){
+ Life s={.day=1,.cash=6},before=s;
+ inputs((int[]){4,2},2);visitStop(&s,5);
+ assert(used==2&&screen_has("LAST CALL")&&screen_has("ONE RETRY")&&!memcmp(&before,&s,sizeof s));
+ playNext=playShift;
+ shiftQuit=-1;
+ for(int card=0;card<3;card++)for(int level=0;level<3;level++)for(int clock=0;clock<12;clock++){
+  s=(Life){.day=1+clock/4,.phase=clock%4,.cash=6,.won={2,0,1},.resumeStop=3};
+  shiftIndex=0;shiftClock=clock;shiftLevel=level;shiftCard=card;
+  int keys[12]={4},n=1;
+  if(card)keys[n++]=card==1?16:32;
+  if(level)keys[n++]=level==1?128:64;
+  for(int i=0;i<4;i++)keys[n++]=1;
+  inputs(keys,n);visitStop(&s,5);
+  assert(used==n&&shiftIndex==3&&screen_has("SHIFT COMPLETE"));
+  assert(s.cash==6+24+6*level+9&&s.day==1+(clock+1)/4&&s.phase==(clock+1)%4);
+  assert(s.won[0]==2&&!s.won[1]&&s.won[2]==1&&s.resumeStop==3);
+ }
+ shiftClock=shiftLevel=shiftCard=shiftIndex=0;shiftFail=1;
+ s=(Life){.day=1,.cash=60,.end=1};
+ inputs((int[]){4,1,256,1,1,1},6);visitStop(&s,5);
+ assert(used==6&&screen_has("SHIFT COMPLETE")&&s.phase==1&&s.cash==63);
+ s=before;shiftIndex=0;shiftFail=2;
+ inputs((int[]){4,1,256,1},4);visitStop(&s,5);
+ assert(used==4&&screen_has("RUN ENDED")&&!memcmp(&before,&s,sizeof s));
+ /* A late retry keeps both earlier scores. One signal error earns a
+    normal clear instead of the third bonus. B acknowledges the receipt. */
+ for(int job=1;job<3;job++){
+  s=before;shiftIndex=0;failAt=job;shiftFail=1;missTrain=1;
+  int keys[]={4,1,1,1,1,2};keys[2+job]=256;
+  inputs(keys,6);visitStop(&s,5);
+  assert(used==6&&shiftIndex==3&&s.cash==36&&s.phase==1);
+  assert(screen_has("SHIFT COMPLETE")&&screen_has("RETRY USED")&&screen_has("300"));
+ }
+ /* One retry for the whole shift. Losing again voids the previous grades. */
+ s=before;shiftIndex=0;shiftFail=2;missTrain=0;
+ inputs((int[]){4,1,1,1,256,2},6);visitStop(&s,5);
+ assert(used==6&&shiftIndex==2&&screen_has("RUN ENDED")&&!memcmp(&s,&before,sizeof s));
+ for(int job=0;job<3;job++){
+  shiftIndex=0;shiftQuit=job;
+  inputs((int[]){4,1,1,1},job+2);visitStop(&s,5);
+  assert(used==count&&!memcmp(&s,&before,sizeof s));
+ }
+ playNext=0;
+ puts("Last Call: 108 complete three-job shifts, retry, loss, three cancellations and capped pay passed");
+}
 /* Independent transfer charts, indexed by the first cue in the set. Upper
    case moves a unit left across that pair, lower case moves a unit right. */
 static void soundcheck_replay(void){
@@ -656,7 +747,7 @@ int main(void){
  native_saved_visit();
 #endif
 #ifdef BORE_RESIDENT_TRIP
- soundcheck_replay();resident_continuity();waterfront_progression();story_route_guide();return_locations();
+ last_call_replays();soundcheck_replay();resident_continuity();waterfront_progression();story_route_guide();return_locations();
 #endif
  Life a={0},b={0};
  unsigned v=7;

@@ -160,10 +160,25 @@ DISPATCHES = {
 }
 
 
+# The last chapter card and the live order use the same extra cargo.
+GUILD = {
+    1: ("planks", "Pip needs room to write the street names. One sign says YOU ARE HERE on both sides."),
+    2: ("cut stone", "Kit wants a dry step up to the dock. The ducks have claimed the bottom step."),
+    4: ("wood", "The shipwright needs a mast. The sheep has already climbed it."),
+    6: ("stone", "The cook needs a hearth. Pip has booked the first pancake."),
+    8: ("wool", "The ferryman wants to plug the seams. Kit has found the leak with her left boot."),
+    10: ("polished", "Kit wants lenses for the beacon. She can see what Pip is eating from across the bay."),
+    12: ("crystal", "Pip wants bright markers along the crossing. A duck is guiding traffic."),
+    14: ("cloth", "Kit needs shades for the lanterns. The hens have seen three sunrises since supper."),
+}
+
+
 def _survey(chapter, story, survey):
     pages = [story, survey]
     if chapter in DISPATCHES:
         title, request, first, second, pay, hint, wanted, day = DISPATCHES[chapter]
+        other = second if first == wanted else first
+        extra, note = GUILD[chapter]
         verb = "fetch" if wanted == "planks" else "fetches"
         pages.extend((
             f"Optional dispatch. {title}. {request} Load 10 {first} and 10 {second}. "
@@ -173,6 +188,9 @@ def _survey(chapter, story, survey):
             "Bring ten of each good. Sell just these two loads on one visit and close with B. "
             "For help, open Royal Dispatch at the wagon. Left/right browses orders. SELECT finds "
             "the next premium. A previews a fill. Choose SELL, then B for the receipt.",
+            f"At Royal Dispatch, press START for Express. Send 4 {wanted} and 2 {other}. "
+            f"Press START again for the Guild. Send 10 {first}, 10 {second} and 10 {extra}. "
+            f"{note} START returns to Standard.",
         ))
     return "|".join(pages)
 
@@ -615,7 +633,7 @@ def apply(rom: bytearray):
     _backpacks(data)
     _workers(data)
     _giant_wardrobe(data)
-    report_bytes = ep6_dispatch.install_report(data, DISPATCHES)
+    report_bytes = ep6_dispatch.install_report(data, DISPATCHES, GUILD)
     for i, (_, a, b, intro, ending) in enumerate(CHAPTERS):
         at = MISSIONS + i * STRIDE
         _require(data[at+28:at+268] == _fit(a, 120) + _fit(b, 120), "brief readback")
@@ -639,7 +657,7 @@ def apply(rom: bytearray):
                 objectives={"8": "4 cut stone for the landing", "9": "36 road cells",
                             "12": "12 cloth and 60 deliveries per visit"},
                 survey_pages=len(SURVEYS), dispatches={str(i): row[0] for i, row in DISPATCHES.items()},
-                dispatch_report_bytes=report_bytes,
+                dispatch_report_bytes=report_bytes, express_orders=len(DISPATCHES), guild_orders=len(GUILD),
                 tasks=48, rewards={str(i+1): cash*100 for i, (_, cash) in PAY.items()},
                 art="4 forest silhouettes, meadow flowers, gentler grass, two-frame surf, paved roads, violet crystals, "
                     "8 workplace signs, castle stage lights and crown, 4 Nubbin outfits, gold cursor and 4 giant backpacks, new faces and work gear across 36 giant frames",

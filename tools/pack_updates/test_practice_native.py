@@ -46,7 +46,7 @@ def verify(rom):
             leave, cleanup, wins, actor_reg = 0x098e303e, 0x098e3212, 48, UC_ARM_REG_R9
             next_round, victory, defeat = 0x098e3054, 0x098e355c, 0x098e36c0
         for practice, stage, hp in [(0,0,100), (1,0,100), (9,8,100), (17,0,25), (25,8,25),
-                                    (65,0,100), (69,4,100), (73,8,100), (89,8,25)]:
+                                    *((65+i,i,100) for i in range(9)), *((81+i,i,25) for i in range(9))]:
             cpu.mem_write(marker, bytes([practice]))
             cpu.mem_write(sp, bytes(220))
             run(choose, choose+4)
@@ -125,8 +125,8 @@ def verify_labels(rom):
     return 2
 
 
-def verify_circuit(rom):
-    """Enter through the actual Fight Modes controller and follow full circuit runs."""
+def verify_circuit(rom, *, survival=False):
+    """Enter the actual Fight Modes controller and follow full Circuit or Survival runs."""
     from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE
     from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
                                    UC_ARM_REG_R4, UC_ARM_REG_LR, UC_ARM_REG_SP, UC_ARM_REG_PC)
@@ -138,8 +138,25 @@ def verify_circuit(rom):
     menu, arcade, ballz = 0x098e8468, 0x098e226c, 0x098e7420
     backdrop, banner, text = 0x08038fec, 0x08050280, 0x0300072c
     marker = 0x02001840
+
     def label(addr):
         return bytes(cpu.mem_read(addr, 40)).split(b'\0')[0].decode()
+
+    advice = {
+        'AKIRA YAWNKI':'Slow approach. Jab as he steps in.',
+        'PAI CHAN-MEH':'Quick feet. Guard, then punch.',
+        'LAU SNOOZE':'Heavy hits. Block before you answer.',
+        'WOLF HAWKYAWN':'Keep room to step back after a kick.',
+        'JEFFRY MCSNORE':'Slow and strong. Let him miss first.',
+        'KAGE-MARU-ZZZ':'Fastest rival. Guard his approach.',
+        'SARAH BORYANT':'Fast pressure. Hold the ring center.',
+        'JACKY BORYANT':'Strong counters. Use short attacks.',
+        'BORAL':'Frequent guard. Throw close with A+B.',
+    }
+
+    # Use EP4's own text widths, on the same 240x160 grid as the GBA.
+    from .ep4 import _widths
+    widths = _widths()
 
     def observe(uc, addr, size, ctx):
         if addr in (backdrop,banner,text):
@@ -147,7 +164,11 @@ def verify_circuit(rom):
                 paint.clear()
                 paint.append('background')
             elif addr==text:
-                paint.append(label(uc.reg_read(UC_ARM_REG_R2)))
+                line = label(uc.reg_read(UC_ARM_REG_R2))
+                if survival:
+                    x, y = uc.reg_read(UC_ARM_REG_R0), uc.reg_read(UC_ARM_REG_R1)
+                    assert x + sum(widths[c] for c in line) <= 237 and y <= 151, (x,y,line)
+                paint.append(line)
             uc.reg_write(UC_ARM_REG_PC,uc.reg_read(UC_ARM_REG_LR))
             return
         event, *args = script.pop(0)
@@ -162,23 +183,30 @@ def verify_circuit(rom):
             assert selected is None or selected in options, (selected, options)
             if heading!='BORTUA FIGHTER':
                 assert 'background' in paint,(heading,paint)
-                if score:
+                if survival:
+                    if score:
+                        kits, points, best, mode = score
+                        assert f'KITS {kits}' in paint and f'SCORE {points:02}' in paint and f'BEST {best:02}' in paint, paint
+                        if heading[1:3]=='/9':
+                            assert ('KIT  100 HP   /   1 PT' in options)==bool(kits),options
+                            assert options[0]=='FIGHT  25 HP   /   2 PTS' and options[-1]=='LEAVE RUN'
+                            assert ('R guards.' if mode else 'L or R guards.') in paint
+                            assert advice[heading.split('   ')[1]] in paint
+                            assert 'A+B throws up close.' in paint
+                            assert ('FINAL RIVAL' if heading.startswith('9/') else 'UP NEXT') in paint
+                        elif heading.startswith('RUN OVER'):
+                            assert 'Defeated by' in paint
+                        else:
+                            assert ('PERFECT SCORE   18/18' if points==18 else 'ALL NINE RIVALS BEATEN') in paint
+                        # Count illuminated cells, one per point, across the nine progress slots.
+                        rows = [struct.unpack('<240H',uc.mem_read(0x02027270+480*y,480)) for y in (116,120)]
+                        assert sum(row[15+24*i] in (0x233f,0x63ca) for row in rows for i in range(9))==points
+                elif score:
                     assert 'BOUT RESULTS' in paint and score[0] in paint,(heading,score,paint)
                 if heading=='RIVAL SCOUT':
                     assert 'A+B up close throws.' in paint and any('guards' in t for t in paint)
                 if heading.startswith('BOUT '):
                     assert ('25 VS 100 HP' in paint)==(' / 25 HP' in options[0])
-                    advice = {
-                        'AKIRA YAWNKI':'Slow approach. Jab as he steps in.',
-                        'PAI CHAN-MEH':'Quick feet. Guard, then punch.',
-                        'LAU SNOOZE':'Heavy hits. Block before you answer.',
-                        'WOLF HAWKYAWN':'Keep room to step back after a kick.',
-                        'JEFFRY MCSNORE':'Slow and strong. Let him miss first.',
-                        'KAGE-MARU-ZZZ':'Fastest rival. Guard his approach.',
-                        'SARAH BORYANT':'Fast pressure. Hold the ring center.',
-                        'JACKY BORYANT':'Strong counters. Use short attacks.',
-                        'BORAL':'Frequent guard. Throw close with A+B.',
-                    }
                     assert 'RIVAL SCOUT' in paint and advice[options[0].split(' /')[0]] in paint,(options[0],paint)
                 paint.clear()
             value = -1 if selected is None else options.index(selected)
@@ -237,13 +265,15 @@ def verify_circuit(rom):
         cpu.reg_write(UC_ARM_REG_SP,sp)
         cpu.reg_write(UC_ARM_REG_LR,stop+1)
         cpu.reg_write(UC_ARM_REG_R4,0x22446688)
-        cpu.emu_start(0x098e8341,stop,count=90000)
+        cpu.emu_start(0x098e8341,stop,count=500000 if survival else 90000)
         assert not script and cpu.reg_read(UC_ARM_REG_PC)==stop
         assert cpu.reg_read(UC_ARM_REG_SP)==sp and cpu.reg_read(UC_ARM_REG_R4)==0x22446688
         assert cpu.mem_read(marker,1)[0]==0
 
     script = []
     back = pick('BORTUA FIGHTER',None)
+    if survival:
+        return _survival_routes(run, pick, back, mode_names)
     count = 0
     for mode in range(2):
         for card,(_,lineup) in enumerate(cards):
@@ -283,3 +313,48 @@ def verify_circuit(rom):
         pick(final(0,3),'CHANGE CIRCUIT'),pick('WIN A MAJORITY OF BOUTS','LOCAL OPEN / 3')]+
         bouts(1,0,(1,1,1))+[pick(final(3,3),None),back])
     return count+2
+
+
+def _survival_routes(run, pick, back, modes):
+    """One loss ends a run. Both scoring options must use native one-round play."""
+    from .ep4 import RIVALS
+    start = pick('BORTUA FIGHTER','SURVIVAL')
+    def select(mode):
+        return pick('ONE LOSS ENDS THE RUN', modes[mode] if mode is not None else None)
+
+    def bout(mode, wins, kits, choice, best=0):
+        points = 2*wins - (3-kits)
+        name = RIVALS[wins][0]
+        return pick(f'{wins+1}/9   {name}',choice,kits,points,max(points,best),mode)
+
+    risk = 'FIGHT  25 HP   /   2 PTS'
+    kit = 'KIT  100 HP   /   1 PT'
+    count = 0
+    for mode in range(2):
+        # Win all nine with no kits, spending three early, or saving one for BORAL.
+        for used in ((),(0,1,2),(3,6,8)):
+            events = [start,select(mode)]
+            kits = 3
+            for rival in range(9):
+                boosted = rival in used
+                events.extend((bout(mode,rival,kits,kit if boosted else risk),
+                               ('round',mode,rival,1,*(() if boosted else (True,)))))
+                kits -= boosted
+            points = 18-len(used)
+            verdict = 'NO KIT SWEEP   9/9' if not used else 'SURVIVED   9/9'
+            run(events+[pick(verdict,'FIGHT MODES',kits,points,points,mode),back])
+            count+=1
+        # Cancel a kit from VS, keep the prior win, lose, rematch, switch to
+        # the other ruleset, then come back. No score crosses between modes.
+        run([start,select(mode),bout(mode,0,3,risk),('round',mode,0,1,True),
+             bout(mode,1,3,kit),('round',mode,1,None),pick('LEAVE THIS RUN?',None),
+             bout(mode,1,3,kit),('round',mode,1,0),
+             pick('RUN OVER   1/9','REMATCH',2,2,2,mode),
+             bout(mode,0,3,risk,2),('round',mode,0,0,True),
+             pick('RUN OVER   0/9','CHANGE MODE',3,0,2,mode),
+             select(1-mode),bout(1-mode,0,3,None),pick('LEAVE THIS RUN?','LEAVE RUN'),
+             select(None),start,select(mode),bout(mode,0,3,'LEAVE RUN',2),
+             pick('LEAVE THIS RUN?','KEEP FIGHTING'),bout(mode,0,3,kit,2),('round',mode,0,0),
+             pick('RUN OVER   0/9',None,2,0,2,mode),back])
+        count+=1
+    return count

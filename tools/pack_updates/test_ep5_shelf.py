@@ -8,6 +8,7 @@ def verify(rom):
     from unicorn.arm_const import (
         UC_ARM_REG_R0,
         UC_ARM_REG_R1,
+        UC_ARM_REG_R2,
         UC_ARM_REG_R4,
         UC_ARM_REG_LR,
         UC_ARM_REG_SP,
@@ -29,6 +30,7 @@ def verify(rom):
     observe_poll = None
     done_count, playable_count = 0x08037624, 0x08026b10
     counts = []
+    labels = []
     tram = 0x09b60028
     guest = 0x09b60038
     bus_fault = []
@@ -57,6 +59,9 @@ def verify(rom):
             p = uc.reg_read(UC_ARM_REG_R0)
             opened.append(bytes(uc.mem_read(p, 40)).split(b"\0")[0].decode())
             value = 0xFFFFFFFF
+        elif addr == 0x0300072C:
+            p = uc.reg_read(UC_ARM_REG_R2)
+            labels.append(bytes(uc.mem_read(p, 48)).split(b"\0")[0])
         elif addr in (
             0x08027FA8,
             0x08027E08,
@@ -64,7 +69,6 @@ def verify(rom):
             0x08050280,
             0x08038FEC,
             0x03000420,
-            0x0300072C,
             0x0803953C,
         ):
             pass  # original presentation primitives
@@ -113,6 +117,7 @@ def verify(rom):
         cpu.reg_write(UC_ARM_REG_LR, stop + 1)
         cpu.reg_write(UC_ARM_REG_R0, ingame)
         cpu.reg_write(UC_ARM_REG_R4, 0x1234ABCD)
+        labels.clear()
         bus_fault.clear()
         try:
             cpu.emu_start(0x080B6939, stop, count=500000)
@@ -181,7 +186,43 @@ def verify(rom):
     attempt(4,[0,4,0,2],[],ingame=0)
     cpu.mem_write(guest,b"\x70\x47")
     cpu.mem_write(guest-8,struct.pack("<II",0x31544742,guest+1))
+    # An EP5-only update must not offer new controls on the old full ROM.
+    # These tag offsets precede each patch's four-byte CRC adjustment.
+    tags = (0x099EAFF8, 0x09A1FFF8, 0x09B5FFF8, 0x09A5FFF8, 0x09A9FFF8)
+    for addr in tags:
+        cpu.mem_write(addr, b"\xff" * 4)
+    for active, move, hint in ((4, 0, b"SURVIVAL"), (4, 16, b"PRECISION SHIFT"),
+                               (8, 0, b"ROYAL DISPATCH"), (5, 0, b"LANTERN RUSH"),
+                               (6, 0, b"WATCH RELAY")):
+        attempt(active, [0, move, 0, 64, 0, 2], [])
+        assert hint not in labels, hint
+        cases += 1
+    for addr in tags:
+        cpu.mem_write(addr, b"TIP1")
     for ingame, destination in ((0,"guest"), (1,"tram")):
+        # A held direction paints once. Opening from a hint still dispatches
+        # to the same mission, guest or resident as the ordinary cover.
+        for active, move, launch, hint in (
+            (4, 0, (3, ingame), b"SURVIVAL"),
+            (4, 16, ("night", ingame), b"PRECISION SHIFT"),
+            (8, 0, (7, ingame), b"ROYAL DISPATCH"),
+            (5, 0, (4, ingame), b"LANTERN RUSH"),
+            (6, 0, (5, ingame), b"WATCH RELAY"),
+            (1, 32, destination, b"LAST CALL"),
+        ):
+            attempt(active, [0, move, 0, 64, 64, 0, 1, 0, 2], [launch], ingame)
+            assert labels.count(hint) == 1, (hint, labels)
+            cases += 1
+        for active in (1, 2, 3):
+            counts.clear()
+            attempt(active, [0, 0, 64, 0, 128, 0, 2], [], ingame)
+            assert len(counts) <= 2
+            cases += 1
+        attempt(4, [0, 128, 0, 16, 0, 2], [], ingame)
+        assert b"SURVIVAL" in labels and b"PRECISION SHIFT" not in labels
+        attempt(4, [0, 128, 0, 64, 0, 4, 0, 2], [destination], ingame)
+        assert labels.count(b"SURVIVAL") == 1
+        cases += 2
         # Wrap from 1 to 9, open the same cover after a held B, then
         # return to EP1. Right from 8 and Select also enter the same trip.
         attempt(1,[0,32,0,1,2,2,0,1,0,17,0,2],[destination,destination,(0,ingame)],ingame)

@@ -393,6 +393,7 @@ static void challenge(Life*s,int id,int rank){
 #include "ep9_waterfront.h"
 #ifdef BORE_RESIDENT_TRIP
 #include "ep9_soundcheck.h"
+#include "ep9_last_call.h"
 #endif
 static void visitStop(Life*s,int id){
  int row=0,signalLevels=0,cafeLevels=0;
@@ -453,12 +454,13 @@ static void visitStop(Life*s,int id){
   }
   rect(0,130,240,30,INK);center(135,hint,WHITE);
 #ifdef BORE_RESIDENT_TRIP
-  center(148,id==2?"A PLAY  SELECT SOUNDCHECK  B BACK":"UP DOWN PICK   A GO   B BACK",MINT);
+  center(148,desk?"A PICK   SELECT LAST CALL   B BACK":id==2?"A PLAY  SELECT SOUNDCHECK  B BACK":"UP DOWN PICK   A GO   B BACK",MINT);
 #else
   center(148,"UP DOWN PICK   A GO   B BACK",MINT);
 #endif
   int k=readkey();
 #ifdef BORE_RESIDENT_TRIP
+  if(desk&&(k&4)){lastCall(s);return;}
   if(id==2&&(k&4)){soundcheck(s);return;}
 #endif
   if(k&2){if(signalLevels||cafeLevels){signalLevels=cafeLevels=0;row=3;continue;}return;}

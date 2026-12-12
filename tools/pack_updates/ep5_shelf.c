@@ -45,6 +45,8 @@ enum {
     FIGHTER = 3,
     RIGHT = 16,
     LEFT = 32,
+    UP = 64,
+    DOWN = 128,
     R = 256,
     L = 512,
     A = 1,
@@ -220,18 +222,41 @@ static void round_box(int x, int y, int w, int h, u16 color) {
     RECT(x + 1, y, w - 2, h, color);
     RECT(x, y + 1, w, h - 2, color);
 }
-static void detail(int id, int ingame) {
-    int night = id == NIGHT_ID;
+/* Indexed by cover position, independent of the original mission IDs. */
+static const char *const tips[][4] = {
+    {"SURVIVAL", "Fight Modes > Survival", "Nine rivals. First loss ends it.", "25 HP earns double. Kits heal."},
+    {"PRECISION SHIFT", "Bay list: Start then R", "Left/Right picks a route.", "Save pushes for the later bays."},
+    {"ROYAL DISPATCH", "At the storehouse wagon", "Start changes the order size.", "Select finds the next order."},
+    {"LANTERN RUSH", "Lantern Dash: press Select", "Hold A at stars. Release for gaps.", "Win three rounds for a heart."},
+    {"WATCH RELAY", "Mission journal: press L+R", "Press Start in the notebook.", "Share turns across three boards."},
+    {"LAST CALL", "Last Tram desk: press Select", "Finish three jobs to get paid.", "One R retry for the entire run."},
+};
+static void detail(int selected, int ingame, int help, int can_travel) {
+    int id = order[selected], night = id == NIGHT_ID;
+    int ready = night ? night_ready() : 0;
+    int installed = night ? ready == 3 : id == TRAM_ID || HAS_PACK(id);
+    /* The shelf can be installed on a cartridge with older missions.
+       Each updated slot stores TIP1 just before its CRC adjustment. EP9
+       ships this shelf together with its own Last Tram program. */
+    static const u32 tags[] = {0x099eaff8, 0x09a1fff8, 0x09b5fff8, 0x09a5fff8, 0x09a9fff8};
+    int has_tips = installed && selected >= 3 &&
+                   (id == TRAM_ID || *(const volatile u32 *)tags[selected - 3] == 0x31504954u);
     round_box(8, 86, 224, 56, RGB(10, 20, 30));
     round_box(9, 87, 222, 54, RGB(2, 6, 13));
-    if (id == TRAM_ID) {
+    if (has_tips && help) {
+        const char *const *card = tips[selected - 3];
+        icon(id, 15, 96, 3, MINT);
+        TEXT(48, 93, card[0], accent(), 1);
+        TEXT(48, 105, card[1], MINT, 1);
+        TEXT(48, 117, card[2], WHITE, 1);
+        TEXT(48, 129, card[3], WHITE, 1);
+    } else if (id == TRAM_ID) {
         icon(id, 15, 96, 3, RGB(31, 20, 9));
         TEXT(48, 93, "Bore 1.5", accent(), 1);
         TEXT(48, 103, "THE LAST TRAM", MINT, 1);
         TEXT(48, 116, "Work the waterfront. Catch the tram.", WHITE, 1);
         TEXT(48, 129, ingame ? "Travel as your active Bore." : "A new trip or a travel code.", DIM, 1);
     } else if (night) {
-        int ready = night_ready();
         icon(id, 15, 96, 3, MINT);
         TEXT(48, 93, "Doin' BorverTime", accent(), 1);
         TEXT(48, 103, "WAREHOUSE PUZZLES", MINT, 1);
@@ -245,7 +270,7 @@ static void detail(int id, int ingame) {
         for (int i = 0; i < 3; i++)
             TEXT(48, 113 + i * 9, p->lines[i], RGB(20, 26, 31), 1);
         icon(id, 15, 96, 3, p->light);
-        if (HAS_PACK(id)) {
+        if (installed) {
             char buf[32];
             char *end = append(NUMBER(buf, DONE(id)), "/");
             append(NUMBER(end, PLAYABLE(id)), " DONE");
@@ -259,14 +284,21 @@ static void detail(int id, int ingame) {
         if (p->mode)
             right(113, "+ A MODE", accent());
     }
-    const char *action = night ? (night_ready() == 3 ? "A PLAY" : "A DETAILS") : id == TRAM_ID ? "A PLAY" : "A OPEN";
+    const char *action = night ? (ready == 3 ? "A PLAY" : "A DETAILS") : id == TRAM_ID ? "A PLAY" : "A OPEN";
     int w = width(action) + 10;
     PILL(5, w, action);
-    PILL(9 + w, width("LEFT RIGHT PICK") + 10, "LEFT RIGHT PICK");
-    if(id != TRAM_ID && tram_ready() && (ingame || guest_ready()))right(146,"SELECT EP9",MINT);
+    if (has_tips) {
+        int pick = width("L/R PICK") + 10;
+        const char *hint = help ? "UP BACK" : "UP TIPS";
+        PILL(9 + w, pick, "L/R PICK");
+        PILL(13 + w + pick, width(hint) + 10, hint);
+    } else
+        PILL(9 + w, width("LEFT RIGHT PICK") + 10, "LEFT RIGHT PICK");
+    if (id != TRAM_ID && can_travel)
+        right(146, "SELECT EP9", MINT);
 }
 __attribute__((section(".entry"))) void shelf(int ingame) {
-    int selected = 0, dirty = 1, crane = -1;
+    int selected = 0, dirty = 1, crane = -1, help = 0;
     int can_travel = tram_ready() && (ingame || guest_ready());
     int count = can_travel ? 9 : 8;
     for (int i = 0; i < 8; i++)
@@ -288,6 +320,12 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
             selected = selected ? selected - 1 : count - 1;
             dirty = 1;
         }
+        if (press & (RIGHT | R | LEFT | L))
+            help = 0;
+        else if (selected >= 3 && (press & (UP | DOWN))) {
+            help = !help;
+            dirty = 1;
+        }
         int id = order[selected];
         if ((press & A) || (can_travel && (press & SELECT))) {
             if (can_travel && ((press & SELECT) || id == TRAM_ID)) {
@@ -307,6 +345,7 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
                     return;
             }
             prev = KEYS();
+            help = 0;
             dirty = 1;
             continue;
         }
@@ -319,7 +358,7 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
             else
                 BANNER(id, 30, frame, DATA[id].title, shelf_name);
             covers(selected, count);
-            detail(id, ingame);
+            detail(selected, ingame, help, can_travel);
             PRESENT();
             if (id == NIGHT_ID) {
                 crane = 143 + ((frame >> 2) & 63);

@@ -511,18 +511,42 @@ static const u8 goDashGate[5][8]={
     {1,2,0,2,1,0,2},
     {2,1,0,2,0,1,2,0}
 };
+/* Rush bit 2 marks a star. Mirror only the lane, so the preview always
+   matches the actual gate. The first gate gives a neutral opening. */
+enum { STAR=4 };
+enum { START_RUSH=2, MISSED_STAR, EXTRA_LIGHT };
+static const u8 rushGates[5][10]={
+    {1,STAR|0,2,STAR|1,2,0},
+    {STAR|2,0,STAR|1,2,STAR|0,1,STAR|2},
+    {0,STAR|2,STAR|0,1,2,STAR|0,2,STAR|1},
+    {STAR|1,2,STAR|0,2,0,STAR|2,1,STAR|0,STAR|2},
+    {2,STAR|0,1,STAR|0,STAR|2,0,STAR|2,STAR|1,2,STAR|0}
+};
+static int dash_gate(int code,int mirror){
+    return mirror?(code&STAR)|(2-(code&3)):code;
+}
 static inline unsigned goDashMask(int safe){
     unsigned m=0;
     for(int i=0;i<3;i++)if(i!=safe)m|=127u<<(2+10*i);
     return m;
 }
-static void goDashScene(int lane,int safe,int next,int y){
+static void goDashScene(int lane,int gate,int next,int y,int lit){
     clear();
-    if(next>=0)dots[0]=goDashMask(next);
+    int safe=gate&3;
+    if(next>=0){
+        dots[0]=goDashMask(next&3);
+        if(next&STAR)dots[0]|=1u<<(5+10*(next&3));
+    }
     dots[1]=0xffffffffu;
     for(int i=2;i<16;i++)dots[i]=(1u<<10)|(1u<<20);
     dots[y]|=goDashMask(safe);dots[y+1]|=goDashMask(safe);
+    if(gate&STAR){
+        int x=4+10*safe;
+        dots[y-1]|=2u<<x;dots[y]|=7u<<x;dots[y+1]|=2u<<x;
+    }
     unsigned shift=4u+10u*(unsigned)lane;
+    /* Widen the lantern when A is held, even while standing still. */
+    if(lit)dots[14]|=17u<<(shift-1);
     dots[13]|=2u<<shift;dots[14]|=7u<<shift;dots[15]|=7u<<shift;
 }
 
@@ -540,30 +564,42 @@ static void dash_present_lcd(void){
     ((void(*)(void))0x09a21d05)();
 }
 
-static int dash(int round){
+static int dash(int round,int rush){
+    rect(48,21,144,18,FRAME);
+    text(rush?69:63,27,rush?"HOLD A ON STARS ONLY":"TOP ROW SHOWS NEXT GAP",AQUA,1);
+    rect(48,121,144,18,FRAME);
+    if(rush){
+        text(62,122,"TOP DOT MEANS STAR NEXT",WARM,1);
+        text(82,131,"B  OR  START  EXIT",PALE,1);
+    }else text(57,126,"SELECT STARTS RUSH    B EXIT",WARM,1);
     volatile u32 *const seed=(volatile u32 *)0x03005f18;
     *seed=*seed*1664525u+1013904223u;
-    int mirror=(*seed>>24)&1,count=round+4,pace=6-round;
-    int prev=keys(),lane=1;
+    int mirror=(*seed>>24)&1,count=round+(rush?6:4);
+    int pace=rush?5-round/2:6-round;
+    const u8 *course=rush?rushGates[round]:goDashGate[round];
+    int prev=keys(),lane=1,lit=0;
     for(int gate=0;gate<count;gate++){
-        int safe=goDashGate[round][gate];
-        int next=gate+1<count?goDashGate[round][gate+1]:-1;
-        if(mirror){safe=2-safe;if(next>=0)next=2-next;}
+        int current=dash_gate(course[gate],mirror);
+        int next=gate+1<count?dash_gate(course[gate+1],mirror):-1;
         for(int y=3;y<=11;y++){
             for(int tick=0;tick<pace;tick++){
                 int k=keys(),turn=(k&~prev)&(LEFT|RIGHT),old=lane;
-                prev=k;
+                int old_lit=lit;
                 if(k&BACK)return -1;
+                if(!rush&&(k&~prev&SELECT))return START_RUSH;
+                prev=k;
+                lit=rush&&(k&A);
                 if(turn==LEFT&&lane>0)--lane;
                 if(turn==RIGHT&&lane<2)++lane;
-                if(!tick||lane!=old){
-                    goDashScene(lane,safe,next,y);
+                if(!tick||lane!=old||lit!=old_lit){
+                    goDashScene(lane,current,next,y,lit);
                     lcd(0);
                     if(!gate&&y==3&&!tick)present();else dash_present_lcd();
                 }else wait();
             }
         }
-        if(lane!=safe)return 0;
+        if(lane!=(current&3))return 0;
+        if(lit!=!!(current&STAR))return lit?EXTRA_LIGHT:MISSED_STAR;
     }
     return 1;
 }
@@ -581,14 +617,34 @@ int extra_play(int pick){
         {"OUT OF FLIPS","ALL NINE AGLOW!"},
         {"GATE HIT","GATES CLEARED"}
     };
-    int wins=0;
-    for(int r=0;r<5;r++){
-        banner(prompts[pick-4],r,wins);
-        int result=pick==4?hop(r):pick==5?trail(r):pick==6?firefly(r):dash(r);
+    int wins=0,rush=0;
+    for(int r=0;r<5;){
+        banner(rush?"LANTERN RUSH  LEFT OR RIGHT":prompts[pick-4],r,wins);
+        int result=pick==4?hop(r):pick==5?trail(r):pick==6?firefly(r):dash(r,rush);
         if(result<0)return -1;
-        wins+=result;
-        sfx(result?12:0);
-        banner(results[pick-4][result],r,wins);
+        if(result==START_RUSH){
+            /* Rush is an independent five-round attempt, even if the
+               player switched after winning some of the regular gates. */
+            rush=1;
+            wins=r=0;
+            sfx(9);
+            continue;
+        }
+        int won=result==1;
+        wins+=won;
+        sfx(won?12:0);
+        const char *message=results[pick-4][won];
+        if(rush){
+            if(won)message="RUSH CLEARED";
+            if(result==MISSED_STAR)message="HOLD A ON STARS";
+            if(result==EXTRA_LIGHT)message="RELEASE A ON PLAIN GATES";
+        }
+        if(pick==7){
+            rect(48,121,144,18,FRAME);
+            text(68,126,"WIN 3 OF 5 FOR A HEART",WARM,1);
+        }
+        banner(message,r,wins);
+        ++r;
         present();
         if(!pause_frames(44))return -1;
     }

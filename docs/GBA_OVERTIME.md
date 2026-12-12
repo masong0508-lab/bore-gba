@@ -13,9 +13,22 @@ If you have the complete cartridge from this build, you can start playing immedi
 
 Use **Left/Right** or **L/R** to pick a cover, **A** to open it and **B** to leave. Tile **5** opens **Doin' BorverTime** directly. It needs **EP4 Bortua Fighter** installed. Tile **9** opens **Bore 1.5**. Select on the shelf also opens EP9.
 
+Press **Up** or **Down** on a cover from this set to see a challenge tip. Press again to see your progress. Changing covers also returns you to the regular view. **A** works from either view.
+
 For EP5 and EP9, the title menu gives you a guest visit. To bring your active Bore, load your life and use **Pause → Story → Expansion Packs**. Your appearance carries over. The warehouse records below last for that visit. Keep the waterfront travel code to resume your trip.
 
 ## 4 · Bortua Fighter
+
+### Survival
+
+In **Fight Modes → Survival**, choose Arcade 2D or BALLZ 3D. You face nine rivals in order, ending with Boral. A single loss ends the run. Read the matchup tip before you choose how to start each bout.
+
+- **Fight** gives you 25 HP. Winning earns two points.
+- **Kit** spends one of your three recovery kits to start at 100 HP. Winning earns one point. Canceling at the VS screen gives the kit back.
+
+Use **Up/Down** and **A** to choose. Each gold pair of bars marks a two-point win. A perfect run scores 18. Each mode keeps a separate best until you leave Fight Modes.
+
+### Rival Circuit
 
 Open **Fight Modes → Rival Circuit**, then choose **Arcade 2D** or **BALLZ 3D**. Each bout lasts one round. Play the full card and win a majority to take it. Win every bout for a sweep.
 
@@ -33,7 +46,17 @@ To practice the handicap with any rival, choose **Rival Practice** and the Comeb
 
 Push each crate onto a loading pad. On the bay list, use **Left/Right** for a bay and **Up/Down** for a zone. Press **Up** from Docks to reach the Annex. Its six bays have pars of 19, 21, 23, 25, 27 and 29 pushes. **L** mirrors the 30 layouts and switches to a separate set of medals.
 
-**Precision Shift** begins with **Start → R → A** on the bay list. Clear bays 28–30 in **83 pushes total**. Perfect play takes 81. Walking is free. You have no guide or undo on this run. **R** restarts all three bays and **B** returns to the briefing. The challenge tracks its own best total and pays no wages.
+Press **Start**, then **R** on the bay list for **Precision Shift**. Pick a card with **Left/Right**. **A** starts the run or advances after a clear. **R** restarts the whole card. **B** returns to the briefing. The current allowance keeps enough pushes in reserve for every remaining bay.
+
+| Card | Bays in order | Par | Push limit |
+| --- | --- | ---: | ---: |
+| Annex Trio | 28, 29, 30 | 81 | 83 |
+| Early Bird | 03, 05, 08 | 18 | 22 |
+| Crosstown | 10, 17, 23 | 38 | 40 |
+| Mirror Run | M25, M26, M27 | 63 | 63 |
+| Grand Tour | 06, M12, 18, M24, 30 | 78 | 80 |
+
+M marks a mirrored bay. Walking is free. The guide and undo are disabled during Precision Shift. Each card has its own best for this visit. Runs leave your wages and bay medals alone.
 
 | In a regular or mirrored bay | Action |
 | --- | --- |
@@ -49,13 +72,20 @@ Gold means you made par. A Clean Shift also requires skipping the guide and undo
 
 Check the seasonal **WANTED** good and take the requested stock to the first storehouse's wagon. Use **HAND** with empty hands, press **A** and select **Royal Dispatch**. Browse eight commissions with **Left/Right** or **L/R**. **Select** jumps to the current or next premium order.
 
-Supply ten units of each listed good at the target payout in a single wagon visit. The receipt counts what you already sold. **A** previews the remaining sale if you have enough goods. Choose **Sell** to confirm, or **Cancel** to keep your stock. **B** closes a matched receipt. Manual sales still count. Closing the wagon starts a fresh checklist for next time.
+Press **Start** to cycle the load size. Each of the eight orders offers three loads.
+
+- **Standard** takes ten units of each of two goods.
+- **Express** takes four of the WANTED good and two of the other good.
+- **Guild** takes ten of each of three goods.
+
+Match the quantities and target payout in one wagon visit. The receipt counts what you already sold. **A** previews the remaining sale if you have enough goods. Choose **Sell** to confirm, or **Cancel** to keep your stock. **B** closes a matched receipt. Manual sales still count. Closing the wagon starts a fresh checklist for next time.
 
 ## 7 · BOREagotchi!
 
 Open **Handheld → Play**.
 
 - **Lantern Dash** is the eighth game. Use **Left/Right** to change lanes. Read the next gate in the top row and clear 30 gates over five rounds. **B** or **Start** exits.
+- **Lantern Rush** starts a fresh run when you press **Select** during Lantern Dash. Clear 6, 7, 8, 9 and 10 gates in successive rounds. Line up with the gap. Hold **A** when a star reaches you and release it for plain gates. A dot in the preview warns of a star. Win three rounds to earn a heart.
 - **Fruit Trail** shows the minimum steps left. Tap **R** to see a shortest move for free. **Select** undoes a step and restores any fruit you collected. **A** retries the board.
 - **Firefly Flip** asks you to light nine lamps. **A** flips a lamp and its neighbors above, below and to either side. **R** marks a shortest move. **Select** retries.
 
@@ -66,9 +96,35 @@ In an active mission journal, hold **R** for the Gold Watch or **L+R** for the n
 - **Notebook** — Left/Right switches decks. Up/Down selects a board. L/R skips five boards. Select finds the next goal. A opens a board and B goes back.
 - **Board** — Left/Right selects a move and A turns the marked dials. Up undoes, Down retries, L/R browses and L+R gives a shortest-path hint. Hold L and tap Down for the notebook. Hold R and tap Down to switch between chapters and Appointments.
 
+### Watch Relay
+
+Press **Start** in the Watch Journal. Choose a route with **Left/Right**. Each route mixes normal and Reverse puzzles. Your turns must last for all three boards.
+
+| Route | Par | Turn limit |
+| --- | ---: | ---: |
+| First Light | 14 | 22 |
+| Ghost Train | 16 | 20 |
+| Encore | 21 | 21 |
+
+Use **A** to play or advance, **Up** to undo, **L+R** for a hint and **Down** to restart the whole relay. **Select** changes the portrait. **B** returns to the route list, then the journal. Relay records last for the visit and leave practice scores intact.
+
 ## 9 · Bore 1.5 — The Last Tram
 
 At the trip title, **A** begins a new trip and **Select** enters a travel code. Walk with **Left/Right**, jump one stop with **L/R** and enter with **A**. **Up/Down** tracks Move In, On Tour or Key Run. **Start** opens Notes. Copy the eight-character code before pressing **Select** in Notes to leave. The code carries trip progress and the return stop. Older codes start at the apartment. The December 9 patches do not automatically save this trip to your household.
+
+### Last Tram → Select for Last Call
+
+Press **Select** at the tram desk. **Left/Right** picks a route. **Up/Down** chooses Easy, Normal or Expert. Press **A** to clock in, then **A** at each job briefing.
+
+| Route | First job | Second job | Final job |
+| --- | --- | --- | --- |
+| Curtain Call | Café | Stage | Signals |
+| Night Freight | Café | Courier | Signals |
+| Road Show | Courier | Stage | Signals |
+
+You have **one R retry for the whole shift**. It repeats the missed job on the same course. **B** cancels an unfinished run. After the third clear, **A** or **B** collects the pay and advances the clock one phase. An unfinished shift costs no time or cash.
+
+Easy pays 240, Normal 300 and Expert 360. Each GREAT adds 30. An encore adds 50. The ticket shows how much you can collect before your wallet hits 630. Last Call leaves your story ranks unchanged.
 
 ### Dispatch → Waterfront Run
 

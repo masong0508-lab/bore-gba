@@ -307,6 +307,134 @@ def verify_reverse(rom):
                 native_separate_medal_books=True,native_best_score_replay=True)
 
 
+def verify_relays(rom):
+    """Play each turn-limited route in the installed hook. Check the LCD and controls."""
+    levels = watch.make_levels()
+    game = WatchJournal(rom, 0)
+    game.tap(16)
+    game.tap(1)
+    practice = game.region(0, 0, 240, 160)
+    game.notebook()
+    game.tap(16)  # browse the other book without opening a practice board
+    game.tap(128)
+    game.tap(8)
+
+    def centered(y, word):
+        assert game.screen_text(120-3*len(word), y, len(word)) == word, word
+
+    def start(name, budget):
+        assert game.screen_text(8,5,11) == 'WATCH RELAY'
+        centered(24, name)
+        game.tap(1)
+        assert game.screen_text(8,5,len(name)) == name
+        assert game.screen_text(200,105,2) == f'{budget:02}'
+
+    # Last Bus needs all three wheels. Repeating the first wheel cannot win.
+    start('FIRST LIGHT', 22)
+    initial = game.region(0,0,240,160)
+    for _ in range(22):
+        game.tap(1)
+    assert game.screen_text(12,105,12) == 'OUT OF TURNS'
+    locked = game.region(0,0,240,160)
+    game.tap(1)
+    game.hint()
+    assert game.region(0,0,240,160) == locked
+    game.tap(64)
+    assert game.screen_text(200,105,2) == '01'
+    game.tap(128)
+    assert game.region(0,0,240,160) == initial
+    game.tap(2)
+    game.tap(2)
+    assert game.screen_text(8,5,15) == 'REVERSE JOURNAL'
+    assert game.screen_text(12,42,2,9) == '02' and game.pixel(6,42) == (31 | 23<<5 | 8<<10)
+    game.tap(8)
+
+    # Positive numbers are clockwise, negatives rewind. Replaying the first
+    # run with a four-turn detour should retain the lower visit record.
+    runs = (
+        ('FIRST LIGHT', (21,-1,22), 22, 14, 0),
+        ('FIRST LIGHT', (21,-1,22), 22, 14, 4),
+        ('GHOST TRAIN', (9,-26,23), 20, 16, 4),
+        ('ENCORE', (-24,10,-25), 21, 21, 0),
+    )
+    for name, route, budget, par, extra in runs:
+        start(name,budget)
+        spent = 0
+        for stop, board in enumerate(route):
+            page = abs(board)-1
+            state, masks, _ = levels[page]
+            n = len(masks)
+            goal = read_hands(watch.target(page), n)
+            current = read_hands(state,n)
+            assert game.hands(n) == current and game.marks(n) == goal
+            assert game.screen_text(62,116,2) == f'{par-spent+(extra if stop else 0):02}'
+            if stop == 0:
+                for _ in range(extra):
+                    game.tap(1)
+                spent += extra
+            if name == 'ENCORE' and stop == 1:
+                # At par every turn matters. Prevent committing a split
+                # that would leave fewer than seven turns for the last stop.
+                for _ in range(4):
+                    game.tap(1)
+                spent += 4
+            while current != goal:
+                assert spent < budget
+                game.hint()
+                pick = game.cursor(n)
+                game.tap(1)
+                delta = 1 if board > 0 else -1
+                current = tuple((hand + delta*((masks[pick]>>i)&1))%4
+                                for i,hand in enumerate(current))
+                assert game.hands(n) == current
+                spent += 1
+            if name == 'ENCORE' and stop == 1:
+                game.tap(1)
+                assert game.hands(n) == goal
+                centered(38, 'BEHIND SCHEDULE')
+                assert game.screen_text(84,116,13) == 'TOO FEW TURNS'
+                for _ in range(9):
+                    game.tap(64)
+                assert game.hands(n) == read_hands(state,n)
+                for _ in range(5):
+                    game.hint()
+                    game.tap(1)
+                spent -= 4
+            game.tap(64)
+            assert game.hands(n) != goal
+            game.tap(1)
+            assert game.hands(n) == goal
+            if stop < 2:
+                game.tap(1)
+        assert spent == par + extra
+        centered(38, 'RELAY CLEAR' if extra else 'RELAY GOLD')
+        assert game.screen_text(48,105,2) == f'{spent:02}'
+        assert game.screen_text(200,105,2) == ('14' if name=='FIRST LIGHT' else f'{spent:02}')
+        game.tap(1)
+        if extra:
+            game.tap(16)
+    game.tap(16)  # wrap to First Light with its best still in place
+    centered(24,'FIRST LIGHT')
+    assert game.screen_text(200,100,2) == '14'
+    game.tap(2)
+    for _ in range(2):
+        assert game.screen_text(146,5,2) == '00' and game.screen_text(219,5,2) == '00'
+        game.tap(16)
+    game.tap(2)
+    assert game.region(0,0,240,160) == practice
+    game.tap(64)
+    assert game.hands(3) == read_hands(levels[0][0],3)
+    game.leave()
+    game = WatchJournal(rom, 0, book=True)
+    game.tap(8)
+    assert game.screen_text(200,100,2) == '--'
+    game.tap(2)
+    game.tap(2)
+    game.leave()
+    return dict(native_relay_routes=3, native_relay_stops=9, native_relay_undo_retry=True,
+                native_relay_visit_bests=True, native_relay_practice_preserved=True)
+
+
 def verify_native(rom):
     levels = watch.make_levels()
     for chapter, (start, masks, _) in enumerate(levels[:20]):
@@ -399,7 +527,7 @@ def verify_native(rom):
     verify_appointment_hud(rom)
     verify_set_jump(rom)
     return dict(native_journal_entries=20, native_appointments=6, native_hint_turns=hints,
-                native_set_bookmarks=True, **verify_repaint(rom), **verify_reverse(rom),
+                native_set_bookmarks=True, **verify_repaint(rom), **verify_reverse(rom), **verify_relays(rom),
                 native_appointment_distance_readouts=hints, native_finish_at_limit=True,
                 native_off_route_hint=True, native_turn_limit_retry=True, native_full_undo_turns=99)
 

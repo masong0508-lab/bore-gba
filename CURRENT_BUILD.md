@@ -1,4 +1,15 @@
 # BORE 1 current build and continuation
+## December 12, 2026 • Survival and Last Call for BORE EP4–9
+
+Started on freshly fetched main `74552fff7d0f3500dc38ad4b62ae4e377de368c6`. The remaining original BORE PR #106 through `1cac1846dd446e6f533efcc6a85e10346eacc303` was already an ancestor. See [the controls and patch order](docs/GBA_OVERTIME.md). The numbered set contains six BPS files. Apply them to December 9 base or full, EP9 last. The full-input result is 28,966,912 bytes with SHA-256 `8e295a736cf224590a64666a098cf3e12d09f692f3906832ad0305456d78ae9b`.
+
+- In `tools/pack_updates/`, `practice.c` adds separate Arcade and BALLZ Survival scores for this visit. `ep9_last_call.h` and `ep9_trip.h` add three Last Tram job routes with one retry and a single capped payout. EP9 takes 213,710 bytes before padding.
+- `night_shift.c` adds four Precision Shift cards. `ep6_dispatch.c` offers three load sizes for eight seasonal orders. `ep7_handheld.c` adds Lantern Rush. `watch.c` adds three Watch Relay routes. No save fields changed.
+- `ep5_shelf.c` adds challenge hints on Up or Down. `tools/build_pack_updates.py` tags EP4–8 with TIP1 just before their final CRC adjustments so older packs keep their original details. The EP5 tile still accepts the original Fighter header. The installer checks include the previous unextended five-pack image.
+- Flips 1.98 rebuilt the exact targets on December 9 base and full plus Circuit and Encore before EP9. EP1–3 matched their inputs. Passed 128 old install upgrades, 327,680 mixed CRC combinations, 256 layouts after EP9, 54 original voice offsets, complete-set packaging, 86 shelf routes, 108 Last Call shifts in both host configurations and the 401 SNES recovery source checks.
+- mGBA cleared Survival in both modes (15 and 18 points), replayed Comeback Cup and Grand Circuit, solved the five Precision cards at par, cleared 40 Rush gates and paid out Last Call after a final-job retry. The 24 wagon receipts used seeded dates and inventory. Relay golds used an active mission fixture. Guest replays checked all three tram endings, six waterfront express routes and Soundcheck. Physical GBA timing and a full natural campaign remain unmeasured.
+
+Check the GitHub Actions player artifact against all six local payloads before distribution. Keep the shared shelf version and the independently installable slot tags in sync for future challenges.
 
 ## December 12, 2026 • Dispatch route label and final EP4–9 reference
 

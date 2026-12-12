@@ -121,6 +121,7 @@ def apply(rom):
     rom[HOOK:HOOK+4]=_bl(HOOK,ENTRY)
     return dict(watch_puzzles=len(NOTES)+len(APPOINTMENTS),reverse_puzzles=len(NOTES)+len(APPOINTMENTS),
                 watch_journal='L+R in the mission journal, or L+Down inside the Watch',appointments=len(APPOINTMENTS),
+                watch_relay='Start in the Watch Journal',watch_relay_routes=3,watch_relay_stops_per_route=3,
                 watch_cameo=True,watch_rows=6,watch_bytes=len(block),open='Hold R in the active EP8 mission journal')
 
 def verify(rom):
