@@ -70,6 +70,8 @@ jobs:
       - name: Verify expansion side games, workforce and delivery saves
         run: |
           python3 tools/test_gotchi_games.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/test_epi_watch.c -o /tmp/epi-watch
+          ASAN_OPTIONS=detect_leaks=0 /tmp/epi-watch
           python3 tools/test_horde_survivors.py
           for check in work hand hold adv sim dom mis cap castle chain comfort mem play pos slot flash amb done fx giant giants over view; do
             sh "tools/test_king${check}.sh"
