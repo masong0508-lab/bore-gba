@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the complete production BOREagotchi header with host UI/input boundaries.
 
-Checks the seven games and their rewards/cancellation, every pet art form,
+Checks the eight games and their rewards/cancellation, every pet art form,
 legacy save bytes, removed-pack suspension, and exact LCD pixels versus the
 previous full-grid renderer. Draw counts are work measurements, not GBA FPS.
 """
@@ -43,11 +43,12 @@ static int lnoteT, installed=1, night, frames, full_copies, partial_copies, menu
 static int events[GA_N], voices, sounds, saw_loss, saw_egg, menu_calls;
 static u8 random_byte;
 static uint64_t rect_calls, pixel_writes, copied_bytes;
-enum { DR_IDLE, DR_WHICH, DR_COPY, DR_BEAT, DR_STAR, DR_FIRE, DR_HOP, DR_TRAIL, DR_HELD_A, DR_REPLACE, DR_STATS, DR_PARTS };
+enum { DR_IDLE, DR_WHICH, DR_COPY, DR_BEAT, DR_STAR, DR_FIRE, DR_HOP, DR_TRAIL, DR_DASH, DR_HELD_A, DR_REPLACE, DR_STATS, DR_PARTS };
 static int driver, win_mask, cancel_phase;
 static u16 cancel_key, last_key;
 static u8 which_sent[5];
 static unsigned hop_sent;
+static int trail_guided,trail_hints;
 static const char*const trail_solution[5]={"RRRDDRRR","DRRUURRDDRRUU","LUULLDDDUUURRRRRRDDR","RRUULLLRRRRDDDRRRLUURU","UULRRRDDDLLULLDLLLRUUUL"};
 static const int trail_loss[5]={1,0,0,0,0};
 static const u16 trail_key[4]={K_LEFT,K_RIGHT,K_UP,K_DOWN};
@@ -70,7 +71,7 @@ static int starts(const char *s,const char *prefix){ return s&&!strncmp(s,prefix
 static int feedback(void){
     return starts(goMa,"YES!")||starts(goMa,"NOPE")||starts(goMa,"PATTERN PERFECT")||
            starts(goMa,"PATTERN MISSED")||starts(goMa,"RIGHT ON THE BEAT")||
-           starts(goMa,"JUST MISSED")||starts(goMa,"TIME IS UP")||starts(goMa,"STAR CAUGHT")||starts(goMa,"STAR MISSED")||starts(goMa,"ALL NINE AGLOW")||starts(goMa,"OUT OF FLIPS")||starts(goMa,"OVER THE MOON")||starts(goMa,"MIND THE ROCK")||starts(goMa,"ALL FRUIT COLLECTED")||starts(goMa,"OUT OF STEPS");
+           starts(goMa,"JUST MISSED")||starts(goMa,"TIME IS UP")||starts(goMa,"STAR CAUGHT")||starts(goMa,"STAR MISSED")||starts(goMa,"ALL NINE AGLOW")||starts(goMa,"OUT OF FLIPS")||starts(goMa,"OVER THE MOON")||starts(goMa,"MIND THE ROCK")||starts(goMa,"ALL FRUIT COLLECTED")||starts(goMa,"OUT OF STEPS")||starts(goMa,"GATES CLEARED")||starts(goMa,"GATE HIT");
 }
 static u16 keyNow(void){
     assert(frames<5000); u16 key=0;
@@ -130,11 +131,9 @@ static u16 keyNow(void){
         }
     }
     if(driver==DR_TRAIL&&starts(goMa,"FRUIT TRAIL")&&!key&&!last_key){
-        int round=0,steps=0;assert(goMb&&sscanf(goMb,"R%d STEPS %d",&round,&steps)==2&&round>=1&&round<=5);
+        int round=0,steps=0,need=0;assert(goMb&&sscanf(goMb,"R%d STEPS %d NEED %d",&round,&steps,&need)==3&&round>=1&&round<=5);
         int r=round-1;const GtLevel*l=&gtLevels[r];int used=l->limit-steps,winning=(win_mask>>r)&1;
         assert(used>=0&&used<l->limit);
-        GtRun check;gt_reset(l,&check);
-        for(int i=0;i<used;i++)assert(gt_move(l,&check,winning?trail_dir(trail_solution[r][i]):trail_loss[r]^(i&1)));
         int pos=-1;u32 left=0;
         for(int i=0;i<32;i++){
             int x=(i&7)*4,y=(i>>3)*4;unsigned shape=0;
@@ -142,8 +141,34 @@ static u16 keyNow(void){
             if(shape==0x7d57u)pos=i;
             if(shape==0x0272u)left|=1u<<i;
         }
-        assert(pos==check.pos&&left==check.left);
-        key=trail_key[winning?trail_dir(trail_solution[r][used]):trail_loss[r]^(used&1)];
+        assert(pos>=0);
+        GtRun check={0};check.pos=(u8)pos;check.left=left;check.used=(u8)used;
+        assert(gt_distance(r,&check)==need);
+        if(trail_guided){
+            static const char*const dirs[]={"FRUIT TRAIL  GO LEFT","FRUIT TRAIL  GO RIGHT","FRUIT TRAIL  GO UP","FRUIT TRAIL  GO DOWN"};
+            assert(need>0&&need<=steps);
+            int shown=-1;for(int i=0;i<4;i++)if(!strcmp(goMa,dirs[i]))shown=i;
+            if(shown>=0){assert(shown==gt_hint(r,&check));key=trail_key[shown];trail_hints++;}
+            else key=K_R;
+        }else{
+            gt_reset(l,&check);
+            for(int i=0;i<used;i++)assert(gt_move(l,&check,winning?trail_dir(trail_solution[r][i]):trail_loss[r]^(i&1)));
+            assert(pos==check.pos&&left==check.left);
+            key=trail_key[winning?trail_dir(trail_solution[r][used]):trail_loss[r]^(used&1)];
+        }
+    }
+    if(driver==DR_DASH&&starts(goMa,"LANTERN DASH")&&!key&&!last_key){
+        int round=0;assert(goMb&&sscanf(goMb,"ROUND %d",&round)==1&&round>=1&&round<=5);
+        int lane=-1,safe=-1;
+        for(int i=0;i<3;i++)if((goDot[15]>>(4+10*i)&7u)==7u)lane=i;
+        for(int y=3;y<=12;y++){
+            int mask=0;
+            for(int i=0;i<3;i++)if((goDot[y]>>(2+10*i)&127u)==127u)mask|=1<<i;
+            if(mask==3||mask==5||mask==6){safe=mask==6?0:mask==5?1:2;break;}
+        }
+        assert(lane>=0&&safe>=0);
+        int target=(win_mask&(1<<(round-1)))?safe:(safe+1)%3;
+        if(target<lane)key=K_LEFT;else if(target>lane)key=K_RIGHT;
     }
     last_key=key; return key;
 }
@@ -185,7 +210,7 @@ static void objHideAll(void){}
 static int menu(const char *title,const char *const *items,int count){
     menu_calls++;
     if(!strcmp(title,"PLAY")){
-        assert(count==7&&!strcmp(items[0],"WHICH WAY?")&&!strcmp(items[1],"COPY CAT")&&!strcmp(items[2],"HEARTBEAT")&&!strcmp(items[3],"STAR CATCH")&&!strcmp(items[4],"FIREFLY FLIP")&&!strcmp(items[5],"MOON HOP")&&!strcmp(items[6],"FRUIT TRAIL"));
+        assert(count==8&&!strcmp(items[0],"WHICH WAY?")&&!strcmp(items[1],"COPY CAT")&&!strcmp(items[2],"HEARTBEAT")&&!strcmp(items[3],"STAR CATCH")&&!strcmp(items[4],"FIREFLY FLIP")&&!strcmp(items[5],"MOON HOP")&&!strcmp(items[6],"FRUIT TRAIL")&&!strcmp(items[7],"LANTERN DASH"));
     } else assert(!strcmp(title,"FEED")&&count==2);
     return menu_choice;
 }
@@ -197,7 +222,7 @@ static void fixture(void){
     goMa=goMb=0; goMT=0; goLcdValid=0; goBeepT=0;goKit=0;
     installed=1; night=frames=full_copies=partial_copies=menu_calls=voices=sounds=saw_loss=saw_egg=0;
     copied_bytes=rect_calls=pixel_writes=0; driver=DR_IDLE; menu_choice=0; win_mask=31;
-    cancel_phase=0; cancel_key=last_key=0; random_byte=0;hop_sent=0;
+    cancel_phase=0; cancel_key=last_key=0; random_byte=0;hop_sent=0;trail_guided=trail_hints=0;
 }
 
 // Scalar reference: the previous byte-per-dot bitmap and complete LCD fill.
@@ -276,7 +301,7 @@ static void rendering_work(void){
            512-(sizeof goDot+sizeof goDrawn+sizeof goLcdValid+sizeof goLcdDark),
            (unsigned long long)animated,(unsigned long long)animated_pixels);
 }
-static int game(int id){ return id==0?goPlay():id==1?goMemory():id==2?goHeartbeat():id==3?goStarCatch():id==4?goFirefly():id==5?goMoonHop():goFruitTrail(); }
+static int game(int id){ return id==0?goPlay():id==1?goMemory():id==2?goHeartbeat():id==3?goStarCatch():id==4?goFirefly():id==5?goMoonHop():id==6?goFruitTrail():goLanternDash(); }
 static void fireflyMath(void){
     unsigned seen[512]={0};
     for(unsigned rem=0;rem<512;rem++){
@@ -289,6 +314,56 @@ static void fireflyMath(void){
     }
     for(int r=0;r<5;r++)assert(gf_min(gf_open[r])<=r+3);
     puts("Firefly Flip: all 512 distinct light configurations and 4608 cross moves verified");
+}
+/* Independent forward BFS: index each subset with a plain scan of all
+ * 32 original cells. Do not use the generated reverse graph or gt_hint. */
+static unsigned trailSubset(u32 berries,u32 left){
+    unsigned mask=0,bit=1;
+    for(int p=0;p<32;p++)if(berries&(1u<<p)){if(left&(1u<<p))mask|=bit;bit<<=1;}
+    return mask;
+}
+static int trailReference(const GtLevel*l,int start,u32 left){
+    if(l->walls&(1u<<start))return 255;
+    struct Node{u32 left;u8 pos,dist;} queue[1024];
+    u8 seen[1024]={0};int end=1;
+    queue[0]=(struct Node){left,(u8)start,0};
+    seen[32*trailSubset(l->berries,left)+start]=1;
+    for(int i=0;i<end;i++){
+        struct Node s=queue[i];if(!s.left)return s.dist;
+        for(int d=0;d<4;d++){
+            int x=s.pos%8,y=s.pos/8;
+            x+=d==0?-1:d==1?1:0;y+=d==2?-1:d==3?1:0;
+            if(x<0||x>=8||y<0||y>=4)continue;
+            int n=y*8+x;if(l->walls&(1u<<n))continue;
+            u32 rem=s.left&~(1u<<n);
+            unsigned index=32*trailSubset(l->berries,rem)+n;
+            if(seen[index])continue;
+            seen[index]=1;assert(end<1024);
+            queue[end++]=(struct Node){rem,(u8)n,(u8)(s.dist+1)};
+        }
+    }
+    return 255;
+}
+static void trailDistances(void){
+    int states=0;
+    for(int r=0;r<5;r++){
+        const GtLevel*l=&gtLevels[r];
+        for(u32 left=l->berries;;left=(left-1)&l->berries){
+            for(int pos=0;pos<32;pos++){
+                GtRun run={0};run.left=left;run.pos=(u8)pos;
+                int distance=trailReference(l,pos,left);
+                assert(gt_distance(r,&run)==distance);states++;
+                int hint=gt_hint(r,&run);
+                if(distance>l->limit)assert(hint==-2);
+                else if(!distance)assert(hint==-1);
+                else{assert(hint>=0&&hint<4&&gt_move(l,&run,hint));
+                    assert(gt_distance(r,&run)==distance-1);}
+            }
+            if(!left)break;
+        }
+    }
+    assert(states==2560);
+    printf("Fruit Trail exact remaining distances: %d forward-search comparisons and legal hint steps passed\n",states);
 }
 static void trailMath(void){
     int checks=0;
@@ -314,20 +389,41 @@ static void trailMath(void){
     }
     printf("Fruit Trail: five original solutions, reversible pickups, and %d move/boundary checks; Moon Hop all five timings verified\n",checks);
 }
+static void dashMath(void){
+    int checks=0;
+    for(int lane=0;lane<3;lane++)for(int safe=0;safe<3;safe++)
+    for(int next=-1;next<3;next++)for(int y=3;y<=11;y++){
+        goDashScene(lane,safe,next,y);
+        for(int i=0;i<3;i++){
+            unsigned mask=(goDot[y]>>(2+10*i))&127u;
+            assert((mask==127u)==(i!=safe));
+            assert(((goDot[15]>>(4+10*i)&7u)==7u)==(i==lane));
+            assert(((goDot[0]>>(2+10*i)&127u)==127u)==(next>=0&&i!=next));
+        }
+        assert(goDot[y]==goDot[y+1]);checks++;
+    }
+    for(int r=0;r<5;r++)for(int g=0;g<4+r;g++)assert(goDashGate[r][g]<3);
+    assert(checks==324);
+    printf("Lantern Dash: %d gate/preview/lane pixel combinations passed\n",checks);
+}
 static void games(void){
     int cases=0;
-    for(int id=0;id<7;id++) for(int mask=0;mask<32;mask++){
+    for(int id=0;id<8;id++) for(int mask=0;mask<32;mask++){
         fixture(); driver=DR_WHICH+id; win_mask=mask;
         int want=0; for(int i=0;i<5;i++) want+=(mask>>i)&1;
         assert(game(id)==want); assert(!events[GA_PLAY]); cases++;
     }
-    for(int id=0;id<7;id++) for(int key=0;key<2;key++) for(int phase=1;phase<=2;phase++){
+    for(int id=0;id<8;id++) for(int key=0;key<2;key++) for(int phase=1;phase<=2;phase++){
         fixture(); driver=DR_WHICH+id; cancel_phase=phase; cancel_key=key?K_START:K_B;
         assert(game(id)==-1&&frames<5000); cases++;
     }
     for(int key=0;key<2;key++){
         fixture(); driver=DR_COPY; cancel_phase=3; cancel_key=key?K_START:K_B; assert(goMemory()==-1); cases++;
     }
+    fixture();driver=DR_DASH;random_byte=1;assert(goLanternDash()==5);
+    fixture();driver=DR_DASH;random_byte=1;win_mask=0;assert(goLanternDash()==0);
+    fixture();driver=DR_TRAIL;trail_guided=1;
+    assert(goFruitTrail()==5&&trail_hints==86&&!events[GA_PLAY]);
     fixture(); driver=DR_HELD_A; assert(goHeartbeat()==0&&frames<1200);
     fixture(); driver=DR_IDLE; assert(goHeartbeat()==0&&frames<1200);
     for(int byte=0;byte<256;byte++){
@@ -344,14 +440,14 @@ static void games(void){
            cases,(unsigned long long)old_bytes,(unsigned long long)copied_bytes);
 }
 static void rewards(void){
-    for(int id=0;id<7;id++) for(int won=0;won<=5;won++){
+    for(int id=0;id<8;id++) for(int won=0;won<=5;won++){
         fixture(); driver=DR_WHICH+id; menu_choice=id; win_mask=(1<<won)-1;
         goAct(2); assert(menu_calls==1&&events[GA_PLAY]==1);
         assert(go.hap==(won>=3?4:3)&&go.wt==(won>=3?4:5)&&voices==(won>=3));
         assert(go.age==2); u8 record[GO_LEN]; memcpy(record,SRAM_BASE+GO_OFF,GO_LEN);
         assert(goUnpack(record)&&go.age==2);
     }
-    for(int id=0;id<7;id++){
+    for(int id=0;id<8;id++){
         fixture(); driver=DR_WHICH+id; menu_choice=id; go.hap=4; go.wt=1;
         goAct(2); assert(go.hap==4&&go.wt==1&&events[GA_PLAY]==1);
         fixture(); driver=DR_WHICH+id; menu_choice=id; cancel_phase=2; cancel_key=K_START;
@@ -362,7 +458,36 @@ static void rewards(void){
     fixture(); go.stage=GS_EGG; goAct(2); assert(!menu_calls&&!events[GA_PLAY]);
     fixture(); go.fl|=GF_SLEEP; goAct(2); assert(!menu_calls&&!events[GA_PLAY]);
     fixture(); go.fl=0; goAct(2); assert(!menu_calls&&!events[GA_PLAY]);
-    puts("seven-game reward thresholds/caps, completed-loss mission credit, cancel-without-reward and egg/sleep/inactive guards passed");
+    puts("eight-game reward thresholds/caps, completed-loss mission credit, cancel-without-reward and egg/sleep/inactive guards passed");
+}
+static void careChecklist(void){
+    int cases=0;
+    for(int age=0;age<=GS_ADULT;age++)for(int flags=0;flags<64;flags++)
+    for(int hunger=0;hunger<5;hunger++)for(int happy=0;happy<5;happy++)for(int mess=0;mess<4;mess++){
+        go.stage=(u8)age;go.fl=(u8)flags;go.hun=(u8)hunger;go.hap=(u8)happy;go.poop=(u8)mess;
+        Gotchi before=go;int sleeping=!!(flags&GF_SLEEP),active=!!(flags&GF_ON);
+        int desired[GC_ROWS]={!!(flags&GF_SICK),sleeping&&!(flags&GF_DARK),!hunger,!!mess,!happy,!!(flags&GF_FAKE)};
+        for(int i=0;i<GC_ROWS;i++){
+            int want=!active?GC_OK:age==GS_EGG?GC_EGG:!desired[i]?GC_OK:
+                (i>=GC_FEED&&sleeping)||(i==GC_SCOLD&&(!hunger||!happy||mess||(flags&GF_SICK)))?GC_WAIT:GC_NOW;
+            assert(goCareState(i)==want);
+            if(want==GC_NOW){assert(goCareIcon[i]!=5&&goCareIcon[i]!=7);}
+        }
+        assert(!memcmp(&before,&go,sizeof go));cases++;
+    }
+    fixture();go.hun=go.hap=0;go.poop=2;go.fl|=GF_SICK|GF_FAKE;
+    Gotchi before=go;u8 save[sizeof SRAM_BASE];memcpy(save,SRAM_BASE,sizeof save);
+    {const u16 keys[]={0,K_A};memcpy(partKeys,keys,sizeof keys);partAt=0;partCount=2;driver=DR_PARTS;
+     assert(goCarePick()==3&&partAt==partCount);}
+    {const u16 keys[]={0,K_DOWN,0,K_DOWN,0,K_A};memcpy(partKeys,keys,sizeof keys);partAt=0;partCount=6;driver=DR_PARTS;
+     assert(goCarePick()==0&&partAt==partCount);}
+    {const u16 keys[]={0,K_UP,0,K_A,0,K_B};memcpy(partKeys,keys,sizeof keys);partAt=0;partCount=6;driver=DR_PARTS;
+     assert(goCarePick()==-1&&partAt==partCount);}
+    assert(!memcmp(&before,&go,sizeof go)&&!memcmp(save,SRAM_BASE,sizeof save));
+    for(int i=0;i<GA_N;i++)assert(!events[i]);
+    fixture();before=go;memcpy(save,SRAM_BASE,sizeof save);driver=DR_STATS;
+    goAct(5);assert(!memcmp(&before,&go,sizeof go)&&!memcmp(save,SRAM_BASE,sizeof save));
+    printf("Care checklist: %d state combinations, exact action navigation, deferred false calls and read-only stats passed\n",cases);
 }
 static void saves_and_loss(void){
     int records=0;
@@ -429,7 +554,7 @@ static void pocketParts(void){
     assert(!memcmp(&before,&go,sizeof go)&&!memcmp(saved,SRAM_BASE,sizeof saved)&&!memcmp(beforeLook,look,sizeof look));
     printf("Pocket Parts: %d original costume/stage/facing pairs, actual apply/cancel/remove, LCD and source-save isolation passed\n",cases);
 }
-int main(void){ pictures(); rendering_work(); fireflyMath(); trailMath(); pocketParts(); games(); rewards(); saves_and_loss(); return 0; }
+int main(void){ pictures(); rendering_work(); fireflyMath(); trailMath(); trailDistances(); dashMath(); pocketParts(); games(); rewards(); careChecklist(); saves_and_loss(); return 0; }
 '''
 
 

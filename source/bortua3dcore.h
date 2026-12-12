@@ -252,7 +252,14 @@ static void bzStep(Bz*f,Bz*o,const BzIn*in){
 // ---- the opponent's pad: approach, circle, poke, block what it sees coming, sometimes a special (uses the same orbit vector as the player's ORBIT movement) ----
 static void bzAi(Bz*f,const Bz*o,BzIn*in){
     in->mx=in->mz=0; in->a=in->b=in->pa=in->pb=in->pj=in->guard=0;
-    if(o->st==BS_KO||o->st==BS_WIN||f->st==BS_KO) return;
+    if(o->st==BS_KO||o->st==BS_WIN||f->st==BS_KO||f->st==BS_WIN)return;
+    /* Don't roll a new ground action while the combat core is locked.
+       Keep the existing cooldown; allow one real jump kick in range. */
+    if(!bzFree(f)){
+        f->aiDo=0;if(f->aiT>0)f->aiT--;
+        if(f->st==BS_JUMP&&!f->jatk&&(f->vy>=0||f->y>240)&&bzDistXZ(f,o)<=bzMv[BM_JKICK].reach+BZ_BODY)in->b=in->pb=1;
+        return;
+    }
     int dx=(int)(o->x-f->x), dz=(int)(o->z-f->z), d=bzSqrt(dx*dx+dz*dz), lv=f->d, uy=0, ux=0;
     if(o->st==BS_ATK&&o->t<=bzMv[o->mv].start&&d<=bzMv[o->mv].reach+BZ_BODY+300&&f->aiDo!=2&&f->aiDo!=11){
         int r=rnd8()*100>>8; if(r<14+lv*8){ f->aiDo=2; f->aiT=10+(rnd8()&7); } else if(r<26+lv*8){ f->aiDo=11; f->aiSide=(rnd8()&1)?1:-1; f->aiT=9+(rnd8()&5); } }   // (it sees a blow coming: guard, or step out of its line)
@@ -273,6 +280,14 @@ static void bzAi(Bz*f,const Bz*o,BzIn*in){
         case 9: in->a=in->b=1; in->pa=1; f->aiDo=0; break;           // throw
         case 10: uy=-1; break;                                       // back off
         case 11: ux=f->aiSide; break;                                // out of the line
+    }
+    int mv=-1;
+    if(in->pa&&in->b)mv=BM_THROW;
+    else if(in->pa)mv=uy>0?BM_PALM:BM_JAB;
+    else if(in->pb)mv=uy<0?BM_SPIN:BM_KICK;
+    if(mv>=0&&d>bzMv[mv].reach+BZ_BODY){
+        in->a=in->b=in->pa=in->pb=0;
+        uy=1;ux=0;f->aiDo=1;f->aiT=4;
     }
     bzOrbitVec(f,o,uy,ux,&in->mx,&in->mz);
 }

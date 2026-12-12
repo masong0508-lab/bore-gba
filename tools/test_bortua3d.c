@@ -132,7 +132,37 @@ static void visual_tables(void){
     CHECK(widths==1035&&sizeof bzHW==1035,"triangular lookup size");
     printf("%d exact baked widths; %d render-only joint taper checks\n",widths,joints);
 }
+static void aiRecovery(void){
+    int cases=0;
+    const int locked[]={BS_ATK,BS_HIT,BS_BLOCK,BS_THROWN};
+    for(int lv=0;lv<=9;lv++)for(unsigned j=0;j<sizeof locked/sizeof *locked;j++)
+    for(int cooldown=0;cooldown<24;cooldown++)for(int action=0;action<12;action++){
+        Bz f,o;mk(&f,0,-400,0,lv);mk(&o,0,400,128,lv);
+        f.st=locked[j];f.aiT=cooldown;f.aiDo=action;o.st=BS_ATK;o.mv=BM_JAB;o.t=1;
+        u32 seed=lr;BzIn in=none();bzAi(&f,&o,&in);
+        CHECK(!in.mx&&!in.mz&&!in.a&&!in.b&&!in.pa&&!in.pb&&!in.pj&&!in.guard&&lr==seed,"locked fighter must not roll or issue an action");
+        CHECK(!f.aiDo&&f.aiT==(cooldown?cooldown-1:0),"locked cooldown progresses");cases++;
+    }
+    const int choices[]={7,3,4,5,9},moves[]={BM_JAB,BM_KICK,BM_PALM,BM_SPIN,BM_THROW};
+    for(int lv=0;lv<=9;lv++)for(int i=0;i<5;i++)for(int beyond=0;beyond<2;beyond++){
+        Bz f,o;mk(&f,0,-400,0,lv);mk(&o,0,-400+bzMv[moves[i]].reach+BZ_BODY+beyond,128,lv);
+        f.aiT=1;f.aiDo=choices[i];BzIn in=none();bzAi(&f,&o,&in);
+        if(beyond)CHECK(!in.pa&&!in.pb&&in.mz>0&&f.aiDo==1&&f.aiT==4,"out-of-range ground action becomes approach");
+        else{CHECK(in.pa||in.pb,"in-range ground attack");bzStep(&f,&o,&in);CHECK(f.st==BS_ATK&&f.mv==moves[i],"intended production attack");}
+        cases++;
+    }
+    for(int used=0;used<2;used++)for(int far=0;far<2;far++)for(int landing=0;landing<2;landing++){
+        Bz f,o;mk(&f,0,0,0,4);mk(&o,0,far?1800:800,128,4);
+        f.st=BS_JUMP;f.jatk=used;f.y=landing?30:400;f.vy=landing?-30:15;f.aiT=0;
+        BzIn in=none();bzAi(&f,&o,&in);
+        CHECK(!!in.pb==(!used&&!far&&!landing),"aerial attack only within its usable window");
+        if(in.pb){bzStep(&f,&o,&in);CHECK(f.jatk&&f.mv==BM_JKICK,"AI drives actual jump kick");}
+        cases++;
+    }
+    printf("%d BALLZ locked-frame, exact range, approach and airborne decision cases checked\n",cases);
+}
 int main(void){
+    aiRecovery();
     visual_tables();
     poses();
     airborne();

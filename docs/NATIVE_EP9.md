@@ -68,3 +68,89 @@ The optional build is `make native-ep9`. It produces `bore-native-ep9.gba`, a ma
 - [Complete EP1–9 Location Continuity Edition](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16537524585)
 - [Upgrade from Depth Edition](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16536133835)
 - [Individual EP4–9 patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16535744169)
+
+## Expansion playability follow-up — Night Shift recovery
+
+The warehouse Guide retains exact authored and one-push rejoins, and now recognizes a two-push correction of a single displaced crate. It checks the worker's reachable side before both pushes and confirms the authored next stand is accessible after the correction. The first instruction is marked 2 PUSH FIX; the next push is recomputed after the board changes. Unproven positions still display OFF ROUTE, immovable crates still show CRATE STUCK, and any guide use prevents Clean. The 30 original bays, medal thresholds, saved records and worker appearance remain unchanged. The new production host fixture enumerates two legal detours at every authored push boundary and follows each proposed fix. Native and historical overlay builds require verification before release.
+
+## Native EP7 Fruit Trail route guidance
+
+All five original Fruit Trail boards now show both steps left and the exact shortest number needed to collect the remaining fruit. R displays a legal next direction only if a full solution fits the budget; if not, the screen recommends Undo or Reset. The original movement, reversible pickups, authored limits, care rewards and player save stay unchanged. A 2560-byte immutable ROM distance table plus its 12-byte offsets replaces runtime path search; the minimum routes are 8, 13, 20, 22, 23 steps. The host regression compares every indexed state against independent forward searches and solves all five rounds through the actual R-hint controller path. Native builds remain gated.
+
+## EP4 input and EP6 caravan follow-up
+
+Arcade and BALLZ retain the most recent combat-button edge, with its original held modifiers, until a live physics step. A skipped render step or impact freeze no longer discards the press. No input crosses a pause or round boundary; separate presses are not merged into a throw. The host Arcade controller fixture replays both timing cases and the shared latch across 1,048,576 combinations. Native timing and 3D feel still need verification.
+
+Royal Dispatch now offers an explicit, confirmed sale of only the remaining required cargo, using the current receipt, premium schedule, actual stock and remaining wallet capacity. A quote is rechecked before the sale; an already complete, mispriced, short or unaffordable commission is not charged again. Odd-unit split-sale rounding that makes the exact target impossible is reported early. No new persistent flags, money grants or save changes. The economy fixture checks 1,936 full/partial combinations and ledger conservation; hosted builds remain required.
+
+## EP8 Watch journal and EP9 activity retry
+
+Start in Gold Watch now opens a five-row board journal with all 26 titles, best turns, par and medal status. Up/Down selects a board, L/R changes page, Select jumps to the next unfinished or Gold goal, A opens it and B preserves the current puzzle. Start inside the journal retains the optional visit-local portrait editor. Neither browsing nor cancel changes the player record; selecting another board resets only the visit's live puzzle. Controller fixtures cover direct board 26 access, goal jumping and a mid-solve cancel before a par finish.
+
+Last Tram failed activities offer R to retry the exact course and difficulty directly. A/B leaves the receipt; a successful retry advances the clock and grants its ordinary capped wage once. Cancelling a retried round leaves the previous trip unchanged. The native and overlay host replays drive an initial missed signal shift, a successful same-timetable retry and a cancelled retry. No new save bits, character editor or automatic rewards.
+
+## Last Tram exact waterfront route guidance
+
+Automatic guidance accounts for all three waybill states, current stop, automatic drop/load order, the two-parcel bag limit and the return to Dispatch. It indicates the next exchange or shoulder hop, minimum remaining crossings, and whether express, standard, or neither is still achievable. Manual waybill pins retain their existing behavior. The three authored express limits match the shortest complete routes (8, 10 and 6 crossings). A 486-byte immutable table replaces the old nearby-parcel priority rule; no runtime search or new save state. Host checks independently search and follow all 468 valid states; native and original overlay packaging remain gated.
+
+## BALLZ clipped sphere rendering
+
+The renderer rejects a sphere only when its full outer bounding box is outside the current clip rectangle. All three shaded layers, the original sphere proportions, depth ordering, and collision geometry remain unchanged for visible models. The shared disc scanline also skips an empty clipped row before forming its framebuffer pointer. No new static RAM. A host fixture compares the actual sphere/disc functions with an independent scalar rasterizer for all radii 0–52, screen edges, the fight HUD clip, and an inset preview clip (8,586 pixel-comparison cases). Native timing and link budgets still require measurement.
+
+## EP6 Kingdom road-network report
+
+Start > Road Network shows every building's coordinates and actual road distance to the nearest finished storehouse, or a specific missing-door/store/route warning. It includes unfinished building sites (including homes), distinguishes completed homes and amenities that do not need hauling, and respects the carrier engine's 254-step path limit. A single multi-source flood is computed when the paused report opens; no simulation map, reservation, goods, work counter or time is changed. The report uses bounded temporary stack memory and no new save or static RAM. The host regression compares 64 layouts against the actual carrier BFS maps and checks read-only behavior. Native compilation and hardware timing remain pending.
+
+## EP7 handheld care checklist
+
+R on the handheld care screen or A on Attention now opens a live six-row care checklist for medicine, lights, food, cleaning, play and false calls. It selects the first real actionable need, lets the player navigate other needs, and takes A only to the existing care icon; it never treats the pet or awards a mission automatically. Sleeping pets defer unavailable care, and false calls are deferred until real needs are addressed. B closes without changing age, care values or saved data. The read-only Stats screen also no longer adds an artificial care tick. The regular play-loop clock and existing action rules remain unchanged. Regression coverage enumerates 32,000 stage/flag/heart/mess states and checks direct navigation and read-only inspection; builds remain gated.
+
+## EP9 additional waterfront shifts
+
+The original three contracts remain unchanged. Morning Rush (8 crossings) collects three items from Jo's Cafe with a two-parcel bag; Studio Relay (6 crossings) links successive venue handoffs; Homeward Run (8 crossings) returns three parcels to Dispatch. The deck now shows its position out of six, and all new contracts share the same existing ranks, ordinary wages, wallet caps and save format. A final zero-crossing delivery at Dispatch remains legal when the crossing budget is exactly exhausted. The ROM route table grows by 486 bytes. Host checks cover six complete controller routes, a full-budget Homeward Run, 936 planner states and 2,772 bag/pin/stop cases. Build and packaging verification pending.
+
+## EP4 longer Rival Circuit competitions
+
+The three existing three-bout cards retain their original rival order and rules. Comeback Cup adds five distinct rivals (win three) and a final 25-versus-100-HP challenge; Grand Circuit adds all nine rivals in a new order (win five). Each bout uses the existing actual Arcade or BALLZ controller. The display reports bout and score totals and identifies the comeback handicap before play. Cancelling a bout retains its place, and replaying either card grants no career, mission, championship or duplicate save reward. No persistent fields. The expanded controller fixture exercises all 1,136 win/loss patterns in both modes, plus the existing cancellation, practice and fitting routes. Native and standard builds are required before promotion.
+
+## Six-contract replay correction
+
+The native candidate failed its controller replay at the original 2,400-frame limit. The old Night Mail walking fixture selected Up from the first entry, which now selects the sixth contract rather than Night Mail. Select the third entry explicitly and retain the original route, walking, manifest and quit/resume assertions. Add timeout diagnostics with replay name and HUD. The standard GBA build passed; native rerun is required. Do not relax the frame limit.
+
+## EP7 Lantern Dash
+
+The handheld now has eight games. Lantern Dash is a five-round, three-lane obstacle challenge: each approaching gate blocks two lanes, the top LCD row previews the next gate, and Left/Right moves one lane. The five rounds contain 4–8 gates (30 total), progressively faster and mirrored using the existing RNG. Collision is judged from the final visible lane. Three or more round wins use the original play/happiness/weight/mission rules; cancellation grants nothing. No saved fields, new static buffers or replacement of the active pet. The host suite adds all win/loss and cancellation routes, reward checks, 324 exact gate/preview/runner combinations, and mirrored full-win/full-loss replays. Native compilation and timing remain gated.
+
+## EP6 all-season Royal Dispatch commissions
+
+Royal Dispatch now has eight commissions instead of four, retaining the original four and adding Ferry Repairs (wood and planks, 900), Camp Supplies (wool and wood, 875), Beacon Glass (crystal and stone, 1,600), and Bridge Stones (cut stone and stone, 1,375). Each asks for ten of each good at its exact premium-window price. Every one of the eight premium goods now has a matching commission over the 64-day caravan cycle. The existing confirmed sale, partial receipt, purse limit, ledger and duplicate refusal rules are unchanged. Tests cover the complete premium calendar and 3,872 complete/partial combinations. No new saved flags or extra cash grant. Await hosted verification.
+
+## EP5 mirrored warehouse practice
+
+L on the bay selection screen switches between the original shift and a mirrored practice deck containing all 30 existing bays. The preview, movement, collision, authored path, one/two-push guidance, retry, undo and par are reflected consistently. The practice deck has a separate visit-local set of best scores and medals. Only the original deck is copied to the linked player save or eligible for wages; the active resident remains the worker in both. No new save fields or static RAM. Tests replay all 30 reflected authored paths, follow their actual guide, undo them and check separate medal records. Native and pinned-overlay packaging still require verification.
+
+## EP8 Reverse Watch practice
+
+Left/Right inside the Watch Journal switches the selected deck between Gold Watch and Reverse Watch; L/R still pages through titles. A enters the selected board, and cancelling retains the active puzzle and its history. All 26 reverse boards turn linked hands counterclockwise, with exact mode-specific par and hints obtained by reflecting dial states about their targets in the existing ROM lookup. A separate visit-local 26-score array tracks reverse medals. Only the normal deck is written to the existing player record; no extra rewards or saved fields. Regression coverage includes independent reverse-graph searches for every authored dial state, real controller solves of all 26 reverse boards, and cancellation without resetting a normal puzzle. Native and standard build gates remain pending.
+
+## EP9 playable Jo's Cafe Table Service
+
+Jo's Cafe retains instant Work, Talk and Cook. A fourth entry opens a three-difficulty Table Service shift with the active resident walking in a perspective room between a counter and three tables. A collects a fresh meal at the counter and delivers it at the highlighted table; wrong actions cost time and expired orders give no credit. Three authored order schedules rotate with the saved trip timetable; Easy/Normal/Expert serve 6/8/10 tickets at increasing urgency. Great means every ticket served; Clear requires at least two-thirds. Pay is the existing challenge wage and capped wallet, with no story rank or automatic relationship credit. Failed and cancelled shifts do not advance time or cash. The same-course retry and normal save format remain unchanged. The host fixture covers 36 full and three partial controller shifts, wrong-station rejection, cancellation, capped-pay quotes and actual cafe-menu payout. Native compilation and memory gates remain pending.
+
+Cafe replay preflight: retain a released frame after the explicit start press. Independent keypad sampling reproduced all 36 perfect routes and the one-missed-ticket recovery at each difficulty with this gap. Keep the original courier five-second warning; label the foreground table above the HUD and draw the tray in the resident's depth layer. Native execution remains the authoritative gate.
+
+## EP8 dirty-region clock rendering
+
+Both Watch decks keep their stable heading, portrait and control strip on dial selection and moves. Cursor updates transfer 236×67×2 = 31,624 bytes instead of 76,800 (58.8% less transfer); turn, undo and reset updates transfer 236×107×2 = 50,504 bytes (34.2% less). Board changes and returning from the journal still force full redraws. Repeated hints already at the selected dial and empty undo/reset do no transfer. No added persistent RAM or save changes. Host framebuffer fixture compares cursor and solve transitions in both decks against a complete redraw using deterministic drawing primitives. Native link and actual hardware frame timing remain to be checked.
+
+## EP9 Cafe interaction and depth polish
+
+Table Service now buffers A only in the last two ticks of the current walking step, then resolves it against the exact arrival cell. Early taps do not carry across cells, and expired tickets clear a buffered action. Adds brief pickup, service, wrong-station and expiry feedback and seated customers with the waiting customer's raised hand, drawn behind the table top. No change to score thresholds, wages, trip clock, story ranks or save format. Tests add 36 full buffered controller shifts to the previous 39 replays and exercise all adjacent-cell arrival directions, early presses and expiry boundaries. New native and standard builds are required; real frame-rate impact is not yet measured.
+
+## EP4 opponent decision recovery and range
+
+Both fighter modes now avoid choosing attacks while the existing combat state is locked by attack recovery, hit/block stun or a throw. Cooldowns still elapse and the opponent may use its one legal airborne attack when in reach. On the ground, a selected attack outside its actual reach becomes a short approach rather than an empty swing; damage, collision, animation, move list, ladder and persistent records remain unchanged. Host tests exercise locked frames without RNG calls, per-move reach boundaries, both landing/airborne guards, and actual BALLZ attack selection. The existing AI fight simulations remain enabled. This is a gameplay and avoidable-computation change, not a measured FPS improvement; new builds and difficulty feel still need verification.
+
+## EP4 BALLZ shadow clipping
+
+Shadow ellipse projection, shading and immutable width lookup are unchanged. Reject wholly invisible shadow bounds and visit only rows intersecting the current clip; a row outside the horizontal clip also skips its rectangle call. No extra saved or static data. Adds 5,145 framebuffer comparisons with independent scalar ellipse widths across three clip rectangles, seven heights and five widths, including the large-radius fallback. Actual cartridge frame timing remains unmeasured.

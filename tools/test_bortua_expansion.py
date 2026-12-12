@@ -17,6 +17,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 ARCADE = (ROOT / 'source/bortua.h').read_text()
 BALLZ = (ROOT / 'source/bortua3d.h').read_text()
+BALLZ_CORE = (ROOT / 'source/bortua3dcore.h').read_text()
 MAIN = (ROOT / 'source/main.c').read_text()
 
 
@@ -59,13 +60,55 @@ static char*slCat(char*d,const char*s){while(*s)*d++=*s++;*d=0;return d;}
 static char*slNum(char*d,int n){sprintf(d,"%d",n);return d+strlen(d);}
 static int rnd8(void){return 255;}
 '''
+AI_PREFIX = r'''
+typedef int8_t s8;
+#include "bortuaart.h"
+#define BF_BODY 8
+#define BF_SEP 34
+typedef struct{int x,face,st,t,mv,aiT,aiDo,y,vy;u8 d,jatk,popped;}Bf;
+static Bf bfF[2];
+'''
+AI_TEST = r'''
+int main(void){
+    int cases=0;
+    Bf*f=&bfF[0],*o=&bfF[1];
+    int locked[]={FS_ATK,FS_HIT,FS_BLOCK,FS_THROWN,FS_TAUNT};
+    for(int lv=0;lv<=9;lv++)for(unsigned j=0;j<sizeof locked/sizeof *locked;j++)
+    for(int cooldown=0;cooldown<24;cooldown++)for(int action=0;action<11;action++){
+        *f=(Bf){.face=1,.st=locked[j],.aiT=cooldown,.aiDo=action,.d=(u8)lv};
+        *o=(Bf){.x=36*256,.face=-1,.st=FS_ATK,.mv=MV_PUNCH,.t=1};
+        unsigned before=ai_random_calls;
+        assert(!bfAi(f,o)&&ai_random_calls==before);
+        assert(!f->aiDo&&f->aiT==(cooldown?cooldown-1:0));cases++;
+    }
+    const int choice[]={7,3,4,5,8,9},moves[]={MV_PUNCH,MV_KICK,MV_PALM,MV_SPIN,MV_LKICK,MV_THROW};
+    const u16 keys[]={K_A,K_B,K_RIGHT|K_A,K_LEFT|K_B,K_DOWN|K_B,K_A|K_B};
+    for(int lv=0;lv<=9;lv++)for(int i=0;i<6;i++)for(int beyond=0;beyond<2;beyond++){
+        int reach=bfReach(moves[i])+BF_BODY;if(i==5&&reach>BF_SEP+8)reach=BF_SEP+8;
+        *f=(Bf){.face=1,.st=FS_IDLE,.aiT=1,.aiDo=choice[i],.d=(u8)lv};
+        *o=(Bf){.x=(reach+beyond)*256,.face=-1,.st=FS_IDLE};
+        u16 k=bfAi(f,o);
+        if(beyond)assert(k==K_RIGHT&&f->aiDo==1&&f->aiT==4);
+        else assert(k==keys[i]);
+        cases++;
+    }
+    for(int used=0;used<2;used++)for(int far=0;far<2;far++)for(int landing=0;landing<2;landing++){
+        *f=(Bf){.face=1,.st=FS_JUMP,.y=landing?-4:-60,.vy=landing?100:-100,.jatk=(u8)used};
+        *o=(Bf){.x=(far?100:36)*256,.face=-1,.st=FS_IDLE};
+        assert(bfAi(f,o)==(!used&&!far&&!landing?K_B:0));cases++;
+    }
+    printf("%d Arcade recovery, range and jump decision cases passed\\n",cases);
+}
+'''
 ARCADE_PREFIX = r'''
 #define BF_HUDH 30
 #define BF_BAN0 40
 #define BF_BAN1 90
 #define BFA_RINGL 29
 #define BFA_RINGR 210
-#define TICKS_FRAME 1
+#include "fight_input.h"
+static int tick_quantum=1;
+#define TICKS_FRAME tick_quantum
 #define VRAM_ADDR 0
 static u16 R_TM2D;
 static u32 REG_DMA3SAD,REG_DMA3DAD,REG_DMA3CNT;
@@ -81,10 +124,26 @@ static int bfShownHp[2],bfShownTr[2],bfShownT,bfShownW;
 static const char *bfCall;static int bfCallT;static char bfCallB[12];
 static int bfMayMoon,bfCodeOn,hhPUid;
 static int round_count,frames,live_steps,script[3],pause_mode,pause_used,menu_calls,expected_health=100;
+static int input_test,input_sent,input_seen;
 static void vsync(void){assert(++frames<5000);R_TM2D++;}
-static u16 keyNow(void){if(pause_mode&&!pause_used&&bfLive&&live_steps==2){pause_used=1;return K_START;}return 0;}
+static u16 keyNow(void){
+ if(input_test&&!input_sent&&bfLive&&live_steps==2){input_sent=1;return K_A|K_RIGHT;}
+ if(pause_mode&&!pause_used&&bfLive&&live_steps==2){pause_used=1;return K_START;}
+ return 0;
+}
 static void bfReset(Bf*f,int x,int face){f->x=x*256;f->y=0;f->face=face;f->hp=f->trail=100;f->st=FS_IDLE;f->popped=0;if(f==bfF){round_count++;live_steps=0;}}
-static void bfStep(Bf*f,Bf*o,u16 k,u16 pr){(void)o;(void)k;(void)pr;if(f==bfF&&bfLive&&++live_steps>=6){int winner=script[round_count-1];bfF[1-winner].hp=0;bfF[1-winner].st=FS_KO;}}
+static void bfStep(Bf*f,Bf*o,u16 k,u16 pr){
+ (void)o;
+ if(f==bfF&&bfLive){
+  ++live_steps;
+  if(input_test){
+   if(live_steps==2&&input_test==1)bfStop=3;
+   if(live_steps==3){assert(pr==K_A&&k==(K_A|K_RIGHT));input_seen++;}
+   else assert(!pr);
+  }
+  if(live_steps>=6){int winner=script[round_count-1];bfF[1-winner].hp=0;bfF[1-winner].st=FS_KO;}
+ }
+}
 static int bfFree(const Bf*f){return f->st==FS_IDLE;}
 static u16 bfAi(Bf*f,Bf*o){(void)f;(void)o;return 0;}
 static int bfDist(void){return 80;}
@@ -135,6 +194,27 @@ int main(void){
         assert(bfMatch(0,1,hp)==!result&&round_count==1&&bfF[result].wins==1);cases++;
     }
     expected_health=100;
+    for(int kind=1;kind<=2;kind++){
+        input_test=kind;input_sent=input_seen=0;tick_quantum=kind==1?1:2;
+        round_count=frames=live_steps=bfLive=0;script[0]=0;memset(bfF,0,sizeof bfF);
+        assert(bfMatch(0,1,100)==1&&input_sent==1&&input_seen==1);
+    }
+    input_test=0;tick_quantum=1;
+    for(unsigned held=0;held<1024;held++)for(unsigned edge=0;edge<1024;edge++){
+        FightInput q={0};u16 state=0;
+        fight_input_latch(&q,(u16)held,(u16)edge,K_A|K_B|K_L);
+        fight_input_latch(&q,0,0,K_A|K_B|K_L);
+        unsigned expected=edge&(K_A|K_B|K_L);
+        assert(fight_input_take(&q,K_DOWN,&state)==expected&&state==(expected?held:K_DOWN));
+        assert(!fight_input_take(&q,K_DOWN,&state)&&state==K_DOWN);
+    }
+    {FightInput q={0};u16 held=0;
+     fight_input_latch(&q,K_A|K_LEFT,K_A,K_A|K_B);
+     fight_input_latch(&q,K_B|K_RIGHT,K_B,K_A|K_B);
+     assert(fight_input_take(&q,0,&held)==K_B&&held==(K_B|K_RIGHT));
+     fight_input_latch(&q,K_A,K_A,K_A|K_B);fight_input_clear(&q);
+     assert(!fight_input_take(&q,0,&held)&&held==0);}
+    puts("Arcade actual hit-stop and zero-step input replay, 1,048,576 latch combinations and no invented throw passed");
     printf("%d Arcade fresh-score, best-of-three, ladder, rematch, pause/resume and quit routes passed\n",cases);
 }
 '''
@@ -248,6 +328,87 @@ static void hud(void){
 int main(void){ordering();fitProjection();hud();for(helpMode=0;helpMode<2;helpMode++)assert(!bfPause(helpMode));assert(helpRows==24);puts("24 mode-specific move-list rows fit the actual game font");return 0;}
 '''
 
+SPHERE_PREFIX = r'''
+#include "bortua3dvisual.h"
+static u16 fb[SW*SH],expected[SW*SH];
+static int cX0,cY0;
+static unsigned cW=SW,cH=SH;
+static unsigned shadow_calls;
+static void rect(int x,int y,int w,int h,u16 c){
+    shadow_calls++;
+    int x1=x+w,y1=y+h;
+    if(x<cX0)x=cX0;if(y<cY0)y=cY0;
+    if(x1>cX0+(int)cW)x1=cX0+(int)cW;
+    if(y1>cY0+(int)cH)y1=cY0+(int)cH;
+    for(int yy=y;yy<y1;yy++)for(int xx=x;xx<x1;xx++)fb[yy*SW+xx]=c;
+}
+'''
+SPHERE_TEST = r'''
+/* Independent scalar reference for the original three overlaid discs.
+ * Check actual framebuffer bytes, including the untouched clip border.
+ * The reference scans pixels, never uses the production width table. */
+static void scalarDisc(int x,int y,int r,u16 col){
+    if(r<1)r=1;if(r>BZ_RMAX)r=BZ_RMAX;
+    for(int yy=cY0;yy<cY0+(int)cH;yy++)for(int xx=cX0;xx<cX0+(int)cW;xx++){
+        int dx=xx-x,dy=yy-y;
+        if(dy>=-r&&dy<=r&&dx*dx+dy*dy<=r*r+r)expected[yy*SW+xx]=col;
+    }
+}
+static void oldBall(int x,int y,int r,const u16*m){
+    if(r<=4){scalarDisc(x,y,r,m[1]);return;}
+    if(r>BZ_RMAX)r=BZ_RMAX;
+    scalarDisc(x,y,r,m[0]);scalarDisc(x-r/6,y-r/6,r*4/5,m[1]);
+    if(r>=9)scalarDisc(x-r*2/5,y-r*2/5,r*2/5,m[2]);
+}
+static void shadowEquivalence(void){
+    const int widths[]={2,6,22,54,91},heights[]={1,2,5,12,44,45,70};
+    unsigned prior=0,actual=0;int cases=0;
+    for(int clip=0;clip<3;clip++){
+        cX0=clip==2?36:0;cY0=clip?26:0;cW=clip==2?168:SW;cH=clip==2?102:SH-cY0;
+        for(unsigned a=0;a<sizeof widths/sizeof *widths;a++)for(unsigned b=0;b<sizeof heights/sizeof *heights;b++){
+            int rx=widths[a],ry=heights[b];
+            int xx[]={cX0-rx-1,cX0-rx,cX0,cX0+(int)cW/2,cX0+(int)cW,cX0+(int)cW+rx-1,cX0+(int)cW+rx};
+            int yy[]={cY0-ry-1,cY0-ry,cY0,cY0+(int)cH/2,cY0+(int)cH,cY0+(int)cH+ry-1,cY0+(int)cH+ry};
+            for(unsigned i=0;i<sizeof xx/sizeof *xx;i++)for(unsigned j=0;j<sizeof yy/sizeof *yy;j++){
+                int sx=xx[i],sy=yy[j];memset(fb,0x65,sizeof fb);memcpy(expected,fb,sizeof fb);
+                for(int dy=-ry;dy<=ry;dy++){
+                    int y=sy+dy;if(y<cY0||y>=cY0+(int)cH)continue;
+                    int v=ry*ry-dy*dy+(ry<=BZ_RMAX&&abs(dy)!=ry?ry:0),rad=0;
+                    while((rad+1)*(rad+1)<=v)rad++;
+                    int hw=rx*rad/ry;
+                    for(int x=cX0;x<cX0+(int)cW;x++)if(abs(x-sx)<=hw)expected[y*SW+x]=RGB(1,2,6);
+                }
+                shadow_calls=0;bzShadowRows(sx,sy,rx,ry);assert(!memcmp(expected,fb,sizeof fb));
+                assert(shadow_calls<=(unsigned)(2*ry+1));prior+=(unsigned)(2*ry+1);actual+=shadow_calls;cases++;
+            }
+        }
+    }
+    assert(actual<prior/2);
+    printf("%d BALLZ shadow clip pixel comparisons; %u -> %u scanline draws\\n",cases,prior,actual);
+}
+int main(void){
+    shadowEquivalence();
+    static const u16 colors[]={123,456,789};
+    int checks=0,empty=0;
+    for(int clip=0;clip<3;clip++){
+        cX0=clip==2?36:0;cY0=clip?26:0;cW=clip==2?168:SW;cH=clip==2?102:SH-cY0;
+        for(int r=0;r<=52;r++){
+            const int xx[]={cX0-r-1,cX0-r,cX0,cX0+r,cX0+(int)cW/2,cX0+(int)cW-r,cX0+(int)cW,cX0+(int)cW+r-1,cX0+(int)cW+r};
+            const int yy[]={cY0-r-1,cY0-r,cY0,cY0+(int)cH/2,cY0+(int)cH,cY0+(int)cH+r};
+            for(unsigned i=0;i<sizeof xx/sizeof *xx;i++)for(unsigned j=0;j<sizeof yy/sizeof *yy;j++){
+                memset(fb,0x65,sizeof fb);memcpy(expected,fb,sizeof fb);
+                oldBall(xx[i],yy[j],r,colors);bzBallDraw(xx[i],yy[j],r,colors);
+                assert(!memcmp(fb,expected,sizeof fb));checks++;
+                int written=0;for(int p=0;p<SW*SH;p++)written+=fb[p]!=0x6565;
+                empty+=!written;
+            }
+        }
+    }
+    assert(empty>0);
+    printf("%d BALLZ clipped sphere pixel comparisons; %d fully empty draws verified\\n",checks,empty);
+    return 0;
+}
+'''
 CIRCUIT_PREFIX = r'''
 #include "rival_circuit.h"
 #include "bortua_fit.h"
@@ -255,17 +416,20 @@ static BfFit bfFit;
 static int edits;
 static void bfFitEdit(void){edits++;bfFitStep(&bfFit,BFF_BUILD,1);}
 static const struct {const char*nm;} bfLadder[9]={{"R0"},{"R1"},{"R2"},{"R3"},{"R4"},{"R5"},{"R6"},{"R7"},{"R8"}};
-static int menus[48],nmenu,at,results[12],nresult,resultAt,chosenMode,chosenCard,expectedRival[12],expectedRule,scouts;
+static int menus[48],nmenu,at,results[12],nresult,resultAt,chosenMode,chosenCard,expectedRival[12],expectedRule,expectedRules[12],scouts;
+static char expectedSummary[32];
 static int menu(const char*t,const char*const*items,int n){
     assert(at<nmenu&&items&&n>0);
     int c=menus[at++];assert(c>=-1&&c<n);
-    if(!strncmp(t,"BOUT",4)){assert(n==3);assert(!strcmp(items[1],"SCOUTING REPORT"));}
+    if(!strncmp(t,"BOUT",4)){assert(n==3);assert(!strcmp(items[1],"SCOUTING REPORT"));
+        if(expectedRule<0){assert(resultAt<nresult);assert(!!strstr(items[0],"25 HP")== (expectedRules[resultAt]==BF_RULE_COMEBACK));}}
+    if(expectedSummary[0]&&!strncmp(t,"CIRCUIT ",8)&&!strcmp(items[0],"RUN IT BACK"))assert(!strcmp(t,expectedSummary));
     return c;
 }
 static void helpScreen(const char*t,const char*const*l,int n){assert(!strcmp(t,"RIVAL SCOUT")&&n==5&&l[0]);scouts++;}
 static int trial(int mode,int rival,int rule){
-    assert(mode==chosenMode&&rival==expectedRival[resultAt]&&rule==expectedRule);
     assert(resultAt<nresult);
+    assert(mode==chosenMode&&rival==expectedRival[resultAt]&&rule==(expectedRule<0?expectedRules[resultAt]:expectedRule));
     return results[resultAt++];
 }
 static int bfRun(int rival,int rule){return trial(0,rival,rule);}
@@ -278,19 +442,27 @@ static void setup(const int*keys,int nk,const int*outcomes,int nr){
 }
 int main(void){
     int routes=0;
-    for(int mode=0;mode<2;mode++)for(int card=0;card<3;card++)for(int mask=0;mask<8;mask++){
-        chosenMode=mode;chosenCard=card;expectedRule=BF_RULE_CIRCUIT;
-        BfCircuit c;assert(bfCircuitStart(&c,card));int seen=0,wins=0,score[3];
-        for(int i=0;i<3;i++){
+    static const int lengths[]={3,3,3,5,9};
+    for(int mode=0;mode<2;mode++)for(int card=0;card<BF_CIRCUITS;card++)for(int mask=0;mask<(1<<lengths[card]);mask++){
+        chosenMode=mode;chosenCard=card;expectedRule=-1;
+        BfCircuit c;assert(bfCircuitStart(&c,card));int seen=0,wins=0,score[BF_CIRCUIT_MAX];
+        int length=lengths[card];assert(bfCircuitLength(&c)==length&&bfCircuitTarget(&c)==length/2+1);
+        for(int i=0;i<length;i++){
             int rival=bfCircuitRival(&c);assert(rival>=0&&rival<9&&!(seen&(1<<rival)));seen|=1<<rival;
             expectedRival[i]=rival;score[i]=(mask>>i)&1;
+            int rule=card==3&&i==4?BF_RULE_COMEBACK:BF_RULE_CIRCUIT;
+            expectedRules[i]=rule;assert(bfCircuitRule(&c)==rule);
+            assert(bfRoundsNeeded(rival,rule)==1&&bfStartingHealth(rival,rule)==(rule==BF_RULE_COMEBACK?25:100));
             BfCircuit old=c;assert(!bfCircuitResult(&c,-1)&&!memcmp(&old,&c,sizeof c));
             assert(bfCircuitResult(&c,score[i]));wins+=score[i];
         }
-        assert(c.wins==wins&&c.bout==3&&bfCircuitRival(&c)<0&&!bfCircuitResult(&c,1));
-        int keys[]={5,mode,card,1,0,0,0,2};
-        setup(keys,8,score,3);assert(bfModePick()==0&&at==nmenu&&resultAt==nresult&&scouts==1);routes++;
+        assert(c.wins==wins&&c.bout==length&&bfCircuitRival(&c)<0&&!bfCircuitResult(&c,1));
+        if(card==4)assert(seen==511);
+        snprintf(expectedSummary,sizeof expectedSummary,"CIRCUIT %s %d/%d",wins==length?"SWEEP":wins>length/2?"WON":"LOST",wins,length);
+        int keys[16]={5,mode,card,1};for(int i=0;i<length;i++)keys[4+i]=0;keys[4+length]=2;
+        setup(keys,5+length,score,length);assert(bfModePick()==0&&at==nmenu&&resultAt==nresult&&scouts==1);routes++;
     }
+    assert(routes==1136);expectedSummary[0]=0;
     // Cancelled bout does not consume its rival; leaving confirmation can resume.
     chosenMode=0;expectedRule=BF_RULE_CIRCUIT;expectedRival[0]=expectedRival[1]=0;expectedRival[2]=1;expectedRival[3]=2;
     {int keys[]={5,0,0,0,0,0,0,0,2},scores[]={-1,1,1,0};
@@ -398,7 +570,9 @@ with tempfile.TemporaryDirectory(prefix='bortua-expansion-') as td:
     units = {
         'fit': COMMON + FIT_PREFIX + ''.join(fn(ARCADE,n) for n in ('bfMul','bfLift','bfRamp','bfPalMake','bfSetYou')) + fn(BALLZ,'bfFitPreview2D') + fn(BALLZ,'bfFitEdit') + FIT_TEST,
         'circuit': COMMON + CIRCUIT_PREFIX + ''.join(fn(BALLZ,n) for n in ('bfPlayTrial','bfScout','bfPracticePick','bfCircuitPick','bfModePick')) + CIRCUIT_TEST,
+        'ai': COMMON.replace('static int rnd8(void){return 255;}', 'static unsigned ai_random_calls;static int rnd8(void){ai_random_calls++;return 255;}') + AI_PREFIX + ARCADE[ARCADE.index('enum { MV_'):ARCADE.index('static int bfReach')] + re.search(r'^enum \{ FS_[^\n]*', ARCADE, re.M).group() + '\n' + ''.join(fn(ARCADE,n) for n in ('bfReach','bfDist','bfFree','bfAi')) + AI_TEST,
         'arcade': COMMON + ARCADE_PREFIX + re.search(r'^static const u16 bfKon[^\n]*', ARCADE, re.M).group() + '\n' + fn(ARCADE, 'bfPause') + fn(ARCADE, 'bfMatch') + ARCADE_TEST,
+        'sphere': COMMON + SPHERE_PREFIX + fn(BALLZ_CORE, 'bzSqrt') + fn(BALLZ, 'bzShadowRows') + fn(MAIN.replace('IWRAM_ARM ', ''), 'discLut') + fn(BALLZ, 'bzDisc') + fn(BALLZ, 'bzBallDraw') + SPHERE_TEST,
         'render': COMMON + RENDER_PREFIX + ''.join(fn(MAIN.replace('IWRAM_THUMB __attribute__((noclone)) ', ''), n) for n in ('fIdx','fCode','fNext','tw','text')) + fn(BALLZ, 'bzAddBalls') + fn(BALLZ, 'bzDrawList') + fn(BALLZ, 'bzBar') + fn(BALLZ, 'bzHudBars') + fn(BALLZ, 'bzHud') + RENDER_HELP + fn(ARCADE, 'bfPause') + RENDER_TEST,
     }
     for name in sys.argv[1:] or units:
