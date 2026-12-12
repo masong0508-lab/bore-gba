@@ -75,6 +75,8 @@ jobs:
           python3 tools/test_gotchi_games.py
           cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/test_epi_watch.c -o /tmp/epi-watch
           ASAN_OPTIONS=detect_leaks=0 /tmp/epi-watch
+          cc -std=c11 -O2 -Wall -Wextra -Werror=implicit-function-declaration -fno-pie -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all tools/test_watch_record.c -o /tmp/watch-record
+          ASAN_OPTIONS=detect_leaks=0 /tmp/watch-record
           python3 tools/test_horde_survivors.py
           for check in work hand hold adv sim dom mis cap castle chain comfort mem play pos slot flash amb done fx giant giants over view; do
             sh "tools/test_king${check}.sh"
