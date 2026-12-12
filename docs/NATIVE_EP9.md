@@ -116,3 +116,7 @@ The three existing three-bout cards retain their original rival order and rules.
 ## Six-contract replay correction
 
 The native candidate failed its controller replay at the original 2,400-frame limit. The old Night Mail walking fixture selected Up from the first entry, which now selects the sixth contract rather than Night Mail. Select the third entry explicitly and retain the original route, walking, manifest and quit/resume assertions. Add timeout diagnostics with replay name and HUD. The standard GBA build passed; native rerun is required. Do not relax the frame limit.
+
+## EP7 Lantern Dash
+
+The handheld now has eight games. Lantern Dash is a five-round, three-lane obstacle challenge: each approaching gate blocks two lanes, the top LCD row previews the next gate, and Left/Right moves one lane. The five rounds contain 4–8 gates (30 total), progressively faster and mirrored using the existing RNG. Collision is judged from the final visible lane. Three or more round wins use the original play/happiness/weight/mission rules; cancellation grants nothing. No saved fields, new static buffers or replacement of the active pet. The host suite adds all win/loss and cancellation routes, reward checks, 324 exact gate/preview/runner combinations, and mirrored full-win/full-loss replays. Native compilation and timing remain gated.

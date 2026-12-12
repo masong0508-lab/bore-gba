@@ -4,7 +4,7 @@
 //   NEEDS     HUNGER and HAPPY (four hearts each), DISCIPLINE, WEIGHT. It poops, it gets sick when the poop sits, it sleeps at night (turn the light
 //             off). When it needs something the ATTENTION icon lights up; leave it lit too long and that is a CARE MISTAKE. Sometimes it calls for
 //             nothing at all: that is a test, and SCOLD is the answer. Neglect it badly and it goes back to its home planet (a new egg is waiting).
-//   ICONS     LEFT RIGHT pick, A uses: FEED (a MEAL or a SNACK), LIGHT, PLAY (WHICH WAY?, COPY CAT, HEARTBEAT, STAR CATCH, FIREFLY FLIP, MOON HOP, FRUIT TRAIL), MEDICINE, CLEAN, STATS,
+//   ICONS     LEFT RIGHT pick, A uses: FEED (a MEAL or a SNACK), LIGHT, PLAY (WHICH WAY?, COPY CAT, HEARTBEAT, STAR CATCH, FIREFLY FLIP, MOON HOP, FRUIT TRAIL, LANTERN DASH), MEDICINE, CLEAN, STATS,
 //             SCOLD, and the ATTENTION light. B leaves.
 //   TIME      runs while you hold it (a tick every half second) and while you live your life (a tick every game minute), so it keeps you company.
 //             While you play, a hungry or messy blob BEEPS at you now and then.
@@ -398,6 +398,61 @@ static int goFruitTrail(void){
     }
     return won;
 }
+/* LANTERN DASH: read each approaching two-lane gate and steer into the
+ * open lane. The top row previews the following gate. Five rounds,
+ * 4..8 gates and increasing speed; mirror the authored patterns with
+ * the existing RNG. Every gate has one open lane. No save allocation. */
+static const u8 goDashGate[5][8]={
+    {1,0,2,1},
+    {2,0,1,2,0},
+    {0,2,1,0,1,2},
+    {1,2,0,2,1,0,2},
+    {2,1,0,2,0,1,2,0}
+};
+static inline unsigned goDashMask(int safe){
+    unsigned m=0;
+    for(int i=0;i<3;i++)if(i!=safe)m|=127u<<(2+10*i);
+    return m;
+}
+static void goDashScene(int lane,int safe,int next,int y){
+    gdClear();
+    if(next>=0)goDot[0]=goDashMask(next);
+    goDot[1]=0xffffffffu;
+    for(int i=2;i<16;i++)goDot[i]=(1u<<10)|(1u<<20);
+    goDot[y]|=goDashMask(safe);goDot[y+1]|=goDashMask(safe);
+    unsigned shift=4u+10u*(unsigned)lane;
+    goDot[13]|=2u<<shift;goDot[14]|=7u<<shift;goDot[15]|=7u<<shift;
+}
+static int goLanternDash(void){
+    int won=0;u16 prev=keyNow();
+    for(int r=0;r<5;r++){
+        int lane=1,count=4+r,mirror=rnd8()&1,ok=1,pace=6-r;
+        for(int gate=0;gate<count;gate++){
+            int safe=goDashGate[r][gate],next=gate+1<count?goDashGate[r][gate+1]:-1;
+            if(mirror){safe=2-safe;if(next>=0)next=2-next;}
+            int shownLane=-1,shownY=-1;
+            for(int frame=0;frame<9*pace;frame++){
+                u16 k=keyNow(),pr=k&~prev;prev=k;
+                if(pr&(K_B|K_START))return -1;
+                if((pr&(K_LEFT|K_RIGHT))==K_LEFT&&lane>0)lane--;
+                else if((pr&(K_LEFT|K_RIGHT))==K_RIGHT&&lane<2)lane++;
+                int y=3+frame/pace;
+                if(y!=shownY||lane!=shownLane){
+                    goDashScene(lane,safe,next,y);goLcd(0);
+                    if(!gate&&!frame){goRoundMsg("LANTERN DASH  LEFT OR RIGHT",r,won);uiPresent();}
+                    else uiPresentRect(GL_X-4,GL_Y-4,GL_X+32*GL_P+4,GL_Y+16*GL_P+4);
+                    shownLane=lane;shownY=y;
+                }else vsync();
+            }
+            /* Judge the exact lane drawn on the final visible frame. */
+            if(lane!=safe){ok=0;break;}
+        }
+        won+=ok;goMsg(ok?"GATES CLEARED":"GATE HIT",ok?"A BRIGHT LITTLE RUN":"TRY THE NEXT ROUND");
+        uiPresent();sfxPlay(ok?SFX_STICK:SFX_BONK);
+        if(!goGameWait(45,&prev))return -1;
+    }
+    return won;
+}
 /* The attention panel is a read-only care checklist. It recommends a
  * real action rather than consuming a tick or giving an automatic reward.
  * Sleeping pets still allow medicine and lights, but not meals or games.
@@ -461,8 +516,8 @@ static void goAct(int i){
         else { if(go.hap<4) go.hap++; if(go.wt<98) go.wt+=2; if(go.snk<250) go.snk++; goMsg("CRUNCH","A SNACK  IT LOOKS VERY RELAXED"); stQEvent(QE_GOTCHI,GA_SNACK); }
         sfxPlay(SFX_MUNCH); break; }
     case 1: go.fl^=GF_DARK; goMsg(go.fl&GF_DARK?"LIGHTS OUT":"LIGHTS ON",sl?"GOOD NIGHT":"IT IS NOT SLEEPY"); stQEvent(QE_GOTCHI,GA_LIGHT); break;
-    case 2: { static const char* const games[7]={"WHICH WAY?","COPY CAT","HEARTBEAT","STAR CATCH","FIREFLY FLIP","MOON HOP","FRUIT TRAIL"}; int pick=menu("PLAY",games,7); goBody(); if(pick<0) return;
-        int w=pick==0?goPlay():pick==1?goMemory():pick==2?goHeartbeat():pick==3?goStarCatch():pick==4?goFirefly():pick==5?goMoonHop():goFruitTrail(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
+    case 2: { static const char* const games[8]={"WHICH WAY?","COPY CAT","HEARTBEAT","STAR CATCH","FIREFLY FLIP","MOON HOP","FRUIT TRAIL","LANTERN DASH"}; int pick=menu("PLAY",games,8); goBody(); if(pick<0) return;
+        int w=pick==0?goPlay():pick==1?goMemory():pick==2?goHeartbeat():pick==3?goStarCatch():pick==4?goFirefly():pick==5?goMoonHop():pick==6?goFruitTrail():goLanternDash(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
     case 3: if(!(go.fl&GF_SICK)){ goMsg("IT IS NOT SICK","IT SPITS IT OUT"); return; } go.fl&=(u8)~GF_SICK; goMsg("ALL BETTER",0); stQEvent(QE_GOTCHI,GA_MED); break;
     case 4: if(!go.poop){ goMsg("NOTHING TO CLEAN",0); return; } go.poop=0; goMsg("FLUSHED",0); sfxPlay(SFX_FLUSH); stQEvent(QE_GOTCHI,GA_CLEAN); break;
     case 5: goStats(); goBody(); return;
