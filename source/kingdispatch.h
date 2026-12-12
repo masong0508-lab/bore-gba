@@ -38,8 +38,40 @@ static inline KaOrderView kaOrderView(const KSim*S,const KaReceipt*r,int index,l
     if(r->opening[a]<10||r->opening[b]<10){
         v.status=KA_ORDER_SHORT;v.next=r->opening[a]<10?a:b;v.amount=10-r->opening[v.next];return v;
     }
-    if(room<kaPay(S,a,10-v.first)+kaPay(S,b,10-v.second)){v.status=KA_ORDER_PURSE;return v;}
+    int remaining=kaPay(S,a,10-v.first)+kaPay(S,b,10-v.second);
+    if(r->paid+remaining!=o->target){v.status=KA_ORDER_PAYOUT;return v;}
+    if(room<remaining){v.status=KA_ORDER_PURSE;return v;}
     v.next=v.first<10?a:b;v.amount=10-(v.first<10?v.first:v.second);
     v.status=KA_ORDER_NEXT;return v;
+}
+/* A quote is only offered for a viable receipt. The entire remaining
+ * commission is rechecked before either good changes hands. This is a
+ * regular stockpile sale, not a second mission or reward grant. */
+typedef struct {u8 good[2],qty[2];int pay;} KaDispatchBatch;
+static inline int kaDispatchQuote(const KSim*S,const KaReceipt*r,int index,long long room,KaDispatchBatch*out){
+    if(index<0||index>=KA_ORDER_N)return 0;
+    KaOrderView v=kaOrderView(S,r,index,room);
+    if(v.status!=KA_ORDER_NEXT)return 0;
+    const KaOrder*o=&kaOrders[index];
+    KaDispatchBatch q={{o->first,o->second},{(u8)(10-v.first),(u8)(10-v.second)},0};
+    for(int i=0;i<2;i++){
+        int g=q.good[i],n=q.qty[i];
+        if(n>S->R->goods[g]||n>S->made[g])return 0;
+        q.pay+=kaPay(S,g,n);
+    }
+    if(q.pay<=0||q.pay>room||q.pay+r->paid!=o->target)return 0;
+    *out=q;return 1;
+}
+static inline int kaDispatchSell(KSim*S,KaReceipt*r,int index,long long room,const KaDispatchBatch*expected){
+    KaDispatchBatch q;
+    if(!expected||!kaDispatchQuote(S,r,index,room,&q))return 0;
+    if(q.pay!=expected->pay||q.good[0]!=expected->good[0]||q.good[1]!=expected->good[1]||
+       q.qty[0]!=expected->qty[0]||q.qty[1]!=expected->qty[1])return 0;
+    for(int i=0;i<2;i++){
+        int g=q.good[i],n=q.qty[i];
+        S->R->goods[g]=(u16)(S->R->goods[g]-n);S->made[g]-=n;r->units+=n;
+    }
+    r->paid+=q.pay;
+    return q.pay;
 }
 #endif

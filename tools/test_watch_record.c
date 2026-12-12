@@ -17,7 +17,7 @@ static u8 look[LK_N]={2,1,0,3,4,2};
 static u16 base[7]={0,RGB(24,19,12),0,0,0,RGB(8,4,2),RGB(12,20,25)};
 static WatchRecord watchRecord;
 static u8 sgPid=7;
-static int sgDirty,frames,toasts,switchOwner,portraitFrames;
+static int sgDirty,frames,toasts,switchOwner,portraitFrames,journalFrames;
 static struct {const char*nm;} xmEpi[20];
 static u16 buttons[2048];static int at,count;
 static void push(int key){assert(count+2<2048);buttons[count++]=(u16)key;buttons[count++]=0;}
@@ -34,7 +34,7 @@ static int tw(const char*s,int sc){return (int)strlen(s)*sc;}
 static void rect(int x,int y,int w,int h,u16 c){(void)c;assert(x>=0&&y>=0&&x+w<=240&&y+h<=160);}
 static void box(int x,int y,int w,int h){rect(x,y,w,h,0);}
 static void disc(int x,int y,int r,u16 c){rect(x-r,y-r,2*r+1,2*r+1,c);}
-static void text(int x,int y,const char*s,u16 c,int scale){(void)c;(void)scale;assert(x>=0&&y>=0&&y<160&&s);if(!strcmp(s,"WATCH PORTRAIT"))portraitFrames++;}
+static void text(int x,int y,const char*s,u16 c,int scale){(void)c;(void)scale;assert(x>=0&&y>=0&&y<160&&s);if(!strcmp(s,"WATCH PORTRAIT"))portraitFrames++;if(!strcmp(s,"WATCH JOURNAL"))journalFrames++;}
 static void uiPresent(void){frames++;}
 static void vsync(void){}
 static void toast(const char*s){assert(!strcmp(s,"WATCH RECORD READY  SAVE GAME"));toasts++;}
@@ -69,13 +69,27 @@ int main(void){
  portraitCheck();
  for(int i=0;i<20;i++)xmEpi[i].nm="CHAPTER";
  watchRecordReset(&watchRecord,sgPid);
+ /* Open the journal mid-solve, browse and cancel, then finish at par. */
+ begin();
+ for(unsigned state=ewDeck[0].start;state!=ewDeck[0].goal;){
+  int hint;assert(ewDistance(&ewDeck[0],state,&hint)>0);
+  push(K_SEL);push(K_A);state=ewTurn(state,ewDeck[0].mask[hint]);
+  if(state!=ewDeck[0].goal){push(K_START);push(K_R);push(K_B);}
+ }
+ finish();assert(sgDirty&&watchRecord.best[0]==watchPar[0]&&journalFrames>0);
+ watchRecordReset(&watchRecord,sgPid);
+ begin();push(K_START);push(K_UP);push(K_A);solve(25);finish();
+ assert(sgDirty&&watchRecord.best[25]==watchPar[25]&&watchRecordSolved(&watchRecord)==1);
+ begin();push(K_START);push(K_SEL);push(K_A);solve(1);finish();
+ assert(sgDirty&&watchRecord.best[1]==watchPar[1]&&watchRecordSolved(&watchRecord)==2);
+ watchRecordReset(&watchRecord,sgPid);
  begin();
  for(int i=0;i<WATCH_BOARDS;i++){solve(i);if(i+1<WATCH_BOARDS)push(K_A);}
  finish();assert(sgDirty&&toasts==1&&watchRecordSolved(&watchRecord)==26&&watchRecordGold(&watchRecord)==26);
  assert(watchRecordPresent(&watchRecord,7)&&!watchRecordPresent(&watchRecord,8));
  WatchRecord full=watchRecord;
  begin();solve(0);finish();assert(!sgDirty&&!toasts&&!memcmp(&full,&watchRecord,sizeof full));
- begin();push(K_START);push(K_RIGHT);push(K_A);solve(0);finish();assert(!sgDirty&&!toasts&&!memcmp(&full,&watchRecord,sizeof full)&&portraitFrames>0);
+ begin();push(K_START);push(K_START);push(K_RIGHT);push(K_A);push(K_B);solve(0);finish();assert(!sgDirty&&!toasts&&!memcmp(&full,&watchRecord,sizeof full)&&portraitFrames>0);
  begin();push(K_A);finish();assert(!sgDirty&&!toasts&&!memcmp(&full,&watchRecord,sizeof full));
  unsigned char bytes[WATCH_RECORD_BYTES]={1};
  memcpy(bytes+1,full.best,WATCH_BOARDS);
@@ -92,5 +106,5 @@ int main(void){
  begin();solve(0);switchOwner=1;finish();
  assert(sgPid==8&&!sgDirty&&!toasts&&!memcmp(&before,&watchRecord,sizeof before));switchOwner=0;
  begin();solve(0);finish();assert(sgDirty&&watchRecordPresent(&watchRecord,8)&&!watchRecordPresent(&watchRecord,7));
- puts("Native Gold Watch: all 26 real controller solves, replay without duplicate writes, corrupt record rejection and owner isolation passed");
+ puts("Native Gold Watch: all 26 real controller solves, direct journal selection, cancel-preserved turns, portrait isolation, replay without duplicate writes and owner isolation passed");
 }

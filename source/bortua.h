@@ -403,13 +403,14 @@ static int bfPause(int ballz){
     return q==2;
 }
 #include "rival_circuit.h"
+#include "fight_input.h"
 static int bfMatch(int stage,int targetWins,int startHealth){
     Bf*p=&bfF[0], *o=&bfF[1]; int konI=0, tauntQ=0, tauntAt=0, payback=0;   // (tauntQ: a moon this round, 1 yours 2 theirs, at tauntAt; payback: 1 they owe you one, 2 paid)
     p->wins=o->wins=0;   // every ladder opponent and continue starts a fresh best of three
     for(int round=1;;round++){
         bfReset(p,120-40,1); bfReset(o,120+40,-1); p->hp=p->trail=startHealth; bfSp[0].t=bfSp[1].t=0; bfGas.t=0; bfStop=bfShake=bfFlashT=bfSlow=0; bfWtfT=0; bfFadeY=0; bfFxTiles();
         bfArRows(0,SH); bfHud(30); vsync(); bfShow(1); REG_DMA3SAD=(u32)(uintptr_t)fb; REG_DMA3DAD=VRAM_ADDR; REG_DMA3CNT=(SW*SH/2)|0x84000000u;
-        int phase=0, pt=0, secs=30, winner=-1; const char*why=0; u16 prev=keyNow(); bfCall=0; bfCallT=0;
+        int phase=0, pt=0, secs=30, winner=-1; const char*why=0; u16 prev=keyNow(); FightInput input={0}; bfCall=0; bfCallT=0;
         tauntQ=bfMoonRoll()?1+(rnd8()&1):0; tauntAt=150+rnd8()*4;   // (the round's roll)
         const char*banTx=(const char*)1; char rname[12]; { char*e=slCat(rname,round==3?"FINAL ROUND":"ROUND "); if(round<3) slNum(e,round); }
         voxSay(hhPUid,V_lets_fight);
@@ -428,20 +429,22 @@ static int bfMatch(int stage,int targetWins,int startHealth){
                                                        if(!tauntQ&&bfMoonRoll()){ tauntQ=1+(rnd8()&1); tauntAt=pt+60+(rnd8()&63); } } } else konI=q==bfKon[0]?1:0; } }
             if((pr&K_START)&&phase==1){ bfShow(0); objHideAll();
                 if(bfPause(0)) return -1;
-                prev=keyNow(); bfArRows(0,SH); bfHud(secs); vsync(); bfShow(1); REG_DMA3SAD=(u32)(uintptr_t)fb; REG_DMA3DAD=VRAM_ADDR; REG_DMA3CNT=(SW*SH/2)|0x84000000u; banTx=(const char*)1; tmStart(); tl=R_TM2D; acc=0; continue; }
-            for(int st=0;st<steps&&!done;st++){ if(st) pr=0;
+                prev=keyNow(); fight_input_clear(&input); bfArRows(0,SH); bfHud(secs); vsync(); bfShow(1); REG_DMA3SAD=(u32)(uintptr_t)fb; REG_DMA3DAD=VRAM_ADDR; REG_DMA3CNT=(SW*SH/2)|0x84000000u; banTx=(const char*)1; tmStart(); tl=R_TM2D; acc=0; continue; }
+            if(phase==1)fight_input_latch(&input,k,pr,K_A|K_B|K_UP);
+            for(int st=0;st<steps&&!done;st++){
                 if(bfShake>0) bfShake--; if(bfFlashT>0) bfFlashT--;
                 for(int i=0;i<2;i++) if(bfSp[i].t>0) bfSp[i].t--; if(bfGas.t>0) bfGas.t--;
                 if(bfStop>0){ bfStop--; continue; }   // (the hit stop: everything holds still for a beat)
                 if(bfSlow>0){ bfSlow--; if(bfSlow&1) continue; }   // (slow motion after a K.O.)
                 pt++; bfLive=phase==1;
                 if(phase==0&&pt>=100){ phase=1; pt=0; }
-                if(tauntQ&&phase==1&&pt>=tauntAt){ Bf*w=tauntQ==1?p:o; if(bfFree(w)&&p->st!=FS_TAUNT&&o->st!=FS_TAUNT){ tauntQ=0; bfTauntGo(w); if(w==p){ if(!payback) payback=1; pr=0; } } }
+                if(tauntQ&&phase==1&&pt>=tauntAt){ Bf*w=tauntQ==1?p:o; if(bfFree(w)&&p->st!=FS_TAUNT&&o->st!=FS_TAUNT){ tauntQ=0; bfTauntGo(w); if(w==p){ if(!payback) payback=1; fight_input_clear(&input); } } }
                 if(phase==1&&payback==1&&bfFree(o)&&p->st!=FS_TAUNT&&bfDist()>64&&(rnd8()&31)==0){ bfTauntGo(o); payback=2; }   // (they pay you back)
                 if(phase==1){
                     if(pt%60==59&&secs>0) secs--;
                     u16 ak=bfAi(o,p);   // (its attack buttons last one frame: each is a fresh press)
-                    bfStep(p,o,k,pr); bfStep(o,p,ak,ak);
+                    u16 step_k,step_pr=fight_input_take(&input,k,&step_k);
+                    bfStep(p,o,step_k,step_pr); bfStep(o,p,ak,ak);
                     if(bfFree(p)) p->face=o->x>p->x?1:-1; if(bfFree(o)||o->st==FS_ATK) o->face=p->x>o->x?1:-1;
                     int px_=(int)(p->x>>8), ox_=(int)(o->x>>8);
                     if(o->popped){ winner=0; why="BURST"; } else if(p->popped){ winner=1; why="BURST"; }
