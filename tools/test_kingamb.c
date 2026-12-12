@@ -74,6 +74,20 @@ int main(void){
         }
     }
     CHECK(kaSaleCount(-1)==0&&kaSaleCount(65535)==10,"sale count bounds");
+    int capCases=0;
+    for(int d=0;d<64;d+=8){
+        R.day=(u32)d+3;
+        for(int g=0;g<KG_GOODS;g++)for(int n=0;n<=10;n++){
+            for(int room=0;room<=kaPay(&S,g,n)+1;room+=room<10?1:13){
+                int want=0;while(want<n&&kaPay(&S,g,want+1)<=room)want++;
+                CHECK(kaAffordable(&S,g,n,room)==want,"wallet cap %d/%d/%d/%d",d,g,n,room);capCases++;
+            }
+        }
+    }
+    CHECK(kaAffordable(&S,0,65535,999999999999LL)==65535,"large room");
+    CHECK(kaAffordable(&S,0,10,-1)==0,"no room");
+    printf("%d capacity-limited sale quotes match brute force\n",capCases);
+
     printf("%d premium calendar dates and %d exact batch quote cases\n",calendar,quotes);
     // the books: a sale leaves nothing unbalanced
     { R.day=3; ksGift(&S,G_WOOD,30); CHECK(ksLedger(&S)==0,"books at the start"); int g=G_WOOD; int have=R.goods[g]; int n=have>10?10:have; R.goods[g]=(u16)(R.goods[g]-n); S.made[g]-=n; CHECK(ksLedger(&S)==0,"books after a sale (%d)",ksLedger(&S)); CHECK(R.goods[g]==have-n,"the stockpile fell by what was sold"); }
