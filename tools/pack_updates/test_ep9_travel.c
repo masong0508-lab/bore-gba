@@ -117,6 +117,17 @@ static void tram_shift(void){
  assert(s.won[0]==2&&s.won[1]==1&&s.won[2]==3);
  signal_receipt(10,10,200);
 }
+static void cafe_wages(void){
+ for(int cash=0;cash<=63;cash++){
+  Life s={.day=1,.phase=3,.cash=(unsigned)cash};
+  int expected=63-cash<5?63-cash:5;
+  assert(cafePay(&s)==expected);
+  inputs((int[]){128,1,1},3);visitStop(&s,1);
+  assert(used==count&&s.cash==(unsigned)(cash+expected));
+  if(expected){assert(s.phase==0&&s.day==2);char receipt[32];snprintf(receipt,sizeof receipt,"YOU RECEIVED %d.",expected*10);assert(screen_has(receipt));}
+  else assert(s.phase==3&&s.day==1&&screen_has("YOUR WALLET IS FULL."));
+ }
+}
 static void board_routes(void){
  Life s={.day=1,.cash=6};
  inputs((int[]){1},1);assert(!notes(&s));
@@ -471,7 +482,7 @@ int main(void){
  assert(restore(&a,"22222S3Y")&&a.day==1&&a.cash==6);
  assert(restore(&a,"5ZZZZZZY")&&a.day==31&&a.cash==63&&a.phase==3&&a.cut==3&&a.won[2]==3);
  ticket(&a,code);assert(strcmp(code,"5ZZZZZZY")==0);
- tram_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();
+ cafe_wages();tram_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();
  inputs((int[]){2},1);trip();assert(used==1);
  puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts, three boarding routes and three waterfront manifests and 1386 bag/pin/stop cases passed");
 }
