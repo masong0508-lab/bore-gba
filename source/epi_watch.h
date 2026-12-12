@@ -58,4 +58,24 @@ static inline int ewDistance(const EpiWatch*d,unsigned state,int*hint){
  if(hint)*hint=first;
  return best;
 }
+/* Visit-local medal record; a zero best score means no solved board. */
+typedef struct {uint8_t best[EW_DECKS];} EwProgress;
+static inline int ewRecord(EwProgress*p,int level,unsigned state,int steps){
+ if(level<0||level>=EW_DECKS||state!=ewDeck[level].goal||steps<=0||steps>EW_LIMIT)return 0;
+ if(!p->best[level]||steps<p->best[level]){p->best[level]=(uint8_t)steps;return 1;}
+ return 0;
+}
+static inline int ewSolved(const EwProgress*p){
+ int n=0;for(int i=0;i<EW_DECKS;i++)n+=p->best[i]!=0;return n;
+}
+static inline int ewGold(const EwProgress*p){
+ int n=0;for(int i=0;i<EW_DECKS;i++)n+=p->best[i]&&p->best[i]<=ewDeck[i].par;return n;
+}
+static inline int ewNextGoal(const EwProgress*p,int level){
+ for(int pass=0;pass<2;pass++)for(int d=1;d<=EW_DECKS;d++){
+  int i=(level+d)%EW_DECKS;
+  if(!p->best[i]||(pass&&p->best[i]>ewDeck[i].par))return i;
+ }
+ return (level+1)%EW_DECKS;
+}
 #endif
