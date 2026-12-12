@@ -1697,6 +1697,44 @@ static void exJournal(void){   // pause menu > STORY > the mission: what it asks
         present();
     }
 }
+#ifdef BORE_NATIVE_EP9
+/* One source-linked directory for the six later expansions. Keep all
+   legacy pack numbers, slots and save bits; 5 and 9 are linked episodes. */
+static void exLaterPacks(void){
+    static const int packs[6]={XP_FIGHT,-1,XP_KING,XP_GOTCHI,XP_EPI,-1};
+    static const char*const names[6]={"4 BORTUA FIGHTER","5 NIGHT SHIFT","6 BOREFORE TIME",
+                                      "7 BOREAGOTCHI","8 BOREPILOGUE","9 THE LAST TRAM"};
+    for(;;){
+        char rows[6][40];const char*items[8];
+        for(int i=0;i<6;i++){
+            char*e=slCat(rows[i],names[i]);e=slCat(e,"  ");
+            int p=packs[i];
+            if(p>=0){
+                if(!xpHave(p))slCat(e,"PATCH");
+                else {e=slNum(e,exPackDone(p));e=slCat(e,"/");slNum(e,exPackPlay(p));}
+            }else if(i==1){
+                if(!xpHave(XP_FIGHT))slCat(e,"NEEDS EP4");
+                else {
+                    int done=0;
+                    if(nightRecordPresent(&nightRecord,sgPid))
+                        for(int j=0;j<NIGHT_BAYS;j++)done+=nightRecord.progress.best[j]!=0;
+                    e=slNum(e,done);slCat(e,"/30");
+                }
+            }else slCat(e,ep9PassportPresent(&ep9Passport,sgPid)?"CONTINUE":"NEW TRIP");
+            items[i]=rows[i];
+        }
+        items[6]="LEGACY TRANSFER TO BORE 2";items[7]="BACK";
+        int c=menu("EXPANSION PACKS 4-9",items,8);
+        if(c<0||c>=7)return;
+        if(c==6){ltExport();continue;}
+        if(c==1){
+            if(!xpHave(XP_FIGHT)){toast("INSTALL BORTUA FIGHTER FIRST");continue;}
+            nightOpenNative();
+        }else if(c==5)ep9OpenNative();
+        else {exPackScreen(packs[c],1);if(exModal)return;}
+    }
+}
+#endif
 static void exStoryTile(void){   // pause menu > STORY: the mission, the story journal, the packs
     for(;;){
         const char* it[5]; int id[5], n=0; static char mt[40] EWRAM_BSS;
@@ -1705,14 +1743,12 @@ static void exStoryTile(void){   // pause menu > STORY: the mission, the story j
         it[n]="STORY JOURNAL"; id[n++]=1; it[n]="EXPANSION PACKS"; id[n++]=2;
 #ifdef BORE_NATIVE_EP9
         if(!hzOn&&!arOn){
-            if(xpHave(XP_FIGHT)){ it[n]="DOIN' BORVERTIME"; id[n++]=6; }
-            it[n]="LAST TRAM / BORE 1.5"; id[n++]=5;
+            it[n]="EXPANSIONS 4-9 / LEGACY"; id[n++]=5;
         }
 #endif
         int c=menu("STORIES AND PACKS",it,n); if(c<0) return;
 #ifdef BORE_NATIVE_EP9
-        if(id[c]==5){ ep9OpenNative(); continue; }
-        if(id[c]==6){ nightOpenNative(); continue; }
+        if(id[c]==5){ exLaterPacks(); if(exModal)return; continue; }
 #endif
         if(id[c]==0) exJournal(); else if(id[c]==1){ storyScreen(); return; } else if(id[c]==3){ static const char* const yn[2]={"KEEP FIGHTING","GIVE UP"}; if(menu(hzWar?"GIVE UP THE BATTLE?":"GIVE UP THE HORDE?",yn,2)==1){ hzEnd(3); return; } } else if(id[c]==4){ exPackScreen(XP_BASE,1); if(exModal) return; } else { exShelf(1); if(exModal) return; }
     }
