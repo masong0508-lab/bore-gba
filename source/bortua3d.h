@@ -193,18 +193,19 @@ static int bzCard(const char*t1,const char*t2,const char*t3,int both,int frames,
         if(c>20&&(pr&K_A)) return 1; if(c>20&&(pr&K_B)) return 0; if(frames&&c>=frames) return -1; }
 }
 // ---- BALLZ MODE ----
-XPF static int bz3dRun(void){
+XPF static int bz3dRun(int practice){
     objHideAll(); zoomOff(); u16 al=R_BLDAL; REG_DISPCNT=0x0403; R_BLDCNT=0; R_BLDY=0;
     bfLoad(); bzMoveSel=xo[XO_BZMOVE];
-    int stage=0, won=0;
+    int stage=practice>=0?practice:0, won=0;
     bfSetYou(&bfF[0]);
     for(;;){
         bfSetThem(&bfF[1],stage); bzSetFighter(0,stage); bzSetFighter(1,stage);
-        { char b[24]; char*e=slCat(b,stage==8?"FINAL STAGE":"STAGE "); if(stage<8) slNum(e,stage+1);
+        { char b[24]; char*e=slCat(b,practice>=0?"PRACTICE ":stage==8?"FINAL STAGE":"STAGE "); if(practice>=0||stage<8) slNum(e,stage+1);
           char vs[40]; e=slCat(vs,bfF[0].nm); e=slCat(e,"  VS  "); slCat(e,bfLadder[stage].nm);
           bzCamSel=BC_SIDE; if(!bzCard(b,vs,"A FIGHT   B QUIT",1,0,0,0)) break; }
         bzCamSel=xo[XO_BZCAM];
         int r=bzMatch(stage); if(r<0) break;
+        if(practice>=0)break;  // no career wins, championship or mission rewards in practice
         if(r==1){ won++; if(bfWins<250) bfWins++; bfSave(); stQEvent(QE_KO,1);
             if(stage==8){ bfChamp=1; bfSave(); voxPlay(V_yahoo); bzCamSel=BC_SIDE; bzCard("BORTUA CHAMPION","NOBODY IS BORED OF YOU NOW",0,0,420,0,1); break; }
             stage++; }
@@ -219,9 +220,14 @@ XPF static int bz3dRun(void){
 }
 // ---- the mode shelf: ARCADE MODE (2D, bortua.h) or BALLZ MODE (3D, this file) ----
 XPF static int bfModePick(void){
-    static const char* const it[2]={"ARCADE MODE   2D","BALLZ MODE   3D"};
-    int q=menu("BORTUA FIGHTER",it,2);
-    if(q==0) return bfRun();
-    if(q==1) return bz3dRun();
+    static const char* const it[4]={"ARCADE MODE   2D","BALLZ MODE   3D","RIVAL PRACTICE   2D","RIVAL PRACTICE   3D"};
+    int q=menu("BORTUA FIGHTER",it,4);
+    if(q==0) return bfRun(-1);
+    if(q==1) return bz3dRun(-1);
+    if(q==2||q==3){
+        const char*names[9];for(int i=0;i<9;i++)names[i]=bfLadder[i].nm;
+        int rival=menu("PRACTICE  NO RECORD CREDIT",names,9);
+        if(rival>=0&&rival<9){if(q==2)bfRun(rival);else bz3dRun(rival);}
+    }
     return 0;
 }
