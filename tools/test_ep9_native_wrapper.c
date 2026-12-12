@@ -8,15 +8,18 @@
 static unsigned char sgPid,look[25];
 static unsigned short fb[240*160];
 static int sgDirty,camSnap,flushes,invalidations,visited,toastCount;
-static int picks[4],pickCount,pickAt;
+static int picks[4],pickCount,pickAt,reviews;
 static const char *resultCard;
 static void vsync(void){}
 static unsigned short keyNow(void){return 0;}
 static void keyFlush(void){flushes++;}
 static void liveInvalidate(void){invalidations++;}
 static void toast(const char *message){assert(message&&*message);toastCount++;}
+static char*slCat(char*d,const char*s){while((*d=*s++))d++;return d;}
+static char*slNum(char*d,int v){return d+sprintf(d,"%d",v);}
 static int menu(const char *title,const char *const *options,int n){
  assert(title&&*title&&options&&n>=2&&pickAt<pickCount);
+ if(!strcmp(title,"SAVED TRAVEL CARD")){assert(n==9&&!strcmp(options[0],"CODE  5ZZZZZZY")&&!strcmp(options[1],"DAY 31  NIGHT")&&!strcmp(options[3],"WALLET  630")&&!strcmp(options[7],"TRAM ENDING SEEN"));reviews++;}
  return picks[pickAt++];
 }
 #include "../source/ep9link.h"
@@ -41,6 +44,8 @@ int main(void){
  choose(1,1,2,0);ep9OpenNative();assert(visited==1&&!sgDirty&&!strcmp(ep9Passport.code,old));
  choose(0,0,1,next);ep9OpenNative();assert(visited==1&&sgDirty&&!strcmp(ep9Passport.code,next));
  choose(2,0,1,old);ep9OpenNative();assert(!visited&&!sgDirty&&!strcmp(ep9Passport.code,next));
+ choose(3,-1,3,old);picks[2]=2;Ep9Passport before=ep9Passport;ep9OpenNative();
+ assert(reviews==1&&pickAt==3&&!visited&&!sgDirty&&!memcmp(&before,&ep9Passport,sizeof before));
  sgPid=8;choose(0,0,0,old);ep9OpenNative();
  assert(visited==1&&sgDirty&&ep9PassportPresent(&ep9Passport,8)&&!ep9PassportPresent(&ep9Passport,7));
  assert(flushes==10&&invalidations==5&&camSnap);
