@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the complete production BOREagotchi header with host UI/input boundaries.
 
-Checks the three games and their rewards/cancellation, every pet art form,
+Checks the four games and their rewards/cancellation, every pet art form,
 legacy save bytes, removed-pack suspension, and exact LCD pixels versus the
 previous full-grid renderer. Draw counts are work measurements, not GBA FPS.
 """
@@ -38,7 +38,7 @@ static int lnoteT, installed=1, night, frames, full_copies, partial_copies, menu
 static int events[GA_N], voices, sounds, saw_loss, saw_egg, menu_calls;
 static u8 random_byte;
 static uint64_t rect_calls, pixel_writes, copied_bytes;
-enum { DR_IDLE, DR_WHICH, DR_COPY, DR_BEAT, DR_HELD_A, DR_REPLACE, DR_STATS };
+enum { DR_IDLE, DR_WHICH, DR_COPY, DR_BEAT, DR_STAR, DR_HELD_A, DR_REPLACE, DR_STATS };
 static int driver, win_mask, cancel_phase;
 static u16 cancel_key, last_key;
 static u8 which_sent[5];
@@ -59,7 +59,7 @@ static int starts(const char *s,const char *prefix){ return s&&!strncmp(s,prefix
 static int feedback(void){
     return starts(goMa,"YES!")||starts(goMa,"NOPE")||starts(goMa,"PATTERN PERFECT")||
            starts(goMa,"PATTERN MISSED")||starts(goMa,"RIGHT ON THE BEAT")||
-           starts(goMa,"JUST MISSED")||starts(goMa,"TIME IS UP");
+           starts(goMa,"JUST MISSED")||starts(goMa,"TIME IS UP")||starts(goMa,"STAR CAUGHT")||starts(goMa,"STAR MISSED");
 }
 static u16 keyNow(void){
     assert(frames<5000); u16 key=0;
@@ -78,6 +78,17 @@ static u16 keyNow(void){
         int round=0; assert(goMb&&sscanf(goMb,"ROUND %d",&round)==1&&round>=1&&round<=5);
         u32 inside=goDot[3]&~goDot[4], marker=goDot[7]&~goDot[4];
         if(!(win_mask&(1<<(round-1)))||(marker&inside)) key=K_A;
+    }
+    if(driver==DR_STAR&&starts(goMa,"STAR CATCH")&&!key){
+        int round=0;assert(goMb&&sscanf(goMb,"ROUND %d",&round)==1&&round>=1&&round<=5);
+        int star=-1,basket=-1;
+        for(int y=1;y<=13;y++)if(goDot[y]&&(goDot[y]&(goDot[y]>>1))){
+            for(int x=2;x<=29;x++)if(goDot[y]==(7u<<(x-1)))star=x;
+        }
+        for(int x=2;x<=29;x++)if(goDot[15]==(31u<<(x-2)))basket=x;
+        assert(star>=2&&basket>=2);
+        int dest=(win_mask&(1<<(round-1)))?star:star<=15?29:2;
+        if(dest<basket)key=K_LEFT;else if(dest>basket)key=K_RIGHT;
     }
     last_key=key; return key;
 }
@@ -119,7 +130,7 @@ static void objHideAll(void){}
 static int menu(const char *title,const char *const *items,int count){
     menu_calls++;
     if(!strcmp(title,"PLAY")){
-        assert(count==3&&!strcmp(items[0],"WHICH WAY?")&&!strcmp(items[1],"COPY CAT")&&!strcmp(items[2],"HEARTBEAT"));
+        assert(count==4&&!strcmp(items[0],"WHICH WAY?")&&!strcmp(items[1],"COPY CAT")&&!strcmp(items[2],"HEARTBEAT")&&!strcmp(items[3],"STAR CATCH"));
     } else assert(!strcmp(title,"FEED")&&count==2);
     return menu_choice;
 }
@@ -210,15 +221,15 @@ static void rendering_work(void){
            512-(sizeof goDot+sizeof goDrawn+sizeof goLcdValid+sizeof goLcdDark),
            (unsigned long long)animated,(unsigned long long)animated_pixels);
 }
-static int game(int id){ return id==0?goPlay():id==1?goMemory():goHeartbeat(); }
+static int game(int id){ return id==0?goPlay():id==1?goMemory():id==2?goHeartbeat():goStarCatch(); }
 static void games(void){
     int cases=0;
-    for(int id=0;id<3;id++) for(int mask=0;mask<32;mask++){
+    for(int id=0;id<4;id++) for(int mask=0;mask<32;mask++){
         fixture(); driver=DR_WHICH+id; win_mask=mask;
         int want=0; for(int i=0;i<5;i++) want+=(mask>>i)&1;
         assert(game(id)==want); assert(!events[GA_PLAY]); cases++;
     }
-    for(int id=0;id<3;id++) for(int key=0;key<2;key++) for(int phase=1;phase<=2;phase++){
+    for(int id=0;id<4;id++) for(int key=0;key<2;key++) for(int phase=1;phase<=2;phase++){
         fixture(); driver=DR_WHICH+id; cancel_phase=phase; cancel_key=key?K_START:K_B;
         assert(game(id)==-1&&frames<5000); cases++;
     }
@@ -230,21 +241,25 @@ static void games(void){
     for(int byte=0;byte<256;byte++){
         fixture(); driver=DR_BEAT; random_byte=(u8)byte; assert(goHeartbeat()==5);
     }
-    fixture(); driver=DR_BEAT; assert(goHeartbeat()==5&&partial_copies>0&&full_copies==10);
+    for(int byte=0;byte<256;byte++){
+        fixture(); driver=DR_STAR; random_byte=(u8)byte; assert(goStarCatch()==5);
+    }
+    fixture();driver=DR_STAR;win_mask=0;assert(goStarCatch()==0);
+    fixture();driver=DR_BEAT; assert(goHeartbeat()==5&&partial_copies>0&&full_copies==10);
     uint64_t old_bytes=(uint64_t)(partial_copies+full_copies)*SW*SH*2;
     assert(copied_bytes<old_bytes/2);
-    printf("%d complete/wrong/cancel game routes, held-A/no-input timeouts and 256 HEARTBEAT target seeds passed; timing-run copies %llu -> %llu bytes\n",
+    printf("%d complete/wrong/cancel game routes, held-A/no-input timeouts and 256 HEARTBEAT and 256 STAR CATCH seeds passed; timing-run copies %llu -> %llu bytes\n",
            cases,(unsigned long long)old_bytes,(unsigned long long)copied_bytes);
 }
 static void rewards(void){
-    for(int id=0;id<3;id++) for(int won=0;won<=5;won++){
+    for(int id=0;id<4;id++) for(int won=0;won<=5;won++){
         fixture(); driver=DR_WHICH+id; menu_choice=id; win_mask=(1<<won)-1;
         goAct(2); assert(menu_calls==1&&events[GA_PLAY]==1);
         assert(go.hap==(won>=3?4:3)&&go.wt==(won>=3?4:5)&&voices==(won>=3));
         assert(go.age==2); u8 record[GO_LEN]; memcpy(record,SRAM_BASE+GO_OFF,GO_LEN);
         assert(goUnpack(record)&&go.age==2);
     }
-    for(int id=0;id<3;id++){
+    for(int id=0;id<4;id++){
         fixture(); driver=DR_WHICH+id; menu_choice=id; go.hap=4; go.wt=1;
         goAct(2); assert(go.hap==4&&go.wt==1&&events[GA_PLAY]==1);
         fixture(); driver=DR_WHICH+id; menu_choice=id; cancel_phase=2; cancel_key=K_START;
@@ -255,7 +270,7 @@ static void rewards(void){
     fixture(); go.stage=GS_EGG; goAct(2); assert(!menu_calls&&!events[GA_PLAY]);
     fixture(); go.fl|=GF_SLEEP; goAct(2); assert(!menu_calls&&!events[GA_PLAY]);
     fixture(); go.fl=0; goAct(2); assert(!menu_calls&&!events[GA_PLAY]);
-    puts("three-game reward thresholds/caps, completed-loss mission credit, cancel-without-reward and egg/sleep/inactive guards passed");
+    puts("four-game reward thresholds/caps, completed-loss mission credit, cancel-without-reward and egg/sleep/inactive guards passed");
 }
 static void saves_and_loss(void){
     int records=0;
