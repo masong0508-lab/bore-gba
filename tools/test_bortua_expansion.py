@@ -217,6 +217,36 @@ static void fitProjection(void){
     bzHeadStyle[0]=bzHairStyle[0]=0;
     printf("%d BALLZ head/hair projections preserve all other geometry and combat state\n",cases);
 }
+static void fitFraming(void){
+    int cases=0;
+    bzNSp=0;bfFitFrame();assert(!bzNSp);
+    for(int body=0;body<3;body++)for(int yaw=0;yaw<256;yaw+=8){
+        Bz*a=&bzF[0];bzReset(a,0,0,yaw);a->body=body;
+        bzCam=(BzCam){0,0,-3050,1350,54,178};
+        bzCamS=fsin(bzCam.yaw);bzCamC=fcos(bzCam.yaw);
+        Bz original=*a;
+        for(int head=0;head<4;head++)for(int hair=0;hair<6;hair++){
+            bzHeadStyle[0]=head;bzHairStyle[0]=hair;bzNSp=0;bzAddBalls(0);
+            int count=bzNSp;assert(count==(hair==1?19:20));
+            BzSp before[21];memcpy(before,bzSp,count*sizeof *before);
+            bfFitFrame();assert(bzNSp==count&&!memcmp(&original,a,sizeof original));
+            int left=240,right=0,top=160,bottom=0;
+            for(int i=0;i<count;i++){
+                BzSp*p=&bzSp[i];assert(p->r>=1&&p->r<=BZ_RMAX);
+                assert(p->x-p->r>=8&&p->x+p->r<96&&p->y-p->r>=30&&p->y+p->r<143);
+                assert(p->z==before[i].z&&p->who==before[i].who&&p->ball==before[i].ball);
+                if(p->x-p->r<left)left=p->x-p->r;
+                if(p->x+p->r>right)right=p->x+p->r;
+                if(p->y-p->r<top)top=p->y-p->r;
+                if(p->y+p->r>bottom)bottom=p->y+p->r;
+            }
+            assert(left+right>=101&&left+right<=107&&bottom>=134&&bottom<=137&&bottom-top>60);
+            cases++;
+        }
+    }
+    bzHeadStyle[0]=bzHairStyle[0]=0;
+    printf("%d actual fighter preview projections framed inside panel across bodies, head/hair styles and 32 viewing angles\n",cases);
+}
 // Full-redraw reference from the previous release; independent of cache policy.
 static int refShownT=-1;
 static void referenceHud(int secs){
@@ -245,7 +275,7 @@ static void hud(void){
     calls=pixels=0;refShownT=30;for(int i=0;i<240;i++)referenceHud(30);
     printf("%d BALLZ HUD pixel comparisons; 240 unchanged frames: %u rectangle calls / %u rectangle pixel writes -> 0 / 0\n",cases,calls,pixels);
 }
-int main(void){ordering();fitProjection();hud();for(helpMode=0;helpMode<2;helpMode++)assert(!bfPause(helpMode));assert(helpRows==24);puts("24 mode-specific move-list rows fit the actual game font");return 0;}
+int main(void){ordering();fitProjection();fitFraming();hud();for(helpMode=0;helpMode<2;helpMode++)assert(!bfPause(helpMode));assert(helpRows==24);puts("24 mode-specific move-list rows fit the actual game font");return 0;}
 '''
 
 CIRCUIT_PREFIX = r'''
@@ -326,7 +356,7 @@ static Bf bfF[2];static BfFit bfFit;
 static u16 tiles[2048],canvas[SW*SH],REG_DISPCNT=0x0403;
 #define OBJ_VRAM tiles
 #define GOLD RGB(31,26,6)
-static int keys[64],keyAt,keyN,frames,decoded,preview3d,cleanup,flushed;
+static int keys[64],keyAt,keyN,frames,decoded,preview3d,previewAngles,cleanup,flushed;
 static u16 keyNow(void){assert(keyAt<keyN);return keys[keyAt++];}
 static void vsync(void){}
 static void uiPresent(void){assert(bfFitValid(&bfFit));frames++;}
@@ -343,11 +373,11 @@ static void rect(int x,int y,int w,int h,u16 c){
 static void text(int x,int y,const char*s,u16 c,int scale){(void)c;assert(x>=0&&x+strlen(s)*3*scale<=SW&&y>=0&&y+7*scale<=SH);}
 static void bfReset(Bf*p,int x,int face){(void)x;(void)face;assert(p==bfF&&p->shown==-1);}
 static void bfTiles(int i){assert(i==0);for(int j=0;j<2048;j++)tiles[j]=(u16)0x6630;decoded++;}
-static void bfFitPreview3D(int angle){assert(angle>=0&&angle<256);preview3d++;}
+static void bfFitPreview3D(int angle){assert(angle>=0&&angle<256&&!(angle&63));preview3d++;previewAngles|=1<<(angle/64);}
 '''
 FIT_TEST = r'''
 static void drive(const int*k,int n){
-    memcpy(keys,k,n*sizeof *keys);keyAt=frames=decoded=preview3d=cleanup=flushed=0;keyN=n;
+    memcpy(keys,k,n*sizeof *keys);keyAt=frames=decoded=preview3d=previewAngles=cleanup=flushed=0;keyN=n;
     u8 old[LK_N];memcpy(old,look,sizeof old);
     bfFitEdit();
     assert(keyAt==keyN&&frames>0&&cleanup==2&&flushed==1&&REG_DISPCNT==0x0403&&!memcmp(old,look,sizeof old));
@@ -381,6 +411,8 @@ int main(void){
     {int k[]={0,K_RIGHT,0,K_DOWN,0,K_RIGHT,0,K_START,0,K_R,0,K_RIGHT,0,K_A};
      drive(k,sizeof k/sizeof *k);assert(decoded>0&&preview3d>0&&bfFit.v[BFF_BUILD]==1&&bfFit.v[BFF_SEAT]==1&&bfFit.v[BFF_BOTTOM]==1);}
     BfFit applied=bfFit;
+    {int k[]={0,K_START,0,K_START,0,K_START,0,K_START,0,K_START,0,K_B};
+     drive(k,sizeof k/sizeof *k);assert(decoded>0&&previewAngles==15&&!memcmp(&bfFit,&applied,sizeof bfFit));}
     {int k[]={0,K_RIGHT,0,K_B};drive(k,4);assert(!memcmp(&bfFit,&applied,sizeof bfFit));}
     {int k[]={0,K_SEL,0,K_A};drive(k,4);for(int i=0;i<BFF_N;i++)assert(!bfFit.v[i]);}
     for(int i=0;i<4;i++)assert(bfFitHeadRadius(190,i)>0);
@@ -399,7 +431,7 @@ with tempfile.TemporaryDirectory(prefix='bortua-expansion-') as td:
         'fit': COMMON + FIT_PREFIX + ''.join(fn(ARCADE,n) for n in ('bfMul','bfLift','bfRamp','bfPalMake','bfSetYou')) + fn(BALLZ,'bfFitPreview2D') + fn(BALLZ,'bfFitEdit') + FIT_TEST,
         'circuit': COMMON + CIRCUIT_PREFIX + ''.join(fn(BALLZ,n) for n in ('bfPlayTrial','bfScout','bfPracticePick','bfCircuitPick','bfModePick')) + CIRCUIT_TEST,
         'arcade': COMMON + ARCADE_PREFIX + re.search(r'^static const u16 bfKon[^\n]*', ARCADE, re.M).group() + '\n' + fn(ARCADE, 'bfPause') + fn(ARCADE, 'bfMatch') + ARCADE_TEST,
-        'render': COMMON + RENDER_PREFIX + ''.join(fn(MAIN.replace('IWRAM_THUMB __attribute__((noclone)) ', ''), n) for n in ('fIdx','fCode','fNext','tw','text')) + fn(BALLZ, 'bzAddBalls') + fn(BALLZ, 'bzDrawList') + fn(BALLZ, 'bzBar') + fn(BALLZ, 'bzHudBars') + fn(BALLZ, 'bzHud') + RENDER_HELP + fn(ARCADE, 'bfPause') + RENDER_TEST,
+        'render': COMMON + RENDER_PREFIX + ''.join(fn(MAIN.replace('IWRAM_THUMB __attribute__((noclone)) ', ''), n) for n in ('fIdx','fCode','fNext','tw','text')) + fn(BALLZ, 'bzAddBalls') + fn(BALLZ, 'bfFitFrame') + fn(BALLZ, 'bzDrawList') + fn(BALLZ, 'bzBar') + fn(BALLZ, 'bzHudBars') + fn(BALLZ, 'bzHud') + RENDER_HELP + fn(ARCADE, 'bfPause') + RENDER_TEST,
     }
     for name in sys.argv[1:] or units:
         code = units[name]
