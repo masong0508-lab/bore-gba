@@ -365,12 +365,19 @@ static u16 bfAi(Bf*f,Bf*o){   // the opponent's pad: approach, poke, block what 
 // ---- who fights ----
 static u8 bfMayMoon;   // (grown-ups only: a teen or a child never moons, and is never mooned)
 static u8 bfCodeOn;    // the code has been put in this arcade session: only then does anybody moon anybody
+#include "bortua_fit.h"
+static BfFit bfFit EWRAM_BSS;  // reset on entry and exit of the fighter menu, never saved
 static void bfSetYou(Bf*p){   // your Bore: build, seat and clothes as the creator has them (bare tops and bottoms are for grown-ups only, as everywhere)
     setColors(); int adult=stage>=AG_ADULT; bfMayMoon=(u8)adult;
     p->body=look[LK_SEX]==SX_FEMALE?BFB_SLIM:slideEffS(look[LK_WEIGHT])>=2?BFB_HEAVY:BFB_STANDARD;
     p->butt=(look[LK_BUTT]==BUTT_OFF||(stage<AG_TEEN&&!sUnlock))?BFS_FLAT:slidePos(look[LK_BUTT])+slideEffS(look[LK_BUTTW])/2>=6?BFS_BIG:BFS_ROUND;   // (the seat: off, or how big)
     u16 sk=base[1], top=(look[LK_TOPSTY]==4&&adult)?sk:base[6], bot=(look[LK_BOTSTY]==3&&adult)?sk:base[7];
-    bfPalMake(p,sk,top,bot,base[5],RGB(28,4,4),0); p->botc=bot; p->adult=(u8)adult; p->pw=100; p->sp=17; p->d=0; p->nm=hhPName[0]?hhPName:"YOU";
+    BfFitStyle style={sk,base[5],top,bot,RGB(28,4,4),RGB(5,4,5),(u8)p->body,(u8)p->butt};
+    style=bfFitResolve(&bfFit,style,stage>=AG_TEEN||sUnlock);
+    p->body=style.body;p->butt=style.seat;
+    bfPalMake(p,style.skin,style.top,style.bottom,style.hair,style.trim,0);
+    p->pal[13]=style.shoe;p->botc=style.bottom;p->adult=(u8)adult;p->pw=100;p->sp=17;p->d=0;p->nm=hhPName[0]?hhPName:"YOU";
+    p->shown=-1;
 }
 static void bfSetThem(Bf*o,int st){ const BfWho*w=&bfLadder[st]; o->body=w->body; o->butt=w->butt; bfPalMake(o,w->skin,w->top,w->bot,w->hair,w->acc,st==8);
     o->botc=st==8?RGB(19,21,25):w->bot; o->adult=1; o->pw=w->pw; o->sp=w->sp; o->d=w->d; o->nm=w->nm; }
