@@ -7,7 +7,7 @@ import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
 source=(ROOT/"source/expand.h").read_text()
-capture=source[source.index("static int exLegacyCapture("):source.index("static void exLegacyArchive(")]
+capture=source[source.index("static int exLegacyCapture("):source.index("/* Review the exact frozen archive;")]
 fixture=r'''
 #include <assert.h>
 #include <stdio.h>
@@ -20,6 +20,7 @@ static unsigned installed=255;
 static uint32_t bits[XP_N];
 static NightRecord nightRecord;
 static Ep9Passport ep9Passport;
+static WatchRecord watchRecord;
 static u8 sourcePet[20]={'G','O',4,2,0x12,0x34,4,3,100,99,3,32,12,15,25,24,7,0,0,0};
 static int xpHave(int p){return (installed>>p)&1u;}
 static int exDone(int p,int m){return (bits[p]>>m)&1u;}
@@ -54,34 +55,51 @@ int main(void){
     NightProgress p={0};p.best[0]=4;p.best[29]=29;p.gold=1u|(1u<<29);p.clean=1;
     assert(nightRecordStore(&nightRecord,7,&p));
     assert(ep9PassportStore(&ep9Passport,7,"22222S3Y"));
+    watchRecordReset(&watchRecord,7);watchRecord.best[0]=watchPar[0];watchRecord.best[25]=99;WatchRecord watchBefore=watchRecord;
     NightRecord nightBefore=nightRecord;Ep9Passport tripBefore=ep9Passport;
     uint32_t bitsBefore[XP_N];memcpy(bitsBefore,bits,sizeof bits);
     u8 petBefore[20];memcpy(petBefore,sourcePet,20);
     for(int mask=0;mask<256;mask++){
         installed=(unsigned)mask;
-        assert(exLegacyCapture(&a,&r)&&a.present==7);
+        assert(exLegacyCapture(&a,&r)&&a.present==15);
         unsigned want=256u;for(int j=0;j<XP_N;j++)if(xPk[j].no&&xpHave(j))want|=1u<<(xPk[j].no-1);
         if(xpHave(XP_FIGHT))want|=16;
         assert(a.installed==want);
         assert(a.done[0]==(bits[XP_BASE]&1023)&&a.done[4]==(bits[XP_FIGHT]&31)&&a.done[7]==bits[XP_EPI]);
         assert(a.fighter_wins==42&&a.fighter_champ&&a.night.best[29]==29&&!strcmp(a.tram,"22222S3Y"));
-        assert(!memcmp(a.pet,sourcePet,20));
+        assert(!memcmp(a.pet,sourcePet,20)&&!memcmp(a.watch,watchRecord.best,WATCH_BOARDS));
         checkWire(&a,&r);
     }
-    assert(!memcmp(&nightRecord,&nightBefore,sizeof nightRecord)&&!memcmp(&ep9Passport,&tripBefore,sizeof ep9Passport));
+    assert(!memcmp(&nightRecord,&nightBefore,sizeof nightRecord)&&!memcmp(&ep9Passport,&tripBefore,sizeof ep9Passport)&&!memcmp(&watchBefore,&watchRecord,sizeof watchRecord));
     assert(!memcmp(bits,bitsBefore,sizeof bits)&&!memcmp(sourcePet,petBefore,20)&&sgPid==7);
-    for(int mask=0;mask<8;mask++){
+    for(int mask=0;mask<16;mask++){
         sourcePet[11]=(mask&LA_PET)?32:0;petChecksum();
         nightRecord.owner=(mask&LA_NIGHT)?7:8;
         ep9Passport.owner=(mask&LA_TRAM)?7:8;
+        watchRecord.owner=(mask&LA_WATCH)?7:8;
         assert(exLegacyCapture(&a,&r)&&a.present==mask);checkWire(&a,&r);
     }
+    /* Scope-3 legacy bytes are unchanged for archives without watch data. */
+    LaArchive old=a;old.present=7;
+    uint8_t original[LT_MAX],newer[LT_MAX];int oldN=la_encode(&old,original,sizeof original),newN=la_encode(&a,newer,sizeof newer);
+    assert(oldN==148&&newN==175&&lt_page_count(newN)==8);
+    assert(!memcmp(original+6,newer+6,40)&&original[46]==7&&newer[46]==15);
+    assert(!memcmp(original+47,newer+47,97));
+    assert(newer[144]==1&&!memcmp(newer+145,a.watch,WATCH_BOARDS));
+    /* Recompute outer checksum on deliberately malformed new optional fields. */
+    LaArchive rejected=a;
+    newer[144]=2;lt_put32(newer+newN-4,lt_crc(newer,newN-4));
+    assert(!la_decode(newer,newN,&rejected)&&!memcmp(&a,&rejected,sizeof a));
+    newer[144]=1;newer[145]=1;lt_put32(newer+newN-4,lt_crc(newer,newN-4));
+    assert(!la_decode(newer,newN,&rejected)&&!memcmp(&a,&rejected,sizeof a));
     LtRecord other=r;other.age++;assert(!la_matches(&a,&other));
     a.done[4]|=32;assert(!la_valid(&a));a.done[4]&=31;
     a.night.clean=2;assert(!la_valid(&a));a.night.clean=1;
+    a.watch[25]=100;assert(!la_valid(&a));a.watch[25]=99;
+    a.watch[0]=watchPar[0]-1;assert(!la_valid(&a));a.watch[0]=watchPar[0];
     a.tram[0]='?';assert(!la_valid(&a));
     sgPid=0;assert(!exLegacyCapture(&a,&r));
-    puts("Expansion archive: 256 installation states, 8 optional layouts, exact progress, owner isolation, reverse pages, all byte mutations and truncation passed");
+    puts("Expansion archive: 256 installation states, 16 optional layouts, exact progress, owner isolation, reverse pages, all byte mutations and truncation passed");
 }
 '''
 with tempfile.TemporaryDirectory() as d:
