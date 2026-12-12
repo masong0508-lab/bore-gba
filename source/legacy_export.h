@@ -174,6 +174,63 @@ static int ltCaptureHouse(LhHouse*h,int*members){
     }
     return lh_valid(h);
 }
+/* Review both directions of the exact frozen companion, not live scores.
+   This also explains what the current destination schema can represent. */
+static const char* ltHouseStatus(int status){
+    switch(status){
+    case LHP_OK:return "PARENT/PARTNER LINKS FIT";
+    case LHP_PARENTS:return "MORE THAN TWO PARENTS";
+    case LHP_PARTNERS:return "MORE THAN ONE PARTNER";
+    case LHP_CYCLE:return "CIRCULAR PARENT LINKS";
+    case LHP_KIN_PARTNER:return "CONFLICTING FAMILY PARTNERS";
+    case LHP_AGE:return "PARENT/PARTNER AGE CONFLICT";
+    default:return "FAMILY LINKS NEED REVIEW";
+    }
+}
+static int ltHousePreflight(const LhHouse*h,const int*members){
+    LhPlan plan;int status=lhp_graph(h,&plan);
+    if(status!=LHP_OK)return status;
+    u8 stages[LH_N];
+    for(int i=0;i<h->count;i++){
+        LtRecord card;ltCapture(&card,members[i]);
+        if(lh_card_slot(h,&card)!=i)return LHP_CARD;
+        stages[i]=card.stage;
+    }
+    return lhp_ages(&plan,stages);
+}
+static void ltHouseReview(const LhHouse*h,const char*const*names,int status){
+    static const char*const roles[LH_KIN_N]={
+        "NONE","ROOMMATE","PARTNER","WIFE","HUSBAND","MOTHER","FATHER","PARENT","DAUGHTER","SON","CHILD",
+        "SISTER","BROTHER","SIBLING","GRANDMOTHER","GRANDFATHER","GRANDDAUGHTER","GRANDSON","AUNT","UNCLE",
+        "NIECE","NEPHEW","COUSIN","STEPMOTHER","STEPFATHER","STEPDAUGHTER","STEPSON","SPOUSE"
+    };
+    int a=0,b=1,dirty=1;u16 prev=keyNow();
+    for(;;){
+        u16 k=keyNow(),pr=k&~prev;prev=k;
+        if(pr&(K_B|K_START))return;
+        if(pr&(K_A|K_RIGHT|K_R)){
+            if(++b>=h->count){if(++a>=h->count-1)a=0;b=a+1;}dirty=1;
+        }else if(pr&(K_LEFT|K_L)){
+            if(--b<=a){if(--a<0)a=h->count-2;b=h->count-1;}dirty=1;
+        }
+        if(!dirty){vsync();continue;}dirty=0;
+        box(3,1,234,157);text(12,8,"HOUSEHOLD LINK REVIEW",GOLD,1);
+        text(12,21,names[a],WHITE,1);text(12,31,names[b],WHITE,1);
+        const LhEdge*edges[2]={&h->edge[a][b],&h->edge[b][a]};
+        for(int i=0;i<2;i++){
+            const LhEdge*edge=edges[i];char line[40],*e;int y=45+37*i;
+            e=slCat(line,"MEMBER ");e=slNum(e,(i?b:a)+1);e=slCat(e," TO ");slNum(e,(i?a:b)+1);
+            text(12,y,line,GOLD,1);text(114,y,roles[edge->kin],WHITE,1);
+            e=slCat(line,"DAILY ");if(edge->daily<0)e=slCat(e,"-");e=slNum(e,edge->daily<0?-edge->daily:edge->daily);
+            e=slCat(e,"  LIFE ");if(edge->lifetime<0)e=slCat(e,"-");slNum(e,edge->lifetime<0?-edge->lifetime:edge->lifetime);
+            text(12,y+11,line,WHITE,1);
+            e=slCat(line,"FLAGS ");slNum(e,edge->flags);text(12,y+22,line,DIMC,1);
+        }
+        text(12,123,ltHouseStatus(status),status==LHP_OK?WHITE:GOLD,1);
+        text(12,134,"ALL ORIGINAL LINKS STAY IN CARD",DIMC,1);
+        text(12,147,"L/R PAIR   B BACK",GOLD,1);uiPresent();
+    }
+}
 /* Export all cards in one paused menu so needs, stats and the relationship
    snapshot cannot drift between the member pages. The scope-2 companion
    is a candidate archive: current sequel single-resident imports cannot
@@ -181,19 +238,21 @@ static int ltCaptureHouse(LhHouse*h,int*members){
 static void ltHouseExport(void){
     LhHouse h;int members[LH_N];u8 packet[LT_MAX];
     if(!ltCaptureHouse(&h,members)){toast("HOUSEHOLD CANNOT BE MATCHED SAFELY");return;}
-    LhPlan plan;int canMap=lhp_graph(&h,&plan)==LHP_OK;
+    int status=ltHousePreflight(&h,members),canMap=status==LHP_OK;
     int n=lh_encode(&h,packet,sizeof packet);
     if(!n){toast("HOUSEHOLD NEEDS NEWER FORMAT");return;}
-    const char*items[LH_N+1];char names[LH_N][32];items[0]="RELATIONSHIP COMPANION";
+    const char*items[LH_N+2];char names[LH_N][32];items[0]="RELATIONSHIP COMPANION";
     for(int i=0;i<h.count;i++){
         char*e=slNum(names[i],i+1);e=slCat(e,"  ");
         if(i){e=slCat(e,hhM[members[i]].name);e=slCat(e," ");slCat(e,hhM[members[i]].last);}
         else slCat(e,"CURRENT BORE");
         items[i+1]=names[i];
     }
+    items[h.count+1]="REVIEW FAMILY LINKS";
     for(;;){
-        int c=menu("HOUSEHOLD LEGACY CARDS",items,h.count+1);
+        int c=menu("HOUSEHOLD LEGACY CARDS",items,h.count+2);
         if(c<0)return;
+        if(c==h.count+1){ltHouseReview(&h,items+1,status);continue;}
         if(c==0){
             ltShowPacket(packet,n,"HOUSEHOLD RELATIONSHIPS","RELATIONSHIP","COMPANION",
                          canMap?"COPY EVERY FULL MEMBER CARD":"FAMILY LINKS NEED REVIEW","SEQUEL FAMILY IMPORT NOT READY",0);
