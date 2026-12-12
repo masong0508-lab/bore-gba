@@ -31,6 +31,7 @@ static u8 look[LK_N],pTr[5]={5,8,6,3,3},stage=3,ageDays=12,pAsp=2,pLtw=1,sgPid=1
 static char hhPName[12]="ORIGINAL",hhPLast[12]="BORE";
 typedef struct { u8 look[LK_N],stage,asp,ltw,tr[5],uid,need[7];char name[12],last[12]; } HhSim;
 static HhSim hhM[HH_MAX];static int hhN=2,hhPUid=0;
+static signed char relD[HU_N][HU_N],relL[HU_N][HU_N];static u8 relF[HU_N][HU_N],kin[HU_N][HU_N];
 static u8 famAge[HU_N],skPts[8]={5,15,30,55,90,250,80,11};
 static u32 lsAll[8][18];static int lsInit=1;
 static int lfood=12,lbl=23,sNrg=34,sHyg=45,sCom=56,sSoc=67,sRoom=78,skillPts=200;
@@ -43,10 +44,11 @@ static void box(int x,int y,int w,int h){assert(x>=0&&y>=0&&x+w<=240&&y+h<=160);
 static void rect(int x,int y,int w,int h,u16 c){(void)c;box(x,y,w,h);}
 static void toast(const char*s){(void)s;}
 static void vsync(void){}
-static int picks[2],menus,frame,keysAt,keys[40],keyCount;
+static int picks[3],menus,frame,keysAt,keys[40],keyCount;
 static char page[90];
 static int menu(const char*t,const char*const*it,int n){
-    assert(menus<2);if(!menus){assert(!strcmp(t,"EXPORT WHICH BORE?")&&n==3&&!strcmp(it[1],"MOSS"));}
+    assert(menus<3);if(!menus){assert(!strcmp(t,"EXPORT WHICH BORE?")&&n==4&&!strcmp(it[1],"MOSS")&&!strcmp(it[3],"ENTIRE HOUSEHOLD"));}
+    else if(picks[0]==3)assert(!strcmp(t,"HOUSEHOLD LEGACY CARDS")&&n==4&&!strcmp(it[0],"RELATIONSHIP COMPANION"));
     else assert(!strcmp(t,"HOW MUCH TO TRANSFER?")&&n==4);
     return picks[menus++];
 }
@@ -87,6 +89,63 @@ static void exercise(int member,int kind,int count,unsigned mask){
     assert(!memcmp(before+sizeof look+sizeof hhM+sizeof skPts,lsAll,sizeof lsAll));
     assert(sgPid==1&&hhPUid==0&&simAsp==9999&&skillPts==200);
 }
+static void exerciseHouse(void){
+    LhHouse h,decoded;int members[LH_N];LtRecord r;
+    /* Distinct asymmetric scores and reciprocal parent/child roles. */
+    relD[0][1]=-100;relD[1][0]=73;relL[0][1]=100;relL[1][0]=-21;
+    relF[0][1]=16;relF[1][0]=64;kin[0][1]=7;kin[1][0]=10;
+    assert(ltCaptureHouse(&h,members)&&h.count==3);
+    assert(members[0]==-1&&members[1]==0&&members[2]==1);
+    for(int i=0;i<h.count;i++){ltCapture(&r,members[i]);assert(lh_card_slot(&h,&r)==i);}
+    LhHouse before=h;
+    picks[0]=3;picks[1]=0;picks[2]=-1;menus=frame=keysAt=keyCount=0;
+    page[0]=0;memset(&received,0,sizeof received);
+    keys[keyCount++]=0;keys[keyCount++]=0;keys[keyCount++]=K_R;keys[keyCount++]=0;keys[keyCount++]=K_B;
+    ltExport();
+    assert(menus==3&&frame==2&&keysAt==keyCount);
+    assert(lh_complete(&received,&decoded));
+    u8 a[LT_MAX],b[LT_MAX];int n=lh_encode(&before,a,sizeof a);
+    assert(n==44&&n==lh_encode(&decoded,b,sizeof b)&&!memcmp(a,b,(size_t)n));
+    assert(ltCaptureHouse(&h,members)&&n==lh_encode(&h,b,sizeof b)&&!memcmp(a,b,(size_t)n));
+    assert(relD[0][1]==-100&&relD[1][0]==73&&kin[0][1]==7&&kin[1][0]==10&&hhPUid==0);
+    /* Changed card, duplicate live UID, contradictory kin reject. */
+    ltCapture(&r,-1);r.age++;assert(lh_card_slot(&h,&r)<0);
+    hhM[1].uid=1;assert(!ltCaptureHouse(&h,members));hhM[1].uid=2;
+    kin[1][0]=13;assert(!ltCaptureHouse(&h,members));kin[1][0]=10;
+}
+static void exerciseHouseWire(void){
+    LhHouse h={0},out={0};h.count=LH_N;
+    for(int i=0;i<LH_N;i++){
+        h.card[i]=0xabcdef00u+(unsigned)i;
+        for(int j=0;j<LH_N;j++)if(i!=j){
+            h.edge[i][j].daily=(int8_t)(i*23-j*13);
+            h.edge[i][j].lifetime=(int8_t)(j*14-i*14);
+            h.edge[i][j].flags=(uint8_t)((i*19+j*7)&127);
+            h.edge[i][j].kin=1;
+        }
+    }
+    /* Stay inside source [-100,100], including both extremes. */
+    for(int i=0;i<LH_N;i++)for(int j=0;j<LH_N;j++)if(i!=j){
+        h.edge[i][j].daily=(int8_t)(i*13-j*13);
+        h.edge[i][j].lifetime=(int8_t)(j*14-i*14);
+    }
+    h.edge[0][1].daily=-100;h.edge[1][0].daily=100;
+    h.edge[0][1].kin=3;h.edge[1][0].kin=27;
+    u8 a[LT_MAX],b[LT_MAX];int n=lh_encode(&h,a,sizeof a);
+    assert(n==239&&lh_decode(a,n,&out)&&lh_encode(&out,b,sizeof b)==n&&!memcmp(a,b,n));
+    LtPages pages={0};char code[LT_PAGE_CHARS+1];
+    for(int i=lt_page_count(n)-1;i>=0;i--){
+        assert(lt_page(a,n,i,code)&&lt_page_add(&pages,code)&&lt_page_add(&pages,code));
+        if(i)assert(!lh_complete(&pages,&out));
+    }
+    assert(lh_complete(&pages,&out));LtRecord person;assert(!lt_complete(&pages,&person));
+    for(int i=0;i<n;i++){
+        memcpy(b,a,n);b[i]^=1;assert(!lh_decode(b,n,&out));
+    }
+    for(int i=0;i<n;i++)assert(!lh_decode(a,i,&out));
+    h.edge[0][1].kin=7;assert(!lh_encode(&h,b,sizeof b));
+    h.edge[0][1].kin=3;h.card[1]=h.card[0];assert(!lh_encode(&h,b,sizeof b));
+}
 int main(void){
     for(int i=0;i<108;i++)look[i]=(u8)(lt_limits[i]-1);
     strcpy(hhM[0].name,"MOSS");strcpy(hhM[0].last,"BORE");
@@ -96,7 +155,8 @@ int main(void){
     for(int i=0;i<8;i++)for(int j=0;j<18;j++)lsAll[i][j]=(u32)(i*1000+j);
     exercise(0,0,10,15);exercise(0,1,7,11);exercise(0,2,5,0);
     exercise(1,0,9,5);exercise(1,1,6,1);exercise(1,2,5,0);
-    puts("Original export: all six resident/card-size routes, every displayed page and live-state nonmutation passed");
+    exerciseHouse();exerciseHouseWire();
+    puts("Original export: all six resident/card-size routes, household companion and maximum-size wire round trips passed");
 }
 '''
 with tempfile.TemporaryDirectory() as d:
