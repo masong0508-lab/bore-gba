@@ -1,0 +1,61 @@
+/* Native EP8 Gold Watch. The starts, goals, links and par values are the
+ * exact deterministic deck produced by tools/pack_updates/watch.py.
+ * No pinned ROM address, EWRAM table or new save allocation. */
+#ifndef BORE_EPI_WATCH_H
+#define BORE_EPI_WATCH_H
+#include <stdint.h>
+enum { EW_DECKS=26, EW_LIMIT=99 };
+typedef struct { uint8_t start,goal,n,par,mask[4]; } EpiWatch;
+static const EpiWatch ewDeck[EW_DECKS]={
+{44,0,3,2,{3,6,4}},
+{43,0,3,3,{3,6,4}},
+{38,0,3,4,{3,6,4}},
+{9,0,3,4,{5,6,7}},
+{13,0,3,5,{5,3,4}},
+{36,0,3,6,{7,6,5}},
+{6,0,3,7,{7,2,6}},
+{166,0,4,4,{3,10,7,12}},
+{56,0,4,5,{9,10,5,11}},
+{49,0,4,5,{9,10,7,11}},
+{167,0,4,6,{5,7,12,13}},
+{41,0,4,6,{7,3,13,8}},
+{135,0,4,7,{13,3,12,11}},
+{176,0,4,7,{1,11,14,13}},
+{156,0,4,8,{13,7,14,8}},
+{122,0,4,8,{13,14,7,11}},
+{253,0,4,9,{13,10,14,8}},
+{201,0,4,9,{7,11,6,8}},
+{205,0,4,10,{7,3,12,13}},
+{57,0,4,11,{7,10,12,8}},
+{11,36,3,3,{7,2,6}},
+{18,19,3,5,{5,2,6}},
+{214,45,4,6,{3,6,7,14}},
+{19,54,4,7,{1,11,13,9}},
+{94,216,4,9,{3,7,13,12}},
+{39,75,4,11,{7,11,4,9}},
+};
+static inline unsigned ewTurn(unsigned state,unsigned mask){
+ for(unsigned i=0;i<4;i++)if(mask&(1u<<i)){
+  unsigned k=i*2;state=(state&~(3u<<k))|((((state>>k)+1u)&3u)<<k);
+ }
+ return state;
+}
+/* Linked turns commute and four repeats cancel. Each count vector in
+ * [0,3]^n represents every possible sequence. At most 256 vectors.
+ * Recompute only when a puzzle changes, not in the idle frame loop. */
+static inline int ewDistance(const EpiWatch*d,unsigned state,int*hint){
+ int best=100,first=-1;
+ for(unsigned v=0;v<(1u<<(2*d->n));v++){
+  int cost=0;unsigned s=state;int next=-1;
+  for(int i=0;i<d->n;i++){
+   unsigned k=(v>>(2*i))&3u;
+   if(k&&next<0)next=i;
+   cost+=(int)k;if(cost>=best)break;
+   for(unsigned j=0;j<k;j++)s=ewTurn(s,d->mask[i]);
+  }
+  if(cost<best&&s==d->goal){best=cost;first=next;}
+ }
+ if(hint)*hint=first;
+ return best;
+}
+#endif
