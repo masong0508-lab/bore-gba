@@ -1732,7 +1732,62 @@ static int exLegacyCapture(LaArchive*a,const LtRecord*resident){
     if(la_pet_valid(a->pet))a->present|=LA_PET;
     if(nightRecordPresent(&nightRecord,sgPid)){a->night=nightRecord.progress;a->present|=LA_NIGHT;}
     if(ep9PassportPresent(&ep9Passport,sgPid)){memcpy(a->tram,ep9Passport.code,9);a->present|=LA_TRAM;}
+    if(watchRecordPresent(&watchRecord,sgPid)){memcpy(a->watch,watchRecord.best,WATCH_BOARDS);a->present|=LA_WATCH;}
     return la_valid(a);
+}
+/* Review the exact frozen archive; no second capture or live save reads.
+ * Keep the cartridge-wide mission ledger distinct from player records. */
+static void exLegacyReview(const LaArchive*a){
+    static const char*const packNames[LA_MISSIONS]={"BASE STORY","EP1 SPACE","EP2 BOREZIES","EP3 WORLD WAR","EP4 FIGHTER","EP6 KINGDOM","EP7 HANDHELD","EP8 EPILOGUE"};
+    static const char*const tabs[]={"CARTRIDGE MISSIONS","PLAYER EXPANSION RECORDS","GOLD WATCH BEST TURNS"};
+    int page=0,dirty=1;u16 prev=keyNow();
+    for(;;){
+        u16 k=keyNow(),pr=k&~prev;prev=k;
+        if(pr&(K_B|K_START))return;
+        if(pr&(K_A|K_RIGHT|K_R)){page=(page+1)%3;dirty=1;}
+        else if(pr&(K_LEFT|K_L)){page=(page+2)%3;dirty=1;}
+        if(!dirty){vsync();continue;}dirty=0;
+        box(3,1,234,157);text(12,8,tabs[page],GOLD,1);
+        if(!page){
+            text(12,22,"SHARED MISSION HISTORY",DIMC,1);
+            static const u8 packNo[LA_MISSIONS]={0,1,2,3,4,6,7,8};
+            for(int i=0;i<LA_MISSIONS;i++){
+                int done=0;for(int m=0;m<la_chapters[i];m++)done+=(a->done[i]>>m)&1u;
+                char row[32],*e=slNum(row,done);e=slCat(e,"/");slNum(e,la_chapters[i]);
+                int y=35+i*11;text(12,y,packNames[i],WHITE,1);text(126,y,row,GOLD,1);
+                text(185,y,!i||(a->installed&(1u<<(packNo[i]-1)))?"IN":"OUT",DIMC,1);
+            }
+            text(12,128,"REMOVED PACK HISTORY RETAINED",DIMC,1);
+        }else if(page==1){
+            char row[44],*e=slCat(row,"FIGHTER WINS ");e=slNum(e,a->fighter_wins);
+            slCat(e,a->fighter_champ?"  CHAMPION":"");text(12,23,row,WHITE,1);
+            if(a->present&LA_NIGHT){
+                int clears=0,gold=0,clean=0;
+                for(int i=0;i<NIGHT_BAYS;i++){clears+=a->night.best[i]!=0;gold+=(a->night.gold>>i)&1u;clean+=(a->night.clean>>i)&1u;}
+                e=slCat(row,"NIGHT ");e=slNum(e,clears);e=slCat(e,"/30 G");e=slNum(e,gold);e=slCat(e," C");slNum(e,clean);
+                text(12,37,row,WHITE,1);
+            }else text(12,37,"NIGHT SHIFT NOT INCLUDED",DIMC,1);
+            if(a->present&LA_PET){
+                e=slCat(row,"PET STAGE ");e=slNum(e,a->pet[2]);e=slCat(e," FORM ");slNum(e,a->pet[3]);text(12,51,row,WHITE,1);
+            }else text(12,51,"HANDHELD NOT INCLUDED",DIMC,1);
+            if(a->present&LA_TRAM){
+                Ep9CardInfo info;
+                if(ep9CardRead(a->tram,&info)){
+                    e=slCat(row,"TRAM DAY ");e=slNum(e,info.day);slCat(e,info.end?" ENCORE":"");text(12,65,row,WHITE,1);
+                    e=slCat(row,"STAGE ");e=slNum(e,info.won[0]);e=slCat(e," FETCH ");e=slNum(e,info.won[1]);e=slCat(e," ROUTE ");slNum(e,info.won[2]);text(12,79,row,WHITE,1);
+                }
+            }else text(12,65,"TRAM NOT INCLUDED",DIMC,1);
+            text(12,108,"PLAYER HISTORY  NOT LIVE REWARDS",GOLD,1);
+        }else if(a->present&LA_WATCH){
+            for(int i=0;i<WATCH_BOARDS;i++){
+                char row[20],*e=slNum(row,i+1);e=slCat(e,": ");
+                if(a->watch[i])slNum(e,a->watch[i]);else slCat(e,"--");
+                text(12+(i/9)*75,27+(i%9)*11,row,a->watch[i]==watchPar[i]?GOLD:WHITE,1);
+            }
+            text(12,128,"GOLD = ORIGINAL PAR",DIMC,1);
+        }else text(12,35,"WATCH HISTORY NOT INCLUDED",DIMC,1);
+        text(12,147,"L/R PAGE  B BACK",GOLD,1);uiPresent();
+    }
 }
 static void exLegacyArchive(void){
     if(!sgPid){toast("OPEN A SAVED LIFE FIRST");return;}
@@ -1740,11 +1795,12 @@ static void exLegacyArchive(void){
     if(!exLegacyCapture(&archive,&r)){toast("EXPANSION HISTORY UNAVAILABLE");return;}
     int n=la_encode(&archive,b,sizeof b);if(!n)return;
     char row[36];char*e=slCat(row,"EXPANSION HISTORY  ");e=slNum(e,lt_page_count(n));slCat(e," PAGES");
-    const char*items[]={"CURRENT BORE FULL CARD",row,"BACK"};
+    const char*items[]={"CURRENT BORE FULL CARD",row,"REVIEW EXPANSION HISTORY","BACK"};
     for(;;){
-        int c=menu("LEGACY EXPANSION ARCHIVE",items,3);
-        if(c<0||c==2)return;
+        int c=menu("LEGACY EXPANSION ARCHIVE",items,4);
+        if(c<0||c==3)return;
         if(!c)ltShow(&r,renamed);
+        else if(c==2)exLegacyReview(&archive);
         else ltShowPacket(b,n,"BORE EXPANSION HISTORY","CARTRIDGE","AND SAVE RECORDS",
                           "HISTORY ONLY  NO REWARD GRANTS","KEEP WITH YOUR FULL BORE CARD",0);
     }
