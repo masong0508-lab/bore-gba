@@ -80,10 +80,14 @@ static inline int lhp_bind(const LhHouse*h,const LhPlan*p,const uint8_t*uids,LhN
     LhPlan check;int status=lhp_graph(h,&check);
     if(status!=LHP_OK)return status;
     if(p->count!=check.count||memcmp(p->parent,check.parent,sizeof p->parent)
-       ||memcmp(p->partner,check.partner,sizeof p->partner))return LHP_INVALID;
+       ||memcmp(p->partner,check.partner,sizeof p->partner)||p->history_only!=check.history_only)return LHP_INVALID;
     for(int i=0;i<h->count;i++){
+        if(p->card_index[i]>=h->count)return LHP_CARD;
         if(!uids[i])return LHP_UID;
-        for(int j=0;j<i;j++)if(uids[j]==uids[i])return LHP_UID;
+        for(int j=0;j<i;j++){
+            if(p->card_index[j]==p->card_index[i])return LHP_CARD;
+            if(uids[j]==uids[i])return LHP_UID;
+        }
     }
     LhNativeLinks links={0};
     for(int i=0;i<h->count;i++){
