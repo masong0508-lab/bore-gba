@@ -20,11 +20,58 @@ static u16 sb[1024];
 #include "../source/kingfx.h"
 #define RGB(r,g,b) ((u16)((r)|((g)<<5)|((b)<<10)))
 #include "../source/kingamb.h"
+#include "../source/kingdispatch.h"
 static int fails=0;
 #define CHECK(c,...) do{ if(!(c)){ fails++; if(fails<20){ printf("FAIL line %d: ",__LINE__); printf(__VA_ARGS__); printf("\n"); } } }while(0)
 static KSim S; static KRealm R; static KBld B[KS_MAXB]; static u8 cells[128*128];
 static int fresh(void){ memset(&R,0,sizeof R); memset(B,0,sizeof B); R.tier=0; R.genVer=KG_GENVER; R.seed=5; R.rng=5; R.gx=KG_NOPOS; R.gy=KG_NOPOS; kgGen(cells,5,0);
     int d=kgDim(0), c=d/2; for(int y=c-8;y<c+10;y++) for(int x=c-8;x<c+10;x++) cells[y*d+x]=KT_GRASS; return ksInit(&S,&R,B,cells); }
+/* Reuse the actual caravan price and economy functions. Opening a
+ * dispatch report must never mutate the realm, stock, money or ledger. */
+static void dispatchTest(void){
+    static const int days[4]={2,58,10,18};
+    int cases=0;
+    for(unsigned d=0;d<128;d++){
+        int best=64,want=-1;
+        for(int i=0;i<KA_ORDER_N;i++){
+            int wait=kaPremiumWait(d,kaOrders[i].premium);
+            if(wait<best){best=wait;want=i;}
+        }
+        CHECK(kaOrderPick(d)==want,"nearest order at day %u",d);cases++;
+    }
+    for(int i=0;i<KA_ORDER_N;i++){
+        const KaOrder*o=&kaOrders[i];int a=o->first,b=o->second;
+        for(int j=0;j<4;j++){
+            CHECK(fresh()==KSE_OK,"dispatch fresh realm");
+            R.day=(u32)(days[i]+j);
+            for(int g=0;g<KG_GOODS;g++)ksGift(&S,g,30);
+            KaReceipt r;kaReceiptStart(&r,&S);
+            KaOrderView v=kaOrderView(&S,&r,i,999999999999LL);
+            CHECK(v.status==KA_ORDER_NEXT&&v.next==a&&v.amount==10&&v.quote==o->target&&v.wait==0,"premium first cargo %d",i);
+            CHECK(kaOrderView(&S,&r,i,o->target-1).status==KA_ORDER_PURSE,"dispatch purse short");
+            KRealm before=R;KaReceipt copy=r;
+            (void)kaOrderView(&S,&r,i,100000);
+            CHECK(!memcmp(&before,&R,sizeof R)&&!memcmp(&r,&copy,sizeof r),"preview changed realm or receipt");
+            for(int part=0;part<2;part++){
+                int g=part?b:a,n=10,pay=kaPay(&S,g,n);
+                R.goods[g]-=n;S.made[g]-=n;r.units+=n;r.paid+=pay;
+                CHECK(!ksLedger(&S),"dispatch ledger after sale");
+                v=kaOrderView(&S,&r,i,100000);
+                CHECK(part?v.status==KA_ORDER_MATCH:(v.status==KA_ORDER_NEXT&&v.next==b&&v.amount==10),"dispatch next or complete");
+            }
+            CHECK(r.units==20&&r.paid==o->target,"exact authored order payout");
+            r.paid--;CHECK(kaOrderView(&S,&r,i,100000).status==KA_ORDER_PAYOUT,"incorrect payout");
+            r.paid++;r.units++;CHECK(kaOrderView(&S,&r,i,100000).status==KA_ORDER_EXTRA,"unrelated cargo");
+            kaReceiptStart(&r,&S);CHECK(r.units==0&&r.paid==0&&kaOrderView(&S,&r,i,100000).status==KA_ORDER_NEXT,"fresh visit");
+            R.day=(u32)(days[i]+4);
+            CHECK(kaOrderView(&S,&r,i,100000).status==KA_ORDER_WAIT,"wrong premium window");
+            R.day=(u32)days[i];r.opening[a]=R.goods[a]=9;
+            CHECK(kaOrderView(&S,&r,i,100000).status==KA_ORDER_SHORT,"short opening inventory");
+            cases++;
+        }
+    }
+    printf("%d Royal Dispatch calendar and original receipt scenarios checked\n",cases);
+}
 int main(void){
     CHECK(fresh()==KSE_OK,"init");
     // the year
@@ -96,6 +143,7 @@ int main(void){
         R.day=24; unsigned win=ksPeriod(&S,i); CHECK(win>base,"winter slows a producer (%u vs %u)",win,base); S.cmf[i]=1; unsigned w1=ksPeriod(&S,i); ksSeasonsOn=0; unsigned b1=ksPeriod(&S,i); ksSeasonsOn=1; CHECK(w1>b1&&w1-b1<win-base,"a well takes some of the loss away (%u vs %u)",w1,b1);
         S.cmf[i]=2; unsigned w2=ksPeriod(&S,i); ksSeasonsOn=0; unsigned b2=ksPeriod(&S,i); ksSeasonsOn=1; CHECK(w2==b2,"a well and a tavern take all of it away (%u vs %u)",w2,b2);
         S.cmf[i]=0; R.day=16; unsigned au=ksPeriod(&S,i); CHECK(au<base,"the autumn harvest is faster (%u vs %u)",au,base); R.day=8; CHECK(ksPeriod(&S,i)==base,"summer is the table's"); ksSeasonsOn=0; R.day=24; CHECK(ksPeriod(&S,i)==base,"seasons off: winter changes nothing"); }
+    dispatchTest();
     if(fails){ printf("test_kingamb: %d FAILED\n",fails); return 1; }
     printf("test_kingamb: all ok\n"); return 0;
 }
