@@ -2,7 +2,7 @@ name: Native Last Tram player-save candidate
 on:
   workflow_dispatch:
   push:
-    branches: [main, legacy-household-transfer-candidate]
+    branches: [main, legacy-household-transfer-candidate, native-expansion-records-next]
     paths:
       - 'source/**'
       - 'tools/pack_updates/ep9*'
