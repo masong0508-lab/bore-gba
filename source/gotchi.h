@@ -4,7 +4,7 @@
 //   NEEDS     HUNGER and HAPPY (four hearts each), DISCIPLINE, WEIGHT. It poops, it gets sick when the poop sits, it sleeps at night (turn the light
 //             off). When it needs something the ATTENTION icon lights up; leave it lit too long and that is a CARE MISTAKE. Sometimes it calls for
 //             nothing at all: that is a test, and SCOLD is the answer. Neglect it badly and it goes back to its home planet (a new egg is waiting).
-//   ICONS     LEFT RIGHT pick, A uses: FEED (a MEAL or a SNACK), LIGHT, PLAY (WHICH WAY?, COPY CAT, HEARTBEAT, STAR CATCH, FIREFLY FLIP, MOON HOP, FRUIT TRAIL), MEDICINE, CLEAN, STATS,
+//   ICONS     LEFT RIGHT pick, A uses: FEED (a MEAL or a SNACK), LIGHT, PLAY (WHICH WAY?, COPY CAT, HEARTBEAT, STAR CATCH, FIREFLY FLIP, MOON HOP, FRUIT TRAIL, LANTERN DASH), MEDICINE, CLEAN, STATS,
 //             SCOLD, and the ATTENTION light. B leaves.
 //   TIME      runs while you hold it (a tick every half second) and while you live your life (a tick every game minute), so it keeps you company.
 //             While you play, a hungry or messy blob BEEPS at you now and then.
@@ -368,24 +368,28 @@ static void goTrailScene(const GtLevel*l,const GtRun*r){
         for(int i=0;i<4;i++,shape>>=4)goDot[y+i]|=(shape&15u)<<x;
     }
 }
-static void goTrailDraw(int round,const GtLevel*l,const GtRun*r){
-    char*e=slCat(goPuzzleMsg,"R");e=slNum(e,round+1);e=slCat(e," STEPS ");slNum(e,l->limit-r->used);
+static void goTrailDraw(int round,const GtLevel*l,const GtRun*r,int hint){
+    static const char*const directions[]={"FRUIT TRAIL  GO LEFT","FRUIT TRAIL  GO RIGHT","FRUIT TRAIL  GO UP","FRUIT TRAIL  GO DOWN"};
+    int distance=gt_distance(round,r),steps=l->limit-r->used;
+    char*e=slCat(goPuzzleMsg,"R");e=slNum(e,round+1);e=slCat(e," STEPS ");e=slNum(e,steps);
+    e=slCat(e," NEED ");slNum(e,distance);
     goTrailScene(l,r);goLcd(0);
-    goMsg("FRUIT TRAIL  A RESET  SEL UNDO",goPuzzleMsg);uiPresent();
+    goMsg(distance>steps?"FRUIT TRAIL  UNDO OR A RESET":hint>=0&&hint<4?directions[hint]:"FRUIT TRAIL A RESET SEL UNDO R HINT",goPuzzleMsg);uiPresent();
 }
 static int goFruitTrail(void){
     int won=0;u16 prev=keyNow();
     for(int round=0;round<GT_ROUNDS;round++){
         const GtLevel*l=&gtLevels[round];GtRun run;gt_reset(l,&run);
-        int dirty=1;
+        int dirty=1,hint=-1;
         while(run.left&&run.used<l->limit){
-            if(dirty){goTrailDraw(round,l,&run);dirty=0;}else vsync();
+            if(dirty){goTrailDraw(round,l,&run,hint);dirty=0;}else vsync();
             u16 k=keyNow(),pr=k&~prev;prev=k;
             if(pr&(K_B|K_START))return -1;
-            if(pr&K_A){gt_reset(l,&run);dirty=1;continue;}
-            if(pr&K_SEL){if(gt_undo(&run))dirty=1;continue;}
+            if(pr&K_A){gt_reset(l,&run);hint=-1;dirty=1;continue;}
+            if(pr&K_SEL){if(gt_undo(&run)){hint=-1;dirty=1;}continue;}
+            if(pr&K_R){hint=gt_hint(round,&run);dirty=1;continue;}
             int dir=pr&K_LEFT?0:pr&K_RIGHT?1:pr&K_UP?2:pr&K_DOWN?3:-1;
-            if(dir>=0){int moved=gt_move(l,&run,dir);if(moved){dirty=1;sfxPlay(moved==2?SFX_STICK:SFX_TICK);}}
+            if(dir>=0){int moved=gt_move(l,&run,dir);if(moved){hint=-1;dirty=1;sfxPlay(moved==2?SFX_STICK:SFX_TICK);}}
         }
         int ok=!run.left;won+=ok;
         goTrailScene(l,&run);goLcd(0);goMsg(ok?"ALL FRUIT COLLECTED":"OUT OF STEPS",ok?"A HAPPY HARVEST":"TRY THE NEXT ROUND");
@@ -393,6 +397,113 @@ static int goFruitTrail(void){
         if(!goGameWait(45,&prev))return -1;
     }
     return won;
+}
+/* LANTERN DASH: read each approaching two-lane gate and steer into the
+ * open lane. The top row previews the following gate. Five rounds,
+ * 4..8 gates and increasing speed; mirror the authored patterns with
+ * the existing RNG. Every gate has one open lane. No save allocation. */
+static const u8 goDashGate[5][8]={
+    {1,0,2,1},
+    {2,0,1,2,0},
+    {0,2,1,0,1,2},
+    {1,2,0,2,1,0,2},
+    {2,1,0,2,0,1,2,0}
+};
+static inline unsigned goDashMask(int safe){
+    unsigned m=0;
+    for(int i=0;i<3;i++)if(i!=safe)m|=127u<<(2+10*i);
+    return m;
+}
+static void goDashScene(int lane,int safe,int next,int y){
+    gdClear();
+    if(next>=0)goDot[0]=goDashMask(next);
+    goDot[1]=0xffffffffu;
+    for(int i=2;i<16;i++)goDot[i]=(1u<<10)|(1u<<20);
+    goDot[y]|=goDashMask(safe);goDot[y+1]|=goDashMask(safe);
+    unsigned shift=4u+10u*(unsigned)lane;
+    goDot[13]|=2u<<shift;goDot[14]|=7u<<shift;goDot[15]|=7u<<shift;
+}
+static int goLanternDash(void){
+    int won=0;u16 prev=keyNow();
+    for(int r=0;r<5;r++){
+        int lane=1,count=4+r,mirror=rnd8()&1,ok=1,pace=6-r;
+        for(int gate=0;gate<count;gate++){
+            int safe=goDashGate[r][gate],next=gate+1<count?goDashGate[r][gate+1]:-1;
+            if(mirror){safe=2-safe;if(next>=0)next=2-next;}
+            int shownLane=-1,shownY=-1;
+            for(int frame=0;frame<9*pace;frame++){
+                u16 k=keyNow(),pr=k&~prev;prev=k;
+                if(pr&(K_B|K_START))return -1;
+                if((pr&(K_LEFT|K_RIGHT))==K_LEFT&&lane>0)lane--;
+                else if((pr&(K_LEFT|K_RIGHT))==K_RIGHT&&lane<2)lane++;
+                int y=3+frame/pace;
+                if(y!=shownY||lane!=shownLane){
+                    goDashScene(lane,safe,next,y);goLcd(0);
+                    if(!gate&&!frame){goRoundMsg("LANTERN DASH  LEFT OR RIGHT",r,won);uiPresent();}
+                    else uiPresentRect(GL_X-4,GL_Y-4,GL_X+32*GL_P+4,GL_Y+16*GL_P+4);
+                    shownLane=lane;shownY=y;
+                }else vsync();
+            }
+            /* Judge the exact lane drawn on the final visible frame. */
+            if(lane!=safe){ok=0;break;}
+        }
+        won+=ok;goMsg(ok?"GATES CLEARED":"GATE HIT",ok?"A BRIGHT LITTLE RUN":"TRY THE NEXT ROUND");
+        uiPresent();sfxPlay(ok?SFX_STICK:SFX_BONK);
+        if(!goGameWait(45,&prev))return -1;
+    }
+    return won;
+}
+/* The attention panel is a read-only care checklist. It recommends a
+ * real action rather than consuming a tick or giving an automatic reward.
+ * Sleeping pets still allow medicine and lights, but not meals or games.
+ * A false call is handled last, after all real needs have been addressed. */
+enum {GC_OK,GC_NOW,GC_WAIT,GC_EGG};
+enum {GC_MED,GC_LIGHT,GC_FEED,GC_CLEAN,GC_PLAY,GC_SCOLD,GC_ROWS};
+static const u8 goCareIcon[GC_ROWS]={3,1,0,4,2,6};
+static int goCareState(int row){
+    if(row<0||row>=GC_ROWS||!(go.fl&GF_ON))return GC_OK;
+    if(go.stage==GS_EGG)return GC_EGG;
+    int sleeping=(go.fl&GF_SLEEP)!=0;
+    switch(row){
+    case GC_MED:return go.fl&GF_SICK?GC_NOW:GC_OK;
+    case GC_LIGHT:return sleeping&&!(go.fl&GF_DARK)?GC_NOW:GC_OK;
+    case GC_FEED:return !go.hun?(sleeping?GC_WAIT:GC_NOW):GC_OK;
+    case GC_CLEAN:return go.poop?(sleeping?GC_WAIT:GC_NOW):GC_OK;
+    case GC_PLAY:return !go.hap?(sleeping?GC_WAIT:GC_NOW):GC_OK;
+    case GC_SCOLD:
+        if(!(go.fl&GF_FAKE))return GC_OK;
+        return sleeping||!go.hun||!go.hap||go.poop||(go.fl&GF_SICK)?GC_WAIT:GC_NOW;
+    default:return GC_OK;
+    }
+}
+static int goCarePick(void){
+    static const char*const names[GC_ROWS]={"MEDICINE","LIGHTS OUT","MEAL","CLEAN UP","PLAY","FALSE CALL"};
+    static const char*const labels[]={"OK","NEEDS CARE","DEFERRED","AFTER HATCH"};
+    int row=0,dirty=1;
+    for(int i=0;i<GC_ROWS;i++)if(goCareState(i)==GC_NOW){row=i;break;}
+    u16 prev=keyNow();
+    for(;;){
+        if(dirty){
+            box(3,1,234,157);text(12,8,"CARE CHECKLIST",GOLD,1);
+            text(12,20,go.stage==GS_EGG?"WAIT FOR YOUR EGG TO HATCH":go.fl&GF_SLEEP?"YOUR PET IS ASLEEP":"A GUIDE TO CURRENT NEEDS",DIMC,1);
+            for(int i=0;i<GC_ROWS;i++){
+                int y=34+15*i,status=goCareState(i);
+                rect(9,y-2,222,14,i==row?RGB(9,18,20):RGB(4,8,13));
+                text(14,y,names[i],i==row?GOLD:WHITE,1);
+                text(145,y,labels[status],status==GC_NOW?GOLD:DIMC,1);
+            }
+            text(12,132,"UP/DOWN PICK   A GO TO ICON",WHITE,1);
+            text(12,146,"B BACK   NO AUTOMATIC CARE",DIMC,1);
+            uiPresent();dirty=0;
+        }else vsync();
+        u16 k=keyNow(),pr=k&~prev;prev=k;
+        if(pr&(K_B|K_START))return -1;
+        if(pr&K_A){
+            if(goCareState(row)==GC_NOW)return goCareIcon[row];
+            sfxPlay(SFX_BONK);continue;
+        }
+        if(pr&(K_UP|K_DOWN)){row=(row+(pr&K_UP?GC_ROWS-1:1))%GC_ROWS;dirty=1;}
+    }
 }
 static void goAct(int i){
     if(!(go.fl&GF_ON)) return;
@@ -405,15 +516,15 @@ static void goAct(int i){
         else { if(go.hap<4) go.hap++; if(go.wt<98) go.wt+=2; if(go.snk<250) go.snk++; goMsg("CRUNCH","A SNACK  IT LOOKS VERY RELAXED"); stQEvent(QE_GOTCHI,GA_SNACK); }
         sfxPlay(SFX_MUNCH); break; }
     case 1: go.fl^=GF_DARK; goMsg(go.fl&GF_DARK?"LIGHTS OUT":"LIGHTS ON",sl?"GOOD NIGHT":"IT IS NOT SLEEPY"); stQEvent(QE_GOTCHI,GA_LIGHT); break;
-    case 2: { static const char* const games[7]={"WHICH WAY?","COPY CAT","HEARTBEAT","STAR CATCH","FIREFLY FLIP","MOON HOP","FRUIT TRAIL"}; int pick=menu("PLAY",games,7); goBody(); if(pick<0) return;
-        int w=pick==0?goPlay():pick==1?goMemory():pick==2?goHeartbeat():pick==3?goStarCatch():pick==4?goFirefly():pick==5?goMoonHop():goFruitTrail(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
+    case 2: { static const char* const games[8]={"WHICH WAY?","COPY CAT","HEARTBEAT","STAR CATCH","FIREFLY FLIP","MOON HOP","FRUIT TRAIL","LANTERN DASH"}; int pick=menu("PLAY",games,8); goBody(); if(pick<0) return;
+        int w=pick==0?goPlay():pick==1?goMemory():pick==2?goHeartbeat():pick==3?goStarCatch():pick==4?goFirefly():pick==5?goMoonHop():pick==6?goFruitTrail():goLanternDash(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
     case 3: if(!(go.fl&GF_SICK)){ goMsg("IT IS NOT SICK","IT SPITS IT OUT"); return; } go.fl&=(u8)~GF_SICK; goMsg("ALL BETTER",0); stQEvent(QE_GOTCHI,GA_MED); break;
     case 4: if(!go.poop){ goMsg("NOTHING TO CLEAN",0); return; } go.poop=0; goMsg("FLUSHED",0); sfxPlay(SFX_FLUSH); stQEvent(QE_GOTCHI,GA_CLEAN); break;
-    case 5: goStats(); goBody(); break;
+    case 5: goStats(); goBody(); return;
     case 6: if(go.fl&GF_FAKE){ go.fl&=(u8)~GF_FAKE; go.disc=(u8)(go.disc+25>100?100:go.disc+25); goMsg("IT KNOWS BETTER NOW","DISCIPLINE UP"); }
             else { if(go.hap) go.hap--; goMsg("IT DID NOTHING WRONG","IT IS SAD NOW"); }
             stQEvent(QE_GOTCHI,GA_SCOLD); break;
-    case 7: goMsg(go.fl&GF_CALL?"IT WANTS SOMETHING":"ALL GOOD",go.fl&GF_CALL?(go.hun==0?"IT IS HUNGRY":go.hap==0?"IT IS BORED":go.poop?"IT MADE A MESS":(go.fl&GF_SICK)?"IT IS SICK":(go.fl&GF_SLEEP)?"THE LIGHT IS ON":"IT IS TESTING YOU"):0); break;
+    case 7: goMsg(go.fl&GF_CALL?"IT WANTS SOMETHING":"ALL GOOD",go.fl&GF_CALL?(go.hun==0?"IT IS HUNGRY":go.hap==0?"IT IS BORED":go.poop?"IT MADE A MESS":(go.fl&GF_SICK)?"IT IS SICK":(go.fl&GF_SLEEP)?"THE LIGHT IS ON":"IT IS TESTING YOU"):0); return;
     }
     goTick(); goSave();
 }
@@ -464,12 +575,17 @@ XPF static int goRun(void){
         int redraw=0;
         if(pr&K_RIGHT){ sel=(sel+1)&7; redraw=1; } if(pr&K_LEFT){ sel=(sel+7)&7; redraw=1; }
         if(pr&K_SEL){goPartsEdit();redraw=1;prev=keyNow();}
+        else if((pr&K_R)||((pr&K_A)&&sel==7)){
+            int action=goCarePick();goBody();
+            if(action>=0){sel=action;goMsg("CARE CHECKLIST",goIconNm[sel]);}
+            redraw=1;prev=keyNow();
+        }
         else if(pr&K_A){ goAct(sel); redraw=1; prev=keyNow(); }
         if((t%30)==0){ fr++; goTick(); if((t%600)==0) goSave(); redraw=1; if(goNeeds()&&(fr&7)==0) sfxPlay(SFX_TICK); }
         if(goMT&&!--goMT) redraw=1;
         if(!redraw){ vsync(); continue; }
         goScene(fr,0); goLcd((go.fl&GF_SLEEP)&&(go.fl&GF_DARK)); goIcons(sel);
-        if(!goMT){ char*e=slCat(nb,goNames[go.nm]); e=slCat(e,"  "); slCat(e,go.stage>=GS_TEEN?goFormNm[go.stage][go.form]:goStNm[go.stage]); goMa=nb; goMb=goIconNm[sel]; }
+        if(!goMT){ char*e=slCat(nb,goNames[go.nm]); e=slCat(e,"  "); slCat(e,go.stage>=GS_TEEN?goFormNm[go.stage][go.form]:goStNm[go.stage]); goMa=nb; goMb=sel==7?"A / R CARE CHECKLIST":goIconNm[sel]; }
         goMsgDraw();
         if(!(go.fl&GF_ON)){ goMsg("IT WENT BACK TO ITS HOME PLANET","A NEW EGG WILL COME"); uiPresent(); for(int i=0;i<180;i++) vsync();
             goKit=0;goNew(); goSave(); goBody(); goScene(0,0); goLcd(0); goIcons(sel); goMsg("A NEW EGG","KEEP IT CLOSE"); }

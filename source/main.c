@@ -327,6 +327,7 @@ __attribute__((optimize("Os"))) IWRAM_ARM static void rect(int x,int y,int w,int
 IWRAM_ARM static void discLut(int cx,int cy,int r,u16 c,const u8*t){   // a filled disc from a table of half widths (t[dy], dy 0..r), clipped like rect(): BORTUA FIGHTER's balls (bortua3d.h) draw forty of these a frame
     int y0=cy-r, y1=cy+r, lo=cY0, hi=cY0+(int)cH, xl=cX0, xr=cX0+(int)cW; if(y0<lo) y0=lo; if(y1>=hi) y1=hi-1;
     for(int y=y0;y<=y1;y++){ int d=y-cy; if(d<0) d=-d; int hw=t[d], x0=cx-hw, x1=cx+hw+1; if(x0<xl) x0=xl; if(x1>xr) x1=xr;
+        if(x1<=x0)continue;  // no work or out-of-frame pointer for an empty row
         u16*q=&fb[y*SW+x0]; int n=x1-x0;
         for(;n>=2;n-=2){ q[0]=c; q[1]=c; q+=2; }
         if(n>0) *q=c; }
