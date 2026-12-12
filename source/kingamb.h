@@ -84,6 +84,18 @@ static inline int kaCaravanHere(const KSim*S){ int d=(int)(S->R->day&7u); return
 static inline int kaWanted(const KSim*S){ return (int)((S->R->day>>3)*3u+1u)&7; }   // a different good each visit: every one of the eight comes round in two years
 static inline int kaPay(const KSim*S,int g,int n){ int v=(int)kaPrice[g&7]*n; return g==kaWanted(S)?v+v/2:v; }
 static inline int kaSaleCount(int stock){ return stock<0?0:stock>10?10:stock; }
+/* Never destroy stock whose payment would overflow the life purse. The
+   premium quote rounds the whole batch, so divide-by-unit is not exact. */
+static inline int kaAffordable(const KSim*S,int g,int count,long long room){
+    if(count<=0||room<=0)return 0;
+    if(kaPay(S,g,count)<=room)return count;
+    int lo=0,hi=count;
+    while(lo<hi){
+        int mid=lo+(hi-lo+1)/2;
+        if(kaPay(S,g,mid)<=room)lo=mid;else hi=mid-1;
+    }
+    return lo;
+}
 /* A premium visit covers four days of its eight-day season, and each good
    returns every 64 days. Three is its own inverse modulo eight. */
 static inline int kaPremiumWait(u32 day,int g){
