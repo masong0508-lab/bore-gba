@@ -162,6 +162,7 @@ static const char* nextStop(const Life*s,int route){
 }
 #endif
 static int unlocked(const Life*s,int i){return !nextStop(s,i);}
+static int cafePay(const Life*s){return cap(5,63-(int)s->cash);}
 static void tick(Life*s,int wage){
  if(++s->phase>=4){s->phase=0;s->day=cap(s->day+1,31);}
  s->cash=cap((int)s->cash+wage,63);
@@ -397,7 +398,11 @@ static void visitStop(Life*s,int id){
 #endif
    rows[1]=furniture[s->flat];rows[2]="SLEEP";
   }
-  if(id==1){rows[0]="TALK TO JO";rows[1]="WORK / 50";rows[2]="COOK / 20";hint="A MEAL BRINGS YOU CLOSER.";}
+  if(id==1){
+   static const char*const shifts[]={"WALLET FULL","WORK / 10","WORK / 20","WORK / 30","WORK / 40","WORK / 50"};
+   rows[0]="TALK TO JO";rows[1]=shifts[cafePay(s)];rows[2]="COOK / 20";
+   hint=row==1?"ACTUAL PAY FITS YOUR WALLET.":"A MEAL BRINGS YOU CLOSER.";
+  }
   if(id==3&&!s->pet){rows[0]="ADOPT / 150";rows[1]="FOSTER FREE";rows[2]="VISIT REX";hint="BOTH HOMES UNLOCK FETCH.";}
   if(id==4){rows[3]="WATERFRONT RUN";if(row==3)hint="PICK UP AND DELIVER A LIVE MANIFEST.";}
   if(desk){
@@ -447,8 +452,10 @@ static void visitStop(Life*s,int id){
   }
   if(id==1){
    if(row==1){
-    if(s->cash>58){notice(s,1,"JO","YOUR WALLET IS FULL.","BUY SOMETHING FOR THE APARTMENT.");return;}
-    tick(s,5);notice(s,1,"JO","YOU CLEARED THE BREAKFAST RUSH.","HERE'S YOUR 50 FOR THE SHIFT.");return;
+    static const char*const paid[]={"","YOU RECEIVED 10.","YOU RECEIVED 20.","YOU RECEIVED 30.","YOU RECEIVED 40.","YOU RECEIVED 50."};
+    int pay=cafePay(s);
+    if(!pay){notice(s,1,"JO","YOUR WALLET IS FULL.","BUY SOMETHING FOR THE APARTMENT.");return;}
+    tick(s,pay);notice(s,1,"JO","YOU CLEARED THE BREAKFAST RUSH.",paid[pay]);return;
    }
    if(row==2&&s->cash<2){notice(s,1,"JO","WE NEED 20 FOR GROCERIES.","A SHIFT HERE PAYS 50.");return;}
    int was=s->bond;
