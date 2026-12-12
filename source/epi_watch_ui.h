@@ -7,7 +7,7 @@ XPF static void exEpiWatch(int chapter){
     static const char* const arrow[4]={"UP","RIGHT","DOWN","LEFT"};
     int level=chapter>=0&&chapter<20?chapter:0,sel=0,steps=0,dirty=1;
     unsigned state=ewDeck[level].start;
-    u8 history[EW_LIMIT];u16 prev=keyNow();
+    u8 history[EW_LIMIT];EwProgress progress={0};u16 prev=keyNow();
     for(;;){
         const EpiWatch*d=&ewDeck[level];
         u16 k=keyNow(),pr=k&~prev;prev=k;
@@ -21,13 +21,17 @@ XPF static void exEpiWatch(int chapter){
         else if(pr&K_DOWN){state=d->start;steps=0;dirty=1;}
         else if(pr&K_SEL){int hint;ewDistance(d,state,&hint);if(hint>=0)sel=hint;dirty=1;}
         else if(pr&K_A){
-            if(state==d->goal){level=(level+1)%EW_DECKS;state=ewDeck[level].start;steps=sel=0;d=&ewDeck[level];dirty=1;}
-            else if(steps<EW_LIMIT){history[steps++]=(u8)state;state=ewTurn(state,d->mask[sel]);dirty=1;}
+            if(state==d->goal){level=ewNextGoal(&progress,level);state=ewDeck[level].start;steps=sel=0;d=&ewDeck[level];dirty=1;}
+            else if(steps<EW_LIMIT){history[steps++]=(u8)state;state=ewTurn(state,d->mask[sel]);ewRecord(&progress,level,state,steps);dirty=1;}
         }
         if(!dirty){vsync();continue;}dirty=0;
         int distance=ewDistance(d,state,0);char b[40],*e=slCat(b,"GOLD WATCH  ");e=slNum(e,level+1);e=slCat(e,"/");slNum(e,EW_DECKS);
         box(3,1,234,157);text(12,8,b,GOLD,1);
         text(12,22,level<20?xmEpi[level].nm:appointments[level-20],WHITE,1);
+        e=slCat(b,"SOLVED ");e=slNum(e,ewSolved(&progress));e=slCat(e,"/26  GOLD ");slNum(e,ewGold(&progress));
+        text(12,34,b,GOLD,1);
+        e=slCat(b,"BEST ");if(progress.best[level])slNum(e,progress.best[level]);else slCat(e,"--");
+        text(12,44,b,DIMC,1);
         for(int i=0;i<d->n;i++){
             int x=120+(2*i-d->n+1)*27,y=76;
             int hand=(state>>(2*i))&3,goal=(d->goal>>(2*i))&3;
