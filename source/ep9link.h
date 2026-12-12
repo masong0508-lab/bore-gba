@@ -12,7 +12,7 @@ static void ep9OpenNative(void){
  int have=ep9PassportPresent(&ep9Passport,sgPid);
  if(have){
   static const char* const options[]={"CONTINUE LAST TRAM","START NEW TRIP","BACK"};
-  int c=menu("BORE 1.5 / LAST TRAM",options,3);
+  int c=menu("BORE EP9 / LAST TRAM",options,3);
   if(c<0||c==2)return;
   if(c==0)for(int i=0;i<9;i++)card[i]=ep9Passport.code[i];
   else {
