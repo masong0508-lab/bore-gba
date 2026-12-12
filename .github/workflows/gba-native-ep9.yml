@@ -23,6 +23,8 @@ on:
       - 'tools/test_legacy_expansion.py'
       - 'tools/test_legacy_household_plan.c'
       - 'tools/test_expansion_menu.py'
+      - 'tools/test_native_expansion_directory.py'
+      - 'tools/package_native_expansions.py'
       - 'tools/make_packs.py'
       - 'tools/test_night_native_wrapper.c'
       - 'tools/pack_updates/night_shift.c'
@@ -76,6 +78,7 @@ jobs:
           python3 tools/test_lineage_save.py
           python3 tools/test_neighborhood_integrity.py
           python3 tools/test_expansion_menu.py
+          python3 tools/test_native_expansion_directory.py
           python3 tools/test_legacy_export.py
           python3 tools/test_legacy_expansion.py
           cc -std=c11 -O2 -Wall -Wextra -Werror=implicit-function-declaration -fno-pie -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all tools/test_legacy_household_plan.c -o /tmp/legacy-household-plan
@@ -91,13 +94,9 @@ jobs:
           make native-ep9
           arm-none-eabi-size -A bore-native-ep9.elf
           python3 tools/pack_updates/test_ep9_native_link.py bore-native-ep9.gba bore-native-ep9.elf
-      - name: Assemble separately labeled native candidate
+      - name: Verify and assemble original BORE nine-episode native family
         run: |
-          mkdir -p build/native-ep9-delivery
-          cp bore-native-ep9.gba bore-native-ep9-base.gba build/native-ep9-delivery/
-          cp -r build/native-ep9/packs build/native-ep9-delivery/
-          cp docs/NATIVE_EP9.md build/native-ep9-delivery/START-HERE.md
-          (cd build/native-ep9-delivery && sha256sum *.gba packs/*.bps > SHA256SUMS)
+          python3 tools/package_native_expansions.py --full bore-native-ep9.gba --base bore-native-ep9-base.gba --packs build/native-ep9/packs --commit "$GITHUB_SHA" --out build/native-ep9-delivery
       - uses: actions/upload-artifact@v4
         with:
           name: BORE-Native-EP9-Player-Save-Candidate
