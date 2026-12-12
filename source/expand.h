@@ -1700,6 +1700,45 @@ static void exJournal(void){   // pause menu > STORY > the mission: what it asks
     }
 }
 #ifdef BORE_NATIVE_EP9
+#include "legacy_expansion.h"
+static void goPack(volatile u8*m);  // gotchi.h follows expand.h in main.c
+static int exLegacyCapture(LaArchive*a,const LtRecord*resident){
+    static const int order[LA_MISSIONS]={XP_BASE,XP_SPACE,XP_ZOMB,XP_WAR,XP_FIGHT,XP_KING,XP_GOTCHI,XP_EPI};
+    memset(a,0,sizeof *a);
+    if(!sgPid)return 0;
+    u8 packet[LT_MAX];int n=lt_encode(resident,packet,sizeof packet);if(!n)return 0;
+    a->active_card=lt_get32(packet+n-4);
+    for(int i=0;i<LA_MISSIONS;i++){
+        int p=order[i];
+        if(i&&xpHave(p))a->installed|=(u16)(1u<<(xPk[p].no-1));
+        /* Completion ledgers are global, and retained even if a patch
+           is removed; never inspect a missing pack's mission table. */
+        for(int m=0;m<la_chapters[i];m++)if(exDone(p,m))a->done[i]|=1u<<m;
+    }
+    if(xpHave(XP_FIGHT))a->installed|=1u<<4;
+    a->installed|=1u<<8;
+    a->fighter_wins=(u8)ltBound(bfWins,250);a->fighter_champ=bfChamp!=0;
+    goPack(a->pet);
+    if(la_pet_valid(a->pet))a->present|=LA_PET;
+    if(nightRecordPresent(&nightRecord,sgPid)){a->night=nightRecord.progress;a->present|=LA_NIGHT;}
+    if(ep9PassportPresent(&ep9Passport,sgPid)){memcpy(a->tram,ep9Passport.code,9);a->present|=LA_TRAM;}
+    return la_valid(a);
+}
+static void exLegacyArchive(void){
+    if(!sgPid){toast("OPEN A SAVED LIFE FIRST");return;}
+    LtRecord r;int renamed=ltCapture(&r,-1);LaArchive archive;u8 b[LT_MAX];
+    if(!exLegacyCapture(&archive,&r)){toast("EXPANSION HISTORY UNAVAILABLE");return;}
+    int n=la_encode(&archive,b,sizeof b);if(!n)return;
+    char row[36];char*e=slCat(row,"EXPANSION HISTORY  ");e=slNum(e,lt_page_count(n));slCat(e," PAGES");
+    const char*items[]={"CURRENT BORE FULL CARD",row,"BACK"};
+    for(;;){
+        int c=menu("LEGACY EXPANSION ARCHIVE",items,3);
+        if(c<0||c==2)return;
+        if(!c)ltShow(&r,renamed);
+        else ltShowPacket(b,n,"BORE EXPANSION HISTORY","CARTRIDGE","AND SAVE RECORDS",
+                          "HISTORY ONLY  NO REWARD GRANTS","KEEP WITH YOUR FULL BORE CARD");
+    }
+}
 /* One source-linked directory for the six later expansions. Keep all
    legacy pack numbers, slots and save bits; 5 and 9 are linked episodes. */
 static void exLaterPacks(void){
@@ -1707,7 +1746,7 @@ static void exLaterPacks(void){
     static const char*const names[6]={"4 BORTUA FIGHTER","5 NIGHT SHIFT","6 BOREFORE TIME",
                                       "7 BOREAGOTCHI","8 BOREPILOGUE","9 THE LAST TRAM"};
     for(;;){
-        char rows[6][40];const char*items[8];
+        char rows[6][40];const char*items[9];
         for(int i=0;i<6;i++){
             char*e=slCat(rows[i],names[i]);e=slCat(e,"  ");
             int p=packs[i];
@@ -1725,10 +1764,11 @@ static void exLaterPacks(void){
             }else slCat(e,ep9PassportPresent(&ep9Passport,sgPid)?"CONTINUE":"NEW TRIP");
             items[i]=rows[i];
         }
-        items[6]="LEGACY TRANSFER TO BORE 2";items[7]="BACK";
-        int c=menu("EXPANSION PACKS 4-9",items,8);
-        if(c<0||c>=7)return;
+        items[6]="LEGACY TRANSFER TO BORE 2";items[7]="EXPORT EXPANSION HISTORY";items[8]="BACK";
+        int c=menu("EXPANSION PACKS 4-9",items,9);
+        if(c<0||c>=8)return;
         if(c==6){ltExport();continue;}
+        if(c==7){exLegacyArchive();continue;}
         if(c==1){
             if(!xpHave(XP_FIGHT)){toast("INSTALL BORTUA FIGHTER FIRST");continue;}
             nightOpenNative();
