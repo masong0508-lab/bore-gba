@@ -196,6 +196,27 @@ static void ordering(void){
     }
     printf("%d BALLZ camera/facing depth-order scenes passed\n",cases);
 }
+static void fitProjection(void){
+    int cases=0;
+    for(int body=0;body<3;body++)for(int yaw=0;yaw<256;yaw+=32){
+        Bz *a=&bzF[0],*b=&bzF[1];bzReset(a,-900,0,yaw);bzReset(b,900,0,(yaw+128)&255);a->body=body;
+        bzCamUpdate(&bzCam,BC_SIDE,a,b,1);bzCamS=fsin(bzCam.yaw);bzCamC=fcos(bzCam.yaw);
+        bzHeadStyle[0]=bzHairStyle[0]=0;bzNSp=0;bzAddBalls(0);assert(bzNSp==20);
+        BzSp plain[21];memcpy(plain,bzSp,20*sizeof *plain);Bz physics=*a;
+        for(int head=0;head<4;head++)for(int hair=0;hair<6;hair++){
+            bzHeadStyle[0]=head;bzHairStyle[0]=hair;bzNSp=0;bzAddBalls(0);
+            assert(bzNSp==(hair==1?19:20)&&!memcmp(&physics,a,sizeof physics));
+            assert(bzSp[0].x==plain[0].x&&bzSp[0].y==plain[0].y&&bzSp[0].z==plain[0].z);
+            if(head==0)assert(bzSp[0].r==plain[0].r);
+            if(head==1)assert(bzSp[0].r<=plain[0].r);
+            if(head>=2)assert(bzSp[0].r>=plain[0].r);
+            int skip=hair==1?1:0;
+            assert(!memcmp(bzSp+2-skip,plain+2,18*sizeof *plain));cases++;
+        }
+    }
+    bzHeadStyle[0]=bzHairStyle[0]=0;
+    printf("%d BALLZ head/hair projections preserve all other geometry and combat state\n",cases);
+}
 // Full-redraw reference from the previous release; independent of cache policy.
 static int refShownT=-1;
 static void referenceHud(int secs){
@@ -224,7 +245,7 @@ static void hud(void){
     calls=pixels=0;refShownT=30;for(int i=0;i<240;i++)referenceHud(30);
     printf("%d BALLZ HUD pixel comparisons; 240 unchanged frames: %u rectangle calls / %u rectangle pixel writes -> 0 / 0\n",cases,calls,pixels);
 }
-int main(void){ordering();hud();for(helpMode=0;helpMode<2;helpMode++)assert(!bfPause(helpMode));assert(helpRows==24);puts("24 mode-specific move-list rows fit the actual game font");return 0;}
+int main(void){ordering();fitProjection();hud();for(helpMode=0;helpMode<2;helpMode++)assert(!bfPause(helpMode));assert(helpRows==24);puts("24 mode-specific move-list rows fit the actual game font");return 0;}
 '''
 
 CIRCUIT_PREFIX = r'''
