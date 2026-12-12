@@ -149,7 +149,7 @@ static void challenge_quotes(void){
   int clear,great;
   assert(sscanf(lines[118]," CLEAR PAY %d GREAT PAY %d",&clear,&great)==2);
   assert(clear==30&&great==30&&used==count&&!memcmp(&before,&s,sizeof s));
-  MgRound today={.timetable=set};assert(screen_has(mg_schedule_name(&today,id-2)));
+  assert(screen_has(mg_schedule_name((unsigned)set,id-2)));
  }
  printf("EP9 venue quotes: %d pure grade/bonus/wallet cases and 27 real schedule/menu previews passed\n",checks);
 }
