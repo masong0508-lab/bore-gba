@@ -181,6 +181,44 @@ static void kpGoals(const KmMem*m){
         { KAdv ad[KA_MAX]; int n=kaAdvise(S,ad,3); if(!n) text(14,114,"- ALL WELL  KEEP BUILDING",RGB(10,28,12),1); for(int i=0;i<n;i++){ char b[52]; kpTipLine(S,&ad[i],b); text(14,114+i*9,b,WHITE,1); } }
         s2pill(5,147,tw("A BACK",1)+10,"A BACK"); present(); }
 }
+/* The kingdom is paused here. Calculate once, then page through the
+ * snapshot without advancing time or consuming any route-map cache. */
+static void kpNetwork(const KSim*S){
+    KaNetwork network;kaNetworkReport(S,&network);
+    enum {ROWS=5};
+    int page=0,pages=(S->R->nB+ROWS-1)/ROWS,dirty=1;u16 prev=keyNow();
+    if(!pages)pages=1;
+    for(;;){
+        if(dirty){
+            char b[48],*e;
+            box(3,1,234,157);text(12,8,"ROAD NETWORK",GOLD,1);
+            e=khCat(b,"STORE REACH ");e=khNum(e,network.served);e=khCat(e,"/");khNum(e,network.roads);
+            text(12,21,b,WHITE,1);
+            e=khNum(b,page+1);e=khCat(e,"/");khNum(e,pages);text(201,8,b,DIMC,1);
+            for(int row=0;row<ROWS;row++){
+                int i=page*ROWS+row,y=35+row*21;if(i>=S->R->nB)break;
+                const KBld*building=&S->B[i];int status=network.status[i];
+                rect(9,y-2,222,20,RGB(5,9,15));
+                text(13,y,khName[KHM_HUT+building->type],WHITE,1);
+                e=khCat(b,"(");e=khNum(e,building->x);e=khCat(e,",");e=khNum(e,building->y);khCat(e,")");
+                text(163,y,b,DIMC,1);
+                if(status==KAN_CONNECTED){
+                    e=khNum(b,network.steps[i]);khCat(e," ROAD STEPS TO STORE");
+                    text(13,y+10,b,RGB(10,28,18),1);
+                }else{
+                    static const char*const label[]={"NO HAULING NEEDED","STOREHOUSE DOOR","NO FINISHED STORE","NO ROAD AT DOOR","NO STORE ROUTE / TOO FAR"};
+                    text(13,y+10,label[status],status<=KAN_STORE?DIMC:GOLD,1);
+                }
+            }
+            if(!S->R->nB)text(12,48,"NO BUILDINGS YET",DIMC,1);
+            text(12,144,"L/R PAGE  A/B BACK",DIMC,1);uiPresent();dirty=0;
+        }else vsync();
+        u16 k=keyNow(),pr=k&~prev;prev=k;
+        if(pr&(K_A|K_B|K_START))return;
+        if(pr&(K_RIGHT|K_R|K_DOWN)){page=(page+1)%pages;dirty=1;}
+        else if(pr&(K_LEFT|K_L|K_UP)){page=(page+pages-1)%pages;dirty=1;}
+    }
+}
 static void kpHelp(void){
     static const char* const pg[3]={
       "D pad walks the giant and B runs. A does whatever the MODE in the text strip says; L and R change it: HAND, ROAD, a building, DEMOLISH, MOVE or NUBBIN. The HAND lifts goods off the ground under your feet, and A again puts them down. SELECT: overview, status, map. START: menu.",
@@ -364,16 +402,17 @@ static int kpRun(int slot){   // returns 0: the KINGDOM list should rescan (the 
         u16 k=keyNow(), pr=k&~prev; prev=k; cnt++;
         if(pr&K_SEL||(!mapOn&&pr&K_B)){ if(mapOn){ kvHwLeave(); mapOn=0; ov=1; kpOver(&m,&G,cnt); } else if(ov&&pr&K_SEL){ ov=0; kpDraw(&m,nm,spd,cnt); } else { mapOn=1; ov=0; kvHwEnter(&V,m.S); hudD=1; } }   // SELECT: map, overview, status, map (B goes back to the map from either screen)
         if(pr&K_START){
-            static char sp[24]; static const char* const mn[8]={"GOALS","HOW TO PLAY","BUILD MENU",sp,"SAVE AND LEAVE","SAVE AND KEEP PLAYING","LEAVE WITHOUT SAVING","KEEP PLAYING"};
+            static char sp[24]; static const char* const mn[9]={"GOALS","HOW TO PLAY","BUILD MENU",sp,"SAVE AND LEAVE","SAVE AND KEEP PLAYING","LEAVE WITHOUT SAVING","KEEP PLAYING","ROAD NETWORK"};
             { char*e=khCat(sp,"SPEED  X"); khNum(e,spd==0?1:spd==1?4:16); }
             if(mapOn){ kvHwLeave(); rect(0,0,SW,SH,RGB(2,5,12)); rect(0,0,SW,13,RGB(5,12,22)); text(8,3,"THE LAND BOREFORE TIME",GOLD,1); }   // (a plain backdrop: the last screen the bitmap held, the realm list, showed through the menu)
-            int ch=menu(nm,mn,8);
+            int ch=menu(nm,mn,9);
             if(ch==0) kpGoals(&m);                                                 // the open mission, live, and what the advisor says is stuck
             else if(ch==1) kpHelp();
             else if(ch==2){ char bl[KHM_N][48]; const char*bi[KHM_N]; for(int i=0;i<KHM_N;i++){ khCost(bl[i],m.S,i); bi[i]=bl[i]; } int c=menu("BUILD",bi,KHM_N); if(c>=0) hand.mode=c; }   // (A sets the mode, B backs out)
             else if(ch==3) spd=(spd+1)%3;                                          // (the speed moved here from SELECT: B is now RUN)
             else if(ch==4||ch==5){ m.R->gx=(u8)kgCx(&G); m.R->gy=(u8)kgCy(&G); int s=kpSave(&m,slot); if(s>=0){ slot=s; toast("KINGDOM SAVED"); if(ch==4) return 0; } else toast(s==KP_E_HELD?"PUT THE BUILDING DOWN FIRST":s==SLE_NOROOM?"NO ROOM  FREE A SLOT":slErrMsg(s)); }   // (a failed save never leaves: the realm in play is the only copy of its progress)
             else if(ch==6){ static const char* const yn[2]={"YES  LEAVE","NO  KEEP PLAYING"}; if(menu("EVERYTHING SINCE THE LAST SAVE IS LOST",yn,2)==0) return 0; }
+            else if(ch==8) kpNetwork(m.S);
             prev=keyNow(); if(mapOn){ kvHwEnter(&V,m.S); hudD=1; } else if(ov) kpOver(&m,&G,cnt); else kpDraw(&m,nm,spd,cnt); continue; }
         if(mapOn){                                                                 // the map: the giant walks, the camera follows, what came into view is written, one row is refreshed
             vsync();

@@ -96,3 +96,7 @@ Automatic guidance accounts for all three waybill states, current stop, automati
 ## BALLZ clipped sphere rendering
 
 The renderer rejects a sphere only when its full outer bounding box is outside the current clip rectangle. All three shaded layers, the original sphere proportions, depth ordering, and collision geometry remain unchanged for visible models. The shared disc scanline also skips an empty clipped row before forming its framebuffer pointer. No new static RAM. A host fixture compares the actual sphere/disc functions with an independent scalar rasterizer for all radii 0–52, screen edges, the fight HUD clip, and an inset preview clip (8,586 pixel-comparison cases). Native timing and link budgets still require measurement.
+
+## EP6 Kingdom road-network report
+
+Start > Road Network shows every building's coordinates and actual road distance to the nearest finished storehouse, or a specific missing-door/store/route warning. It includes unfinished building sites (including homes), distinguishes completed homes and amenities that do not need hauling, and respects the carrier engine's 254-step path limit. A single multi-source flood is computed when the paused report opens; no simulation map, reservation, goods, work counter or time is changed. The report uses bounded temporary stack memory and no new save or static RAM. The host regression compares 64 layouts against the actual carrier BFS maps and checks read-only behavior. Native compilation and hardware timing remain pending.
