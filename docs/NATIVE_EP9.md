@@ -68,3 +68,7 @@ The optional build is `make native-ep9`. It produces `bore-native-ep9.gba`, a ma
 - [Complete EP1–9 Location Continuity Edition](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16537524585)
 - [Upgrade from Depth Edition](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16536133835)
 - [Individual EP4–9 patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16535744169)
+
+## Expansion playability follow-up — Night Shift recovery
+
+The warehouse Guide retains exact authored and one-push rejoins, and now recognizes a two-push correction of a single displaced crate. It checks the worker's reachable side before both pushes and confirms the authored next stand is accessible after the correction. The first instruction is marked 2 PUSH FIX; the next push is recomputed after the board changes. Unproven positions still display OFF ROUTE, immovable crates still show CRATE STUCK, and any guide use prevents Clean. The 30 original bays, medal thresholds, saved records and worker appearance remain unchanged. The new production host fixture enumerates two legal detours at every authored push boundary and follows each proposed fix. Native and historical overlay builds require verification before release.
