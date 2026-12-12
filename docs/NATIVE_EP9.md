@@ -124,3 +124,7 @@ The handheld now has eight games. Lantern Dash is a five-round, three-lane obsta
 ## EP6 all-season Royal Dispatch commissions
 
 Royal Dispatch now has eight commissions instead of four, retaining the original four and adding Ferry Repairs (wood and planks, 900), Camp Supplies (wool and wood, 875), Beacon Glass (crystal and stone, 1,600), and Bridge Stones (cut stone and stone, 1,375). Each asks for ten of each good at its exact premium-window price. Every one of the eight premium goods now has a matching commission over the 64-day caravan cycle. The existing confirmed sale, partial receipt, purse limit, ledger and duplicate refusal rules are unchanged. Tests cover the complete premium calendar and 3,872 complete/partial combinations. No new saved flags or extra cash grant. Await hosted verification.
+
+## EP5 mirrored warehouse practice
+
+L on the bay selection screen switches between the original shift and a mirrored practice deck containing all 30 existing bays. The preview, movement, collision, authored path, one/two-push guidance, retry, undo and par are reflected consistently. The practice deck has a separate visit-local set of best scores and medals. Only the original deck is copied to the linked player save or eligible for wages; the active resident remains the worker in both. No new save fields or static RAM. Tests replay all 30 reflected authored paths, follow their actual guide, undo them and check separate medal records. Native and pinned-overlay packaging still require verification.

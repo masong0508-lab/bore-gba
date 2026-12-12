@@ -162,6 +162,41 @@ static void complete_route(Run *p,const char *route){
  assert(p->left==0);
 }
 
+static void mirror_deck(void){
+ Shift records[2]={0};
+ int moves=0,guided=0;
+ for(int id=0;id<COUNT;id++){
+  Run p,normal;p.worn=normal.worn=initial();
+  load_variant(&p,id,1);load(&normal,id);
+  int start=p.pos,crates=p.left;
+  B before[70];memcpy(before,p.has,sizeof before);
+  assert(p.mirror&&p.pos==reflected_cell(normal.pos)&&p.left==normal.left);
+  for(int i=0;i<70;i++){
+   int j=reflected_cell(i);
+   assert(p.wall[i]==normal.wall[j]&&p.goal[i]==normal.goal[j]&&p.has[i]==normal.has[j]&&p.safe[i]==normal.safe[j]);
+  }
+  title_variant(id,&records[1],p.worn,1);expect_text(10,8,"MIR / EP5",SUN);
+  expect_text(178,132,"L MIRROR",SUN);board(&p,id,1,0);expect_text(9,5,"MIR",accent[id/6]);
+  for(const char*s=paths[id];*s;s++){
+   Guide g;assert(!blocked(&p)&&guide(&p,&g));
+   assert(play(&p,pad(variant_direction(*s,1))));
+   assert(play(&normal,pad(direction(*s))));
+   assert(p.pos==reflected_cell(normal.pos)&&p.left==normal.left&&p.shoved==normal.shoved);
+   moves++;
+  }
+  assert(!p.left&&p.shoved==pars[id]);finish_bay(&records[p.mirror],&p);
+  assert(!records[0].best[id]&&!records[0].gold&&!records[0].clean);
+  modal(&p,id,0,0);expect_text(26,124,"MIRROR / SESSION RECORD ONLY",MINT);
+  while(p.n)assert(play(&p,A));
+  assert(p.pos==start&&p.left==crates&&!p.shoved&&!memcmp(before,p.has,sizeof before));
+  load_variant(&p,id,1);
+  while(p.left){Guide g;assert(guide(&p,&g)&&follow_hint_step(&p,&g)>=10);guided++;assert(p.shoved<=pars[id]);}
+  assert(p.shoved==pars[id]);
+  load_variant(&p,id,0);assert(!p.mirror&&p.pos==reflected_cell(start));
+ }
+ assert(records[1].gold==(1u<<COUNT)-1&&records[1].clean==records[1].gold);
+ printf("Mirror warehouse: %d bays, %d reflected moves, %d guided pushes, isolated session medals and undo passed\n",COUNT,moves,guided);
+}
 static void session_bests(void){
  Shift shift={{0},0,0};
  Run p;p.worn=initial();
@@ -292,6 +327,7 @@ int main(int argc,char **argv){
  guide_detours();
  rewind_push();
  session_bests();
+ mirror_deck();
  Run counter;
  counter.worn=initial();
  load(&counter,0);
