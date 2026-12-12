@@ -1669,6 +1669,7 @@ static void exRunModal(void){   // the mission card (1 a mission starts, 2 one i
     if(kind==3&&p==XP_EPI&&exPackDone(p)==xPk[p].n) exCredits();
 }
 #include "expilogue.h"   // EP8 field notes and live earnings; only called after exMs has validated the installed pack
+#include "epi_watch_ui.h"   // full native controller/UI dependencies
 static void exJournal(void){   // pause menu > STORY > the mission: what it asks, live. A goes there, SELECT gives it up
     if(!exP||exP>XP_N) return;
     int p=exP-1; const XMs*x=exMs();
