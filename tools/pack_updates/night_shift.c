@@ -134,16 +134,21 @@ typedef BoreResidentLook Suit;
 #if defined(HOST)||defined(SOLO)
 static const B limits[]={6,8,6,6,4,5};
 #endif
-static Suit initial(void){
-#if defined(HOST)||defined(SOLO)
- Suit a={{1,0,5,0,1,4}};
-#elif defined(BORE_LINKED_NIGHT)
- Suit a=boreResidentLook(nightNativeLook());
-#else
- Suit a=boreResidentLook((const B*)0x020235f0);
-#endif
- return a;
+#if !defined(BORE_LINKED_NIGHT)
+static Suit guest_look(void){
+ Suit guest={{1,0,5,0,1,4}};return guest;
 }
+#endif
+#if defined(HOST)||defined(SOLO)
+static Suit initial(void){return guest_look();}
+#elif defined(BORE_LINKED_NIGHT)
+static Suit initial(void){return boreResidentLook(nightNativeLook());}
+#else
+static Suit initial(int fromLife){
+ if(!fromLife)return guest_look();
+ return boreResidentLook((const B*)0x020235f0);
+}
+#endif
 static void worker(int x,int y,int dir,int scale,Suit w){
  static const U skin[]={C(31,27,22),C(31,21,14),C(25,16,11),C(19,12,7),C(12,7,5),C(12,25,21)};
  static const U coat[]={MINT,C(10,18,31),SUN,C(29,9,17),C(31,15,3)};
@@ -427,6 +432,118 @@ static void tile(Run *p,int i){
  }
  if(p->has[i])crate(x,y,p->goal[i]);else if(i==p->pos)worker(x,y,p->face,1,p->worn);
 }
+/* The contract owns its score. Only three completed stages may set its
+ * session best. Normal and mirror medal ledgers never enter this flow. */
+enum { PRECISION_FIRST=27, PRECISION_STAGES=3, PRECISION_LIMIT=83 };
+enum PrecisionScreen { BRIEF, FLOOR, CHECKPOINT, OVER_BUDGET, JAMMED, COMPLETE };
+typedef struct {int stage,spent,best;enum PrecisionScreen screen;} Precision;
+
+static void precision_start(Precision *run,Run *p){
+ run->stage=0;run->spent=0;run->screen=FLOOR;
+ load_variant(p,PRECISION_FIRST,0);
+}
+static void precision_advance(Precision *run,Run *p){
+ run->stage++;run->screen=FLOOR;
+ load_variant(p,PRECISION_FIRST+run->stage,0);
+}
+static int precision_move(Precision *run,Run *p,int key){
+ if(run->screen!=FLOOR || !(key&DIR))return 0;
+ int action=play(p,key&DIR);
+ if(action<10)return action;
+ run->spent++;
+ /* Every unparked crate needs at least one push. Later bays still need
+  * their independently verified minima, even when this bay goes over par. */
+ int required=p->left;
+ for(int i=run->stage+1;i<PRECISION_STAGES;i++)required+=pars[PRECISION_FIRST+i];
+ if(run->spent+required>PRECISION_LIMIT)run->screen=OVER_BUDGET;
+ else if(!p->left){
+  if(run->stage+1<PRECISION_STAGES)run->screen=CHECKPOINT;
+  else {
+   run->screen=COMPLETE;
+   if(!run->best || run->spent<run->best)run->best=run->spent;
+  }
+ }else if(blocked(p))run->screen=JAMMED;
+ return action;
+}
+static void precision_card(const Precision *run,const Run *p){
+ box(0,0,240,160,MATTE);box(8,6,224,1,LINE);
+ say(12,15,"PRECISION SHIFT",SUN,2);
+ if(run->screen==BRIEF){
+  say(12,43,"BAYS 28 / 29 / 30",MINT,1);
+  say(12,57,"FINISH ALL THREE WITHIN 83 PUSHES",PAPER,1);
+  say(12,69,"PAR 81   /   TWO SPARE PUSHES",SUN,1);
+  say(12,82,"NO GUIDE OR UNDO / WALK FOR FREE",PAPER,1);
+  say(12,98,"SESSION BEST",MINT,1);best_number(92,98,run->best,PAPER);
+  say(12,110,"PRACTICE / NO WAGES OR BAY MEDALS",PAPER,1);
+  say(12,140,"A  START SHIFT       B  BAY SELECT",MINT,1);
+ }else{
+  const char *label=run->screen==CHECKPOINT?"BAY CLEAR":run->screen==COMPLETE?"CONTRACT FILLED":
+                    run->screen==JAMMED?"CRATE STUCK":"BUDGET EXCEEDED";
+  say(12,43,label,run->screen==JAMMED||run->screen==OVER_BUDGET?PINK:MINT,1);
+  say(12,59,titles[p->id],PAPER,1);
+  say(12,76,"PUSHES USED",PAPER,1);num(91,76,run->spent,SUN);say(110,76,"/ 83",PAPER,1);
+  if(run->screen==OVER_BUDGET)say(12,91,"TOO FEW PUSHES LEFT TO FINISH",PINK,1);
+  else {say(12,91,"SESSION BEST",MINT,1);best_number(92,91,run->best,PAPER);}
+  if(run->screen==CHECKPOINT)say(12,113,"A  NEXT BAY",SUN,1);
+  else if(run->screen==COMPLETE)say(12,113,"A  SHIFT BRIEF",MINT,1);
+  say(12,140,"R  RESTART SHIFT    B  SHIFT BRIEF",PAPER,1);
+ }
+ box(8,131,224,1,LINE);
+}
+static void precision_floor(const Precision *run,Run *p,int full){
+ if(full){
+  box(0,0,240,160,MATTE);say(9,6,"PRECISION",SUN,1);num(72,6,run->stage+1,PAPER);
+  say(85,6,"/03",PAPER,1);say(121,6,titles[p->id],PAPER,1);
+  box(8,22,162,114,LINE);for(int i=0;i<70;i++)tile(p,i);
+  say(177,27,"PUSH LEFT",SUN,1);say(177,55,"UNPARKED",MINT,1);
+  say(177,83,"BAY PAR",PAPER,1);num(177,94,pars[p->id],PAPER);
+  say(177,111,"BAY PUSH",PAPER,1);
+  box(8,141,224,1,LINE);say(9,147,"R RESTART SHIFT    B LEAVE RUN",PAPER,1);
+ }
+ box(177,38,55,9,MATTE);num(177,39,PRECISION_LIMIT-run->spent,SUN);
+ box(177,66,55,9,MATTE);num(177,67,p->left,MINT);
+ box(177,122,55,9,MATTE);num(177,123,p->shoved,PAPER);
+}
+#ifndef HOST
+static void precision_visit(Run *p,int *session_best){
+ Precision run={0,0,*session_best,BRIEF};
+ int old=keys(),repeat=0,dirty=1,full=1;
+ for(;;){
+  if(dirty){
+   if(run.screen==FLOOR)precision_floor(&run,p,full);
+   else precision_card(&run,p);
+   show();dirty=full=0;
+  }else wait();
+  int held=keys(),press=held&~old;old=held;
+  if(!(held&DIR))repeat=0;
+  if(press&BACK){
+   if(run.screen==BRIEF)return;
+   run.screen=BRIEF;dirty=1;continue;
+  }
+  if((run.screen==BRIEF && (press&A)) || (run.screen!=BRIEF && (press&R))){
+   precision_start(&run,p);repeat=0;dirty=full=1;fx(10);continue;
+  }
+  if(run.screen==CHECKPOINT && (press&A)){
+   precision_advance(&run,p);repeat=0;dirty=full=1;fx(10);continue;
+  }
+  if(run.screen==COMPLETE && (press&A)){run.screen=BRIEF;dirty=1;continue;}
+  if(run.screen!=FLOOR)continue;
+  if(repeat>0)repeat--;
+  if(!(held&DIR) || (!(press&DIR) && repeat))continue;
+  int before=p->pos;
+  repeat=press&DIR?13:6;
+  int action=precision_move(&run,p,held&DIR);
+  if(!action){if(press&DIR)fx(0);continue;}
+  if(run.screen==COMPLETE)*session_best=run.best;
+  if(run.screen==FLOOR){
+   tile(p,before);tile(p,p->pos);
+   if(action>=10)tile(p,2*p->pos-before);
+  }
+  fx(action);dirty=1;
+ }
+}
+#endif
+
 static void board(Run *p,int id,int full,int best){
  /* Restore only squares covered by the previous hint or warning. Redrawing
   * all seventy tiles on each step can drop short presses during music. */
@@ -468,7 +585,8 @@ static void modal(Run *p,int id,int help,int previous){
 #else
   say(23,109,"BEST   FEWEST PUSHES THIS SESSION",MINT,1);
 #endif
-  say(23,123,"A / B / START  CLOSE",MINT,1);
+  if(help==2)say(16,125,"R PRECISION SHIFT    A/B/START CLOSE",MINT,1);
+  else say(23,123,"A / B / START  CLOSE",MINT,1);
  }else{
   const char *result=p->shoved>pars[id]?"BAY CLEAR!":p->assisted?"GOLD SHIFT!":"CLEAN SHIFT!";
   say(25,50,result,SUN,2);
@@ -550,7 +668,7 @@ static void title_variant(int id,const Shift *shift,Suit suit,int mirror){
 #else
  say(99,147,"SEL NEXT",MINT,1);
 #endif
- say(170,147,"START HELP",PAPER,1);
+ say(170,147,"START MENU",PAPER,1);
 #ifndef SOLO
  say(180,8,"B  BACK",PAPER,1);
 #endif
@@ -605,6 +723,8 @@ static void cue(Run *p,int hints){
 #ifndef HOST
 #ifdef BORE_LINKED_NIGHT
 void nightNativeVisit(NightProgress *progress){
+#elif !defined(SOLO)
+__attribute__((section(".entry"),used)) void night(int fromLife){
 #else
 __attribute__((section(".entry"),used)) void night(void){
 #endif
@@ -612,6 +732,7 @@ __attribute__((section(".entry"),used)) void night(void){
  RAM(0x4000000)=0x403;RAM(0x4000084)=128;RAM(0x4000080)=0x2277;RAM(0x4000082)=2;
 #endif
  Run p;int hints=0,id=0,mode=0,old=keys(),again=0,dirty=1,full=1;int help_return=0,previous=0,mirror=0;
+ int precision_best=0;
  Shift records[2];Shift *shift=&records[0];
  for(int variant=0;variant<2;variant++){
   records[variant].gold=records[variant].clean=0;
@@ -623,7 +744,11 @@ __attribute__((section(".entry"),used)) void night(void){
   for(int i=0;i<COUNT;i++)records[0].best[i]=progress->best[i];
  }
 #endif
+#if defined(SOLO)||defined(BORE_LINKED_NIGHT)
  p.worn=initial();
+#else
+ p.worn=initial(fromLife);
+#endif
 #ifdef SOLO
  Suit edit=p.worn;int row=0;
 #endif
@@ -635,7 +760,7 @@ __attribute__((section(".entry"),used)) void night(void){
    else if(mode==4)locker(&edit,row);
 #endif
    else if(mode==1){board(&p,id,full,shift->best[id]);cue(&p,hints);}
-   else modal(&p,id,mode==2,previous);
+   else modal(&p,id,mode==2?(help_return?1:2):0,previous);
    dirty=full=0;show();
   }else wait();
   int k=keys(),press=k&~old;old=k;
@@ -684,7 +809,13 @@ __attribute__((section(".entry"),used)) void night(void){
    }
    continue;
   }
-  if(mode==2){if(press&(A|START|BACK)){mode=help_return;full=dirty=1;}continue;}
+  if(mode==2){
+   if(!help_return && (press&R)){
+    precision_visit(&p,&precision_best);load_variant(&p,id,mirror);
+    old=keys();again=0;mode=0;full=dirty=1;
+   }else if(press&(A|START|BACK)){mode=help_return;full=dirty=1;}
+   continue;
+  }
   if(press&BACK){hints=0;mode=0;dirty=1;continue;}
   if(press&R){mode=1;hints=0;load_variant(&p,id,mirror);full=dirty=1;fx(10);continue;}
   if(mode==3){

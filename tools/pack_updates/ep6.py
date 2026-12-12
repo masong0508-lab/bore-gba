@@ -130,7 +130,7 @@ SURVEYS = (
     "Kit's last survey. Leave room for twelve busy workshops and the castle. Thirty seven houses hold 296. Add the four who stood in your footprint and I make that a full town.",
 )
 # The caravan issues one combined receipt when the player closes its stock
-# list. These optional orders use all eight goods and four different premiums.
+# list. These optional orders use one commission for each of the eight premiums.
 # They are played on the actual realm map and never occupy a mission task bit.
 DISPATCHES = {
     1: ("Road markers", "Pip needs posts to mark the lane and stones to keep them upright.",
@@ -145,6 +145,18 @@ DISPATCHES = {
     14: ("Winter lanterns", "Kit wants rough crystal for the lamp bases and polished gems to catch the light.",
          "crystal", "polished", 4200,
          "Allow 30 raw crystal. The cutter needs 20 of them for the polished lot.", "polished", 18),
+    2: ("Ferry repairs", "Kit needs logs for the keel and boards for the deck.",
+        "wood", "planks", 900,
+        "Save 10 logs. Mill another 20 for the planks.", "wood", 42),
+    6: ("Camp supplies", "Pip needs wool for blankets and wood for the cooking fires.",
+        "wool", "wood", 875,
+        "Leave both loads raw. Move the weaver and sawmill off the route if needed.", "wool", 26),
+    10: ("Beacon glass", "Kit needs crystals to catch the light and stone for a steady base.",
+         "crystal", "stone", 1600,
+         "Keep both loads raw. Check the store before the cutter and mason take them.", "crystal", 50),
+    12: ("Bridge stones", "Kit needs dressed blocks for the piers and loose stone for the banks.",
+         "cut stone", "stone", 1375,
+         "Keep 10 stones raw. Send the mason 20 more to cut the blocks.", "cut stone", 34),
 }
 
 
@@ -158,9 +170,9 @@ def _survey(chapter, story, survey):
             f"Match one wagon receipt for 20 goods and {pay} simoleons. A for a trading hint.",
             f"{hint} {wanted.title()} {verb} extra on days {day} to {day+3}, then every 64 days. "
             "With empty hands, use L/R for HAND and press A by the first storehouse wagon.",
-            "Check HAVE on both cargo rows. Each needs 10. If the wagon lists Royal Dispatch, "
-            "open it for the premium date. Follow NEXT SALE on the sold checklist until ORDER "
-            "MATCHED. Press B at the wagon for the receipt.",
+            "Bring ten of each good. Sell just these two loads on one visit and close with B. "
+            "For help, open Royal Dispatch at the wagon. Left/right browses orders. SELECT finds "
+            "the next premium. A previews a fill. Choose SELL, then B for the receipt.",
         ))
     return "|".join(pages)
 

@@ -21,7 +21,7 @@ static void nightReviewNative(const NightProgress*p){
   int clears=0,gold=0,clean=0;
   for(int i=0;i<NIGHT_BAYS;i++){clears+=p->best[i]!=0;gold+=(p->gold>>i)&1u;clean+=(p->clean>>i)&1u;}
   char row[40],*e=slCat(row,"CLEARS ");e=slNum(e,clears);e=slCat(e,"/30 G");e=slNum(e,gold);e=slCat(e," C");slNum(e,clean);
-  box(3,1,234,157);text(12,8,"NIGHT SHIFT RECORDS",GOLD,1);text(12,22,row,WHITE,1);
+  box(3,1,234,157);text(12,8,"Doin' BorverTime / BAY RECORDS",GOLD,1);text(12,22,row,WHITE,1);
   e=slCat(row,zones[zone]);e=slCat(e,"  ");e=slNum(e,zone+1);slCat(e,"/5");text(12,36,row,GOLD,1);
   text(12,49,"BAY",DIMC,1);text(83,49,"PUSHES",DIMC,1);text(153,49,"MEDAL",DIMC,1);
   for(int j=0;j<6;j++){
@@ -44,7 +44,7 @@ static void nightOpenNative(void){
  if(nightRecordPresent(&nightRecord,owner)){
   static const char*const items[]={"CONTINUE SHIFT","VIEW BAY RECORDS","BACK"};
   for(;;){
-   int c=menu("NIGHT SHIFT",items,3);
+   int c=menu("Doin' BorverTime",items,3);
    if(c<0||c==2)return;
    if(c==0)break;
    nightReviewNative(&prior);

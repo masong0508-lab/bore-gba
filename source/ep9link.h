@@ -32,7 +32,7 @@ static void ep9OpenNative(void){
  if(have){
   static const char* const options[]={"CONTINUE LAST TRAM","START NEW TRIP","BACK","VIEW TRAVEL CARD"};
   int c;
-  for(;;){c=menu("BORE EP9 / LAST TRAM",options,4);if(c!=3)break;ep9ReviewNative();}
+  for(;;){c=menu("Bore 1.5 / THE LAST TRAM",options,4);if(c!=3)break;ep9ReviewNative();}
   if(c<0||c==2)return;
   if(c==0)for(int i=0;i<9;i++)card[i]=ep9Passport.code[i];
   else {

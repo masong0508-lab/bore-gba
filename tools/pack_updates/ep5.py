@@ -39,14 +39,18 @@ def apply(rom):
     b=compile_game(False,rom)
     assert rom[OFFSET:END]==b'\xff'*(END-OFFSET) and len(b)<END-OFFSET-4
     rom[OFFSET:OFFSET+len(b)]=b
-    return dict(resident_appearance_locked=True,standalone_locker_parts=[6,8,6,6,4,5],standalone_locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,session_best_bays=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='EP4 Bortua Fighter',launch='Active life: Pause > Story > Expansion Packs, tile 5')
+    return dict(resident_appearance_locked=True,title_guest_look=True,precision_bays=[28,29,30],precision_budget=83,precision_session_only=True,standalone_locker_parts=[6,8,6,6,4,5],standalone_locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,session_best_bays=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='EP4 Bortua Fighter',launch='Title or active life: Expansion Packs, tile 5')
 
 def verify_gameplay(rom):
     assert rom[OFFSET:OFFSET+8]==HEADER
     with tempfile.TemporaryDirectory() as d:
         exe=Path(d)/'test'
-        subprocess.run(['cc','-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie',str(HERE/'test_night.c'),'-o',exe],check=True)
+        cc=['cc','-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie']
+        subprocess.run(cc+[str(HERE/'test_night.c'),'-o',exe],check=True)
         env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0")
         result=subprocess.check_output([exe],text=True,env=env).strip()
         layouts=subprocess.check_output([exe,'--annex'],text=True,env=env)
-        return dict(host=result,expert_minimum_pushes=verify_annex(layouts))
+        visit=Path(d)/'precision'
+        subprocess.run(cc+[str(HERE/'test_precision_visit.c'),'-o',visit],check=True)
+        precision=subprocess.check_output([visit],text=True,env=env).strip()
+        return dict(host=result,expert_minimum_pushes=verify_annex(layouts),precision_linked=precision)

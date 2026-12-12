@@ -1,4 +1,4 @@
-/* Seven-game edition, linked inside the December 9 EP7 window.
+/* Eight-game edition, linked inside the December 9 EP7 window.
    Use the original display cache, its alignment padding and the framebuffer.
    Pet data is read-only. The existing PLAY handler scores completed games. */
 typedef unsigned char u8;
@@ -289,20 +289,14 @@ static int grid_direction(int k,int previous,int *delay){
     return 0;
 }
 
-static void counter(int steps,int firefly){
+static void firefly_counter(int steps){
     char b[9];
-    for(int i=0;i<9;i++)b[i]=(firefly?"00 FLIPS":"00 STEPS")[i];
+    for(int i=0;i<9;i++)b[i]="00 FLIPS"[i];
     b[0]+=(steps/10);b[1]+=(steps%10);
     rect(48,121,144,18,FRAME);
-    text(54,122,b,steps<=(firefly?2:4)?ROSE:AQUA,1);
-    if(firefly){
-        text(112,122,"R HINT",PALE,1);
-        text(148,122,"B EXIT",WARM,1);
-    }else{
-        text(112,122,"SEL UNDO",PALE,1);
-        text(54,132,"A RESET",WARM,1);
-        text(148,132,"B EXIT",PALE,1);
-    }
+    text(54,122,b,steps<=2?ROSE:AQUA,1);
+    text(112,122,"R HINT",PALE,1);
+    text(148,122,"B EXIT",WARM,1);
 }
 
 /* Moon Hop. Each input edge starts a jump. Compute the collision on
@@ -347,70 +341,72 @@ static int hop(int round){
 
 /* Fruit Trail. Four dots per cell. Every berry must be collected
    before running out of steps. Walls and invalid turns cost nothing. */
-typedef struct { u32 walls,berries; u8 start,limit; } Trail;
-static const Trail levels[5]={
-    {0x44003780,0x00480008, 0,14},
-    {0x6a005444,0x00080090, 9,18},
-    {0x2212b200,0x01800110,19,24},
-    {0x08802720,0x90000081,17,24},
-    {0x10445904,0x81000091,21,24}
-};
-static void board(const Trail *m,int pos,u32 left,int steps){
+/* GCC can emit memset for the hint scratch state. Call the stock Thumb
+   entry via a typed function pointer to preserve ARM7 interworking. */
+#ifdef __thumb__
+#include <stddef.h>
+void *memset(void *dest,int value,size_t length){
+    return ((void *(*)(void *,int,size_t))0x09a21cc5)(dest,value,length);
+}
+#endif
+
+#include "../../source/gotchi_trail.h"
+
+static void trail_board(int round,const GtRun *run,int hint){
+    static const char *const directions[]={"GO LEFT","GO RIGHT","GO UP","GO DOWN"};
+    const GtLevel *level=&gtLevels[round];
+    int steps=level->limit-run->used,need=gt_distance(round,run);
+    char budget[]={(char)('0'+steps/10),(char)('0'+steps%10),' ','S','T','E','P','S',0};
+    char minimum[]={'N','E','E','D',' ',(char)('0'+need/10),(char)('0'+need%10),0};
     clear();
     for(int k=0;k<32;k++){
         int x=(k&7)*4,y=(k>>3)*4;
-        /* Low nibble is the first row. Face, diamond fruit, brick. */
-        u32 shape=k==pos?0x7d57u:(left>>k)&1?0x0272u:
-                  (m->walls>>k)&1?0xf9ffu:0;
+        u32 shape=k==run->pos?0x7d57u:(run->left>>k)&1?0x0272u:
+                  (level->walls>>k)&1?0xf9ffu:0;
         for(int i=0;i<4;i++,shape>>=4)dots[y+i]|=(shape&15)<<x;
     }
-    lcd(0);counter(steps,0);present();
+    lcd(0);
+    rect(48,121,144,18,FRAME);
+    text(54,122,budget,need>steps?ROSE:AQUA,1);
+    text(105,122,minimum,need>steps?ROSE:PALE,1);
+    text(154,122,"R HINT",WARM,1);
+    if(need>steps)text(54,132,"TOO FAR  SEL UNDO OR A RESET",ROSE,1);
+    else if(hint>=0)text(54,132,directions[hint],WARM,1);
+    else text(54,132,"A RESET   SEL UNDO   B EXIT",WARM,1);
+    present();
 }
-static int trail(int r){
-    const Trail *m=levels+r;
-    int pos=m->start,steps=m->limit,prev=keys(),delay=0;
-    /* Every valid step spends one move; at most 24 can be recorded.
-       Store the previous cell and the fruit flag, not whole LCD frames. */
-    u8 history[24];
-    int used=0;
-    u32 left=m->berries;
-    board(m,pos,left,steps);
+
+static int trail(int round){
+    const GtLevel *level=&gtLevels[round];
+    GtRun run;
+    int prev=keys(),delay=0,hint=-1;
+    gt_reset(level,&run);
+    trail_board(round,&run,hint);
     for(;;){
-        int k=keys(),edge=k&~prev;
-        int dir=grid_direction(k,prev,&delay);
+        int k=keys(),edge=k&~prev,dir=grid_direction(k,prev,&delay);
         prev=k;
         if(k&BACK)return -1;
         if(edge&A){
-            pos=m->start;left=m->berries;steps=m->limit;delay=used=0;
-            sfx(9);
-        }else if(edge&SELECT){
-            if(!used){sfx(0);wait();continue;}
-            unsigned move=history[--used];
-            if(move&32)left|=1u<<pos;
-            pos=move&31;
-            steps++;
+            gt_reset(level,&run);
             delay=0;
             sfx(9);
+        }else if(edge&SELECT){
+            if(!gt_undo(&run)){sfx(0);wait();continue;}
+            delay=0;
+            sfx(9);
+        }else if(edge&R){
+            hint=gt_hint(round,&run);
+            trail_board(round,&run,hint);
+            continue;
         }else{
-            int n=pos;
-            if((dir&LEFT)&&(pos&7)>0)n--;
-            else if((dir&RIGHT)&&(pos&7)<7)n++;
-            else if((dir&UP)&&pos>=8)n-=8;
-            else if((dir&DOWN)&&pos<24)n+=8;
-            if(n==pos || ((m->walls>>n)&1)){
-                if(edge&dir)sfx(0);
-                wait();
-                continue;
-            }
-            unsigned fruit=(left>>n)&1;
-            history[used++]=(u8)(pos|(fruit<<5));
-            pos=n;
-            if(fruit)sfx(12);
-            left&=~(1u<<n);
-            steps--;
+            int turn=(dir&LEFT)?0:(dir&RIGHT)?1:(dir&UP)?2:(dir&DOWN)?3:-1;
+            int moved=gt_move(level,&run,turn);
+            if(!moved){if(edge&dir)sfx(0);wait();continue;}
+            if(moved==2)sfx(12);
         }
-        board(m,pos,left,steps);
-        if(!left||!steps)return !left;
+        hint=-1;
+        trail_board(round,&run,hint);
+        if(!run.left||run.used==level->limit)return !run.left;
     }
 }
 
@@ -460,7 +456,7 @@ static void firefly_board(unsigned remaining,int cursor,int flips,const FireflyH
     }
     dots[15]=0;
     lcd(0);
-    counter(flips,1);
+    firefly_counter(flips);
     if(hint->cell==NO_HINT){
         text(54,132,"SEL RESET",WARM,1);
     }else{
@@ -508,21 +504,87 @@ static int firefly(int round){
     }
 }
 
+static const u8 goDashGate[5][8]={
+    {1,0,2,1},
+    {2,0,1,2,0},
+    {0,2,1,0,1,2},
+    {1,2,0,2,1,0,2},
+    {2,1,0,2,0,1,2,0}
+};
+static inline unsigned goDashMask(int safe){
+    unsigned m=0;
+    for(int i=0;i<3;i++)if(i!=safe)m|=127u<<(2+10*i);
+    return m;
+}
+static void goDashScene(int lane,int safe,int next,int y){
+    clear();
+    if(next>=0)dots[0]=goDashMask(next);
+    dots[1]=0xffffffffu;
+    for(int i=2;i<16;i++)dots[i]=(1u<<10)|(1u<<20);
+    dots[y]|=goDashMask(safe);dots[y+1]|=goDashMask(safe);
+    unsigned shift=4u+10u*(unsigned)lane;
+    dots[13]|=2u<<shift;dots[14]|=7u<<shift;dots[15]|=7u<<shift;
+}
+
+/* The first frame uses the stock presenter, which also disables zoom.
+   Later lane/gate changes touch only the LCD rectangle used by HEARTBEAT.
+   In either case there is one input poll per frame. */
+static void dash_present_lcd(void){
+    volatile u32 *const dma=(volatile u32 *)0x040000d4;
+    for(unsigned y=46;y<118;y++){
+        unsigned offset=2*(y*240+52);
+        dma[0]=0x02027270+offset;
+        dma[1]=0x06000000+offset;
+        dma[2]=0x84000044;
+    }
+    ((void(*)(void))0x09a21d05)();
+}
+
+static int dash(int round){
+    volatile u32 *const seed=(volatile u32 *)0x03005f18;
+    *seed=*seed*1664525u+1013904223u;
+    int mirror=(*seed>>24)&1,count=round+4,pace=6-round;
+    int prev=keys(),lane=1;
+    for(int gate=0;gate<count;gate++){
+        int safe=goDashGate[round][gate];
+        int next=gate+1<count?goDashGate[round][gate+1]:-1;
+        if(mirror){safe=2-safe;if(next>=0)next=2-next;}
+        for(int y=3;y<=11;y++){
+            for(int tick=0;tick<pace;tick++){
+                int k=keys(),turn=(k&~prev)&(LEFT|RIGHT),old=lane;
+                prev=k;
+                if(k&BACK)return -1;
+                if(turn==LEFT&&lane>0)--lane;
+                if(turn==RIGHT&&lane<2)++lane;
+                if(!tick||lane!=old){
+                    goDashScene(lane,safe,next,y);
+                    lcd(0);
+                    if(!gate&&y==3&&!tick)present();else dash_present_lcd();
+                }else wait();
+            }
+        }
+        if(lane!=safe)return 0;
+    }
+    return 1;
+}
+
 int extra_play(int pick){
     static const char *const prompts[]={
         "MOON HOP  PRESS A TO JUMP",
         "FRUIT TRAIL  D PAD  GET ALL DIAMONDS",
-        "FIREFLY FLIP  LIGHT ALL 9  A FLIPS A CROSS"
+        "FIREFLY FLIP  LIGHT ALL 9  A FLIPS A CROSS",
+        "LANTERN DASH  LEFT OR RIGHT"
     };
     static const char *const results[][2]={
         {"MIND THE ROCK","OVER THE MOON!"},
         {"OUT OF STEPS","ALL FRUIT COLLECTED"},
-        {"OUT OF FLIPS","ALL NINE AGLOW!"}
+        {"OUT OF FLIPS","ALL NINE AGLOW!"},
+        {"GATE HIT","GATES CLEARED"}
     };
     int wins=0;
     for(int r=0;r<5;r++){
         banner(prompts[pick-4],r,wins);
-        int result=pick==4?hop(r):pick==5?trail(r):firefly(r);
+        int result=pick==4?hop(r):pick==5?trail(r):pick==6?firefly(r):dash(r);
         if(result<0)return -1;
         wins+=result;
         sfx(result?12:0);

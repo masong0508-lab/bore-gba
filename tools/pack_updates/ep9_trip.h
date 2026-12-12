@@ -339,7 +339,7 @@ static int notes(const Life*s){
  center(124,"A OR B RETURN TO THE WATERFRONT",MINT);
 #endif
 #ifdef BORE_RESIDENT_TRIP
- center(141,s->native?"SELECT RETURN TO YOUR LIFE":"SELECT EXIT TO BORE TITLE",PINK);
+ center(141,s->native?"SELECT RETURN TO YOUR LIFE":"SELECT LEAVE TRIP",PINK);
 #else
  center(141,"SELECT EXIT TO BORE TITLE",PINK);
 #endif
@@ -391,6 +391,9 @@ static void challenge(Life*s,int id,int rank){
  }
 }
 #include "ep9_waterfront.h"
+#ifdef BORE_RESIDENT_TRIP
+#include "ep9_soundcheck.h"
+#endif
 static void visitStop(Life*s,int id){
  int row=0,signalLevels=0,cafeLevels=0;
  static const char*const furniture[]={"SOFA / 40","LAMP / 60","RUG / 80","FULLY FITTED"};
@@ -406,7 +409,7 @@ static void visitStop(Life*s,int id){
   if(!id){
 #ifdef BORE_RESIDENT_TRIP
    rows[0]="CHECK IN";
-   hint=!row?(s->native?"YOUR ACTIVE BORE / LOOK LOCKED":"RESUMED TRIP / LOOK LOCKED"):furnitureMsg[s->flat];
+   hint=!row?(s->native?"YOUR ACTIVE BORE / LOOK LOCKED":"GUEST TRIP / LOOK LOCKED"):furnitureMsg[s->flat];
 #else
    rows[0]="CREATE A BORE";hint=furnitureMsg[s->flat];
 #endif
@@ -448,8 +451,16 @@ static void visitStop(Life*s,int id){
    rect(0,114,240,15,INK);txt(8,118,"CLEAR PAY",ICE);num(69,118,challengePay(s,gameId,row,1)*10,MINT);
    txt(121,118,"GREAT PAY",ICE);num(182,118,challengePay(s,gameId,row,2)*10,GOLD);
   }
-  rect(0,130,240,30,INK);center(135,hint,WHITE);center(148,"UP DOWN PICK   A GO   B BACK",MINT);
+  rect(0,130,240,30,INK);center(135,hint,WHITE);
+#ifdef BORE_RESIDENT_TRIP
+  center(148,id==2?"A PLAY  SELECT SOUNDCHECK  B BACK":"UP DOWN PICK   A GO   B BACK",MINT);
+#else
+  center(148,"UP DOWN PICK   A GO   B BACK",MINT);
+#endif
   int k=readkey();
+#ifdef BORE_RESIDENT_TRIP
+  if(id==2&&(k&4)){soundcheck(s);return;}
+#endif
   if(k&2){if(signalLevels||cafeLevels){signalLevels=cafeLevels=0;row=3;continue;}return;}
   if(k&192)row=(row+(k&128?1:count-1))%count;
   if(!(k&1))continue;
@@ -525,12 +536,6 @@ static void trip(void){
 #endif
   }
   else if(k&1){
-#ifdef BORE_RESIDENT_TRIP
-   if(!resident){
-    story("START WITH YOUR BORE","LOAD YOUR LIFE AND OPEN STORY.","SELECT EP9 ON THE PACK SHELF.");
-    continue;
-   }
-#endif
 #ifdef BORE_LINKED_TRIP
    if(!resumed)
 #endif

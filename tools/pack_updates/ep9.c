@@ -215,6 +215,8 @@ __asm__(".section .entry,\"ax\"\n.thumb\n.balign 4\n"
 #ifdef BORE_RESIDENT_TRIP
         ".org 32\n .word 0x32525442\n .word 0x09b60029\n"
         "ldr r3,=live_visit\n bx r3\n .ltorg\n"
+        ".org 48\n .word 0x31544742\n .word 0x09b60039\n"
+        "ldr r3,=guest_visit\n bx r3\n .ltorg\n"
 #endif
         " .text\n");
 static void trip(void);
@@ -222,22 +224,24 @@ static void trip(void);
 static void tripResident(const unsigned char *resident);
 /* Native Story shelf calls this only from the active life. Snapshot the
    documented resident look before changing display mode; never touch saves. */
-void live_visit(void){
+static void shelf_visit(int from_life){
  if((IO(0)&7)!=3)return;
  unsigned char resident[25];
  const volatile unsigned char *source=(const volatile unsigned char*)0x020235f0;
- for(int i=0;i<25;i++)resident[i]=source[i];
+ if(from_life)for(int i=0;i<25;i++)resident[i]=source[i];
  U display=IO(0),pal[47];
  for(int i=0;i<47;i++)pal[i]=PAL[i];
  wait();IO(0)=0x484;light(2,0);PAL[45]=0;
  rect(0,0,240,160,INK);wait();IO(0)=0x414;
- tripResident(resident);
+ tripResident(from_life ? resident : 0);
  while(keys())wait();
  IO(0)=0x483;
  for(int i=0;i<47;i++)PAL[i]=pal[i];
  dma((void*)0x02027270,(void*)0x06000000,19200);
  wait();IO(0)=display;
 }
+void live_visit(void){shelf_visit(1);}
+void guest_visit(void){shelf_visit(0);}
 #endif
 void visit(void){
  wait();
@@ -277,19 +281,11 @@ static void title(void){
  rect(0,0,240,160,INK);panorama(92,0);
  panel(12,10,216,75);
  center(18,"EXPANSION 09",MINT);
-#ifdef BORE_LINKED_TRIP
- letters(72,33,"BORE EP9",GOLD,2);
-#else
  letters(72,33,"Bore 1.5",GOLD,2);
-#endif
  center(57,"THE LAST TRAM",WHITE);
  center(71,"A BORE 2 PRELUDE",ICE);
  person(119,123,0,0);dog(100,123,0);
-#ifdef BORE_RESIDENT_TRIP
- center(134,PAL[45]?"A NEW TRIP   SELECT ENTER CODE":"SELECT CODE   A HOW TO START",MINT);
-#else
  center(134,"A NEW TRIP   SELECT ENTER CODE",MINT);
-#endif
  center(147,"B BACK TO BORE",GRAY);
 }
 static int readkey(void){

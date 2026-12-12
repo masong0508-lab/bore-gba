@@ -1,5 +1,19 @@
 # BORE 1 current build and continuation
 
+## December 12, 2026 • BORE expansion packs 4–9
+
+Started from freshly fetched main `2ca8fb2f30c4fff5ccbe297d53be7e9a014e7f47`. Integration checkpoint `0001f13990bc0db2147ce36194fb00a0f6c4a9ff` contains the outstanding original BORE work through #117 `b6e15ac3bd7869d1ceae451f360b0b0985f2afca` and #107 `6ff5ac01871c68f978e8e8a5b98d97062641117c`. The original game stays BORE. The ninth expansion is Bore 1.5.
+
+The [six-patch player guide](docs/GBA_OVERTIME.md) targets the December 9 GBA base or full ROM. Build with `tools/build_pack_updates.py --no-installer`, followed by `tools/build_ep9.py --resident-candidate --player-patches` as in the expansion workflow. The numbered player directory contains only EP4 through EP9. Keep the linked native build and its persistent record formats separate. No changes to the December 9 EP1–3 slots or to the original save format.
+
+- `tools/pack_updates/ep5_shelf.c` and `ep9.c` provide guest and active-life entry for the warehouse and waterfront. The ninth tile needs a valid EP9 bridge. Tile five needs EP4 installed to play.
+- `practice.c` shares the five card definitions in `source/rival_circuit.h` and adds the bout results strip, scouting reports and final-bout handicap. Separate source-engine AI improvements belong to the linked builds.
+- `night_shift.c` adds a three-bay Precision Shift alongside Mirror play. `ep6_dispatch.c` confirms remaining quantities for eight orders. `ep7_handheld.c` adds Lantern Dash and shortest Fruit Trail moves. `watch.c` adds the reverse deck and notebook. `ep9_soundcheck.h` adds a three-cue stage puzzle to the six manifests, rotating courses and playable café.
+- The local full-ROM reference is **28,966,912 bytes**, SHA-256 `4c25d21f98bc7502d43483738e4fa8870429dd7d9ed4c730cd8640c337b933a7`. The pre-EP9 patch build is `9c342af654d5b035b53d466b433d13e03647de788153a30cd9a05ca28df79db2`. The local tests cover 128 old layouts, 172,872 mixed CRC checks, all eight EP1–3 combinations after each player patch, all 59 shelf paths and both bridge returns. Flips 1.98 applied the actual files to the base, full and earlier Circuit input with byte-for-byte comparisons. The complete package check and save, household, neighborhood, budget, transfer, fighter, kingdom and native directory regressions passed locally.
+- The final ROM passed 970 Fighter menu routes, 184 EP7 routes, eight confirmed dispatches and all 26 reverse boards. mGBA played the 2D Comeback Cup and 3D Grand Circuit, entered both new title-shelf visits, checked returns, and cleared all three Soundcheck cues for 120. Those replays preserved the battery. Separate overlay runs exercised all ten circuit combinations, the 81-push shift and both new handheld paths. Physical hardware timing remains unmeasured.
+
+Hosted evidence is recorded against the exact pushed commit by GitHub Actions. Check the six BPS payloads against the local reference before distribution. Future work includes hardware frame pacing on longer fights and linking remaining guest-overlay conveniences to the current source engine without introducing extra save bytes.
+
 ## EP9 cross-game objective — Legacy Transfer
 
 EP9 remains part of the original BORE, not a separate BORE 1.5 product. Add original-character export and compatible stats/effects transfer to the actual sequel according to [the shared Legacy Transfer plan](docs/LEGACY_TRANSFER.md). Resident and household export are implemented in the candidate branch; the original share-code behavior and verified release artifacts remain unchanged. Sequel relationship reconstruction and additional effect mappings are still outstanding.

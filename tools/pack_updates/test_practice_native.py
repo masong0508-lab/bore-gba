@@ -46,7 +46,7 @@ def verify(rom):
             leave, cleanup, wins, actor_reg = 0x098e303e, 0x098e3212, 48, UC_ARM_REG_R9
             next_round, victory, defeat = 0x098e3054, 0x098e355c, 0x098e36c0
         for practice, stage, hp in [(0,0,100), (1,0,100), (9,8,100), (17,0,25), (25,8,25),
-                                    (65,0,100), (69,4,100), (73,8,100)]:
+                                    (65,0,100), (69,4,100), (73,8,100), (89,8,25)]:
             cpu.mem_write(marker, bytes([practice]))
             cpu.mem_write(sp, bytes(220))
             run(choose, choose+4)
@@ -153,7 +153,7 @@ def verify_circuit(rom):
         event, *args = script.pop(0)
         if addr == menu:
             assert event == 'menu', (event,hex(addr))
-            heading, selected = args
+            heading, selected, *score = args
             title = label(uc.reg_read(UC_ARM_REG_R0))
             assert title == heading, (title, heading)
             n = uc.reg_read(UC_ARM_REG_R2)
@@ -161,8 +161,13 @@ def verify_circuit(rom):
             options = [label(p) for p in entries]
             assert selected is None or selected in options, (selected, options)
             if heading!='BORTUA FIGHTER':
-                assert 'background' in paint and 'Full HP each bout. No ladder records.' in paint, (heading,paint)
+                assert 'background' in paint,(heading,paint)
+                if score:
+                    assert 'BOUT RESULTS' in paint and score[0] in paint,(heading,score,paint)
+                if heading=='RIVAL SCOUT':
+                    assert 'A+B up close throws.' in paint and any('guards' in t for t in paint)
                 if heading.startswith('BOUT '):
+                    assert ('25 VS 100 HP' in paint)==(' / 25 HP' in options[0])
                     advice = {
                         'AKIRA YAWNKI':'Slow approach. Jab as he steps in.',
                         'PAI CHAN-MEH':'Quick feet. Guard, then punch.',
@@ -174,14 +179,14 @@ def verify_circuit(rom):
                         'JACKY BORYANT':'Strong counters. Use short attacks.',
                         'BORAL':'Frequent guard. Throw close with A+B.',
                     }
-                    assert 'RIVAL SCOUT' in paint and advice[options[0]] in paint,(options[0],paint)
+                    assert 'RIVAL SCOUT' in paint and advice[options[0].split(' /')[0]] in paint,(options[0],paint)
                 paint.clear()
             value = -1 if selected is None else options.index(selected)
             assert uc.mem_read(marker, 1)[0] == 0, 'practice marker leaked into a menu'
         else:
-            mode, rival, result = args
+            mode, rival, result, *comeback = args
             assert event == 'round' and addr == (arcade,ballz)[mode]
-            assert uc.mem_read(marker, 1)[0] == 64+rival+1
+            assert uc.mem_read(marker, 1)[0] == 64+(16 if comeback else 0)+rival+1
             if result is not None:
                 # The native match tail produces this outcome; verify() also runs the real tail.
                 uc.mem_write(marker, bytes([32+result]))
@@ -195,23 +200,34 @@ def verify_circuit(rom):
 
     mode_names = ('ARCADE MODE   2D','BALLZ MODE   3D')
     cards = (
-        ('LOCAL OPEN / EASY', ((0,'AKIRA YAWNKI'),(1,'PAI CHAN-MEH'),(2,'LAU SNOOZE'))),
-        ('CLUB CUP / MEDIUM', ((4,'JEFFRY MCSNORE'),(3,'WOLF HAWKYAWN'),(5,'KAGE-MARU-ZZZ'))),
-        ('MASTERS / HARD', ((6,'SARAH BORYANT'),(7,'JACKY BORYANT'),(8,'BORAL'))),
+        ('LOCAL OPEN / 3', ((0,'AKIRA YAWNKI'),(1,'PAI CHAN-MEH'),(2,'LAU SNOOZE'))),
+        ('CLUB CUP / 3', ((4,'JEFFRY MCSNORE'),(3,'WOLF HAWKYAWN'),(5,'KAGE-MARU-ZZZ'))),
+        ('MASTERS / 3', ((6,'SARAH BORYANT'),(7,'JACKY BORYANT'),(8,'BORAL'))),
+        ('COMEBACK CUP / 5', ((0,'AKIRA YAWNKI'),(3,'WOLF HAWKYAWN'),(5,'KAGE-MARU-ZZZ'),
+                              (6,'SARAH BORYANT'),(8,'BORAL / 25 HP'))),
+        ('GRAND CIRCUIT / 9', ((1,'PAI CHAN-MEH'),(4,'JEFFRY MCSNORE'),(0,'AKIRA YAWNKI'),
+                               (5,'KAGE-MARU-ZZZ'),(2,'LAU SNOOZE'),(7,'JACKY BORYANT'),
+                               (3,'WOLF HAWKYAWN'),(6,'SARAH BORYANT'),(8,'BORAL'))),
     )
-    final = ('CIRCUIT LOST  0/3','CIRCUIT LOST  1/3','CIRCUIT WON  2/3','CIRCUIT SWEEP  3/3')
-    def pick(heading, selected):
-        return ('menu',heading,selected)
+    def final(wins,n):
+        name = 'SWEEP' if wins==n else 'WON' if wins*2>n else 'LOST'
+        return f'CIRCUIT {name} {wins}/{n}'
+    def pick(heading, selected, *score):
+        return ('menu',heading,selected,*score)
 
     def start(mode, card):
         return [pick('BORTUA FIGHTER','RIVAL CIRCUIT'),pick('RIVAL CIRCUIT',mode_names[mode]),
-                pick('3 BOUTS / WIN 2',cards[card][0])]
+                pick('WIN A MAJORITY OF BOUTS',cards[card][0])]
+
+    def sheet(wins,n):
+        return ' '.join(['W' if w else 'L' for w in wins]+['-']*(n-len(wins)))
 
     def bouts(mode, card, wins):
         events = []
+        n=len(cards[card][1])
         for i,(rival, name) in enumerate(cards[card][1]):
-            events.extend((pick(f'BOUT {i+1}/3   WINS {sum(wins[:i])}/3',name),
-                           ('round',mode,rival,wins[i])))
+            events.extend((pick(f'BOUT {i+1}/{n}   WINS {sum(wins[:i])}/{n}',name,sheet(wins[:i],n)),
+                           ('round',mode,rival,wins[i],*([True] if card==3 and i==4 else []))))
         return events
 
     def run(events):
@@ -221,7 +237,7 @@ def verify_circuit(rom):
         cpu.reg_write(UC_ARM_REG_SP,sp)
         cpu.reg_write(UC_ARM_REG_LR,stop+1)
         cpu.reg_write(UC_ARM_REG_R4,0x22446688)
-        cpu.emu_start(0x098e8341,stop,count=20000)
+        cpu.emu_start(0x098e8341,stop,count=90000)
         assert not script and cpu.reg_read(UC_ARM_REG_PC)==stop
         assert cpu.reg_read(UC_ARM_REG_SP)==sp and cpu.reg_read(UC_ARM_REG_R4)==0x22446688
         assert cpu.mem_read(marker,1)[0]==0
@@ -230,19 +246,40 @@ def verify_circuit(rom):
     back = pick('BORTUA FIGHTER',None)
     count = 0
     for mode in range(2):
-        for card in range(3):
-            for wins in ((0,0,0),(0,1,0),(1,0,1),(1,1,1)):
-                run(start(mode,card)+bouts(mode,card,wins)+[pick(final[sum(wins)],'FIGHT MODES'),back])
+        for card,(_,lineup) in enumerate(cards):
+            n=len(lineup)
+            for total in range(n+1):
+                wins = [0]*(n-total)+[1]*total
+                run(start(mode,card)+bouts(mode,card,wins)+[
+                    pick(final(total,n),'FIGHT MODES',sheet(wins,n)),back])
                 count+=1
+        # Re-open scouting, cancel the finale from the VS screen, keep the run,
+        # and finish it. Cancelling cannot add a loss or reset the prior scores.
+        wins=[0,1,0,1,1]
+        finale=pick('BOUT 5/5   WINS 2/5','BORAL / 25 HP','L W L W -')
+        run(start(mode,3)+bouts(mode,3,wins)[:8]+[
+            pick('BOUT 5/5   WINS 2/5','SCOUTING REPORT','L W L W -'),
+            pick('RIVAL SCOUT',None),finale,('round',mode,8,None,True),
+            pick('LEAVE THIS RUN?',None),finale,('round',mode,8,1,True),
+            pick(final(3,5),None,sheet(wins,5)),back])
+        count+=1
+        empty=sheet([],9)
+        run(start(mode,4)+[
+            pick('BOUT 1/9   WINS 0/9','LEAVE CIRCUIT',empty),pick('LEAVE THIS RUN?','KEEP FIGHTING'),
+            pick('BOUT 1/9   WINS 0/9','SCOUTING REPORT',empty),pick('RIVAL SCOUT','BACK TO MATCHUP'),
+            pick('BOUT 1/9   WINS 0/9','PAI CHAN-MEH',empty),('round',mode,1,None),
+            pick('LEAVE THIS RUN?','LEAVE CIRCUIT'),pick('WIN A MAJORITY OF BOUTS',None),
+            pick('RIVAL CIRCUIT',None),back])
+        count+=1
     # A VS-card / pause cancellation has no native result. Stay on the same
     # bout with its score intact, then accept a real withdrawal on the next.
     run(start(0,0)+bouts(0,0,[1,0,0])[:2]+[
         pick('BOUT 2/3   WINS 1/3','PAI CHAN-MEH'), ('round',0,1,None),
         pick('LEAVE THIS RUN?',None),pick('BOUT 2/3   WINS 1/3','PAI CHAN-MEH'),('round',0,1,1),
         pick('BOUT 3/3   WINS 2/3',None),pick('LEAVE THIS RUN?','LEAVE CIRCUIT'),
-        pick('3 BOUTS / WIN 2',None),pick('RIVAL CIRCUIT',None),back])
+        pick('WIN A MAJORITY OF BOUTS',None),pick('RIVAL CIRCUIT',None),back])
     wins = (1,0,1)
-    run(start(1,2)+bouts(1,2,wins)+[pick(final[2],'RUN IT BACK')]+bouts(1,2,(0,0,0))+[
-        pick(final[0],'CHANGE CIRCUIT'),pick('3 BOUTS / WIN 2','LOCAL OPEN / EASY')]+
-        bouts(1,0,(1,1,1))+[pick(final[3],None),back])
+    run(start(1,2)+bouts(1,2,wins)+[pick(final(2,3),'RUN IT BACK')]+bouts(1,2,(0,0,0))+[
+        pick(final(0,3),'CHANGE CIRCUIT'),pick('WIN A MAJORITY OF BOUTS','LOCAL OPEN / 3')]+
+        bouts(1,0,(1,1,1))+[pick(final(3,3),None),back])
     return count+2

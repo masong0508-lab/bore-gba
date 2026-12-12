@@ -22,7 +22,7 @@ static void text(int x,int y,const char*s,int c,int scale){
  if(y==62&&x==153&&!strcmp(s,"CLEAN"))seenClean++;
 }
 static int menu(const char*t,const char*const*items,int n){
- assert(!strcmp(t,"NIGHT SHIFT")&&n==3&&!strcmp(items[1],"VIEW BAY RECORDS"));
+ assert(!strcmp(t,"Doin' BorverTime")&&n==3&&!strcmp(items[1],"VIEW BAY RECORDS"));
  if(review)return menuCalls++?2:1;
  return 0;
 }

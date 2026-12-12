@@ -1,5 +1,6 @@
 """Gold Watch route checks, including shortest solutions independent of the generator."""
 from itertools import product
+from collections import deque
 import unittest
 
 from . import watch
@@ -54,7 +55,7 @@ class WatchJournal:
     key = 0x080279c4
     draw_return = watch.ep8.CART + watch.HOOK + 4
 
-    def __init__(self, rom, chapter):
+    def __init__(self, rom, chapter, book=False):
         from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_PROT_READ, UC_PROT_EXEC
         from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R2, UC_ARM_REG_LR,
                                        UC_ARM_REG_PC, UC_ARM_REG_SP)
@@ -72,13 +73,14 @@ class WatchJournal:
         cpu.mem_map(0x06000000, 0x13000)                # mode 3 screen
         for fn in (0x0300072c, 0x08027e08, 0x0802f1f8):
             cpu.mem_write(fn, b'\x70\x47')  # bx lr
-        cpu.mem_write(0x04000130, (1023 ^ 256).to_bytes(2, 'little'))
+        entry_keys = 768 if book else 256
+        cpu.mem_write(0x04000130, (1023 ^ entry_keys).to_bytes(2, 'little'))
         self.r0, self.lr, self.pc = UC_ARM_REG_R0, UC_ARM_REG_LR, UC_ARM_REG_PC
         cpu.reg_write(UC_ARM_REG_SP, 0x03007e00)
         cpu.reg_write(UC_ARM_REG_R2, watch.ep8.CART + watch.ep8.STRINGS + 53 + 848*chapter)
         self.run(watch.ep8.CART + watch.HOOK + 1)
-        self.frame(256)  # journal's R
-        self.frame(256)  # Watch opens with R held
+        self.frame(entry_keys)
+        self.frame(entry_keys)
         self.frame(0)
 
     def run(self, address, until=None):
@@ -97,6 +99,10 @@ class WatchJournal:
     def hint(self):
         # Shoulders can physically arrive and release on different frames.
         for keys in (512, 768, 256, 0):
+            self.frame(keys)
+
+    def notebook(self):
+        for keys in (512,512|128,128,0):
             self.frame(keys)
 
     def leave(self):
@@ -132,7 +138,7 @@ class WatchJournal:
         return next((i for i,x in enumerate(self.dial_xs(count))
                      if self.pixel(x,98) == gold), None)
 
-    def screen_text(self, x, y, length):
+    def screen_text(self, x, y, length, background_x=0):
         # Read the actual mode-3 glyph pixels. The Watch uses five ROM font
         # columns per character plus one blank column.
         if not hasattr(self, 'letters'):
@@ -141,7 +147,7 @@ class WatchJournal:
             self.letters = {bytes(5): ' '}
             for i, ch in enumerate('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-'):
                 self.letters[data[offset+5*i:offset+5*i+5]] = ch
-        background = self.pixel(0,y)
+        background = self.pixel(background_x,y)
         word = []
         for column in range(x, x+length*6, 6):
             mask = bytes(sum((self.pixel(column+dx,y+dy)!=background)<<dy for dy in range(7))
@@ -219,6 +225,86 @@ def verify_repaint(rom):
     assert writes == 0, 'An identical hint repainted the same pixels'
     game.leave()
     return dict(chapter_pick_pixel_writes=pick,chapter_turn_pixel_writes=turn)
+
+def verify_reverse(rom):
+    levels = watch.make_levels()
+    game = WatchJournal(rom,0,book=True)
+    assert game.screen_text(8,5,13) == 'WATCH JOURNAL', 'Both shoulders should open the notebook directly'
+    game.tap(16)
+    assert game.screen_text(8,5,15) == 'REVERSE JOURNAL'
+    game.tap(256)  # page by five rows
+    game.tap(512)
+    game.tap(1)
+    turns = 0
+    for page,(start,masks,_) in enumerate(levels):
+        n = len(masks)
+        goal = TARGETS[page-20] if page>=20 else (0,)*n
+        distance = {goal:0}
+        queue = deque([goal])
+        while queue:
+            state=queue.popleft()
+            for mask in masks:  # the predecessor of a left turn is a right turn
+                prev=turn_hands(state,mask)
+                if prev not in distance:
+                    distance[prev]=distance[state]+1
+                    queue.append(prev)
+        hands=read_hands(start,n)
+        assert game.hands(n)==hands
+        assert game.screen_text(217,105,2)==f'{distance[hands]:02}', page
+        while hands!=goal:
+            game.hint()
+            pick=game.cursor(n)
+            game.tap(1)
+            after=game.hands(n)
+            want=tuple((v-((masks[pick]>>i)&1))%4 for i,v in enumerate(hands))
+            assert after==want and distance[after]==distance[hands]-1,(page,hands,after)
+            turns+=1
+            if after==goal:
+                game.tap(64)
+                assert game.hands(n)==hands
+                game.tap(1)
+            hands=after
+        game.tap(1)
+    game.notebook()
+    assert game.screen_text(146,5,2)=='26' and game.screen_text(219,5,2)=='26'
+    game.tap(16)
+    assert game.screen_text(146,5,2)=='00' and game.screen_text(219,5,2)=='00'
+    game.tap(4)  # next unsolved board in this deck
+    game.tap(1)
+    assert game.hands(3)==read_hands(levels[1][0],3)
+    game.tap(1)
+    frame=game.region(0,20,240,107)
+    game.notebook()
+    game.tap(16)
+    game.tap(256)
+    game.tap(2)  # cancelling retains the move and undo history
+    assert game.region(0,20,240,107)==frame
+    game.tap(64)
+    assert game.hands(3)==read_hands(levels[1][0],3)
+    game.leave()
+
+    # A fresh visit starts both medal books empty. Beat a six-turn score
+    # at chapter one's par, then check that a slower replay keeps the gold.
+    game = WatchJournal(rom,0,book=True)
+    for mode in range(2):
+        assert game.screen_text(146,5,2)=='00' and game.screen_text(219,5,2)=='00'
+        game.tap(16)
+    game.tap(1)
+    for detour,best,rank in ((4,'06','SOLVED'),(0,'02','GOLD'),(4,'02','GOLD')):
+        game.tap(128)
+        for _ in range(detour):
+            game.tap(1)
+        for _ in range(2):
+            game.hint()
+            game.tap(1)
+        game.notebook()
+        assert game.screen_text(146,5,2)=='01'
+        assert game.screen_text(119,31,2,9)==best
+        assert game.screen_text(166,31,len(rank),9)==rank
+        game.tap(2)
+    game.leave()
+    return dict(native_reverse_boards=len(levels),native_reverse_hint_turns=turns,
+                native_separate_medal_books=True,native_best_score_replay=True)
 
 
 def verify_native(rom):
@@ -313,7 +399,7 @@ def verify_native(rom):
     verify_appointment_hud(rom)
     verify_set_jump(rom)
     return dict(native_journal_entries=20, native_appointments=6, native_hint_turns=hints,
-                native_set_bookmarks=True, **verify_repaint(rom),
+                native_set_bookmarks=True, **verify_repaint(rom), **verify_reverse(rom),
                 native_appointment_distance_readouts=hints, native_finish_at_limit=True,
                 native_off_route_hint=True, native_turn_limit_retry=True, native_full_undo_turns=99)
 

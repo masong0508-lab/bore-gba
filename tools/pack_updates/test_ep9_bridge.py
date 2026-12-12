@@ -4,7 +4,7 @@ from struct import pack, unpack
 
 
 def verify(rom):
-    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
+    from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UC_HOOK_MEM_READ
     from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_LR, UC_ARM_REG_SP
 
     uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
@@ -15,6 +15,8 @@ def verify(rom):
     uc.mem_write(0x08000000, bytes(rom))
     entry, stop, sp = 0x09b60028, 0x08010000, 0x0203fa00
     assert bytes(uc.mem_read(entry-8, 8)) == pack("<II", 0x32525442, entry+1)
+    guest = 0x09b60038
+    assert bytes(uc.mem_read(guest-8, 8)) == pack("<II", 0x31544742, guest+1)
     wait = 0x08027e08
     uc.mem_write(wait, bytes.fromhex("7047"))
     reg, key = 0x04000000, 0x04000130
@@ -55,14 +57,19 @@ def verify(rom):
     uc.hook_add(UC_HOOK_CODE, key_wait, begin=wait, end=wait)
     uc.hook_add(UC_HOOK_MEM_WRITE, dma, begin=0x040000dc, end=0x040000df)
 
-    def call(display):
+    reads = []
+    uc.hook_add(UC_HOOK_MEM_READ, lambda _, access, addr, size, value, ctx: reads.append(addr),
+                begin=resident, end=resident+24)
+
+    def call(display, start=entry):
+        reads.clear()
         waits.clear()
         transfers.clear()
         uc.mem_write(reg, pack("<H", display))
         uc.mem_write(key, pack("<H", 0x03ff))
         uc.reg_write(UC_ARM_REG_SP, sp)
         uc.reg_write(UC_ARM_REG_LR, stop + 1)
-        uc.emu_start(entry + 1, stop, count=8_000_000)
+        uc.emu_start(start + 1, stop, count=8_000_000)
         assert uc.reg_read(UC_ARM_REG_PC) == stop
         assert uc.reg_read(UC_ARM_REG_SP) == sp
         assert bytes(uc.mem_read(reg, 2)) == pack("<H", display)
@@ -80,7 +87,12 @@ def verify(rom):
         call(mode)
         assert not waits and not transfers
 
+    call(0x403, guest)
+    assert not reads and 0x414 in waits
+    assert bytes(uc.mem_read(palette, len(colors))) == colors
+    assert bytes(uc.mem_read(vram, len(pixels))) == pixels
     call(0x403)
+    assert reads == list(range(resident, resident+25))
     assert 0x414 in waits and waits[-1] == 0x483
     assert transfers[-1] == (vram, len(pixels))
     assert bytes(uc.mem_read(frame, len(pixels))) == pixels
@@ -89,6 +101,6 @@ def verify(rom):
     assert bytes(uc.mem_read(palette, len(colors))) == colors
     assert bytes(uc.mem_read(resident, len(appearance))) == appearance
     return {"invalid_display_modes_rejected": 2,
-            "live_title_return": True, "native_frame_bytes_restored": len(pixels),
+            "live_title_return": True, "guest_title_return": True, "native_frame_bytes_restored": len(pixels),
             "resident_bytes_unchanged": len(appearance),
             "sprite_bytes_preserved": len(sprites), "dma_transfers": len(transfers)}

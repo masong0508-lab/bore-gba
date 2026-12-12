@@ -77,6 +77,15 @@ CIRCUIT={
     7: '96e8c7371cda842ba487e52e13f490f59599194f614d48ccef3cd59546709349',
     8: 'a7cff342872b027989404f2808f6e7c5a47bde3b086418b8531fa048c35b2d4e',
 }
+# Last six-patch release before integrating the resident versions (05ec154).
+TUNED_FULL='09b3db2a2b1c1dbdde40afd41657692a0faad46be42b0c00ecf751af8b981675'
+TUNED={
+    4: 'e9fdc023d586a838b33eae8ddfb823ffd09880996b47d901897e9045d6af4e7c',
+    5: 'd306a8e0b1ec3549bf5270b950afda81fde6da2e694de0bd5c17ef428e15bb32',
+    6: '4e042e0a8e8a4fe0fe8138efea1992db849d2350f69945d9e34cb847004aac09',
+    7: 'dcd082fe044a1239c8592a1ba3185861f4e4c477205d478148adb7217c4cdca8',
+    8: '08c493211db7d02457bdd5247b9e1579070b1858262c524363dc9c93539a0a30',
+}
 DEC10={
     4:PREVIOUS_EP4,
     5:'ff59b54c3315ed36c0b0750750665c4c0fa47af6d67bf85c4f165d232c01a524',
@@ -154,6 +163,7 @@ def verify(base,old,new,oldbp,patch,prev4,installed):
         OVERTIME_FULL: OVERTIME,
         NUMBERED_FULL: NUMBERED,
         CIRCUIT_FULL: CIRCUIT,
+        TUNED_FULL: TUNED,
     }
     for image in installed:
         digest=sha(image)

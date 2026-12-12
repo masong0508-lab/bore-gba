@@ -95,28 +95,19 @@ def make_levels():
 def build(rom):
     here=Path(__file__).resolve().parent
     rows=[]
-    hints=[]
-    for i,(code,masks,path) in enumerate(make_levels()):
+    for i in range(len(NOTES)+len(APPOINTMENTS)):
         if i < len(NOTES):
             title=rom[ep8.TABLE+i*404:ep8.TABLE+i*404+28].split(b'\0')[0].decode().replace("'","")
             note=NOTES[i]
         else:
             title,note=APPOINTMENTS[i-len(NOTES)][:2]
         assert len(title)<=30 and len(note)<=36
-        route=routes(masks,target(i))
-        # Store just the shortest next move in two bits per hand configuration.
-        packed=bytearray(len(route)//4)
-        for state,solution in route.items():
-            if solution:packed[state//4] |= solution[0] << (2*(state%4))
-        hints.append('static const B hint%d[]={%s};'%(i,','.join(map(str,packed))))
-        rows.append('{%d,%d,%d,%d,{%s},"%s","%s",hint%d}'%(
-            code,target(i),len(masks),len(path),','.join(map(str,masks)),title,note,i))
-    assert len(rows)<=32  # in-session completion bits
+        rows.append('{"%s","%s"}'%(title,note))
     with tempfile.TemporaryDirectory() as folder:
         d=Path(folder)
-        (d/'watches.h').write_text('\n'.join(hints)+'\nstatic const Watch decks[]={\n'+',\n'.join(rows)+'\n};\n')
+        (d/'watches.h').write_text('static const WatchLabel labels[]={\n'+',\n'.join(rows)+'\n};\n')
         (d/'link.ld').write_text('SECTIONS { . = '+hex(ep8.CART+ENTRY)+'; .code : { KEEP(*(.entry)) *(.text*) *(.rodata*) } .vars : { *(.data*) *(.bss*) *(COMMON) } ASSERT(SIZEOF(.vars)==0,"stack only") }')
-        subprocess.run(['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-Os','-ffreestanding','-fno-builtin','-fno-unwind-tables','-Wall','-Werror','-nostdlib','-Wl,-T,link.ld','-I.',str(here/'watch.c'),'-o','w.elf','-lgcc'],cwd=d,check=True)
+        subprocess.run(['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-Os','-ffreestanding','-fno-builtin','-fno-unwind-tables','-Wall','-Werror','-nostdlib','-Wl,-T,link.ld','-I.','-I',str(here.parents[1]/'source'),str(here/'watch.c'),'-o','w.elf','-lgcc'],cwd=d,check=True)
         subprocess.run(['arm-none-eabi-objcopy','-O','binary','w.elf','w.bin'],cwd=d,check=True)
         return (d/'w.bin').read_bytes()
 
@@ -128,7 +119,8 @@ def apply(rom):
     assert rom[HOOK:HOOK+4]==_bl(HOOK,ep8.START+0x782)
     rom[ENTRY:ENTRY+len(block)]=block
     rom[HOOK:HOOK+4]=_bl(HOOK,ENTRY)
-    return dict(watch_puzzles=len(NOTES)+len(APPOINTMENTS),appointments=len(APPOINTMENTS),
+    return dict(watch_puzzles=len(NOTES)+len(APPOINTMENTS),reverse_puzzles=len(NOTES)+len(APPOINTMENTS),
+                watch_journal='L+R in the mission journal, or L+Down inside the Watch',appointments=len(APPOINTMENTS),
                 watch_cameo=True,watch_rows=6,watch_bytes=len(block),open='Hold R in the active EP8 mission journal')
 
 def verify(rom):

@@ -3,9 +3,11 @@
    Returning to exJournal finishes and presents that same page. */
 typedef unsigned short U;
 typedef unsigned char B;
-typedef struct {B start,goal,n,par,m[4]; const char *title,*note; const B *hint;} Watch;
+#include "epi_watch.h"
+typedef struct {const char *title,*note;} WatchLabel;
 #include "watches.h"
-enum { CHAPTERS=20, WATCHES=sizeof decks/sizeof decks[0], TURN_LIMIT=99 };
+enum { CHAPTERS=20, WATCHES=EW_DECKS, TURN_LIMIT=EW_LIMIT };
+_Static_assert(sizeof labels/sizeof labels[0]==WATCHES,"Every board needs a journal label");
 #define RGB(r,g,b) ((r)|((g)<<5)|((b)<<10))
 #define VR ((volatile U*)0x06000000)
 #define INK RGB(2,3,7)
@@ -94,30 +96,14 @@ static void dial(int x,int value,int goal){
     for(int i=-3;i<=12;i++)box(x+dx*i-1,y+dy*i-1,3,3,value==goal?MINT:LIGHT);
     disc(x,y,3,GOLD);disc(x,y,1,INK);
 }
-static int turn(int z,int mask){
-    for(int n=0;n<4;n++)if(mask&(1<<n)){
-        int k=2*n;
-        z=(z&~(3<<k))|((((z>>k)+1)&3)<<k);
-    }
-    return z;
-}
-static int hint_dial(const Watch *d,int state){
-    return (d->hint[state/4]>>(2*(state%4)))&3;
-}
-static void appointment_status(const Watch *d,int state,int steps){
-    /* The ROM hints descend one edge on a shortest path. Four equal turns
-       cancel, so even a four-dial puzzle needs at most twelve lookups. */
-    int distance=0;
-    while(state!=d->goal){
-        state=turn(state,d->m[hint_dial(d,state)]);
-        distance++;
-    }
+static void appointment_status(const EpiWatch *d,int state,int steps,int reverse,int par){
+    int distance=ewModeDistance(d,state,reverse,0);
     text(8,116,"MIN LEFT",DUST);
     num(62,116,distance,MINT);
     int finish=steps+distance;
     if(finish>TURN_LIMIT)text(84,116,"99 LIMIT  UNDO OR RETRY",ORANGE);
     else if(finish==TURN_LIMIT)text(84,116,"99 IN REACH  L+R HINT",GOLD);
-    else if(finish>d->par)text(84,116,"PAR LOST  UNDO OR RETRY",GOLD);
+    else if(finish>par)text(84,116,"PAR LOST  UNDO OR RETRY",GOLD);
     else text(84,116,"ON PAR",MINT);
 }
 /* The pocket portrait belongs to this visit to the Watch. Start with the
@@ -250,29 +236,78 @@ static void fitting(B *v){
         dirty=1;
     }
 }
+static void book_row(int i,int selected,int reverse,const EwProgress *p){
+    int y=22+(i%5)*20,par=ewModePar(ewDeck+i,reverse),best=p->best[i];
+    U paper=selected?OCEAN:INK;
+    box(6,y-1,228,19,paper);
+    if(selected)box(6,y-1,2,19,GOLD);
+    num(12,y,i+1,GOLD);text(33,y,labels[i].title,LIGHT);
+    text(33,y+9,"PAR",DUST);num(58,y+9,par,MINT);
+    text(88,y+9,"BEST",DUST);
+    if(best)num(119,y+9,best,LIGHT);else text(119,y+9,"--",DUST);
+    text(166,y+9,!best?"NEW":best<=par?"GOLD":"SOLVED",best&&best<=par?GOLD:DUST);
+}
+static int notebook(const EwProgress records[2],int page,int reverse){
+    enum { ROWS_PER_PAGE=5, PAGES=(WATCHES+ROWS_PER_PAGE-1)/ROWS_PER_PAGE };
+    int at=page,prev=key(),old=-1,old_mode=-1;
+    box(0,0,240,160,INK);
+    box(0,17,240,1,ORANGE);box(0,124,240,1,SLATE);
+    mid(128,"LEFT/RIGHT DECK   L/R PAGE   A OPEN",LIGHT);
+    mid(139,"UP/DOWN PICK   SELECT NEXT GOAL",MINT);
+    mid(150,"B BACK   RECORDS FOR THIS VISIT",DUST);
+    for(;;){
+        vsync();
+        const EwProgress *p=records+reverse;
+        if(old_mode!=reverse){
+            box(0,0,240,17,OCEAN);
+            text(8,5,reverse?"REVERSE JOURNAL":"WATCH JOURNAL",GOLD);
+            text(111,5,"FIXED",DUST);num(146,5,ewSolved(p),LIGHT);
+            text(187,5,"GOLD",DUST);num(219,5,ewModeGold(p,reverse),GOLD);
+        }
+        int top=at/ROWS_PER_PAGE*ROWS_PER_PAGE;
+        if(old_mode!=reverse||old/ROWS_PER_PAGE!=at/ROWS_PER_PAGE){
+            box(6,21,228,100,INK);
+            for(int i=top;i<top+ROWS_PER_PAGE&&i<WATCHES;i++)book_row(i,i==at,reverse,p);
+        }else if(old!=at){
+            book_row(old,0,reverse,p);book_row(at,1,reverse,p);
+        }
+        old=at;old_mode=reverse;
+        int now=key(),pr=now&~prev;prev=now;
+        if(pr&(2|8))return -1;
+        if(pr&1)return at+reverse*WATCHES;
+        if(pr&4)at=ewModeNextGoal(p,at,reverse);
+        else if(pr&192)at=(at+(pr&64?WATCHES-1:1))%WATCHES;
+        else if(pr&48)reverse^=1;
+        else if(pr&768){
+            int group=(at/ROWS_PER_PAGE+(pr&512?PAGES-1:1))%PAGES;
+            at=group*ROWS_PER_PAGE+at%ROWS_PER_PAGE;
+            if(at>=WATCHES)at=WATCHES-1;
+        }
+    }
+}
 typedef struct {int state,cursor,hinted;} WatchView;
-static void draw(int page,int cursor,int z,int steps,unsigned solved,int full,int hinted,const B *look,WatchView *previous){
-    const Watch*d=decks+page;
+static void draw(int page,int cursor,int z,int steps,const EwProgress *record,int reverse,int full,int hinted,const B *look,WatchView *previous){
+    const EpiWatch*d=ewDeck+page;
     int fixed=z==d->goal;
     int old_fixed=previous->state==d->goal;
     if(full){
         box(0,0,240,160,INK);
         box(0,0,240,18,RGB(10,5,10));box(0,17,240,1,ORANGE);
-        text(8,5,page<CHAPTERS?"THE GOLD WATCH":"THE APPOINTMENTS",GOLD);portrait(214,0,1,look);
+        text(8,5,reverse?"THE REVERSE WATCH":page<CHAPTERS?"THE GOLD WATCH":"THE APPOINTMENTS",GOLD);portrait(214,0,1,look);
         text(144,5,"L/R",DUST);num(170,5,page+1,LIGHT);text(182,5,"/",LIGHT);num(188,5,WATCHES,LIGHT);
-        for(int i=0;i<WATCHES;i++)box(10+220*i/WATCHES,20,220/WATCHES-2,2,page==i?GOLD:solved>>i&1?MINT:SLATE);
-        mid(27,d->title,LIGHT);
+        for(int i=0;i<WATCHES;i++)box(10+220*i/WATCHES,20,220/WATCHES-2,2,page==i?GOLD:record->best[i]?MINT:SLATE);
+        mid(27,labels[page].title,LIGHT);
         box(0,126,240,1,SLATE);
         mid(129,"LEFT/RIGHT PICK   UP UNDO   DOWN RETRY",LIGHT);
         mid(140,"L/R PAGE  L+R HINT  SELECT LOOK  B BACK",DUST);
-        mid(151,page<CHAPTERS?"HOLD R + DOWN FOR APPOINTMENTS":"HOLD R + DOWN FOR CHAPTER WATCHES",MINT);
+        mid(151,page<CHAPTERS?"R+DOWN APPOINTMENTS   L+DOWN JOURNAL":"R+DOWN CHAPTERS   L+DOWN JOURNAL",MINT);
     }
     if(full||fixed!=old_fixed){
         if(!full)box(0,38,240,7,INK);
         mid(38,fixed?"RIGHT ON TIME":d->goal?"MATCH EACH HAND TO ITS MINT MARK":"POINT EVERY HAND UP",fixed?MINT:DUST);
     }
-    int linked=fixed?0:d->m[cursor];
-    int old_linked=full||old_fixed?0:d->m[previous->cursor];
+    int linked=fixed?0:d->mask[cursor];
+    int old_linked=full||old_fixed?0:d->mask[previous->cursor];
     for(int i=0;i<d->n;i++){
         int x=120+(2*i-d->n+1)*(d->n==3?34:28);
         if(full){
@@ -295,54 +330,69 @@ static void draw(int page,int cursor,int z,int steps,unsigned solved,int full,in
         if(score_changed)box(0,103,240,20,INK);
         else box(12,105,108,7,INK);
     }
+    int par=ewModePar(d,reverse);
     if(!fixed){
-        text(12,105,steps==TURN_LIMIT?"OUT OF TURNS":hinted?"HINT  A TURN HERE":"A TURNS GOLD DIALS",GOLD);
+        text(12,105,steps==TURN_LIMIT?"OUT OF TURNS":hinted?"HINT  A TURN HERE":reverse?"A REWINDS DIALS":"A TURNS GOLD DIALS",GOLD);
         if(!score_changed)return;
         text(135,105,"TURNS",DUST);num(170,105,steps,LIGHT);
-        text(194,105,"PAR",DUST);num(217,105,d->par,MINT);
-        if(page>=CHAPTERS)appointment_status(d,z,steps);
+        text(194,105,"PAR",DUST);num(217,105,par,MINT);
+        if(page>=CHAPTERS)appointment_status(d,z,steps,reverse,par);
         else mid(116,steps==TURN_LIMIT?"TURN LIMIT   UP UNDO OR DOWN RETRY":
-            steps>d->par?"OVER PAR   DOWN TO TRY AGAIN":"EACH TURN MOVES ONE QUARTER RIGHT",DUST);
+            steps>par?"OVER PAR   DOWN TO TRY AGAIN":reverse?"EACH TURN MOVES ONE QUARTER LEFT":"EACH TURN MOVES ONE QUARTER RIGHT",DUST);
     }else{
-        mid(103,d->note,LIGHT);
-        mid(115,steps==d->par?"PERFECT   A NEXT   DOWN RETRY":"FIXED   A NEXT   DOWN RETRY",GOLD);
+        mid(103,labels[page].note,LIGHT);
+        mid(115,steps==par?"PERFECT   A NEXT   DOWN RETRY":"FIXED   A NEXT   DOWN RETRY",GOLD);
         box(10+220*page/WATCHES,20,220/WATCHES-2,2,MINT);
     }
 }
-static void play(int page){
+static void play(int page,int open_book){
     /* Every legal turn fits in this small, bounded session history. */
     B history[TURN_LIMIT],look[ROWS];
     resident(look);
-    unsigned solved=0;
+    EwProgress records[2];
+    for(int mode=0;mode<2;mode++)for(int i=0;i<WATCHES;i++)records[mode].best[i]=0;
+    int reverse=0;
     int cursor=0,steps=0,have=0,prev=key(),full=1,dirty=1;
     int shoulders=0,hinted=0,jump=0,other_set=CHAPTERS;
     WatchView previous={0};
-    int z=decks[page].start;
+    int z=ewDeck[page].start;
     for(;;){
+        if(open_book){
+            int choice=notebook(records,page,reverse);
+            prev=key();open_book=0;
+            if(choice>=0&&choice!=page+reverse*WATCHES){
+                int next=choice%WATCHES;
+                if((next<CHAPTERS)!=(page<CHAPTERS))other_set=page;
+                page=next;reverse=choice/WATCHES;
+                z=ewDeck[page].start;cursor=steps=have=hinted=0;
+            }
+            full=dirty=1;
+        }
         vsync();
-        if(dirty){draw(page,cursor,z,steps,solved,full,hinted,look,&previous);dirty=full=0;}
+        if(dirty){draw(page,cursor,z,steps,&records[reverse],reverse,full,hinted,look,&previous);dirty=full=0;}
         int now=key(),pr=now&~prev;prev=now;
         if(pr&(2|8)){
             while(key()&(2|8|256|512))vsync();
             return;
         }
         if(pr&4){fitting(look);prev=key();shoulders=jump=0;full=dirty=1;continue;}
-        const Watch*d=decks+page;
+        const EpiWatch*d=ewDeck+page;
         /* Wait for both shoulders to lift. A staggered chord gives one hint,
            and the R already held on journal entry cannot skip its chapter. */
         shoulders|=pr&768;
-        if((now&768)==256&&(pr&128)){jump=1;shoulders|=256;}
+        if((pr&128)&&((now&768)==256||(now&768)==512)){jump=1;shoulders|=now&768;}
         if(now&768)continue;
         int browse=shoulders;
         shoulders=0;
         if(browse==768){
             jump=0;
             if(z!=d->goal&&steps<TURN_LIMIT){
-                cursor=hint_dial(d,z);
+                ewModeDistance(d,z,reverse,&cursor);
                 hinted=dirty=1;
             }
             continue;
         }
+        if(jump&&browse==512){jump=0;open_book=1;continue;}
         if(!pr&&!browse)continue;
         if(browse||(pr&128)||(z==d->goal&&(pr&1))){
             int next=page;
@@ -350,7 +400,7 @@ static void play(int page){
             else if(!(pr&128))next=(page+(browse==512?WATCHES-1:1))%WATCHES;
             if((next<CHAPTERS)!=(page<CHAPTERS))other_set=page;
             page=next;jump=0;
-            z=decks[page].start;cursor=steps=have=0;
+            z=ewDeck[page].start;cursor=steps=have=0;
             hinted=0;dirty=full=1;
         }else if((pr&64)&&have){
             z=history[--have];steps--;hinted=0;dirty=1;
@@ -359,8 +409,8 @@ static void play(int page){
         }else if(z!=d->goal&&(pr&1)){
             if(steps==TURN_LIMIT)continue;
             history[have++]=z;
-            z=turn(z,d->m[cursor]);steps++;hinted=0;dirty=1;
-            if(z==d->goal){solved|=1u<<page;sfx(12);}
+            z=ewModeTurn(z,d->mask[cursor],reverse);steps++;hinted=0;dirty=1;
+            if(z==d->goal){ewRecord(&records[reverse],page,z,steps);sfx(12);}
             else sfx(9);
         }
     }
@@ -368,11 +418,13 @@ static void play(int page){
 __attribute__((section(".entry")))
 void watch(int x,int y,const char*line,U c,int scale){
     label(x,y,line,c,scale);
-    label(181,114,"R WATCH",GOLD,1);
+    label(179,110,"R WATCH",GOLD,1);
+    label(179,120,"L+R BOOK",GOLD,1);
     /* Only sample the mapped shoulder if a shoulder is down. The journal
        keeps its usual latch for travel, give up, and return. */
-    if((~*(volatile U*)0x04000130)&768 && (key()&256)){
+    if((~*(volatile U*)0x04000130)&768){
+        int held=key();
         unsigned chapter=((unsigned)line-0x09a65100u-53)/848;
-        if(chapter<CHAPTERS)play(chapter);
+        if(chapter<CHAPTERS&&(held&256))play(chapter,(held&512)!=0);
     }
 }

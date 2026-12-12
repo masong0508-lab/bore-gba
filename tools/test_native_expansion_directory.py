@@ -46,6 +46,7 @@ static int menu(const char*title,const char*const*rows,int n){
    else assert(strstr(rows[i],"PATCH"));
   }
  }
+ assert(strstr(rows[4],"5 Doin' BorverTime")&&strstr(rows[8],"9 Bore 1.5"));
  if(!xpHave(XP_FIGHT))assert(strstr(rows[4],"NEEDS EP4"));
  else assert(strstr(rows[4],sgPid==owner?"2/30 G1 C1":"0/30 G0 C0"));
  if(xpHave(XP_EPI)&&sgPid==owner)assert(strstr(rows[7],"W2 G1"));

@@ -8,7 +8,7 @@ enum { INK,DEEP,BLUE,SKY,ICE,WHITE,GOLD,ORANGE,RED,PINK,PURPLE,TEAL,
        MINT,GREEN,SKIN,BROWN,GRAY,SLATE };
 static unsigned short PAL[256],back[240*160/2];
 static const B horizon[480*160];
-static char lines[160][42],cards[12][42];
+static char lines[160][42],cards[96][42];
 static unsigned short* page(void){return back;}
 static void rect(int x,int y,int w,int h,int c){
  (void)c;
@@ -34,7 +34,7 @@ static void txt(int x,int y,const char*s,int color){
 static void num(int x,int y,int n,int color){char s[16];snprintf(s,sizeof s,"%d",n);txt(x,y,s,color);}
 static void center(int y,const char*s,int c){txt(120-3*len(s),y,s,c);}
 static void letters(int x,int y,const char*s,int c,int z){(void)z;txt(x,y,s,c);}
-static int buttons[2400],frame,menu[12],used,count;
+static int buttons[2400],frame,menu[96],used,count;
 static const char *replayLabel="travel";
 static const char *wantedSite,*wantedShoulder;
 static int wantedDistance,sawDirection,retryShift,retryFrame;
@@ -77,6 +77,7 @@ static int readkey(void){
 #include "ep9_trip.h"
 
 static void inputs(const int *actions,int n){
+ assert(n>=0&&n<=(int)(sizeof menu/sizeof menu[0]));
  memcpy(menu,actions,n*sizeof *actions);count=n;used=frame=0;
  memset(buttons,0,sizeof buttons);buttons[2]=1;
  for(int y=0;y<160;y++){memset(lines[y],' ',40);lines[y][40]=0;}
@@ -585,8 +586,49 @@ static void resident_continuity(void){
    assert(!memcmp(&before,&a,sizeof a));
   }
  }
- inputs((int[]){1,1,2},3);trip();
- assert(used==count&&screen_has("START WITH YOUR BORE"));
+ inputs((int[]){1,1,4},3);memset(buttons,0,sizeof buttons);
+ buttons[1]=256;buttons[3]=8;trip();
+ assert(used==count&&strstr(cards[1],"A NOTE FROM JO")&&screen_has("JO'S CAFE"));
+}
+/* Independent transfer charts, indexed by the first cue in the set. Upper
+   case moves a unit left across that pair, lower case moves a unit right. */
+static void soundcheck_replay(void){
+ static const char *const chart[3][3]={
+  {"Ac","aabbC","ABABABBC"},{"abb","ABABABBC","abbcc"},{"AABBC","abbcc","aabbC"}
+ };
+ for(int first=0;first<3;first++)for(int extra=0;extra<2;extra++){
+  int keys[96]={4,1},n=2;
+  Life s={.day=1,.cash=6,.phase=first};
+  if(first==2&&extra)s.cash=62;
+  if(first==1&&!extra){s.flat=3;s.end=1;}
+  if(extra){keys[n++]=64;keys[n++]=128;} /* legal, two transfers over par */
+  else{keys[n++]=64;keys[n++]=512;} /* one undo restores the transfer budget */
+  for(int cue=0;cue<3;cue++){
+   int pair=0;
+   for(const char *p=chart[first][cue];*p;p++){
+    int left=*p<'a',next=*p-(left?'A':'a');
+    while(pair<next){keys[n++]=16;pair++;}
+    while(pair>next){keys[n++]=32;pair--;}
+    keys[n++]=left?64:128;
+   }
+   keys[n++]=1;
+  }
+  keys[n++]=1;
+  inputs(keys,n);visitStop(&s,2);
+  unsigned wallet=first==2&&extra?63:first==1&&!extra?26:extra?15:18;
+  assert(used==count&&s.phase==(unsigned)(first+1)&&s.cash==wallet);
+  assert(!s.won[0]&&!s.won[1]&&!s.won[2]&&!s.bond&&s.end==(unsigned)(first==1&&!extra));
+  assert(screen_has(extra?"SET READY":"STUDIO GRADE"));
+ }
+ Life s={.day=9,.phase=1,.cash=15,.won={2,1,3}},before=s;
+ inputs((int[]){4,2},2);visitStop(&s,2);assert(used==count&&!memcmp(&before,&s,sizeof s));
+ inputs((int[]){4,1,64,2},4);visitStop(&s,2);assert(used==count&&!memcmp(&before,&s,sizeof s));
+ /* Day 1 cue 1 has par two, four transfers available. Lock an unfinished
+    mix at the limit, retry from the receipt, then leave the fresh board. */
+ s.phase=0;s.day=1;before=s;
+ inputs((int[]){4,1,64,128,64,128,1,256,2},9);visitStop(&s,2);
+ assert(used==count&&!memcmp(&before,&s,sizeof s));
+ puts("Neon Stage Soundcheck: six scored sets, all cue rotations, one-move undo, capped and encore wages, cancellation and retry passed");
 }
 #endif
 #ifdef BORE_LINKED_TRIP
@@ -614,7 +656,7 @@ int main(void){
  native_saved_visit();
 #endif
 #ifdef BORE_RESIDENT_TRIP
- resident_continuity();waterfront_progression();story_route_guide();return_locations();
+ soundcheck_replay();resident_continuity();waterfront_progression();story_route_guide();return_locations();
 #endif
  Life a={0},b={0};
  unsigned v=7;

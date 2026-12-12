@@ -1766,7 +1766,7 @@ static void exLegacyReview(const LaArchive*a){
                 for(int i=0;i<NIGHT_BAYS;i++){clears+=a->night.best[i]!=0;gold+=(a->night.gold>>i)&1u;clean+=(a->night.clean>>i)&1u;}
                 e=slCat(row,"NIGHT ");e=slNum(e,clears);e=slCat(e,"/30 G");e=slNum(e,gold);e=slCat(e," C");slNum(e,clean);
                 text(12,37,row,WHITE,1);
-            }else text(12,37,"NIGHT SHIFT NOT INCLUDED",DIMC,1);
+            }else text(12,37,"WAREHOUSE NOT INCLUDED",DIMC,1);
             if(a->present&LA_PET){
                 e=slCat(row,"PET STAGE ");e=slNum(e,a->pet[2]);e=slCat(e," FORM ");slNum(e,a->pet[3]);text(12,51,row,WHITE,1);
             }else text(12,51,"HANDHELD NOT INCLUDED",DIMC,1);
@@ -1811,7 +1811,7 @@ static void exLegacyArchive(void){
 static void exAllPacks(void){
     static const int packs[9]={XP_SPACE,XP_ZOMB,XP_WAR,XP_FIGHT,-1,XP_KING,XP_GOTCHI,XP_EPI,-1};
     static const char*const names[9]={"1 BORE-OUT MAN","2 BOREZIES","3 WORLD WAR BORE",
-        "4 BORTUA FIGHTER","5 NIGHT SHIFT","6 BOREFORE TIME","7 BOREAGOTCHI","8 BOREPILOGUE","9 LAST TRAM"};
+        "4 BORTUA FIGHTER","5 Doin' BorverTime","6 BOREFORE TIME","7 BOREAGOTCHI","8 BOREPILOGUE","9 Bore 1.5"};
     int cursor=0;
     if(exP)for(int i=0;i<9;i++)if(packs[i]==exP-1)cursor=i;
     for(;;){

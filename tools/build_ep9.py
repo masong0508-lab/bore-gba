@@ -25,7 +25,7 @@ OVERTIME_TAIL='9eb726fb8c12bccdaab37caf43c10925d9c80ad629191ebe051969e1917df569'
 NUMBERED_PREFIX='8c8df475b054524b1ded84006648dc1d75add63e2bec20242597faceebb0fd7f'
 NUMBERED_CRC=0x483d80ba
 NUMBERED_TAIL='60bd7a74238e47fb807060bf79d898f029fcdbddccd98a9b42ac788bb1b86a51'
-EP9_TAIL='6f7d1a9e3bc16ae7e40162e486cec36342ef8c2d308ea423743b39ef8da4dd41'
+EP9_TAIL='acf1ab6de9780d9644a71484c1dc0871eca86e51cf327595d6c07c11217e5bbb'
 PATCH='BORE-EP9-1-5.bps'
 REFRESH='BORE-EP9-Overtime-from-Last-Tram.bps'
 SITE='BORE-1-5-Updater.html'
@@ -61,15 +61,16 @@ def enhance(base,shelf,resident_candidate=False):
         # The new entry is separate from the original title detour. Check
         # its version, Thumb address, ROM bounds and deterministic payload.
         from struct import unpack_from
-        magic,entry=unpack_from('<II',game,32)
-        assert magic==0x32525442 and entry==0x09b60029
-        opcode,branch=unpack_from('<HH',game,40)
-        assert opcode&0xff00==0x4b00 and branch==0x4718
-        literal=((40+4)&~3)+(opcode&255)*4
-        target=unpack_from('<I',game,literal)[0]
-        assert target&1 and 0x09b60030<=target<0x08000000+END+len(game)
+        for start,signature,label in ((40,0x32525442,'resident'),(56,0x31544742,'guest')):
+            magic,entry=unpack_from('<II',game,start-8)
+            assert magic==signature and entry==0x09b60001+start
+            opcode,branch=unpack_from('<HH',game,start)
+            assert opcode&0xff00==0x4b00 and branch==0x4718
+            literal=start+4+(opcode&255)*4
+            target=unpack_from('<I',game,literal)[0]
+            assert target&1 and 0x09b60040<=target<0x08000000+END+len(game)
+            results[label+'_bridge']=dict(version=(magic>>24)-ord('0'),entry=hex(entry),target=hex(target),read_only=True)
         assert game==program(True)
-        results['resident_bridge']=dict(version=2,entry=hex(entry),target=hex(target),read_only=True)
         results['waterfront_art']=ep9_city.verify_perspective()
     assert len(game)+END<=0x2000000
     rom.extend(game)

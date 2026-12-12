@@ -121,7 +121,7 @@ def verify_dispatches(rom, live=False):
     def string(addr, size=64):
         return bytes(cpu.mem_read(addr, size)).split(b'\0', 1)[0].decode('ascii')
 
-    selection, notes = [], []
+    selection, notes, confirmations = [], [], []
     visit_wants = None
     keys, frames, labels = [], [], []
     preview_available = live
@@ -129,6 +129,14 @@ def verify_dispatches(rom, live=False):
     def interact(uc, addr, size, _):
         if addr == menu:
             title = string(uc.reg_read(UC_ARM_REG_R0))
+            if title.startswith('FILL ORDER +'):
+                table = uc.reg_read(UC_ARM_REG_R1)
+                options = [string(word(table+i*4)) for i in range(uc.reg_read(UC_ARM_REG_R2))]
+                assert options[0] == 'CANCEL' and len(options) == 2
+                confirmations.append((title, options[1]))
+                uc.reg_write(UC_ARM_REG_R0, selection.pop(0) & 0xffffffff)
+                uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+                return
             assert title == 'THE CARAVAN WANTS ' + visit_wants
             table = uc.reg_read(UC_ARM_REG_R1)
             assert uc.reg_read(UC_ARM_REG_R2) == len(goods) + preview_available, 'caravan stock report row'
@@ -158,10 +166,13 @@ def verify_dispatches(rom, live=False):
         for addr in (0x080279c4, 0x08027e08, 0x03000420, 0x0300072c, 0x08027fa8):
             cpu.hook_add(UC_HOOK_CODE, interact, begin=addr, end=addr)
 
-    def trade(day, wanted, inventory, lines, hand=(0, 0, 0)):
+    def trade(day, wanted, inventory, lines, hand=(0, 0, 0), cash=100, fill=False):
         nonlocal visit_wants
-        selection[:] = [] if hand[0] else [*lines, -1]
+        selection[:] = list(lines)
+        if not hand[0] and not fill:
+            selection.append(-1)
         notes.clear()
+        confirmations.clear()
         frames.clear()
         labels.clear()
         visit_wants = wanted
@@ -174,7 +185,7 @@ def verify_dispatches(rom, live=False):
             ledger[hand[1]] += hand[2]
         cpu.mem_write(sim + 36, struct.pack('<8i', *ledger))
         cpu.mem_write(sim + 0x760, bytes(hand))
-        cpu.mem_write(wallet, struct.pack('<Q', 100))
+        cpu.mem_write(wallet, struct.pack('<Q', cash))
         cpu.reg_write(UC_ARM_REG_R0, mem)
         cpu.reg_write(UC_ARM_REG_R1, 0x0201c000)
         cpu.reg_write(UC_ARM_REG_R2, reply)
@@ -190,13 +201,15 @@ def verify_dispatches(rom, live=False):
         assert all(cpu.reg_read(reg) == 0x34567800 + reg for reg in saved)
         after = struct.unpack('<8H', cpu.mem_read(realm + 20, 16))
         assert after == struct.unpack('<8i', cpu.mem_read(sim + 36, 32))
-        paid = struct.unpack('<Q', cpu.mem_read(wallet, 8))[0] - 100
+        paid = struct.unpack('<Q', cpu.mem_read(wallet, 8))[0] - cash
         return string(word(reply)), paid, sum(inventory) - sum(after)
 
     # Independently hand-checked market days and receipts. Read both the order
     # and its target directly from the same story pointer the player opens.
     commissions = [(1, 2, 'STONE', 575), (4, 58, 'CLOTH', 2400),
-                   (8, 10, 'PLANKS', 1650), (14, 18, 'POLISHED', 4200)]
+                   (8, 10, 'PLANKS', 1650), (14, 18, 'POLISHED', 4200),
+                   (2, 42, 'WOOD', 900), (6, 26, 'WOOL', 875),
+                   (10, 50, 'CRYSTAL', 1600), (12, 34, 'CUT STONE', 1375)]
     routes = 0
     for chapter, day, wanted, target in commissions:
         ptr = word(cart + 0x1aa3610 + (chapter - 1) * 404 + 396)
@@ -207,7 +220,7 @@ def verify_dispatches(rom, live=False):
         goal = re.search(r'(\d+) GOODS AND (\d+) SIMOLEONS', order)
         assert goal and tuple(map(int, goal.groups())) == (20, target)
         hint = pages[pages.index(order) + 1]
-        window = re.search(r'([A-Z]+) FETCH(?:ES)? EXTRA ON DAYS (\d+) TO (\d+), THEN EVERY (\d+) DAYS', hint)
+        window = re.search(r'([A-Z]+(?: STONE)?) FETCH(?:ES)? EXTRA ON DAYS (\d+) TO (\d+), THEN EVERY (\d+) DAYS', hint)
         assert window and window.groups() == (wanted, str(day), str(day + 3), '64')
         lines = [goods.index(good) for good in cargo.groups()]
         inventory = [12] * 8
@@ -232,8 +245,8 @@ def verify_dispatches(rom, live=False):
                    dispatch_receipts=[row[3] for row in commissions], thumb_trade_routes=routes)
     if live:
         # Sell ten wood, check the actual remaining stock, turn through all
-        # four orders both ways and then sell ten stone on the same receipt.
-        keys[:] = [1, 0, 16, 0, 16, 0, 16, 0, 16, 0, 32, 0, 2]
+        # eight orders, wrap both ends, jump to the due order, then sell ten stone.
+        keys[:] = [1, 0] + [16, 0] * 8 + [512, 0, 4, 0, 2]
         stock = [14, 60000, 0, 10, 9, 11, 10, 4]
         assert trade(5, 'STONE', stock, [0, 8, 1]) == ('SOLD 20 GOODS  +575 SIMOLEONS', 575, 20)
         expected = [
@@ -246,23 +259,55 @@ def verify_dispatches(rom, live=False):
             ('WINTER LANTERNS', 'CRYSTAL  SOLD 0/10  HAVE 10', 'POLISHED  SOLD 0/10  HAVE 4',
              'POLISHED PREMIUM IN 13 DAYS', 'EXTRA CARGO  /  START A NEW RECEIPT'),
         ]
-        assert len(frames) == 6 and not keys
-        for frame, index in zip(frames, [0, 1, 2, 3, 0, 3], strict=True):
+        order_names = ['ROAD MARKERS','STORM SAILS','LOOSE MOORINGS','WINTER LANTERNS',
+                       'FERRY REPAIRS','CAMP SUPPLIES','BEACON GLASS','BRIDGE STONES']
+        assert len(frames) == 11 and not keys
+        for frame, index in zip(frames, [*range(8), 0, 7, 0], strict=True):
+            assert order_names[index] in frame and f'{index+1} / 8' in frame
+        for frame, index in zip(frames[:4], range(4), strict=True):
             assert all(line in frame for line in expected[index]), frame
             assert 'THIS RECEIPT  10 GOODS  +200' in frame
         # Re-entering a caravan begins a fresh receipt. A different wanted
         # good opens its own order. Leaving the preview does not sell anything.
-        keys[:] = [0, 1]
+        keys[:] = [0, 2]
         assert trade(82, 'POLISHED', stock, [8]) == ('THE TRADER SHRUGS', 0, 0)
         assert len(frames) == 1 and 'WINTER LANTERNS' in frames[0]
         assert 'POLISHED PREMIUM TODAY' in frames[0] and 'THIS RECEIPT  0 GOODS  +0' in frames[0]
         assert 'CRYSTAL  SOLD 0/10  HAVE 10' in frames[0] and 'SHORT 6 POLISHED' in frames[0]
-        for (_, day, wanted, target), pair in zip(commissions, [(0,1),(6,2),(4,5),(7,3)], strict=True):
+        for (_, day, wanted, target), pair in zip(commissions, [(0,1),(6,2),(4,5),(7,3),(0,4),(2,0),(3,1),(5,1)], strict=True):
             keys[:] = [0, 2]
             assert trade(day, wanted, [10]*8, [*pair,8]) == (
                 f'SOLD 20 GOODS  +{target} SIMOLEONS', target, 20)
             assert 'ORDER MATCHED  /  B AT WAGON TO CLOSE' in frames[0]
             assert f'10 EACH  QUOTE +{target}  TARGET +{target}' in frames[0]
+            # Open the report and approve exactly one outstanding two-good delivery.
+            keys[:] = [0, 1, 0, 2]
+            assert trade(day, wanted, [12]*8, [8,1],fill=True) == (
+                f'SOLD 20 GOODS  +{target} SIMOLEONS', target, 20)
+            assert len(confirmations) == 1 and confirmations[0][0] == f'FILL ORDER +{target}'
+            assert all(f'10 {goods[item]}' in confirmations[0][1] for item in pair)
+            assert all(f'{goods[item]}  SOLD 10/10  HAVE 2' in frames[-1] for item in pair)
+            assert 'ORDER MATCHED  /  B CLOSES THIS RECEIPT' in frames[-1]
+        keys[:] = [0, 1, 0, 2]
+        assert trade(2,'STONE',[12]*8,[0,8,1],fill=True) == ('SOLD 20 GOODS  +575 SIMOLEONS',575,20)
+        assert confirmations == [('FILL ORDER +375', 'SELL 10 STONE')]
+        for pick in (0, -1):
+            keys[:] = [0, 1, 0, 2]
+            assert trade(2,'STONE',[12]*8,[8,pick]) == ('THE TRADER SHRUGS',0,0)
+        keys[:] = [0, 1, 0, 2]
+        assert trade(2,'STONE',[12]*8,[8],cash=999999999999-574) == ('THE TRADER SHRUGS',0,0)
+        assert not confirmations and 'PURSE NEEDS ROOM FOR +575' in frames[0]
+        # With exactly sufficient room the native purse may reach its cap.
+        keys[:] = [0, 1, 0, 2]
+        assert trade(2,'STONE',[12]*8,[8,1],cash=999999999999-575,fill=True) == (
+            'SOLD 20 GOODS  +575 SIMOLEONS',575,20)
+        for stockpile, picks, expected in (
+            ([9,12,0,0,0,0,0,0],[8],'SHORT 1 WOOD'),
+            ([12]*8,[2,8],'EXTRA CARGO  /  START A NEW RECEIPT'),
+        ):
+            keys[:] = [0, 1, 0, 2]
+            trade(2,'STONE',stockpile,picks)
+            assert not confirmations and expected in frames[-1]
         # Right goods at ordinary prices. Visit the Stone day order's page
         # on a Planks day, using both directions from Loose Moorings.
         keys[:] = [0, 32, 0, 32, 0, 2]
@@ -280,15 +325,14 @@ def verify_dispatches(rom, live=False):
         keys[:] = [0,8]
         assert trade(2,'STONE',[9,10,0,0,0,0,0,0],[0,0,1,8]) == ('SOLD 19 GOODS  +555 SIMOLEONS',555,19)
         assert 'WOOD  SOLD 9/10  HAVE 0' in frames[0] and 'SHORT 1 WOOD' in frames[0]
-        keys[:] = [0,1]
+        keys[:] = [0,2]
         assert trade(2,'STONE',[10]*8,[8]) == ('THE TRADER SHRUGS',0,0)
         assert 'WOOD  SOLD 0/10  HAVE 10' in frames[0] and 'NEXT SALE  10 WOOD' in frames[0]
         assert '10 EACH  QUOTE +575  TARGET +575' in frames[0]
         # The initial report follows the next premium window even on
         # ordinary days. Compare the actual native card against a calendar
         # search independent of the report's modular arithmetic.
-        order_names = ['ROAD MARKERS', 'STORM SAILS', 'LOOSE MOORINGS', 'WINTER LANTERNS']
-        order_days = [2, 58, 10, 18]
+        order_days = [row[1] for row in commissions]
         for day in range(2, 130):
             expected_order = next(i for offset in range(64)
                                   for i, start in enumerate(order_days)
@@ -321,8 +365,8 @@ def verify_dispatches(rom, live=False):
         keys[:] = [0,2]
         assert trade(2,'STONE',[18]*8,[0,8,1]) == ('SOLD 20 GOODS  +575 SIMOLEONS',575,20)
         assert 'WOOD  HAVE 8  NEED 2' in frames[0] and 'THIS RECEIPT  10 GOODS  +200' in frames[0]
-        results.update(stock_report_frames=18, guard_mutations=24, old_report_abi=True,
-                       matched_checklists=4, held_hand_returns=2, premium_calendar_days=128)
+        results.update(stock_report_frames=23, guard_mutations=24, old_report_abi=True,
+                       matched_checklists=8, confirmed_commissions=8, held_hand_returns=2, premium_calendar_days=128)
     return results
 
 

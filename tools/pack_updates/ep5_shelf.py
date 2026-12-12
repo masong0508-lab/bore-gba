@@ -51,7 +51,7 @@ def apply(rom):
     rom[START : START + len(blob)] = blob
     rom[HOOK : HOOK + 8] = struct.pack("<HHI", 0x4B00, 0x4718, addr + 1)
     return dict(
-        shelf_tiles=8,
+        shelf_tiles=8, with_tram=9,
         shelf_bytes=len(blob),
         entry="Doin' BorverTime",
         requires=["EP4", "external EP5"],

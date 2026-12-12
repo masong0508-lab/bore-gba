@@ -30,6 +30,7 @@ def verify(rom):
     done_count, playable_count = 0x08037624, 0x08026b10
     counts = []
     tram = 0x09b60028
+    guest = 0x09b60038
     bus_fault = []
 
     def monitor(uc, addr, size, ctx):
@@ -42,9 +43,11 @@ def verify(rom):
         elif addr == pack:
             opened.append((uc.reg_read(UC_ARM_REG_R0), uc.reg_read(UC_ARM_REG_R1)))
         elif addr == night:
-            opened.append("night")
+            opened.append(("night", uc.reg_read(UC_ARM_REG_R0)))
         elif addr == tram:
             opened.append("tram")
+        elif addr == guest:
+            opened.append("guest")
         elif addr in (done_count, playable_count):
             # The fixture has no loaded mission journal or player record.
             # Stub display-only counts, just as it stubs the native text.
@@ -67,7 +70,7 @@ def verify(rom):
             pass  # original presentation primitives
         else:
             return
-        if addr in (pack, night, menu, tram):
+        if addr in (pack, night, menu, tram, guest):
             assert opened == want[: len(opened)], (opened, want)
         uc.reg_write(UC_ARM_REG_R0, value)
         uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
@@ -78,6 +81,7 @@ def verify(rom):
         night,
         menu,
         tram,
+        guest,
         done_count,
         playable_count,
         0x08027FA8,
@@ -125,9 +129,11 @@ def verify(rom):
     keys, opened = [], []
     gate4 = struct.pack("<4I", 0x4B505842, 3, 1, 0x098E0000)
     gate5 = b"BORE5GBA"
+    original = bytes(cpu.mem_read(tram-8, 32))
+    cpu.mem_write(tram-8, b"\xff"*32)
     cases = 0
     for h4, h5, expected in [
-        (gate4, gate5, "night"),
+        (gate4, gate5, ("night", 1)),
         (gate4, b"\xff" * 8, "INSTALL EP5"),
         (b"\xff" * 16, gate5, "INSTALL EP4 BORTUA FIGHTER"),
         (b"\xff" * 16, b"\xff" * 8, "INSTALL EP4 AND EP5"),
@@ -163,12 +169,8 @@ def verify(rom):
     attempt(8, [0, 1], [(7, 1)], 1, 1)
     cases += 1
 
-    # On the title shelf, installed EP5 asks for a live resident instead
-    # of launching the global preview character. EP9 is live-only here.
-    attempt(4, [0, 17, 0, 2], ["OPEN STORY IN YOUR LIFE"])
+    attempt(4, [0, 17, 0, 2], [("night", 0)])
     cases += 1
-    bridge=bytes(cpu.mem_read(0x09b60020,8))
-    original_entry=bytes(cpu.mem_read(tram,2))
     # The first build exercises a ROM without EP9. Its synthetic target
     # must contain a valid return opcode, not an empty page of ARM data.
     cpu.mem_write(tram, b"\x70\x47")
@@ -177,12 +179,26 @@ def verify(rom):
     attempt(4,[0,4,4,0,2],["tram"],ingame=1)
     assert counts == [(done_count, 3), (playable_count, 3)], counts
     attempt(4,[0,4,0,2],[],ingame=0)
+    cpu.mem_write(guest,b"\x70\x47")
+    cpu.mem_write(guest-8,struct.pack("<II",0x31544742,guest+1))
+    for ingame, destination in ((0,"guest"), (1,"tram")):
+        # Wrap from 1 to 9, open the same cover after a held B, then
+        # return to EP1. Right from 8 and Select also enter the same trip.
+        attempt(1,[0,32,0,1,2,2,0,1,0,17,0,2],[destination,destination,(0,ingame)],ingame)
+        attempt(6,[0,17,0,2],[destination],ingame)
+        attempt(4,[0,4,4,0,2],[destination],ingame)
+        cases += 3
+    for offset in range(8):
+        header=bytearray(struct.pack("<II",0x31544742,guest+1))
+        header[offset]^=1
+        cpu.mem_write(guest-8,bytes(header))
+        attempt(1,[0,4,0,33,0,2],[(5,0)])
+        cases += 1
     for signature,entry in ((0,tram+1),(0x31525442,tram+1),(0x32525442,tram),(0x32525442,tram+3),(0x32525442,0x08000001),(0x32525442,0xffffffff)):
         cpu.mem_write(0x09b60020,struct.pack("<II",signature,entry))
         attempt(4,[0,4,0,2],[],ingame=1)
         cases += 1
-    cpu.mem_write(0x09b60020,bridge)
-    cpu.mem_write(tram,original_entry)
+    cpu.mem_write(tram-8, original)
     cases += 2
 
     # The native idle path uses the static shadow as its backing store. Give

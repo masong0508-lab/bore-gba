@@ -1,3 +1,4 @@
+#include "../../source/rival_circuit.h"
 /* One-round practice uses the same match controller, pauses and result
    banners as the ladder. The round ends via normal cleanup BEFORE either
    win/continue route. No ladder event or save is issued here.
@@ -13,9 +14,14 @@
 enum { COMEBACK = 16, COMPLETE = 32, CIRCUIT = 64 };
 static const char *const results[]={"REMATCH","CHANGE RIVAL","LEAVE PRACTICE"};
 static const char *const briefing[]={"25 VS 100 HP / L OR R GUARDS","25 VS 100 HP / R GUARDS"};
-static const char *const circuits[]={"LOCAL OPEN / EASY","CLUB CUP / MEDIUM","MASTERS / HARD"};
-/* Native rival AI ratings rise 0/1/2, 2/3/4, and 5/5/6 respectively. */
-static const unsigned char lineups[][3]={{0,1,2},{4,3,5},{6,7,8}};
+static const char *const circuits[]={"LOCAL OPEN / 3","CLUB CUP / 3","MASTERS / 3",
+                                    "COMEBACK CUP / 5","GRAND CIRCUIT / 9"};
+_Static_assert(sizeof circuits/sizeof *circuits==BF_CIRCUITS,"circuit menu");
+#define CIRCUIT_CODE __attribute__((section(".scout_code"),noinline))
+typedef struct {
+    BfCircuit run;
+    char sheet[BF_CIRCUIT_MAX*2];  /* one W/L/- per bout, separated by spaces */
+} CircuitCard;
 #define backdrop ((void(*)(const char*))0x08038fed)
 #define banner ((void(*)(int,int,int,const char*,const char*))0x08050281)
 #define text ((int(*)(int,int,const char*,unsigned short,int))0x0300072d)
@@ -32,17 +38,33 @@ static const char scout_tips[9][40] __attribute__((section(".scout_data")))={
     "Frequent guard. Throw close with A+B."
 };
 
-__attribute__((section(".scout_code"),noinline))
-static int circuit_menu(const char *heading,const char *const *options,int count,int mode,int card,int rival){
+static CIRCUIT_CODE int circuit_menu(const char *heading,const char *const *options,int count,
+                                     int mode,const CircuitCard *card,int rival,int report){
     backdrop("BORTUA FIGHTER");
-    banner(3,30,card<0?0:30*card,"RIVAL CIRCUIT","BORTUA FIGHTER");
-    if(card>=0)text(10,38,circuits[card],0x7fff,1);
+    banner(3,30,card?30*card->run.card:0,"RIVAL CIRCUIT","BORTUA FIGHTER");
+    if(card)text(10,38,circuits[card->run.card],0x7fff,1);
     if(mode>=0)text(165,38,mode?"BALLZ 3D":"ARCADE 2D",0x7fff,1);
-    if(rival>=0){
-        text(10,118,"RIVAL SCOUT",0x233f,1);
-        text(10,131,scout_tips[rival],0x7fff,1);
-    }else text(10,124,"One round per rival. Win two of three.",0x7fff,1);
-    text(10,145,"Full HP each bout. No ladder records.",0x5ef7,1);
+    if(report){
+        text(10,108,scout_tips[rival],0x7fff,1);
+        text(10,122,mode?"R guards.":"L or R guards.",0x5ef7,1);
+        text(10,135,"A+B up close throws.",0x5ef7,1);
+    }else{
+        if(card){
+            text(10,114,"BOUT RESULTS",0x233f,1);
+            text(77,114,card->sheet,0x7fff,1);
+        }
+        if(rival>=0){
+            text(10,126,"RIVAL SCOUT",0x233f,1);
+            text(10,136,scout_tips[rival],0x7fff,1);
+        }else text(10,129,"One round per rival. Win a majority.",0x7fff,1);
+    }
+    if(card && rival>=0 && bfCircuitRule(&card->run)==BF_RULE_COMEBACK)
+        text(10,148,"25 VS 100 HP",0x233f,1);
+    else if(card && card->run.card==3)
+        text(10,148,"Win 3 of 5. Finale starts at 25 HP.",0x5ef7,1);
+    else if(card && card->run.card==4)
+        text(10,148,"Win 5 of 9. No ladder records.",0x5ef7,1);
+    else text(10,148,"No ladder records.",0x5ef7,1);
     return menu(heading,options,count);
 }
 
@@ -55,39 +77,63 @@ static unsigned play_round(int mode, int marker){
     return result;
 }
 
-static int play_circuit(int mode, int card){
+static char *copy_label(char *out,const char *in){
+    while((*out=*in++))++out;
+    return out;
+}
+
+static CIRCUIT_CODE int play_circuit(int mode,int chosen){
     static const char *const quit[]={"KEEP FIGHTING","LEAVE CIRCUIT"};
     static const char *const finish[]={"RUN IT BACK","CHANGE CIRCUIT","FIGHT MODES"};
-    static const char *const verdict[]={"CIRCUIT LOST  0/3","CIRCUIT LOST  1/3",
-                                        "CIRCUIT WON  2/3","CIRCUIT SWEEP  3/3"};
-    static const char pattern[]="BOUT 1/3   WINS 0/3";
-    char heading[sizeof pattern];
-    for(unsigned i=0;i<sizeof pattern;i++)heading[i]=pattern[i];
-    int wins=0;
-    for(int bout=0;bout<3;){
-        int rival=lineups[card][bout];
-        const char *choices[]={ladder[5*rival],quit[1]};
-        heading[5]='1'+bout;
-        heading[16]='0'+wins;
-        if(circuit_menu(heading,choices,2,mode,card,rival)==0){
-            unsigned result=play_round(mode,CIRCUIT+rival+1);
-            if(result<CIRCUIT){
-                wins+=result>COMPLETE;
-                ++bout;
+    static const char *const back[]={"BACK TO MATCHUP"};
+    CircuitCard card;
+    BfCircuit *run=&card.run;
+    if(!bfCircuitStart(run,chosen))return -1;
+    int length=bfCircuitLength(run);
+    for(int i=0;i<length;i++){card.sheet[2*i]='-';card.sheet[2*i+1]=' ';}
+    card.sheet[2*length-1]=0;
+
+    char heading[32],opponent[40];
+    copy_label(heading,"BOUT 1/3   WINS 0/3");
+    heading[7]=heading[18]='0'+length;
+    while(run->bout<length){
+        int rival=bfCircuitRival(run);
+        int handicap=bfCircuitRule(run)==BF_RULE_COMEBACK;
+        char *end=copy_label(opponent,ladder[5*rival]);
+        if(handicap)copy_label(end," / 25 HP");
+        const char *choices[]={opponent,"SCOUTING REPORT",quit[1]};
+        heading[5]='1'+run->bout;
+        heading[16]='0'+run->wins;
+        int choice=circuit_menu(heading,choices,3,mode,&card,rival,0);
+        if(choice==1){
+            circuit_menu("RIVAL SCOUT",back,1,mode,&card,rival,1);
+            continue;
+        }
+        if(choice==0){
+            int marker=(CIRCUIT | (handicap?COMEBACK:0))+rival+1;
+            unsigned result=play_round(mode,marker);
+            if(result>=COMPLETE && result<CIRCUIT){
+                int won=result>COMPLETE;
+                card.sheet[2*run->bout]=won?'W':'L';
+                bfCircuitResult(run,won);
                 continue;
             }
         }
-        if(circuit_menu("LEAVE THIS RUN?",quit,2,mode,card,-1)==1)return 1;
+        if(circuit_menu("LEAVE THIS RUN?",quit,2,mode,&card,-1,0)==1)return 1;
     }
-    return circuit_menu(verdict[wins],finish,3,mode,card,-1);
+    const char *verdict=run->wins==length?"CIRCUIT SWEEP ":
+                        run->wins>=bfCircuitTarget(run)?"CIRCUIT WON ":"CIRCUIT LOST ";
+    char *end=copy_label(heading,verdict);
+    *end++='0'+run->wins;*end++='/';*end++='0'+length;*end=0;
+    return circuit_menu(heading,finish,3,mode,&card,-1,0);
 }
 
 static void choose_circuit(const char *const *modes){
     for(;;){
-        int mode=circuit_menu("RIVAL CIRCUIT",modes,2,-1,-1,-1);
+        int mode=circuit_menu("RIVAL CIRCUIT",modes,2,-1,0,-1,0);
         if(mode<0)return;
         for(;;){
-            int card=circuit_menu("3 BOUTS / WIN 2",circuits,3,mode,-1,-1);
+            int card=circuit_menu("WIN A MAJORITY OF BOUTS",circuits,BF_CIRCUITS,mode,0,-1,0);
             if(card<0)break;
             int next;
             do {next=play_circuit(mode,card);} while(next==0);

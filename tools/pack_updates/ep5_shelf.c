@@ -1,4 +1,4 @@
-/* Native Expansion Packs shelf for the pinned December 9 ROM. Its eight display
+/* Native Expansion Packs shelf for the pinned December 9 ROM. Its display
    positions are independent of the original mission IDs and their save bits. */
 typedef unsigned char u8;
 typedef unsigned short u16;
@@ -33,7 +33,7 @@ _Static_assert(sizeof(Pack) == 36, "December 9 pack table");
 #define PLAYABLE ((int (*)(int))0x08026b11)
 #define NUMBER ((char *(*)(char *, int))0x080029e9)
 #define MENU ((int (*)(const char *, const char *const *, int))0x0804870d)
-#define NIGHT ((void (*)(void))0x099eb009)
+#define NIGHT ((void (*)(int))0x099eb009)
 #define RGB(r, g, b) ((r) | ((g) << 5) | ((b) << 10))
 #define WHITE RGB(31, 31, 31)
 #define DIM RGB(18, 20, 22)
@@ -41,6 +41,7 @@ _Static_assert(sizeof(Pack) == 36, "December 9 pack table");
 #define INK RGB(2, 4, 9)
 enum {
     NIGHT_ID = 8,
+    TRAM_ID = 9,
     FIGHTER = 3,
     RIGHT = 16,
     LEFT = 32,
@@ -51,7 +52,9 @@ enum {
     SELECT = 4,
     START = 8
 };
-static const u8 order[] = {0, 1, 2, FIGHTER, NIGHT_ID, 7, 4, 5};
+static const u8 order[] = {0, 1, 2, FIGHTER, NIGHT_ID, 7, 4, 5, TRAM_ID};
+static const char *const streetcar[] = {"...XXX...", ".XXXXXXX.", ".X..X..X.", ".X..X..X.",
+                                        ".XXXXXXX.", ".X.XXX.X.", ".XXXXXXX.", "..X...X.."};
 static const char *const crate[] = {"XXXXXXXXX", "XX.....XX", "X.X...X.X", "X..X.X..X",
                                     "X...X...X", "X..X.X..X", "XX.....XX", "XXXXXXXXX"};
 static const char shelf_name[] = "EXPANSION PACKS";
@@ -74,7 +77,7 @@ static char *append(char *p, const char *s) {
 }
 static void right(int y, const char *s, u16 color) { TEXT(229 - width(s), y, s, color, 1); }
 static void icon(int id, int x, int y, int scale, u16 color) {
-    const char *const *rows = id == NIGHT_ID ? crate : ICON_ROWS[id];
+    const char *const *rows = id == TRAM_ID ? streetcar : id == NIGHT_ID ? crate : ICON_ROWS[id];
     for (int j = 0; j < 8; j++) {
         const char *row = rows[j];
         int start = 0;
@@ -93,12 +96,13 @@ static int mix(int a, int b, int t) {
     int blue = (a >> 10) + (((b >> 10) - (a >> 10)) * t >> 4);
     return RGB(r, g, blue);
 }
-static void covers(int selected) {
-    for (int i = 0; i < 8; i++) {
-        int id = order[i], on = i == selected, x = 5 + 29 * i, w = 27, y = on ? 36 : 39,
+static void covers(int selected, int count) {
+    int w = count == 9 ? 24 : 27;
+    for (int i = 0; i < count; i++) {
+        int id = order[i], on = i == selected, x = (count == 9 ? 4 : 5) + (w + 2) * i, y = on ? 36 : 39,
             h = on ? 46 : 40;
-        int a = id == NIGHT_ID ? RGB(2, 10, 13) : DATA[id].dark;
-        int b = id == NIGHT_ID ? MINT : DATA[id].light;
+        int a = id == TRAM_ID ? RGB(4, 5, 18) : id == NIGHT_ID ? RGB(2, 10, 13) : DATA[id].dark;
+        int b = id == TRAM_ID ? RGB(31, 17, 8) : id == NIGHT_ID ? MINT : DATA[id].light;
         int light = on ? accent() : b, shade = on ? accent() : RGB(2, 2, 4);
         int top = 0;
         for (int band = 0; band < 10; band++) {
@@ -123,9 +127,43 @@ static int night_ready(void) {
 /* Optional EP9 resident bridge: the title detour occupies the first
    32 bytes. Only the new versioned entry is callable from a live shelf. */
 #define TRAM ((void (*)(void))0x09b60029u)
+#define GUEST_TRAM ((void (*)(void))0x09b60039u)
 static int tram_ready(void) {
     const volatile u32 *bridge=(const volatile u32 *)0x09b60020;
     return bridge[0]==0x32525442u && bridge[1]==0x09b60029u;
+}
+static int guest_ready(void) {
+    const volatile u32 *entry = (const volatile u32 *)0x09b60030;
+    return entry[0] == 0x31544742u && entry[1] == 0x09b60039u;
+}
+static void tram_banner(void) {
+    /* A sunset behind the elevated waterfront tracks. */
+    const u16 copper = RGB(31, 17, 8), light = RGB(31, 28, 16);
+    RECT(3, 3, 234, 30, INK);
+    for (int i = 0; i < 8; i++)
+        RECT(93, 4 + i * 3, 144, 3, mix(RGB(5, 6, 19), copper, 2 * i));
+    RECT(120, 11, 13, 17, light);
+    RECT(118, 13, 17, 13, light);
+    for (int i = 0; i < 15; i++) {
+        int x = 93 + i * 10, h = 5 + (i * 7 % 11);
+        RECT(x, 29 - h, 9, h, RGB(6, 6, 15));
+        RECT(x + 2, 31 - h, 2, 2, light);
+    }
+    RECT(93, 27, 144, 3, INK);
+    RECT(93, 30, 144, 1, copper);
+    for (int x = 136; x < 203; x += 34) {
+        RECT(x, 16, 33, 10, copper);
+        RECT(x + 1, 15, 31, 1, light);
+        for (int i = 0; i < 5; i++)
+            RECT(x + 2 + i * 6, 18, 5, 4, INK);
+        RECT(x + 3, 25, 4, 3, INK);
+        RECT(x + 26, 25, 4, 3, INK);
+    }
+    RECT(202, 22, 2, 2, light);
+    RECT(156, 3, 81, 10, INK);
+    TEXT(159, 5, shelf_name, accent(), 1);
+    TEXT(11, 8, "Bore 1.5", WHITE, 2);
+    TEXT(11, 23, "THE LAST TRAM", light, 1);
 }
 static const char *needed(int mask) {
     if (!mask)
@@ -186,13 +224,19 @@ static void detail(int id, int ingame) {
     int night = id == NIGHT_ID;
     round_box(8, 86, 224, 56, RGB(10, 20, 30));
     round_box(9, 87, 222, 54, RGB(2, 6, 13));
-    if (night) {
+    if (id == TRAM_ID) {
+        icon(id, 15, 96, 3, RGB(31, 20, 9));
+        TEXT(48, 93, "Bore 1.5", accent(), 1);
+        TEXT(48, 103, "THE LAST TRAM", MINT, 1);
+        TEXT(48, 116, "Work the waterfront. Catch the tram.", WHITE, 1);
+        TEXT(48, 129, ingame ? "Travel as your active Bore." : "A new trip or a travel code.", DIM, 1);
+    } else if (night) {
         int ready = night_ready();
         icon(id, 15, 96, 3, MINT);
         TEXT(48, 93, "Doin' BorverTime", accent(), 1);
         TEXT(48, 103, "WAREHOUSE PUZZLES", MINT, 1);
         TEXT(48, 116, "Push each crate onto a loading pad.", WHITE, 1);
-        TEXT(48, 129, ready == 3 ? (ingame ? "Play as your active Bore." : "Open PAUSE > STORY in your life.") : needed(ready),
+        TEXT(48, 129, ready == 3 ? (ingame ? "Play as your active Bore." : "Guest shift. Story uses your Bore.") : needed(ready),
              ready == 3 ? DIM : accent(), 1);
     } else {
         const Pack *p = &DATA[id];
@@ -215,14 +259,16 @@ static void detail(int id, int ingame) {
         if (p->mode)
             right(113, "+ A MODE", accent());
     }
-    const char *action = night ? (night_ready() == 3 && ingame ? "A PLAY" : "A DETAILS") : "A OPEN";
+    const char *action = night ? (night_ready() == 3 ? "A PLAY" : "A DETAILS") : id == TRAM_ID ? "A PLAY" : "A OPEN";
     int w = width(action) + 10;
     PILL(5, w, action);
     PILL(9 + w, width("LEFT RIGHT PICK") + 10, "LEFT RIGHT PICK");
-    if(ingame&&tram_ready())right(146,"SELECT EP9",MINT);
+    if(id != TRAM_ID && tram_ready() && (ingame || guest_ready()))right(146,"SELECT EP9",MINT);
 }
 __attribute__((section(".entry"))) void shelf(int ingame) {
     int selected = 0, dirty = 1, crane = -1;
+    int can_travel = tram_ready() && (ingame || guest_ready());
+    int count = can_travel ? 9 : 8;
     for (int i = 0; i < 8; i++)
         if (order[i] != NIGHT_ID && order[i] + 1 == EX_P)
             selected = i;
@@ -234,26 +280,26 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
         ++frame;
         if (press & (B | START))
             return;
-        if(ingame&&(press&SELECT)){
-            if(tram_ready()){TRAM();prev=KEYS();dirty=1;continue;}
-        }
         if (press & (RIGHT | R)) {
-            selected = (selected + 1) & 7;
+            if (++selected == count) selected = 0;
             dirty = 1;
         }
         if (press & (LEFT | L)) {
-            selected = (selected + 7) & 7;
+            selected = selected ? selected - 1 : count - 1;
             dirty = 1;
         }
         int id = order[selected];
-        if (press & A) {
-            if (id == NIGHT_ID) {
+        if ((press & A) || (can_travel && (press & SELECT))) {
+            if (can_travel && ((press & SELECT) || id == TRAM_ID)) {
+                if (ingame) TRAM();
+                else GUEST_TRAM();
+            } else if (id == NIGHT_ID) {
                 int ready = night_ready();
-                if (ready == 3 && ingame)
-                    NIGHT();
+                if (ready == 3)
+                    NIGHT(ingame);
                 else {
                     static const char *const back[] = {"BACK TO SHELF"};
-                    MENU(ready==3?"OPEN STORY IN YOUR LIFE":needed(ready), back, 1);
+                    MENU(needed(ready), back, 1);
                 }
             } else {
                 PACK_SCREEN(id, ingame);
@@ -266,11 +312,13 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
         }
         if (dirty) {
             BACKDROP(shelf_name);
-            if (id == NIGHT_ID)
+            if (id == TRAM_ID)
+                tram_banner();
+            else if (id == NIGHT_ID)
                 night_banner();
             else
                 BANNER(id, 30, frame, DATA[id].title, shelf_name);
-            covers(selected);
+            covers(selected, count);
             detail(id, ingame);
             PRESENT();
             if (id == NIGHT_ID) {
@@ -278,6 +326,8 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
                 move_crane(-1, crane);
             }
             dirty = 0;
+        } else if (id == TRAM_ID) {
+            WAIT();
         } else if (id != NIGHT_ID) {
             LIVE_BANNER(id, 30, frame, DATA[id].title, shelf_name);
         } else if (!(frame & 7)) {

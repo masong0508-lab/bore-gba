@@ -5,7 +5,7 @@ This **experimental, separately linked** GBA edition is not the fixed December 9
 ## Entry and saving
 
 1. Open a saved player life, not the title creator or test map.
-2. Pause → Story → EXPANSION PACKS (1–9) → EP9 LAST TRAM.
+2. Pause → Story → EXPANSION PACKS (1–9) → EP9 Bore 1.5.
 3. A begins or continues the saved trip; Select can import an existing eight-character card. Use the active character's look.
 4. Open Notes on the waterfront with Start and press Select to return to the main life. This checkpoints the trip in the live player file state.
 5. Use the normal SAVE GAME action or the existing save-on-leave flow. The native save policy, slot allocation and error handling are unchanged.
@@ -15,7 +15,7 @@ The card records episode day, phase, cash, friendship, pet/furniture progress, r
 
 ## Native Night Shift
 
-From a saved life, open Pause → Story → EXPANSION PACKS (1–9) → EP5 NIGHT SHIFT (requires installed EP4). Your controlled Bore is the warehouse worker; there is no extra creator or locker. All 30 bays, guide, undo, retry and shift medals use the existing warehouse code and normal native input, sound and framebuffer. B leaves a bay; B on its preview returns to Story. The native candidate now returns all 30 best push counts and Gold/Clean medals to the current player file. Complete a bay, return to Story, and save normally. New clear milestones pay 50 simoleons, Gold adds 25, and Clean adds 25, for at most 3,000 across all 30 bays. Existing earned medals and better scores are retained; replays of earned milestones do not pay again. The pinned binary overlay retains its original session-only warehouse records.
+From a saved life, open Pause → Story → EXPANSION PACKS (1–9) → EP5 Doin' BorverTime (requires installed EP4). Your controlled Bore is the warehouse worker; there is no extra creator or locker. All 30 bays, guide, undo, retry and shift medals use the existing warehouse code and normal native input, sound and framebuffer. B leaves a bay; B on its preview returns to Story. The native candidate now returns all 30 best push counts and Gold/Clean medals to the current player file. Complete a bay, return to Story, and save normally. New clear milestones pay 50 simoleons, Gold adds 25, and Clean adds 25, for at most 3,000 across all 30 bays. Existing earned medals and better scores are retained; replays of earned milestones do not pay again. The pinned binary overlay retains its original session-only warehouse records.
 
 ## Later expansion navigation
 
