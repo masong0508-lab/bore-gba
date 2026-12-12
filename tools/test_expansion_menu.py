@@ -56,14 +56,17 @@ static int installed, selectOnEntry, keyRead, doneBits = 1, reads, beforeFrame, 
 static int missingCard, patchName, storyMenu, journalCards, packInput, storyReads, activeToast;
 static void exTell(int p,int m,int outro){ assert(p==XP_KING && m==1); storyReads++; (void)outro; }
 static const char *expectedProgress;
-static void exCredits(void){ assert(!"unearned finale credits opened"); }
+static int epiChoice,epiRows,watchCalls,watchChapter,creditCalls;
+static void exCredits(void){ assert(epiRows==2&&epiChoice==1);creditCalls++; }
+static XMs epiMissions[2]={{.nm="WATCH FIRST"},{.nm="WATCH SECOND"}};
 static XMs missions[3] = {{.nm="FIRST"}, {.nm="SECOND", .ar=2}, {.nm="SOON", .sc=XS_SOON}};
 static XPk xPk[XP_N] = {
     [XP_SPACE] = {.nm="BORE-OUT MAN!", .ms=xmSpace, .n=sizeof(xmSpace)/sizeof(xmSpace[0])},
     [XP_KING] = {.nm="BOREFORE TIME", .sub="KINGDOM", .ms=missions, .n=3},
+    [XP_EPI] = {.nm="BOREPILOGUE", .sub="WATCH", .ms=epiMissions, .n=2},
     [XP_BASE] = {.nm="BORE", .sub="BASE GAME", .ms=missions, .n=3}
 };
-static int xpHave(int p){ return p==XP_BASE || ((p==XP_KING || p==XP_SPACE) && installed); }
+static int xpHave(int p){ return p==XP_BASE || ((p==XP_KING || p==XP_SPACE || p==XP_EPI) && installed); }
 static int exDone(int p,int m){ (void)p; reads++; return (doneBits>>m)&1; }
 #define EXD_OFF 7482
 #define KD_OFF 7607
@@ -74,12 +77,15 @@ static u16 keyNow(void){
     beforeFrame=reads;
     assert(keyRead<30);
     int call=keyRead++;
+    if(packInput==3&&call==1) return K_L;
+    if(packInput==3&&call==3) return K_A;
     if(packInput==1&&call==1) return K_A;
     if(packInput==2&&call==1) return K_SEL;
     if(selectOnEntry && call==1) return K_SEL;
     return call==20 ? K_B : 0;
 }
 static int menu(const char *title,const char *const *items,int n){
+    if(!strcmp(title,"BOREPILOGUE ACTIVITIES")){epiRows=n;assert(!strcmp(items[0],"GOLD WATCH"));return epiChoice;}
     assert(strcmp(title,"STORIES AND PACKS")==0 && n==3);
     if(storyMenu++) return -1;
     assert(strstr(items[0],"MISSION"));
@@ -152,7 +158,7 @@ static void toast(const char*s){ if(!strcmp(s,"MISSION ALREADY ACTIVE")) activeT
 #define exDay8() 42
 #define exDayStart() (exDay=42)
 #define exEpiJournal(...) ((void)0)
-#define exEpiWatch(...) assert(0)
+static void exEpiWatch(int chapter){watchCalls++;watchChapter=chapter;}
 #define exFieldNotes(...) ((void)0)
 static void exFieldGuide(int p){ assert(!"unexpected field guide in unrelated pack"); (void)p; }
 #define exScTick(x) ((void)0)
@@ -225,6 +231,19 @@ static void activePack(void){
     packInput=2; keyRead=0; exPackScreen(XP_KING,1);
     assert(storyReads==1 && exTk==0x82 && exCnt==7 && !memcmp(saved,SRAM_BASE+EX_OFF,EX_LEN));
 }
+static void watchShelf(void){
+    installed=1;packInput=3;doneBits=0;epiChoice=0;
+    exP=XP_EPI+1;exM=1;exTk=3;exCnt=7;exDay=42;exSave();
+    u8 before[8192];memcpy(before,SRAM_BASE,sizeof before);
+    keyRead=0;exPackScreen(XP_EPI,1);
+    assert(epiRows==1&&watchCalls==1&&watchChapter==1&&!creditCalls);
+    assert(exP==XP_EPI+1&&exM==1&&exTk==3&&exCnt==7&&!memcmp(before,SRAM_BASE,sizeof before));
+    doneBits=3;volatile u8*m=SRAM_BASE+EXD_OFF;m[0]='X';m[1]='D';m[7]=3;m[10]=0x3c^3;
+    exP=0;epiChoice=1;keyRead=0;exPackScreen(XP_EPI,1);
+    assert(epiRows==2&&creditCalls==1&&watchCalls==1);
+    epiChoice=0;keyRead=0;exPackScreen(XP_EPI,1);
+    assert(epiRows==2&&watchCalls==2&&watchChapter==0);
+}
 static void missionSecond(void){
     for(int frame=0; frame<60; frame++) exTick();
 }
@@ -258,6 +277,7 @@ int main(int argc,char **argv){
     if(argc==2 && strcmp(argv[1],"journal")==0) savedMission();
     else if(argc==2 && strcmp(argv[1],"homecoming")==0) homecoming();
     else if(argc==2 && strcmp(argv[1],"active")==0) activePack();
+    else if(argc==2 && strcmp(argv[1],"watch")==0) watchShelf();
     else packBanner();
     return 0;
 }
@@ -268,6 +288,6 @@ with tempfile.TemporaryDirectory() as directory:
     source.write_text("\n".join((types, definitions, fixture, actual, cases)))
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2",
                     "-Werror=implicit-function-declaration", str(source), "-o", str(binary)], check=True)
-    for scenario in ("journal", "banner", "homecoming", "active"):
+    for scenario in ("journal", "banner", "homecoming", "active", "watch"):
         subprocess.run([str(binary), scenario], check=True)
         print(f"GBA expansion {scenario} passed")
