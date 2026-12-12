@@ -27,6 +27,10 @@ int main(void){
   unsigned bits=state|1;
   for(unsigned stop=0;stop<7;stop++){
    char card[9];encode(bits,stop,card);
+   Ep9CardInfo info={0};assert(ep9CardRead(card,&info));
+   assert(info.stop==stop&&info.day==(bits&31)&&info.phase==((bits>>5)&3)&&info.cash==((bits>>7)&63));
+   assert(info.bond==((bits>>13)&3)&&info.pet==((bits>>15)&1)&&info.flat==((bits>>16)&3)&&info.end==((bits>>27)&1));
+   for(int k=0;k<3;k++)assert(info.won[k]==((bits>>(21+2*k))&3));
    unsigned char chunk[9]={1};memcpy(chunk+1,card,8);
    Ep9Passport before=p;
    assert(ep9PassportChunk(&p,chunk,9,0));
@@ -41,6 +45,7 @@ int main(void){
      const char *a="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
      chunk[k]=(unsigned char)a[(ep9Digit(old)+1)&31];
     }
+    if(k){Ep9CardInfo beforeInfo=info;assert(!ep9CardRead((const char*)chunk+1,&info)&&!memcmp(&beforeInfo,&info,sizeof info));}
     assert(!ep9PassportChunk(&p,chunk,9,0));
     assert(!ep9PassportChunk(&p,chunk,9,1));
     assert(!memcmp(&p,&before,sizeof p));
