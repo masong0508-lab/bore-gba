@@ -207,17 +207,19 @@ static const char* const kpStageMsg[KG_CASTLE]={ "FOUNDATION LAID", "WALLS STAND
 // simMoneyAdd), B leaves. The books stay true: what is sold leaves the stockpile and S->made together, like a bridge's stone.
 static void kpTrade(KmMem*m,KView*V,const char**say){
     KSim*S=m->S; static char sb[44]; KHold*h=&S->hd;
-    if(h->k==KHD_GOODS&&h->n>0){ int g=h->g, n=h->n, v=kaPay(S,g,n); S->made[g]-=n; h->k=KHD_NONE; h->n=0; simMoneyAdd((money_t)v);
+    if(h->k==KHD_GOODS&&h->n>0){ int g=h->g, n=kaAffordable(S,g,h->n,MONEY_CAP-simMoney);
+        if(!n){*say="PURSE HAS NO ROOM FOR THIS SALE";sfxPlay(SFX_BONK);return;}
+        int v=kaPay(S,g,n); S->made[g]-=n; h->n-=n; if(!h->n)h->k=KHD_NONE; simMoneyAdd((money_t)v);
         char*e=khCat(sb,"SOLD "); e=khNum(e,n); e=khCat(e," "); e=khCat(e,kaGoodNm[g&7]); e=khCat(e,"  +"); e=khNum(e,v); khCat(e," SIMOLEONS"); *say=sb; sfxPlay(SFX_CASH); return; }
     if(h->k){ *say="PUT THAT DOWN FIRST"; sfxPlay(SFX_BONK); return; }
     kvHwLeave(); int sold=0, total=0, cur=0;
     for(;;){
         char bl[KG_GOODS][40]; const char*bi[KG_GOODS+1]; char ttl[40];
         for(int g=0;g<KG_GOODS;g++){
-            int n=kaSaleCount(m->R->goods[g]); char*e=khCat(bl[g],kaGoodNm[g]);
+            int n=kaAffordable(S,g,kaSaleCount(m->R->goods[g]),MONEY_CAP-simMoney); char*e=khCat(bl[g],kaGoodNm[g]);
             e=khCat(e,"  HAVE "); e=khNum(e,m->R->goods[g]); e=khCat(e,"  ");
             if(n){ e=khNum(e,n); e=khCat(e," FOR "); khNum(e,kaPay(S,g,n)); }
-            else khCat(e,"EMPTY");
+            else khCat(e,m->R->goods[g]?"PURSE LIMIT":"EMPTY");
             bi[g]=bl[g];
         }
         bi[KG_GOODS]="MARKET CALENDAR";
@@ -234,7 +236,7 @@ static void kpTrade(KmMem*m,KView*V,const char**say){
             continue;
         }
         cur=c;
-        int n=kaSaleCount(m->R->goods[c]); if(!n){ toast("NONE IN THE STOREHOUSE"); continue; }
+        int n=kaAffordable(S,c,kaSaleCount(m->R->goods[c]),MONEY_CAP-simMoney); if(!n){ toast(m->R->goods[c]?"PURSE HAS NO ROOM FOR THIS SALE":"NONE IN THE STOREHOUSE"); continue; }
         int v=kaPay(S,c,n); m->R->goods[c]=(u16)(m->R->goods[c]-n); S->made[c]-=n; simMoneyAdd((money_t)v); sold+=n; total+=v; sfxPlay(SFX_CASH);
         { char*e=khCat(sb,"SOLD "); e=khNum(e,n); e=khCat(e," "); e=khCat(e,kaGoodNm[c]); e=khCat(e,"  +"); e=khNum(e,v); khCat(e," SIMOLEONS"); toast(sb); } }
     (void)cur; kvHwEnter(V,S);
