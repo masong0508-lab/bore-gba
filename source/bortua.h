@@ -395,11 +395,12 @@ static int bfPause(int ballz){
     if(q==1) helpScreen(ballz?"BALLZ MOVE LIST":"ARCADE MOVE LIST",ballz?bMoves:aMoves,12);
     return q==2;
 }
-static int bfMatch(int stage){
+#include "rival_circuit.h"
+static int bfMatch(int stage,int targetWins,int startHealth){
     Bf*p=&bfF[0], *o=&bfF[1]; int konI=0, tauntQ=0, tauntAt=0, payback=0;   // (tauntQ: a moon this round, 1 yours 2 theirs, at tauntAt; payback: 1 they owe you one, 2 paid)
     p->wins=o->wins=0;   // every ladder opponent and continue starts a fresh best of three
     for(int round=1;;round++){
-        bfReset(p,120-40,1); bfReset(o,120+40,-1); bfSp[0].t=bfSp[1].t=0; bfGas.t=0; bfStop=bfShake=bfFlashT=bfSlow=0; bfWtfT=0; bfFadeY=0; bfFxTiles();
+        bfReset(p,120-40,1); bfReset(o,120+40,-1); p->hp=p->trail=startHealth; bfSp[0].t=bfSp[1].t=0; bfGas.t=0; bfStop=bfShake=bfFlashT=bfSlow=0; bfWtfT=0; bfFadeY=0; bfFxTiles();
         bfArRows(0,SH); bfHud(30); vsync(); bfShow(1); REG_DMA3SAD=(u32)(uintptr_t)fb; REG_DMA3DAD=VRAM_ADDR; REG_DMA3CNT=(SW*SH/2)|0x84000000u;
         int phase=0, pt=0, secs=30, winner=-1; const char*why=0; u16 prev=keyNow(); bfCall=0; bfCallT=0;
         tauntQ=bfMoonRoll()?1+(rnd8()&1):0; tauntAt=150+rnd8()*4;   // (the round's roll)
@@ -462,8 +463,8 @@ static int bfMatch(int stage){
                 banTx=bt; ban=1; }
             if(p->hp!=bfShownHp[0]||o->hp!=bfShownHp[1]||p->trail!=bfShownTr[0]||o->trail!=bfShownTr[1]||secs!=bfShownT||p->wins*4+o->wins!=bfShownW){ bfHudBars(secs); hud=1; }
         }
-        if(p->wins>=2) return 1;
-        if(o->wins>=2) return 0;
+        if(p->wins>=targetWins) return 1;
+        if(o->wins>=targetWins) return 0;
     }
 }
 // ---- the cards between fights: the arena dimmed, the fighters standing on it ----
@@ -476,16 +477,16 @@ static void bfCardShow(int both){   // in the vblank: the picture, and the fight
     bfPlace(0,BF_SLOT0+2,bfF[0].x>>8,BF_GROUND+bfF[0].y); if(both) bfPlace(1,BF_SLOT0+4,bfF[1].x>>8,BF_GROUND+bfF[1].y);
 }
 // ---- ARCADE MODE (expand.h exModeRun) ----
-XPF static int bfRun(int practice){
+XPF static int bfRun(int practice,int rule){
     objHideAll(); zoomOff(); u16 al=R_BLDAL; REG_DISPCNT=0x1443; R_BLDCNT=0x0400; R_BLDAL=(u16)(16|(9<<8)); R_BLDY=0;   // (shadows: the arena at 9/16 under them)
     bfLoad(); bfFxTiles(); bfFxPal(); for(int i=0;i<2;i++) bfF[i].shown=-1;
-    int stage=practice>=0?practice:0, won=0, out=0;
+    int stage=practice>=0?practice:0, won=practice>=0?-1:0, out=0;
     bfSetYou(&bfF[0]); bfCodeOn=(u8)(dbgOn&&bfMayMoon);   // (the debug code already in: the moon's chance is armed from the start)
     while(!out){
         // the VS card: the two of them on the dimmed ring, names, the stage
         { const BfWho*w=&bfLadder[stage]; bfSetThem(&bfF[1],stage); bfReset(&bfF[0],60,1); bfReset(&bfF[1],180,-1); u16 prev=keyNow();
           bfCard(); bfTextC(5,"BORTUA FIGHTER",RGB(31,26,6),2);
-          { char b[24]; char*e=slCat(b,practice>=0?"PRACTICE ":stage==8?"FINAL STAGE":"STAGE "); if(practice>=0||stage<8) slNum(e,stage+1); bfTextC(25,b,RGB(17,29,31),1); }
+          { char b[24]; char*e=slCat(b,practice>=0?(rule==BF_RULE_COMEBACK?"COMEBACK ":rule==BF_RULE_CIRCUIT?"CIRCUIT ":"PRACTICE "):stage==8?"FINAL STAGE":"STAGE "); if(practice>=0||stage<8) slNum(e,stage+1); bfTextC(25,b,RGB(17,29,31),1); }
           bfTextC(66,"VS",RGB(31,8,6),3);
           bfText(60-tw(bfF[0].nm,1)/2,141,bfF[0].nm,WHITE,1); bfText(180-tw(w->nm,1)/2,141,w->nm,WHITE,1);
           bfTextC(152,"A FIGHT   B QUIT",DIMC,1);
@@ -493,8 +494,8 @@ XPF static int bfRun(int practice){
             bfF[0].cnt++; bfF[1].cnt++; bfPickFr(&bfF[0]); bfPickFr(&bfF[1]); vsync(); if(!c) bfCardShow(1); else { for(int i=0;i<2;i++){ bfTiles(i); } bfPlace(0,BF_SLOT0+2,60,BF_GROUND); bfPlace(1,BF_SLOT0+4,180,BF_GROUND); }
             if(pr&K_A) break; if(pr&K_B){ out=1; break; } } }
         if(out) break;
-        int r=bfMatch(stage); audHe=0; bfF[0].blush=bfF[1].blush=0; if(r<0) break;   // (the helium and the red face wear off with the match)
-        if(practice>=0)break;  // no career wins, championship or mission rewards in practice
+        int r=bfMatch(stage,bfRoundsNeeded(practice,rule),bfStartingHealth(practice,rule)); audHe=0; bfF[0].blush=bfF[1].blush=0; if(r<0) break;   // (the helium and the red face wear off with the match)
+        if(practice>=0){won=r;break;}  // no career wins, championship or mission rewards in practice
         if(r==1){ won++; if(bfWins<250) bfWins++; bfSave(); stQEvent(QE_KO,1);
             if(stage==8){ bfChamp=1; bfSave(); u16 prev=keyNow(); Bf*p=&bfF[0]; bfReset(p,120,1); p->st=FS_WIN; p->t=0;
                 bfCard(); bfTextC(20,"BORTUA",RGB(31,26,6),3); bfTextC(46,"CHAMPION",RGB(31,26,6),3); bfTextC(150,"NOBODY IS BORED OF YOU NOW",WHITE,1);
