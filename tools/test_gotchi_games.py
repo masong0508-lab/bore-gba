@@ -428,6 +428,35 @@ static void rewards(void){
     fixture(); go.fl=0; goAct(2); assert(!menu_calls&&!events[GA_PLAY]);
     puts("seven-game reward thresholds/caps, completed-loss mission credit, cancel-without-reward and egg/sleep/inactive guards passed");
 }
+static void careChecklist(void){
+    int cases=0;
+    for(int age=0;age<=GS_ADULT;age++)for(int flags=0;flags<64;flags++)
+    for(int hunger=0;hunger<5;hunger++)for(int happy=0;happy<5;happy++)for(int mess=0;mess<4;mess++){
+        go.stage=(u8)age;go.fl=(u8)flags;go.hun=(u8)hunger;go.hap=(u8)happy;go.poop=(u8)mess;
+        Gotchi before=go;int sleeping=!!(flags&GF_SLEEP),active=!!(flags&GF_ON);
+        int desired[GC_ROWS]={!!(flags&GF_SICK),sleeping&&!(flags&GF_DARK),!hunger,!!mess,!happy,!!(flags&GF_FAKE)};
+        for(int i=0;i<GC_ROWS;i++){
+            int want=!active?GC_OK:age==GS_EGG?GC_EGG:!desired[i]?GC_OK:
+                (i>=GC_FEED&&sleeping)||(i==GC_SCOLD&&(!hunger||!happy||mess||(flags&GF_SICK)))?GC_WAIT:GC_NOW;
+            assert(goCareState(i)==want);
+            if(want==GC_NOW){assert(goCareIcon[i]!=5&&goCareIcon[i]!=7);}
+        }
+        assert(!memcmp(&before,&go,sizeof go));cases++;
+    }
+    fixture();go.hun=go.hap=0;go.poop=2;go.fl|=GF_SICK|GF_FAKE;
+    Gotchi before=go;u8 save[sizeof SRAM_BASE];memcpy(save,SRAM_BASE,sizeof save);
+    {const u16 keys[]={0,K_A};memcpy(partKeys,keys,sizeof keys);partAt=0;partCount=2;driver=DR_PARTS;
+     assert(goCarePick()==3&&partAt==partCount);}
+    {const u16 keys[]={0,K_DOWN,0,K_DOWN,0,K_A};memcpy(partKeys,keys,sizeof keys);partAt=0;partCount=6;driver=DR_PARTS;
+     assert(goCarePick()==0&&partAt==partCount);}
+    {const u16 keys[]={0,K_UP,0,K_A,0,K_B};memcpy(partKeys,keys,sizeof keys);partAt=0;partCount=6;driver=DR_PARTS;
+     assert(goCarePick()==-1&&partAt==partCount);}
+    assert(!memcmp(&before,&go,sizeof go)&&!memcmp(save,SRAM_BASE,sizeof save));
+    for(int i=0;i<GA_N;i++)assert(!events[i]);
+    fixture();before=go;memcpy(save,SRAM_BASE,sizeof save);driver=DR_STATS;
+    goAct(5);assert(!memcmp(&before,&go,sizeof go)&&!memcmp(save,SRAM_BASE,sizeof save));
+    printf("Care checklist: %d state combinations, exact action navigation, deferred false calls and read-only stats passed\n",cases);
+}
 static void saves_and_loss(void){
     int records=0;
     for(int stage=0;stage<=GS_ADULT;stage++) for(int form=0;form<=(stage==GS_ADULT?2:stage==GS_TEEN?1:0);form++){
@@ -493,7 +522,7 @@ static void pocketParts(void){
     assert(!memcmp(&before,&go,sizeof go)&&!memcmp(saved,SRAM_BASE,sizeof saved)&&!memcmp(beforeLook,look,sizeof look));
     printf("Pocket Parts: %d original costume/stage/facing pairs, actual apply/cancel/remove, LCD and source-save isolation passed\n",cases);
 }
-int main(void){ pictures(); rendering_work(); fireflyMath(); trailMath(); trailDistances(); pocketParts(); games(); rewards(); saves_and_loss(); return 0; }
+int main(void){ pictures(); rendering_work(); fireflyMath(); trailMath(); trailDistances(); pocketParts(); games(); rewards(); careChecklist(); saves_and_loss(); return 0; }
 '''
 
 

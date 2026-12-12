@@ -398,6 +398,58 @@ static int goFruitTrail(void){
     }
     return won;
 }
+/* The attention panel is a read-only care checklist. It recommends a
+ * real action rather than consuming a tick or giving an automatic reward.
+ * Sleeping pets still allow medicine and lights, but not meals or games.
+ * A false call is handled last, after all real needs have been addressed. */
+enum {GC_OK,GC_NOW,GC_WAIT,GC_EGG};
+enum {GC_MED,GC_LIGHT,GC_FEED,GC_CLEAN,GC_PLAY,GC_SCOLD,GC_ROWS};
+static const u8 goCareIcon[GC_ROWS]={3,1,0,4,2,6};
+static int goCareState(int row){
+    if(row<0||row>=GC_ROWS||!(go.fl&GF_ON))return GC_OK;
+    if(go.stage==GS_EGG)return GC_EGG;
+    int sleeping=(go.fl&GF_SLEEP)!=0;
+    switch(row){
+    case GC_MED:return go.fl&GF_SICK?GC_NOW:GC_OK;
+    case GC_LIGHT:return sleeping&&!(go.fl&GF_DARK)?GC_NOW:GC_OK;
+    case GC_FEED:return !go.hun?(sleeping?GC_WAIT:GC_NOW):GC_OK;
+    case GC_CLEAN:return go.poop?(sleeping?GC_WAIT:GC_NOW):GC_OK;
+    case GC_PLAY:return !go.hap?(sleeping?GC_WAIT:GC_NOW):GC_OK;
+    case GC_SCOLD:
+        if(!(go.fl&GF_FAKE))return GC_OK;
+        return sleeping||!go.hun||!go.hap||go.poop||(go.fl&GF_SICK)?GC_WAIT:GC_NOW;
+    default:return GC_OK;
+    }
+}
+static int goCarePick(void){
+    static const char*const names[GC_ROWS]={"MEDICINE","LIGHTS OUT","MEAL","CLEAN UP","PLAY","FALSE CALL"};
+    static const char*const labels[]={"OK","NEEDS CARE","DEFERRED","AFTER HATCH"};
+    int row=0,dirty=1;
+    for(int i=0;i<GC_ROWS;i++)if(goCareState(i)==GC_NOW){row=i;break;}
+    u16 prev=keyNow();
+    for(;;){
+        if(dirty){
+            box(3,1,234,157);text(12,8,"CARE CHECKLIST",GOLD,1);
+            text(12,20,go.stage==GS_EGG?"WAIT FOR YOUR EGG TO HATCH":go.fl&GF_SLEEP?"YOUR PET IS ASLEEP":"A GUIDE TO CURRENT NEEDS",DIMC,1);
+            for(int i=0;i<GC_ROWS;i++){
+                int y=34+15*i,status=goCareState(i);
+                rect(9,y-2,222,14,i==row?RGB(9,18,20):RGB(4,8,13));
+                text(14,y,names[i],i==row?GOLD:WHITE,1);
+                text(145,y,labels[status],status==GC_NOW?GOLD:DIMC,1);
+            }
+            text(12,132,"UP/DOWN PICK   A GO TO ICON",WHITE,1);
+            text(12,146,"B BACK   NO AUTOMATIC CARE",DIMC,1);
+            uiPresent();dirty=0;
+        }else vsync();
+        u16 k=keyNow(),pr=k&~prev;prev=k;
+        if(pr&(K_B|K_START))return -1;
+        if(pr&K_A){
+            if(goCareState(row)==GC_NOW)return goCareIcon[row];
+            sfxPlay(SFX_BONK);continue;
+        }
+        if(pr&(K_UP|K_DOWN)){row=(row+(pr&K_UP?GC_ROWS-1:1))%GC_ROWS;dirty=1;}
+    }
+}
 static void goAct(int i){
     if(!(go.fl&GF_ON)) return;
     if(go.stage==GS_EGG&&i!=5){ goMsg("IT IS STILL AN EGG","GIVE IT A MINUTE"); return; }
@@ -413,11 +465,11 @@ static void goAct(int i){
         int w=pick==0?goPlay():pick==1?goMemory():pick==2?goHeartbeat():pick==3?goStarCatch():pick==4?goFirefly():pick==5?goMoonHop():goFruitTrail(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
     case 3: if(!(go.fl&GF_SICK)){ goMsg("IT IS NOT SICK","IT SPITS IT OUT"); return; } go.fl&=(u8)~GF_SICK; goMsg("ALL BETTER",0); stQEvent(QE_GOTCHI,GA_MED); break;
     case 4: if(!go.poop){ goMsg("NOTHING TO CLEAN",0); return; } go.poop=0; goMsg("FLUSHED",0); sfxPlay(SFX_FLUSH); stQEvent(QE_GOTCHI,GA_CLEAN); break;
-    case 5: goStats(); goBody(); break;
+    case 5: goStats(); goBody(); return;
     case 6: if(go.fl&GF_FAKE){ go.fl&=(u8)~GF_FAKE; go.disc=(u8)(go.disc+25>100?100:go.disc+25); goMsg("IT KNOWS BETTER NOW","DISCIPLINE UP"); }
             else { if(go.hap) go.hap--; goMsg("IT DID NOTHING WRONG","IT IS SAD NOW"); }
             stQEvent(QE_GOTCHI,GA_SCOLD); break;
-    case 7: goMsg(go.fl&GF_CALL?"IT WANTS SOMETHING":"ALL GOOD",go.fl&GF_CALL?(go.hun==0?"IT IS HUNGRY":go.hap==0?"IT IS BORED":go.poop?"IT MADE A MESS":(go.fl&GF_SICK)?"IT IS SICK":(go.fl&GF_SLEEP)?"THE LIGHT IS ON":"IT IS TESTING YOU"):0); break;
+    case 7: goMsg(go.fl&GF_CALL?"IT WANTS SOMETHING":"ALL GOOD",go.fl&GF_CALL?(go.hun==0?"IT IS HUNGRY":go.hap==0?"IT IS BORED":go.poop?"IT MADE A MESS":(go.fl&GF_SICK)?"IT IS SICK":(go.fl&GF_SLEEP)?"THE LIGHT IS ON":"IT IS TESTING YOU"):0); return;
     }
     goTick(); goSave();
 }
@@ -468,12 +520,17 @@ XPF static int goRun(void){
         int redraw=0;
         if(pr&K_RIGHT){ sel=(sel+1)&7; redraw=1; } if(pr&K_LEFT){ sel=(sel+7)&7; redraw=1; }
         if(pr&K_SEL){goPartsEdit();redraw=1;prev=keyNow();}
+        else if((pr&K_R)||((pr&K_A)&&sel==7)){
+            int action=goCarePick();goBody();
+            if(action>=0){sel=action;goMsg("CARE CHECKLIST",goIconNm[sel]);}
+            redraw=1;prev=keyNow();
+        }
         else if(pr&K_A){ goAct(sel); redraw=1; prev=keyNow(); }
         if((t%30)==0){ fr++; goTick(); if((t%600)==0) goSave(); redraw=1; if(goNeeds()&&(fr&7)==0) sfxPlay(SFX_TICK); }
         if(goMT&&!--goMT) redraw=1;
         if(!redraw){ vsync(); continue; }
         goScene(fr,0); goLcd((go.fl&GF_SLEEP)&&(go.fl&GF_DARK)); goIcons(sel);
-        if(!goMT){ char*e=slCat(nb,goNames[go.nm]); e=slCat(e,"  "); slCat(e,go.stage>=GS_TEEN?goFormNm[go.stage][go.form]:goStNm[go.stage]); goMa=nb; goMb=goIconNm[sel]; }
+        if(!goMT){ char*e=slCat(nb,goNames[go.nm]); e=slCat(e,"  "); slCat(e,go.stage>=GS_TEEN?goFormNm[go.stage][go.form]:goStNm[go.stage]); goMa=nb; goMb=sel==7?"A / R CARE CHECKLIST":goIconNm[sel]; }
         goMsgDraw();
         if(!(go.fl&GF_ON)){ goMsg("IT WENT BACK TO ITS HOME PLANET","A NEW EGG WILL COME"); uiPresent(); for(int i=0;i<180;i++) vsync();
             goKit=0;goNew(); goSave(); goBody(); goScene(0,0); goLcd(0); goIcons(sel); goMsg("A NEW EGG","KEEP IT CLOSE"); }
