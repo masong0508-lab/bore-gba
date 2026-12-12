@@ -305,14 +305,45 @@ static void bfFitPreview2D(void){
         }
     }
 }
+/* Frame the actual projected spheres inside the left preview panel.
+ * This changes only screen-space presentation, never Bz or hit geometry.
+ * A small margin absorbs radius rounding and the shaded disc highlight. */
+static void bfFitFrame(void){
+    if(!bzNSp)return;
+    int left=32767,right=-32767,top=32767,bottom=-32767;
+    for(int i=0;i<bzNSp;i++){
+        BzSp*p=&bzSp[i];int r=p->r<1?1:p->r>BZ_RMAX?BZ_RMAX:p->r;
+        p->r=(s16)r;
+        if(p->x-r<left)left=p->x-r;
+        if(p->x+r>right)right=p->x+r;
+        if(p->y-r<top)top=p->y-r;
+        if(p->y+r>bottom)bottom=p->y+r;
+    }
+    int w=right-left+1,h=bottom-top+1;
+    int scale=256,fit=78*256/w;if(fit<scale)scale=fit;
+    fit=101*256/h;if(fit<scale)scale=fit;
+    int cx=(left+right)/2;
+    for(int i=0;i<bzNSp;i++){
+        BzSp*p=&bzSp[i];
+        p->x=(s16)(52+(p->x-cx)*scale/256);
+        p->y=(s16)(135+(p->y-bottom)*scale/256);
+        p->r=(s16)((p->r*scale+255)/256);
+        if(p->r<1)p->r=1;
+    }
+}
 static void bfFitPreview3D(int angle){
     bzSetFighter(0,-1);bzReset(&bzF[0],0,0,angle);
-    bzCam=(BzCam){0,1170,-3050,1350,54,178};
+    bzCam=(BzCam){0,0,-3050,1350,54,178};
     bzCamS=fsin(bzCam.yaw);bzCamC=fcos(bzCam.yaw);bzShake=0;
-    bzShadow(&bzF[0]);bzNSp=0;bzAddBalls(0);bzDrawList();
+    clipSet(8,30,96,143);
+    for(int y=-3;y<=3;y++){int hw=24-2*(y<0?-y:y);rect(52-hw,139+y,hw*2+1,1,RGB(1,3,7));}
+    bzNSp=0;bzAddBalls(0);bfFitFrame();bzDrawList();
+    clipAll();
 }
 static void bfFitEdit(void){
-    BfFit previous=bfFit;int page=0,row=0,view=1,angle=128,dirty=1;
+    BfFit previous=bfFit;int page=0,row=0,view=0,dirty=1;
+    static const u8 angles[5]={128,0,64,0,192};
+    static const char*const views[5]={"3D FRONT","ARCADE 2D","3D SIDE A","3D BACK","3D SIDE B"};
     u16 prev=keyNow(),display=REG_DISPCNT;
     objHideAll();zoomOff();REG_DISPCNT=0x0403;
     for(;;){
@@ -321,8 +352,8 @@ static void bfFitEdit(void){
             text(8,4,"CREATE A BORE",GOLD,1);text(152,4,"FIGHTER ONLY",DIMC,1);
             for(int y=17;y<143;y+=3)rect(6,y,92,3,RGB(4+(y-17)/25,7+(y-17)/24,14+(y-17)/24));
             bfSetYou(&bfF[0]);
-            if(view)bfFitPreview3D(angle);else bfFitPreview2D();
-            rect(6,17,92,12,RGB(4,8,16));text(10,20,view?"BALLZ 3D":"ARCADE 2D",GOLD,1);
+            if(view==1)bfFitPreview2D();else bfFitPreview3D(angles[view]);
+            rect(6,17,92,12,RGB(4,8,16));text(10,20,views[view],GOLD,1);
             for(int r=0;r<5;r++){
                 int field=page*5+r,y=25+r*20;
                 u16 color=r==row?RGB(11,20,24):RGB(5,9,15);
@@ -340,7 +371,7 @@ static void bfFitEdit(void){
         if(pr&K_B){bfFit=previous;break;}
         if(pr&K_A)break;
         if(pr&K_SEL){bfFitClear(&bfFit);dirty=1;continue;}
-        if(pr&K_START){view^=1;dirty=1;continue;}
+        if(pr&K_START){view=(view+1)%5;dirty=1;continue;}
         if(pr&(K_L|K_R)){page^=1;row=0;dirty=1;continue;}
         if(pr&K_UP){row=(row+4)%5;dirty=1;}
         else if(pr&K_DOWN){row=(row+1)%5;dirty=1;}
