@@ -15,6 +15,7 @@ on:
       - 'tools/budget.sh'
       - 'tools/test_budget.py'
       - 'tools/test_bortua3d.c'
+      - 'tools/test_bortua_expansion.py'
       - 'tools/test_kingamb.c'
       - 'tools/test_epi_watch.c'
       - 'tools/test_gotchi_games.py'
@@ -68,6 +69,7 @@ jobs:
         run: |
           python3 tools/test_budget.py
           sh tools/test_bortua3d.sh
+          python3 tools/test_bortua_expansion.py
           sh tools/test_kingamb.sh
           python3 tools/test_skategoals_save.py
           python3 tools/test_skategap.py
