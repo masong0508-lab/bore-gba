@@ -29,8 +29,26 @@ static int fresh(void){ memset(&R,0,sizeof R); memset(B,0,sizeof B); R.tier=0; R
 /* Reuse the actual caravan price and economy functions. Opening a
  * dispatch report must never mutate the realm, stock, money or ledger. */
 static void dispatchTest(void){
-    static const int days[4]={2,58,10,18};
-    int cases=0;
+    static const int days[KA_ORDER_N]={2,58,10,18,42,26,50,34};
+    static const int targets[KA_ORDER_N]={575,2400,1650,4200,900,875,1600,1375};
+    int cases=0,seen=0;
+    CHECK(KA_ORDER_N==8,"all eight seasonal commissions");
+    for(int i=0;i<KA_ORDER_N;i++){
+        const KaOrder*o=&kaOrders[i];
+        CHECK(o->first!=o->second&&(o->premium==o->first||o->premium==o->second),"distinct goods and included premium");
+        CHECK(!(seen&(1<<o->premium))&&o->target==targets[i],"distinct premium and authored payout");
+        seen|=1<<o->premium;
+        int normal=(kaPrice[o->first]+kaPrice[o->second])*10;
+        CHECK(o->target==normal+kaPrice[o->premium]*5,"exact premium payout");
+    }
+    CHECK(seen==255,"every premium covered");
+    for(unsigned day=0;day<64;day++){
+        R.day=day;
+        int order=kaOrderPick(day);
+        if((day&7)>=2&&(day&7)<=5){
+            CHECK(kaOrders[order].premium==kaWanted(&S)&&kaPremiumWait(day,kaOrders[order].premium)==0,"live commission at day %u",day);
+        }
+    }
     for(unsigned d=0;d<128;d++){
         int best=64,want=-1;
         for(int i=0;i<KA_ORDER_N;i++){
@@ -70,7 +88,38 @@ static void dispatchTest(void){
             cases++;
         }
     }
-    printf("%d Royal Dispatch calendar and original receipt scenarios checked\n",cases);
+    printf("%d Royal Dispatch calendar and eight-commission receipt scenarios checked\n",cases);
+    int batches=0;
+    for(int i=0;i<KA_ORDER_N;i++)for(int day=0;day<4;day++)for(int a=0;a<=10;a++)for(int b=0;b<=10;b++){
+        CHECK(fresh()==KSE_OK,"batch fresh realm");
+        R.day=(u32)(days[i]+day);
+        const KaOrder*o=&kaOrders[i];int goods[2]={o->first,o->second},sold[2]={a,b};
+        for(int g=0;g<KG_GOODS;g++)ksGift(&S,g,30);
+        KaReceipt r;kaReceiptStart(&r,&S);
+        for(int part=0;part<2;part++){
+            int g=goods[part],n=sold[part],pay=kaPay(&S,g,n);
+            R.goods[g]-=n;S.made[g]-=n;r.units+=n;r.paid+=pay;
+        }
+        int rem=kaPay(&S,goods[0],10-a)+kaPay(&S,goods[1],10-b);
+        int possible=(a<10||b<10)&&r.paid+rem==o->target;
+        KaDispatchBatch q={0};KRealm before=R;KaReceipt receipt=r;int made[KG_GOODS];
+        for(int g=0;g<KG_GOODS;g++)made[g]=S.made[g];
+        CHECK(kaDispatchQuote(&S,&r,i,100000,&q)==possible,"batch availability %d %d %d",i,a,b);
+        CHECK(!memcmp(&before,&R,sizeof R)&&!memcmp(&receipt,&r,sizeof r),"quote mutated state");
+        if(possible){
+            CHECK(q.pay==rem&&q.qty[0]==10-a&&q.qty[1]==10-b,"batch quote");
+            KaDispatchBatch wrong=q;wrong.qty[0]^=1;
+            CHECK(!kaDispatchSell(&S,&r,i,100000,&wrong)&&!kaDispatchSell(&S,&r,i,rem-1,&q),"stale or unaffordable sale");
+            CHECK(!memcmp(&before,&R,sizeof R)&&!memcmp(&receipt,&r,sizeof r),"rejected batch mutated state");
+            for(int g=0;g<KG_GOODS;g++)CHECK(made[g]==S.made[g],"rejected batch ledger");
+            CHECK(kaDispatchSell(&S,&r,i,rem,&q)==rem,"batch sale");
+            CHECK(!ksLedger(&S)&&r.units==20&&r.paid==o->target,"batch ledger and receipt");
+            CHECK(kaOrderView(&S,&r,i,100000).status==KA_ORDER_MATCH&&!kaDispatchSell(&S,&r,i,100000,&q),"repeat rejected");
+        }
+        batches++;
+    }
+    CHECK(batches==3872,"all eight commissions and partial cargo combinations");
+    printf("%d complete and partial dispatch batches, exact payment, stale refusal and ledger conservation checked\n",batches);
 }
 int main(void){
     CHECK(fresh()==KSE_OK,"init");

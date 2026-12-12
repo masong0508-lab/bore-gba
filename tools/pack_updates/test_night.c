@@ -70,16 +70,19 @@ static void guide_detours(void){
  walk_route(&p,"l");
  assert(guide(&p,&g) && g.crate==34 && g.from[g.stand]!=0);
  assert(play(&p,A) && guide(&p,&g) && g.crate==34);
- /* A second push up needs more than one correction. A third is a
-  * provable dead square. Undoing each must restore the proper guidance. */
- walk_route(&p,"u");assert(!blocked(&p) && !guide(&p,&g));
- cue(&p,1);expect_text(9,147,"OFF ROUTE",SUN);
- Run old=p;
+ /* Two pushes now receive an exact recovery. Three misplaced pushes
+  * still have no guaranteed guide. A real dead square remains a warning. */
+ walk_route(&p,"u");assert(!blocked(&p) && guide(&p,&g)==REJOIN_TWO);
+ assert(g.crate==24&&g.stand==14&&g.d==10);
+ cue(&p,1);expect_text(91,147,"2 PUSH FIX",MINT);
+ Run old;old.worn=initial();load(&old,0);walk_route(&old,"rdruurul");
+ assert(!blocked(&old)&&!guide(&old,&g));
+ cue(&old,1);expect_text(9,147,"OFF ROUTE",SUN);
  for(int i=0;i<64;i++)walk_route(&old,"rl");
  cue(&old,1);expect_text(82,147,"R RETRY",MINT);
  walk_route(&p,"u");assert(blocked(&p)==14 && !guide(&p,&g));
  cue(&p,1);expect_text(10,147,"CRATE STUCK",PINK);
- assert(play(&p,SEL) && !blocked(&p) && !guide(&p,&g));
+ assert(play(&p,SEL) && !blocked(&p) && guide(&p,&g)==REJOIN_TWO);
  assert(play(&p,SEL) && guide(&p,&g) && g.stand==24);
  walk_route(&p,"ruuld");
  assert(guide(&p,&g) && g.d==1 && g.crate==44);
@@ -116,11 +119,84 @@ static int audit_rejoins(Run *p){
  return rejoins;
 }
 
+/* Enumerate legal pushes from the reachable component, not authored
+ * movement strings. Every advertised two-push fix must execute legally
+ * and immediately become an exact or one-push rejoin. */
+static int follow_hint_step(Run *p,const Guide *g){
+ int trail[70],n=0;
+ for(int at=g->stand;at!=p->pos;at=g->from[at]){
+  assert(n<70&&g->from[at]);trail[n++]=at;
+ }
+ while(n)assert(play(p,pad(trail[--n]-p->pos))==9);
+ return play(p,pad(g->d));
+}
+static int audit_two_rejoins(const Run *p,int *checked){
+ B from[70],second[70];int fixes=0;
+ walk_map(p->wall,p->has,p->pos,0,from);
+ for(int stand=0;stand<70;stand++)if(from[stand])for(int i=0;i<4;i++){
+  int d=delta[i],a=stand+d;
+  if(!p->has[a]||p->wall[a+d]||p->has[a+d])continue;
+  Run first=*p;first.pos=stand;assert(play(&first,pad(d))>=10);
+  if(!first.left)continue;
+  walk_map(first.wall,first.has,first.pos,0,second);
+  for(int next=0;next<70;next++)if(second[next])for(int j=0;j<4;j++){
+   int e=delta[j],b=next+e;
+   if(!first.has[b]||first.wall[b+e]||first.has[b+e])continue;
+   Run trial=first;trial.pos=next;assert(play(&trial,pad(e))>=10);(*checked)++;
+   Guide g;
+   if(!trial.left||guide(&trial,&g)!=REJOIN_TWO)continue;
+   assert(!blocked(&trial)&&follow_hint_step(&trial,&g)>=10);
+   if(trial.left){
+    int mode=guide(&trial,&g);assert(mode==ON_ROUTE||mode==REJOIN);
+    if(mode==REJOIN){assert(follow_hint_step(&trial,&g)>=10);
+     assert(!trial.left||guide(&trial,&g)==ON_ROUTE);}
+   }
+   fixes++;
+  }
+ }
+ return fixes;
+}
+
 static void complete_route(Run *p,const char *route){
  for(;*route;route++)assert(p->left && play(p,pad(direction(*route))));
  assert(p->left==0);
 }
 
+static void mirror_deck(void){
+ Shift records[2]={0};
+ int moves=0,guided=0;
+ for(int id=0;id<COUNT;id++){
+  Run p,normal;p.worn=normal.worn=initial();
+  load_variant(&p,id,1);load(&normal,id);
+  int start=p.pos,crates=p.left;
+  B before[70];memcpy(before,p.has,sizeof before);
+  assert(p.mirror&&p.pos==reflected_cell(normal.pos)&&p.left==normal.left);
+  for(int i=0;i<70;i++){
+   int j=reflected_cell(i);
+   assert(p.wall[i]==normal.wall[j]&&p.goal[i]==normal.goal[j]&&p.has[i]==normal.has[j]&&p.safe[i]==normal.safe[j]);
+  }
+  title_variant(id,&records[1],p.worn,1);expect_text(10,8,"MIR / EP5",SUN);
+  expect_text(178,132,"L MIRROR",SUN);board(&p,id,1,0);expect_text(9,5,"MIR",accent[id/6]);
+  for(const char*s=paths[id];*s;s++){
+   Guide g;assert(!blocked(&p)&&guide(&p,&g));
+   assert(play(&p,pad(variant_direction(*s,1))));
+   assert(play(&normal,pad(direction(*s))));
+   assert(p.pos==reflected_cell(normal.pos)&&p.left==normal.left&&p.shoved==normal.shoved);
+   moves++;
+  }
+  assert(!p.left&&p.shoved==pars[id]);finish_bay(&records[p.mirror],&p);
+  assert(!records[0].best[id]&&!records[0].gold&&!records[0].clean);
+  modal(&p,id,0,0);expect_text(26,124,"MIRROR / SESSION RECORD ONLY",MINT);
+  while(p.n)assert(play(&p,A));
+  assert(p.pos==start&&p.left==crates&&!p.shoved&&!memcmp(before,p.has,sizeof before));
+  load_variant(&p,id,1);
+  while(p.left){Guide g;assert(guide(&p,&g)&&follow_hint_step(&p,&g)>=10);guided++;assert(p.shoved<=pars[id]);}
+  assert(p.shoved==pars[id]);
+  load_variant(&p,id,0);assert(!p.mirror&&p.pos==reflected_cell(start));
+ }
+ assert(records[1].gold==(1u<<COUNT)-1&&records[1].clean==records[1].gold);
+ printf("Mirror warehouse: %d bays, %d reflected moves, %d guided pushes, isolated session medals and undo passed\n",COUNT,moves,guided);
+}
 static void session_bests(void){
  Shift shift={{0},0,0};
  Run p;p.worn=initial();
@@ -251,6 +327,7 @@ int main(int argc,char **argv){
  guide_detours();
  rewind_push();
  session_bests();
+ mirror_deck();
  Run counter;
  counter.worn=initial();
  load(&counter,0);
@@ -278,7 +355,7 @@ int main(int argc,char **argv){
    worker(224,144,-1,1,test);worker(0,0,1,1,test);
   }
  }
- int steps=0,hinted=0,warnings=0,rejoins=0;
+ int steps=0,hinted=0,warnings=0,rejoins=0,two_fixes=0,two_checked=0;
  Shift empty={{0},0,0},campaign={{0},0,0};
  assert(COUNT==30 && COUNT<32);
  for(int i=0;i<COUNT;i++)assert(next_goal(&empty,i)==(i+1)%COUNT);
@@ -307,13 +384,18 @@ int main(int argc,char **argv){
   B old[70];memcpy(old,p.has,sizeof(old));
   title(i,&empty,p.worn);title(i,&completed,p.worn);
   board(&p,i,1,0);modal(&p,i,1,0);
+  int bay_fixes=0;
   for(const char *s=paths[i];*s;s++){
    Guide g;
    assert(p.left && !blocked(&p) && guide(&p,&g));
-   if(p.has[p.pos+direction(*s)])rejoins+=audit_rejoins(&p);
+   if(p.has[p.pos+direction(*s)]){
+    rejoins+=audit_rejoins(&p);
+    bay_fixes+=audit_two_rejoins(&p,&two_checked);
+   }
    board(&p,i,1,0);cue(&p,1);
    assert(play(&p,pad(direction(*s))));steps++;
   }
+  assert(bay_fixes>0);two_fixes+=bay_fixes;
   assert(!p.left && p.shoved==pars[i]);
   assert(finish_bay(&campaign,&p)==0 && campaign.best[i]==pars[i]);
   board(&p,i,1,0);modal(&p,i,0,0);
@@ -338,6 +420,7 @@ int main(int argc,char **argv){
  for(int i=0;i<COUNT;i++)assert(campaign.best[i]==pars[i]);
  assert(warnings>0 && rejoins>0);
  printf("%d one-push rejoins verified across all bays. ",rejoins);
+ printf("%d two-push recoveries from %d legal detours across all 30 bays. ",two_fixes,two_checked);
  printf("%d solutions, %d moves and undos, %d guided moves, %d warning checks, %d mixed actions passed\n",
         COUNT,steps,hinted,warnings,8000*COUNT);
 }

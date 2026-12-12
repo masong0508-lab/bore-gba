@@ -72,6 +72,53 @@ static int step(int start,int goal){
     assert(tail==28&&first[goal]>0);
     return first[goal];
 }
+/* Build independent table-service replay input from the authored
+ * ticket chart; never ask the production planner for a route. */
+static void cafe_walk(int*at,int dest,int*t){
+    while(*at!=dest){
+        int key=*at/4<dest/4?128:*at/4>dest/4?64:*at%4<dest%4?16:32;
+        for(int i=0;i<6;i++)buttons[(*t)++]=key;
+        *at+=key==128?4:key==64?-4:key==16?1:-1;
+    }
+}
+static void cafe_orders(void){
+    static const int table[]={4,7,10};
+    static const unsigned char charts[3][10]={
+        {0,2,1,0,1,2,0,2,1,2},
+        {1,0,2,1,2,0,1,0,2,0},
+        {2,1,0,2,0,1,2,1,0,1}
+    };
+    int cases=0;
+    for(int level=0;level<3;level++)for(int timetable=0;timetable<12;timetable++){
+        setup();int at=1,t=4,score=-1,total=-1;
+        for(int i=0;i<6+2*level;i++){
+            cafe_walk(&at,1,&t);buttons[t++]=1;t++;
+            cafe_walk(&at,table[charts[timetable%3][(i+2*level)%10]],&t);
+            buttons[t++]=1;t++;
+        }
+        capture=1;
+        assert(game(4,level,(unsigned)timetable,&score,&total)==MG_GREAT);
+        capture=0;
+        assert(total==6+2*level&&score==total);cases++;
+    }
+    /* Miss an order without picking anything up; then recover. */
+    for(int level=0;level<3;level++){
+        setup();int at=1,t=4+120-22*level,score=-1,total=-1;
+        for(int i=1;i<6+2*level;i++){
+            cafe_walk(&at,1,&t);buttons[t++]=1;t++;
+            cafe_walk(&at,table[charts[0][(i+2*level)%10]],&t);
+            buttons[t++]=1;t++;
+        }
+        assert(game(4,level,0,&score,&total)==MG_CLEAR&&score==total-1);
+        MgRound r={.level=level,.total=6+2*level,.goal=4,.budget=120-22*level,.x=0,.y=0};
+        int before=r.budget;
+        assert(mg_cafe_step(&r,0,1)==MG_PLAY&&r.budget==before-9&&!r.points&&!r.score);
+        r.x=1;assert(mg_cafe_step(&r,0,1)==MG_PLAY&&r.points&&!r.score);
+        assert(mg_cafe_step(&r,0,1)==MG_PLAY&&r.points&&!r.score);
+        cases++;
+    }
+    printf("Cafe Table Service: %d full and partial real-controller shifts, pickup and wrong-table refusal passed\n",cases);
+}
 static void check_inactive_turnout(void){
     /* Both levers can be set before selecting that side of the junction.
        Check that changing the inactive right lever changes its diagram. */
@@ -143,8 +190,9 @@ static void rotating_courses(void){
 int main(void){
     check_inactive_turnout();
     rotating_courses();
+    cafe_orders();
     for(int level=0;level<3;level++){
-        for(int id=0;id<4;id++){
+        for(int id=0;id<5;id++){
             setup();buttons[1]=2;check(id,level,-1);
             setup();buttons[45]=2;check(id,level,-1);
             setup();tap=1;check(id,level,-1);assert(frames==28);
@@ -209,7 +257,7 @@ int main(void){
         }
         check(3,level,2);assert(frames==2+total*period);
     }
-    setup();check(4,0,-1);assert(!frames);
+    setup();check(5,0,-1);assert(!frames);
     setup();check(3,3,-1);assert(!frames);
     printf("EP9 rounds: %d controller replays, %d complete frames\n",checks,draws);
     return 0;
