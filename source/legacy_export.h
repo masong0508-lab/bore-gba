@@ -120,14 +120,21 @@ static void ltReview(const LtRecord*r){
     }
 }
 static void ltShowPacket(const u8*packet,int n,const char*heading,const char*first,const char*last,const char*summary,const char*notice,const LtRecord*review){
-    int total=lt_page_count(n),page=0,dirty=1;u16 prev=keyNow();
+    int total=lt_page_count(n),page=0,dirty=1;u16 prev=keyNow(),marked=0;
     if(!total)return;
     for(;;){
         u16 k=keyNow(),pr=k&~prev;prev=k;
         if(pr&(K_B|K_START))return;
         if(review&&(pr&K_SEL)){ltReview(review);prev=keyNow();dirty=1;continue;}
-        if(pr&(K_A|K_RIGHT|K_R)){page=(page+1)%total;dirty=1;}
-        if(pr&(K_LEFT|K_L)){page=(page+total-1)%total;dirty=1;}
+        if(pr&K_DOWN){marked^=(u16)(1u<<page);dirty=1;}
+        else if(pr&K_UP){
+            for(int i=1;i<=total;i++){
+                int p=(page+i)%total;
+                if(!(marked&(1u<<p))){page=p;break;}
+            }
+            dirty=1;
+        }else if(pr&(K_A|K_RIGHT|K_R)){page=(page+1)%total;dirty=1;}
+        else if(pr&(K_LEFT|K_L)){page=(page+total-1)%total;dirty=1;}
         if(!dirty){vsync();continue;}dirty=0;
         char code[LT_PAGE_CHARS+1],line[28],num[32];
         if(!lt_page(packet,(size_t)n,page,code))return;
@@ -144,11 +151,15 @@ static void ltShowPacket(const u8*packet,int n,const char*heading,const char*fir
             }
             line[j]=0;text(15,53+(start/20)*14,line,WHITE,1);
         }
-        text(12,104,"COPY ALL PAGES  IN ANY ORDER",DIMC,1);
+        int markedCount=0;
+        for(int i=0;i<total;i++)markedCount+=(marked>>i)&1u;
+        e=slCat(num,"MARKED ");e=slNum(e,markedCount);e=slCat(e,"/");e=slNum(e,total);
+        slCat(e,(marked&(1u<<page))?"  THIS: YES":"  THIS: NO");
+        text(12,104,num,markedCount==total?GOLD:DIMC,1);
         text(12,114,summary,DIMC,1);
         text(12,124,notice,DIMC,1);
         text(12,139,"L/R PAGE   A NEXT   B BACK",GOLD,1);
-        if(review)text(12,150,"SELECT REVIEW CONTENTS",DIMC,1);
+        text(12,150,review?"DOWN MARK  UP FIND  SEL REVIEW":"DOWN MARK/UNMARK  UP FIND",DIMC,1);
         uiPresent();
     }
 }
@@ -242,8 +253,8 @@ static void ltHouseReview(const LhHouse*h,const char*const*names,int status){
 }
 /* Export all cards in one paused menu so needs, stats and the relationship
    snapshot cannot drift between the member pages. The scope-2 companion
-   is a candidate archive: current sequel single-resident imports cannot
-   restore it yet. No change to source saves or active character. */
+   requires a sequel build with household restoration. Marking copied
+   pages is visit-local only. No change to source saves or active character. */
 static void ltHouseExport(void){
     LhHouse h;int members[LH_N];u8 packet[LT_MAX];
     if(!ltCaptureHouse(&h,members)){toast("HOUSEHOLD CANNOT BE MATCHED SAFELY");return;}
@@ -264,7 +275,7 @@ static void ltHouseExport(void){
         if(c==h.count+1){ltHouseReview(&h,items+1,status);continue;}
         if(c==0){
             ltShowPacket(packet,n,"HOUSEHOLD RELATIONSHIPS","RELATIONSHIP","COMPANION",
-                         canMap?"COPY EVERY FULL MEMBER CARD":"FAMILY LINKS NEED REVIEW","SEQUEL FAMILY IMPORT NOT READY",0);
+                         canMap?"COPY EVERY FULL MEMBER CARD":"FAMILY LINKS NEED REVIEW","NEEDS FAMILY-IMPORT BUILD",0);
         }else{
             LtRecord r;int changed=ltCapture(&r,members[c-1]);
             if(lh_card_slot(&h,&r)!=c-1){toast("HOUSEHOLD CHANGED  REOPEN EXPORT");return;}

@@ -4,6 +4,18 @@
 
 EP9 remains part of the original BORE, not a separate BORE 1.5 product. Add original-character export and compatible stats/effects transfer to the actual sequel according to [the shared Legacy Transfer plan](docs/LEGACY_TRANSFER.md). Resident and household export are implemented in the candidate branch; the original share-code behavior and verified release artifacts remain unchanged. Sequel relationship reconstruction and additional effect mappings are still outstanding.
 
+## December 11, 2026 • Fighter preview palette continuity
+
+The optional fighter preview camera/framing candidate is extended to keep custom skin tones consistent across existing skin-colored top/bottom regions while retaining explicit gear overrides and age restrictions. Added 112 age/skin/gear cases to the existing actual palette and preview tests. The preceding frame-only native run 48925183263 was superseded; current source checkpoint f0bb15ecf7cf078446add94e4bd798133e73093d has native run 48926220226 and standard GBA run 48926220240 queued. Main remains the verified 2ca8fb2f30c4fff5ccbe297d53be7e9a014e7f47; no new ROM or hardware timing claim. Sequel's idle-cache household regression passed; PS1 transfer rendering is relocated to the existing CREATE overlay on its separate integration branch, with the unchanged memory gate pending.
+
+## December 11, 2026 • Rotating Last Tram and native cosmetic checkpoint promoted
+
+Fast-forwarded main from 4e598327e4e1c57b53f54d4283b1bc33248da006 to 2ca8fb2f30c4fff5ccbe297d53be7e9a014e7f47, after source-equivalent native run 48922575940 and original overlay run 48922575898 passed, together with full standard GBA run 48922657221 and all four SNES regression jobs in 48922656959. [Native nine-episode artifact 16593977745](https://github.com/masong0508-lab/bore-gba/actions/runs/48922575940/artifacts/16593977745), [complete standard set 16595831129](https://github.com/masong0508-lab/bore-gba/actions/runs/48922657221/artifacts/16595831129), [older nine-pack compatibility cartridge 16594457988](https://github.com/masong0508-lab/bore-gba/actions/runs/48922575898/artifacts/16594457988). The two later commits beyond the native/overlay tested source changed documentation only. Tests include 108 rotating EP9 controller routes, all 36 courier replays graded GREAT, 18,432 wage combinations and 27 venue previews, 62,208 pet outfit/stage/facing checks, all 42 portrait choices, and retained save gates. Native EWRAM 5,016 bytes free, IWRAM 640 free. Do not mix patch families.
+
+The sequel's transfer regression 48923774365 passed the v56/v57/v58/v59 migration, 24 native relationship permutations and actual family companion matching and confirmation. Its PS1 resident-memory gate is still unresolved. Candidate recipient was synced with main and now caches only validated archive indices during paused matching; final confirmation repeats exact packet and identity checks. New idle/corrupt-confirmation regression awaits CI.
+
+New original BORE follow-up: the optional Fighter fitting room frames the actual projected spheres inside the left preview, keeps existing depth/material order and uses Start to cycle front, Arcade 2D, both sides and back. No battle geometry or save data changes. Added actual projection bounds checks across 2,304 body/style/view combinations and controller cycling. This source revision requires its own hosted verification.
+
 ## December 11, 2026 • Verified persistent EP8 checkpoint promoted; rotating EP9 course candidate
 
 Fast-forwarded original BORE main from 42857734a9caf0efdeefbfa69b2de989dbd2129c to 4e598327e4e1c57b53f54d4283b1bc33248da006, after the exact source-equivalent native run 48919348974, complete standard GBA run 48919402672 (including visual smoke), and full SNES run 48919402701 passed. Standard complete set artifact 16593781198: https://github.com/masong0508-lab/bore-gba/actions/runs/48919402672/artifacts/16593781198 . Native follow-up artifact 16593152256 remains separately available; do not mix standard and native patch families. Follow-up branch native-expansion-records-next is based on this promoted main.
@@ -1247,3 +1259,8 @@ M51 [GBA build](https://github.com/masong0508-lab/bore-gba/actions/runs/47018776
 ## Continue from this checkpoint
 
 Continue from the latest verified revision in the build record. Priorities after M61 include individual household schedules and relationships, independent residence construction, and skating. Larger neighborhoods require versioned save migration. [Codex handoff](docs/BORE1_CODEX_HANDOFF.md) · [Ordered roadmap](docs/BORE1_SNES_ROADMAP.md)
+
+
+### Legacy copy-guide follow-up
+
+Source checkpoint 1cac1846dd446e6f533efcc6a85e10346eacc303 retains the native fighter build verified by run 48926220226, artifact 16595783377. Its ordinary GBA/SNES release gates remain separate. The new legacy-transfer-copy-guide-next line adds a temporary page-marking guide (Down mark/unmark, Up next unmarked) to all legacy password displays; navigation, group checksum, contents review and source data are unchanged. The family companion now accurately indicates that an updated family-import build is required. The source export regression covers all three resident card sizes, mark clearing, wraparound, completed sets and exact packet round trips. Candidate validation is pending; do not confuse marked pages with successful imports.

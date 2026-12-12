@@ -14,6 +14,7 @@ b=MAIN.index("LK_N };",a)+len("LK_N };")
 ENUM=MAIN[a:b]
 PRE=r'''
 #include <assert.h>
+#include <stdlib.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -26,7 +27,7 @@ typedef uint8_t u8;typedef uint16_t u16;typedef uint32_t u32;
 #define WHITE 2
 #define DIMC 3
 #define RGB(r,g,b) ((u16)((r)|((g)<<5)|((b)<<10)))
-enum { K_A=1,K_B=2,K_SEL=4,K_START=8,K_RIGHT=16,K_LEFT=32,K_R=256,K_L=512 };
+enum { K_A=1,K_B=2,K_SEL=4,K_START=8,K_RIGHT=16,K_LEFT=32,K_UP=64,K_DOWN=128,K_R=256,K_L=512 };
 static u8 look[LK_N],pTr[5]={5,8,6,3,3},stage=3,ageDays=12,pAsp=2,pLtw=1,sgPid=1;
 static char hhPName[12]="ORIGINAL",hhPLast[12]="BORE";
 typedef struct { u8 look[LK_N],stage,asp,ltw,tr[5],uid,need[7];char name[12],last[12]; } HhSim;
@@ -44,10 +45,13 @@ static void box(int x,int y,int w,int h){assert(x>=0&&y>=0&&x+w<=240&&y+h<=160);
 static void rect(int x,int y,int w,int h,u16 c){(void)c;box(x,y,w,h);}
 static void toast(const char*s){(void)s;}
 static void vsync(void){}
-static int picks[3],menus,frame,keysAt,keys[40],keyCount;
+static int picks[3],menus,frame,keysAt,keys[128],keyCount;
 static char page[90];
+static int fixtureGroup=-1;
 static int reviewMode,reviewFrames,reviewMask,reviewSeen,houseReview,houseFrames,houseScores,houseWarnings;
 static unsigned reviewMax;
+static int trackerMode,trackerN,trackerPage,trackerMarked,trackerYes,trackerTotal;
+static int expectPage[64],expectMarked[64],expectYes[64];
 static const char*const reviewTitles[]={"IDENTITY AND NEEDS","SKILL HISTORY","SOURCE EFFECT HISTORY","LIFETIME RECORD 1/2","LIFETIME RECORD 2/2"};
 static int menu(const char*t,const char*const*it,int n){
     assert(menus<3);if(!menus){assert(!strcmp(t,"EXPORT WHICH BORE?")&&n==4&&!strcmp(it[1],"MOSS")&&!strcmp(it[3],"ENTIRE HOUSEHOLD"));}
@@ -58,6 +62,8 @@ static int menu(const char*t,const char*const*it,int n){
 static u16 keyNow(void){assert(keysAt<keyCount);return (u16)keys[keysAt++];}
 static int text(int x,int y,const char*s,u16 c,int z){
     (void)c;(void)z;assert(x>=0&&y>=0&&y<160);
+    if(trackerMode&&y==36){int n,total;assert(sscanf(s,"PAGE %d OF %d",&n,&total)==2&&total==trackerTotal);trackerPage=n-1;}
+    if(trackerMode&&y==104){int n,total;char flag[4];assert(sscanf(s,"MARKED %d/%d THIS: %3s",&n,&total,flag)==3&&total==trackerTotal);trackerMarked=n;trackerYes=!strcmp(flag,"YES");}
     if(houseReview){
         if(!strcmp(s,"DAILY -100  LIFE 100")||!strcmp(s,"DAILY 73  LIFE -21"))houseScores++;
         if(!strcmp(s,"PARENT/PARTNER AGE CONFLICT"))houseWarnings++;
@@ -81,7 +87,17 @@ static LtPages received;
 static void uiPresent(void){
     if(houseReview){houseFrames++;return;}
     if(!page[0]){assert(reviewMode);reviewFrames++;return;}
-    assert(lt_page_add(&received,page));page[0]=0;frame++;
+    assert(lt_page_add(&received,page));
+    /* Copy the real displayed characters, never regenerate a page for the
+       receiving game. Only whitespace and presentation separators vanish. */
+    if(fixtureGroup>=0){
+        printf("GBA_PAGE %d ",fixtureGroup);
+        for(const char*p=page;*p;p++){int d=lt_digit((unsigned char)*p);if(d>=0)putchar(lt_alphabet[d]);}
+        putchar('\n');
+    }
+    page[0]=0;
+    if(trackerMode){assert(frame<trackerN&&trackerPage==expectPage[frame]&&trackerMarked==expectMarked[frame]&&trackerYes==expectYes[frame]);}
+    frame++;
 }
 '''
 TEST=r'''
@@ -203,6 +219,41 @@ static void exerciseReview(int kind){
     assert(received.seen==1&&lt_page_count(n)==received.total);
     reviewMode=0;(void)decoded;
 }
+static void trackerStep(int key,int p,int marked,int yes){
+    assert(trackerN<64&&keyCount+2<128);
+    if(key){keys[keyCount++]=key;keys[keyCount++]=0;}
+    expectPage[trackerN]=p;expectMarked[trackerN]=marked;expectYes[trackerN++]=yes;
+}
+static void exerciseChecklist(int kind){
+    LtRecord r,decoded;ltCapture(&r,-1);
+    if(kind==1)r.present&=LT_NEEDS|LT_SKILLS|LT_EFFECTS;
+    if(kind==2)r.present=0;
+    u8 before[LT_MAX],after[LT_MAX];int n=lt_encode(&r,before,sizeof before);
+    assert(n>0);trackerTotal=lt_page_count(n);assert(trackerTotal>=5);
+    trackerMode=1;trackerN=frame=keysAt=keyCount=0;page[0]=0;memset(&received,0,sizeof received);
+    keys[keyCount++]=0;keys[keyCount++]=0;
+    trackerStep(0,0,0,0);
+    trackerStep(K_DOWN,0,1,1);
+    trackerStep(K_UP,1,1,0);
+    trackerStep(K_DOWN,1,2,1);
+    trackerStep(K_L,0,2,1);
+    trackerStep(K_DOWN,0,1,0);
+    trackerStep(K_UP,2,1,0); /* skip marked page 2 */
+    trackerStep(K_DOWN,2,2,1);
+    for(int p=3;p<trackerTotal;p++){trackerStep(K_UP,p,p-1,0);trackerStep(K_DOWN,p,p,1);}
+    trackerStep(K_UP,0,trackerTotal-1,0); /* wrap to first unmarked */
+    trackerStep(K_DOWN,0,trackerTotal,1);
+    trackerStep(K_UP,0,trackerTotal,1); /* all marked: keep current page */
+    keys[keyCount++]=K_B;
+    ltShow(&r,0);
+    assert(keysAt==keyCount&&frame==trackerN&&lt_complete(&received,&decoded));
+    assert(n==lt_encode(&decoded,after,sizeof after)&&!memcmp(before,after,n));
+    /* A new viewing session never claims pages have already been copied. */
+    trackerN=frame=keysAt=keyCount=0;page[0]=0;memset(&received,0,sizeof received);
+    keys[keyCount++]=0;keys[keyCount++]=0;trackerStep(0,0,0,0);keys[keyCount++]=K_B;
+    ltShow(&r,0);assert(frame==1&&keysAt==keyCount&&received.seen==1);
+    trackerMode=0;
+}
 int main(void){
     for(int i=0;i<108;i++)look[i]=(u8)(lt_limits[i]-1);
     strcpy(hhM[0].name,"MOSS");strcpy(hhM[0].last,"BORE");
@@ -213,7 +264,16 @@ int main(void){
     exercise(0,0,10,15);exercise(0,1,7,11);exercise(0,2,5,0);
     exercise(1,0,9,5);exercise(1,1,6,1);exercise(1,2,5,0);
     exerciseHouse();exerciseHouseReview();exerciseHouseWire();
-    for(int kind=0;kind<3;kind++)exerciseReview(kind);
+    for(int kind=0;kind<3;kind++){exerciseReview(kind);exerciseChecklist(kind);}
+    const char*fixture=getenv("BORE_CROSSPORT_FIXTURE");
+    if(fixture&&!strcmp(fixture,"1")){
+        fixtureGroup=0;exercise(0,0,10,15);
+        fixtureGroup=1;exercise(1,0,9,5);
+        fixtureGroup=2;exercise(2,0,9,5);
+        fixtureGroup=3;exerciseHouse();
+        fixtureGroup=-1;
+    }
+    puts("Copied-page guide: all three card lengths, toggling, skipped marks, wraparound, completion, new-session reset and unchanged packet bytes passed");
     puts("Original export: all six resident/card-size routes, household companion, bidirectional link review, age warnings, maximum-size wire round trips and all 15 selected-card review pages passed");
 }
 '''

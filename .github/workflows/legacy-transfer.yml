@@ -1,7 +1,7 @@
 name: Legacy Transfer wire compatibility
 on:
   push:
-    branches: [main, legacy-transfer-v1, legacy-transfer-integration, legacy-household-transfer-candidate, native-expansion-records-next]
+    branches: [main, legacy-transfer-v1, legacy-transfer-integration, legacy-household-transfer-candidate, native-expansion-records-next, legacy-transfer-copy-guide-next]
     paths:
       - 'source/legacy*'
       - 'tools/test_legacy_transfer.c'

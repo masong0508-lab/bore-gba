@@ -374,6 +374,10 @@ static void bfSetYou(Bf*p){   // your Bore: build, seat and clothes as the creat
     u16 sk=base[1], top=(look[LK_TOPSTY]==4&&adult)?sk:base[6], bot=(look[LK_BOTSTY]==3&&adult)?sk:base[7];
     BfFitStyle style={sk,base[5],top,bot,RGB(28,4,4),RGB(5,4,5),(u8)p->body,(u8)p->butt};
     style=bfFitResolve(&bfFit,style,stage>=AG_TEEN||sUnlock);
+    /* Resident clothing mode follows the selected skin where it already
+       shows skin; explicit gear colors retain priority. */
+    if(adult&&look[LK_TOPSTY]==4&&!bfFit.v[BFF_TOP])style.top=style.skin;
+    if(adult&&look[LK_BOTSTY]==3&&!bfFit.v[BFF_BOTTOM])style.bottom=style.skin;
     p->body=style.body;p->butt=style.seat;
     bfPalMake(p,style.skin,style.top,style.bottom,style.hair,style.trim,0);
     p->pal[13]=style.shoe;p->botc=style.bottom;p->adult=(u8)adult;p->pw=100;p->sp=17;p->d=0;p->nm=hhPName[0]?hhPName:"YOU";
