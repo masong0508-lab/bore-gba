@@ -92,7 +92,16 @@ static void ltReview(const LtRecord*r){
                 }
             }else text(12,54,"NEEDS NOT INCLUDED",DIMC,1);
         }else if(view==1){
-            if(r->present&LT_SKILLS){for(int i=0;i<9;i++)ltReviewValue(35+10*i,skills[i],r->skills[i]);}
+            if(r->present&LT_SKILLS){
+                for(int i=0;i<9;i++){
+                    ltReviewValue(35+10*i,skills[i],r->skills[i]);
+                    char b[12],*e;
+                    if(i<5){e=slCat(b,"LV ");slNum(e,lt_skill_convert(r->skills[i],0)/400);}
+                    else slCat(b,"HIST");
+                    text(199,35+10*i,b,DIMC,1);
+                }
+                text(12,127,"RAW PTS / SEQUEL LEVEL OR HISTORY",GOLD,1);
+            }
             else text(12,54,"SKILLS NOT INCLUDED",DIMC,1);
         }else if(view==2){
             if(r->present&LT_EFFECTS){
