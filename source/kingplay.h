@@ -48,6 +48,7 @@ static int kpSettle(KmMem*m){
 #include "kinggiant.h"  // Phase 4g: the walking giant (pure C: movement, camera, OAM words)
 #include "kingfx.h"     // Phase 6: the life on the map (carriers, workers, smoke, the cursor)
 #include "kingamb.h"    // the seasons and the ambient life (snow, leaves, butterflies, birds, fireflies, bats)
+#include "kingdispatch.h"
 #include "kingadv.h"    // the advisor: what is stuck, what comes next (the GOALS screen)
 #include "kingover.h"   // Phase 4i: the overview (the whole realm, a pixel a cell)
 #define KH_BLANK (KV_TILES+KH_TILES)   // the see-through tile, after the text tiles (tile 492 of 512: the map's tiles, the text's, this one)
@@ -205,6 +206,51 @@ static void kpOver(const KmMem*m,const KGiant*G,u32 cnt){   // the overview scre
 static const char* const kpStageMsg[KG_CASTLE]={ "FOUNDATION LAID", "WALLS STAND", "TOWERS RISE", "CASTLE DONE  A MONARCH IS CROWNED" };   // (step 5b) said in the text layer when a castle stage is finished
 // THE CARAVAN's counter (kingamb.h): with a load in the hands, A sells it; with empty hands a list of every good in the stockpile opens, A sells up to ten of the one picked (the money is the life game's:
 // simMoneyAdd), B leaves. The books stay true: what is sold leaves the stockpile and S->made together, like a bridge's stone.
+/* Read-only receipt and live dispatch checklist. The paused caravan
+   does not advance production or consume a reward while browsing. */
+static void kpDispatch(const KSim*S,const KaReceipt*r){
+    int at=kaOrderPick(S->R->day),dirty=1;u16 prev=keyNow();
+    for(;;){
+        u16 k=keyNow(),pr=k&~prev;prev=k;
+        if(pr&(K_A|K_B|K_START))return;
+        if(pr&(K_RIGHT|K_R)){at=(at+1)%KA_ORDER_N;dirty=1;}
+        if(pr&(K_LEFT|K_L)){at=(at+KA_ORDER_N-1)%KA_ORDER_N;dirty=1;}
+        if(!dirty){vsync();continue;}dirty=0;
+        const KaOrder*o=&kaOrders[at];KaOrderView v=kaOrderView(S,r,at,MONEY_CAP-simMoney);
+        const int goods[2]={o->first,o->second},sold[2]={v.first,v.second};
+        char line[56],*e;
+        box(3,1,234,157);text(12,8,"ROYAL DISPATCH",GOLD,1);
+        e=khNum(line,at+1);e=khCat(e," / ");khNum(e,KA_ORDER_N);text(201,8,line,DIMC,1);
+        text(12,22,o->name,WHITE,2);
+        e=khCat(line,"QUOTE +");e=khNum(e,v.quote);e=khCat(e,"  TARGET +");khNum(e,o->target);
+        text(12,42,line,WHITE,1);
+        rect(9,54,222,42,RGB(3,8,14));
+        for(int i=0;i<2;i++){
+            e=khCat(line,kaGoodNm[goods[i]]);e=khCat(e,"  SOLD ");e=khNum(e,sold[i]<0?0:sold[i]);
+            e=khCat(e,"/10  HAVE ");khNum(e,S->R->goods[goods[i]]);
+            text(14,60+i*16,line,sold[i]==10?RGB(10,28,18):WHITE,1);
+        }
+        e=khCat(line,kaGoodNm[o->premium]);
+        if(v.wait){e=khCat(e," PREMIUM IN ");e=khNum(e,v.wait);khCat(e,v.wait==1?" DAY":" DAYS");}
+        else khCat(e," PREMIUM NOW");
+        text(12,100,line,v.wait?GOLD:RGB(10,28,18),1);
+        e=khCat(line,"RECEIPT ");e=khNum(e,r->units);e=khCat(e," GOODS +");khNum(e,r->paid);
+        text(12,112,line,WHITE,1);
+        const char*status=0;
+        switch(v.status){
+        case KA_ORDER_EXTRA:status="EXTRA CARGO  START A NEW VISIT";break;
+        case KA_ORDER_MATCH:status="ORDER MATCHED  B TO CLOSE RECEIPT";break;
+        case KA_ORDER_PAYOUT:status="PAYOUT MISSED  RETRY ON PREMIUM DAY";break;
+        case KA_ORDER_WAIT:status="WAIT FOR THE PREMIUM VISIT";break;
+        case KA_ORDER_PURSE:status="NOT ENOUGH ROOM IN YOUR PURSE";break;
+        default:
+            e=khCat(line,v.status==KA_ORDER_SHORT?"SHORT ":"NEXT SALE ");
+            e=khNum(e,v.amount);e=khCat(e," ");khCat(e,kaGoodNm[v.next]);status=line;break;
+        }
+        text(12,127,status,v.status==KA_ORDER_MATCH?RGB(10,28,18):GOLD,1);
+        text(12,146,"L/R ORDER   A/B BACK",DIMC,1);uiPresent();
+    }
+}
 static void kpTrade(KmMem*m,KView*V,const char**say){
     KSim*S=m->S; static char sb[44]; KHold*h=&S->hd;
     if(h->k==KHD_GOODS&&h->n>0){ int g=h->g, n=kaAffordable(S,g,h->n,MONEY_CAP-simMoney);
@@ -212,9 +258,9 @@ static void kpTrade(KmMem*m,KView*V,const char**say){
         int v=kaPay(S,g,n); S->made[g]-=n; h->n-=n; if(!h->n)h->k=KHD_NONE; simMoneyAdd((money_t)v);
         char*e=khCat(sb,"SOLD "); e=khNum(e,n); e=khCat(e," "); e=khCat(e,kaGoodNm[g&7]); e=khCat(e,"  +"); e=khNum(e,v); khCat(e," SIMOLEONS"); *say=sb; sfxPlay(SFX_CASH); return; }
     if(h->k){ *say="PUT THAT DOWN FIRST"; sfxPlay(SFX_BONK); return; }
-    kvHwLeave(); int sold=0, total=0, cur=0;
+    kvHwLeave(); KaReceipt receipt;kaReceiptStart(&receipt,S);
     for(;;){
-        char bl[KG_GOODS][40]; const char*bi[KG_GOODS+1]; char ttl[40];
+        char bl[KG_GOODS][40]; const char*bi[KG_GOODS+2]; char ttl[40];
         for(int g=0;g<KG_GOODS;g++){
             int n=kaAffordable(S,g,kaSaleCount(m->R->goods[g]),MONEY_CAP-simMoney); char*e=khCat(bl[g],kaGoodNm[g]);
             e=khCat(e,"  HAVE "); e=khNum(e,m->R->goods[g]); e=khCat(e,"  ");
@@ -222,10 +268,11 @@ static void kpTrade(KmMem*m,KView*V,const char**say){
             else khCat(e,m->R->goods[g]?"PURSE LIMIT":"EMPTY");
             bi[g]=bl[g];
         }
-        bi[KG_GOODS]="MARKET CALENDAR";
+        bi[KG_GOODS]="MARKET CALENDAR";bi[KG_GOODS+1]="ROYAL DISPATCH";
         { char*e=khCat(ttl,"THE CARAVAN WANTS "); khCat(e,kaGoodNm[kaWanted(S)]); }
         rect(0,0,SW,SH,RGB(2,5,12)); rect(0,0,SW,13,RGB(5,12,22)); text(8,3,"THE LAND BOREFORE TIME",GOLD,1);
-        int c=menu(ttl,bi,KG_GOODS+1); if(c<0) break;
+        int c=menu(ttl,bi,KG_GOODS+2); if(c<0) break;
+        if(c==KG_GOODS+1){kpDispatch(S,&receipt);continue;}
         if(c==KG_GOODS){
             for(int g=0;g<KG_GOODS;g++){
                 int days=kaPremiumWait(m->R->day,g); char*e=khCat(bl[g],kaGoodNm[g]);
@@ -235,12 +282,11 @@ static void kpTrade(KmMem*m,KView*V,const char**say){
             menu("NEXT PREMIUM VISITS",bi,KG_GOODS);
             continue;
         }
-        cur=c;
         int n=kaAffordable(S,c,kaSaleCount(m->R->goods[c]),MONEY_CAP-simMoney); if(!n){ toast(m->R->goods[c]?"PURSE HAS NO ROOM FOR THIS SALE":"NONE IN THE STOREHOUSE"); continue; }
-        int v=kaPay(S,c,n); m->R->goods[c]=(u16)(m->R->goods[c]-n); S->made[c]-=n; simMoneyAdd((money_t)v); sold+=n; total+=v; sfxPlay(SFX_CASH);
+        int v=kaPay(S,c,n); m->R->goods[c]=(u16)(m->R->goods[c]-n); S->made[c]-=n; simMoneyAdd((money_t)v); receipt.units+=n; receipt.paid+=v; sfxPlay(SFX_CASH);
         { char*e=khCat(sb,"SOLD "); e=khNum(e,n); e=khCat(e," "); e=khCat(e,kaGoodNm[c]); e=khCat(e,"  +"); e=khNum(e,v); khCat(e," SIMOLEONS"); toast(sb); } }
-    (void)cur; kvHwEnter(V,S);
-    if(sold){ char*e=khCat(sb,"SOLD "); e=khNum(e,sold); e=khCat(e," GOODS  +"); e=khNum(e,total); khCat(e," SIMOLEONS"); *say=sb; } else *say="THE TRADER SHRUGS";
+    kvHwEnter(V,S);
+    if(receipt.units){ char*e=khCat(sb,"SOLD "); e=khNum(e,receipt.units); e=khCat(e," GOODS  +"); e=khNum(e,receipt.paid); khCat(e," SIMOLEONS"); *say=sb; } else *say="THE TRADER SHRUGS";
 }
 // THE CEREMONY: a castle stage done (1 foundation, 2 walls, 3 towers) or the crown (4). A real-time scene of its own (the map's hardware mode is left and entered again by the caller): the castle as far as it
 // has come, the Nubbins at its foot, and for the crown a night of fireworks, bells and flags. It runs on the vblank clock, so it takes the same time at any picture rate; A skips it once it has had its moment.
