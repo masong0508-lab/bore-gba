@@ -239,6 +239,43 @@ static int goHeartbeat(void){
     }
     return won;
 }
+/* STAR CATCH: steer a five-dot basket under a falling star. All positions
+   are LCD dots; the result is judged after the last visible fall step.
+   Uses the existing dirty-dot cache, no new persistent pet state. */
+static void goStarScene(int basket,int star,int y){
+    gdClear();
+    goDot[y]=(7u<<(star-1));
+    goDot[y-1]|=1u<<star;
+    goDot[14]=(1u<<(basket-2))|(1u<<(basket+2));
+    goDot[15]=31u<<(basket-2);
+}
+static int goStarCatch(void){
+    int won=0;u16 prev=keyNow();
+    for(int r=0;r<5;r++){
+        int star=2+(rnd8()+7*r)%28,basket=15,y=1,step=0,motion=0;
+        goStarScene(basket,star,y);goLcd(0);goRoundMsg("STAR CATCH  STEER THE BASKET",r,won);uiPresent();
+        while(y<13){
+            u16 k=keyNow(),pr=k&~prev;prev=k;
+            if(pr&(K_B|K_START))return -1;
+            int old=basket,oldY=y;
+            if(++motion>=2){
+                motion=0;
+                if((k&(K_LEFT|K_RIGHT))==K_LEFT&&basket>2)basket--;
+                if((k&(K_LEFT|K_RIGHT))==K_RIGHT&&basket<29)basket++;
+            }
+            if(++step>=5-r/2){step=0;y++;}
+            if(basket!=old||y!=oldY){
+                goStarScene(basket,star,y);goLcd(0);
+                uiPresentRect(GL_X-4,GL_Y-4,GL_X+32*GL_P+4,GL_Y+16*GL_P+4);
+            }else vsync();
+        }
+        int ok=star>=basket-2&&star<=basket+2;won+=ok;
+        goMsg(ok?"STAR CAUGHT":"STAR MISSED",ok?"IT LOVES THE STARS":"TRY THE NEXT ROUND");
+        uiPresent();sfxPlay(ok?SFX_STICK:SFX_BONK);
+        if(!goGameWait(45,&prev))return -1;
+    }
+    return won;
+}
 static void goAct(int i){
     if(!(go.fl&GF_ON)) return;
     if(go.stage==GS_EGG&&i!=5){ goMsg("IT IS STILL AN EGG","GIVE IT A MINUTE"); return; }
@@ -250,8 +287,8 @@ static void goAct(int i){
         else { if(go.hap<4) go.hap++; if(go.wt<98) go.wt+=2; if(go.snk<250) go.snk++; goMsg("CRUNCH","A SNACK  IT LOOKS VERY RELAXED"); stQEvent(QE_GOTCHI,GA_SNACK); }
         sfxPlay(SFX_MUNCH); break; }
     case 1: go.fl^=GF_DARK; goMsg(go.fl&GF_DARK?"LIGHTS OUT":"LIGHTS ON",sl?"GOOD NIGHT":"IT IS NOT SLEEPY"); stQEvent(QE_GOTCHI,GA_LIGHT); break;
-    case 2: { static const char* const games[3]={"WHICH WAY?","COPY CAT","HEARTBEAT"}; int pick=menu("PLAY",games,3); goBody(); if(pick<0) return;
-        int w=pick==0?goPlay():pick==1?goMemory():goHeartbeat(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
+    case 2: { static const char* const games[4]={"WHICH WAY?","COPY CAT","HEARTBEAT","STAR CATCH"}; int pick=menu("PLAY",games,4); goBody(); if(pick<0) return;
+        int w=pick==0?goPlay():pick==1?goMemory():pick==2?goHeartbeat():goStarCatch(); goBody(); if(w<0) return; if(w>=3){ if(go.hap<4) go.hap++; if(go.wt>1) go.wt--; goMsg("IT WON  SO HAPPY",0); voxPlay(V_yahoo); } else goMsg("IT LOST  STILL FUN",0); stQEvent(QE_GOTCHI,GA_PLAY); break; }
     case 3: if(!(go.fl&GF_SICK)){ goMsg("IT IS NOT SICK","IT SPITS IT OUT"); return; } go.fl&=(u8)~GF_SICK; goMsg("ALL BETTER",0); stQEvent(QE_GOTCHI,GA_MED); break;
     case 4: if(!go.poop){ goMsg("NOTHING TO CLEAN",0); return; } go.poop=0; goMsg("FLUSHED",0); sfxPlay(SFX_FLUSH); stQEvent(QE_GOTCHI,GA_CLEAN); break;
     case 5: goStats(); goBody(); break;
