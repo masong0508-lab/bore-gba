@@ -8,10 +8,15 @@ XPF static void exEpiWatch(int chapter){
     int level=chapter>=0&&chapter<20?chapter:0,sel=0,steps=0,dirty=1;
     unsigned state=ewDeck[level].start;
     u8 history[EW_LIMIT];EwProgress progress={0};u16 prev=keyNow();
+#ifdef BORE_NATIVE_EP9
+    u8 owner=sgPid;
+    _Static_assert(EW_DECKS==WATCH_BOARDS&&EW_LIMIT==WATCH_MAX_TURNS,"watch save ABI");
+    if(watchRecordPresent(&watchRecord,owner))memcpy(progress.best,watchRecord.best,EW_DECKS);
+#endif
     for(;;){
         const EpiWatch*d=&ewDeck[level];
         u16 k=keyNow(),pr=k&~prev;prev=k;
-        if(pr&(K_B|K_START))return;
+        if(pr&(K_B|K_START))break;
         if(pr&(K_L|K_R)){
             level=(level+((pr&K_R)?1:EW_DECKS-1))%EW_DECKS;
             state=ewDeck[level].start;steps=sel=0;dirty=1;d=&ewDeck[level];
@@ -51,4 +56,9 @@ XPF static void exEpiWatch(int chapter){
         text(12,149,"L/R BOARD  SEL HINT  B BACK",DIMC,1);
         uiPresent();
     }
+#ifdef BORE_NATIVE_EP9
+    if(owner==sgPid&&watchRecordImprove(&watchRecord,owner,progress.best)){
+        sgDirty=1;toast("WATCH RECORD READY  SAVE GAME");
+    }
+#endif
 }
