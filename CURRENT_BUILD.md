@@ -2,7 +2,11 @@
 
 ## EP9 cross-game objective — Legacy Transfer
 
-EP9 remains part of the original BORE, not a separate BORE 1.5 product. Add original-character export and compatible stats/effects transfer to the actual sequel according to [the shared Legacy Transfer plan](docs/LEGACY_TRANSFER.md). This is planned work; the original share-code behavior and all verified build artifacts remain unchanged.
+EP9 remains part of the original BORE, not a separate BORE 1.5 product. Add original-character export and compatible stats/effects transfer to the actual sequel according to [the shared Legacy Transfer plan](docs/LEGACY_TRANSFER.md). Resident and household export are implemented in the candidate branch; the original share-code behavior and verified release artifacts remain unchanged. Sequel relationship reconstruction and additional effect mappings are still outstanding.
+
+## December 11, 2026 • Original BORE expansion and transfer candidate
+
+The previous household-export revision passed [the complete GBA build](https://github.com/masong0508-lab/bore-gba/actions/runs/48904080238) and [household codec tests](https://github.com/masong0508-lab/bore-gba/actions/runs/48904002441). PR #105 now carries the next source-linked candidate: EP4 nine-rival practice in 2D and 3D without career rewards; EP5 next outstanding clear/Gold/Clean selection; EP6 capacity-safe exact batch sales; EP7 native Star Catch; EP8 all 26 authored Gold Watch layouts with bounded exact hints and 99-turn undo; EP9 partial cafe wages and an integrated EP4–9/Legacy directory. Transfer pages show their actual counts and four-symbol set identifiers; household entries are numbered. No new save chunks or fixed save addresses were introduced by this pass. New test fixtures and native workflow gates are included. Current revision requires full CI, native ROM and emulator verification; no promotion to main or replacement of the pinned complete EP1–9 release is implied.
 
 ## December 11, 2026 • Native fighter RAM and market continuation
 
