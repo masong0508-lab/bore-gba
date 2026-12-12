@@ -411,9 +411,28 @@ static int mg_cafe_cell(const MgRound*g){return g->x+4*g->y;}
 static int mg_cafe_target(const MgRound*g){return g->points?mgCafeTables[mg_cafe_table(g,g->score+g->misses)]:1;}
 static int mg_cafe_px(int x,int y){return 46+44*x+4*y;}
 static int mg_cafe_py(int y){return 50+36*y;}
-static void mg_cafe_furniture(int cell,int target){
+static void mg_cafe_furniture(int cell,int target,int requested,int tick){
     int x=mg_cafe_px(cell%4,cell/4),y=mg_cafe_py(cell/4),counter=cell==1;
     int color=target?GOLD:counter?TEAL:BROWN;
+    /* Small seated customers behind their own tables, with the current
+       customer visibly waiting for their order. The tray and table top
+       still occlude the resident in the foreground depth pass. */
+    if(!counter){
+        int shift=cell==4?17:-17,guest=x+shift;
+        int coat=cell==4?PINK:cell==7?TEAL:PURPLE;
+        rect(guest-5,y-15,10,15,DEEP);
+        rect(guest-5,y-21,10,10,coat);
+        rect(guest-4,y-29,8,9,SKIN);
+        rect(guest-5,y-31,10,3,cell==7?BROWN:INK);
+        rect(guest+1,y-26,1,2,INK);
+        rect(guest-3,y-26,1,2,INK);
+        if(requested){
+            int lift=(tick>>3)&1;
+            rect(guest+5,y-26-lift,3,9,coat);
+            rect(guest+5,y-29-lift,3,3,SKIN);
+            rect(guest-3,y-38-lift,7,5,GOLD);
+        }
+    }
     rect(x-15,y-4,30,6,DEEP);
     rect(x-12,y-15,24,12,INK);
     rect(x-13,y-16,26,8,color);
@@ -448,6 +467,7 @@ static void mg_cafe_scene(const MgRound*g){
     int px=mg_cafe_px(g->x,g->y)+(44*g->dx+4*g->dy)*g->move/6;
     int py=mg_cafe_py(g->y)+36*g->dy*g->move/6;
     int target=mg_cafe_target(g);
+    int requested=mgCafeTables[mg_cafe_table(g,g->score+g->misses)];
     /* Depth order by feet: furniture in the foreground can cover a
        resident walking behind it, without changing the walkable cells. */
     int drawn=0;
@@ -456,12 +476,17 @@ static void mg_cafe_scene(const MgRound*g){
         if(!drawn&&py<fy){mg_cafe_person(g,px,py);drawn=1;}
         for(int x=0;x<4;x++){
             int cell=row*4+x;
-            if(cell==1||cell==4||cell==7||cell==10)mg_cafe_furniture(cell,cell==target);
+            if(cell==1||cell==4||cell==7||cell==10)mg_cafe_furniture(cell,cell==target,cell==requested,g->frame);
             else rect(mg_cafe_px(x,row)-2,fy+3,5,2,SLATE);
         }
         if(!drawn&&py==fy){mg_cafe_person(g,px,py);drawn=1;}
     }
     if(!drawn)mg_cafe_person(g,px,py);
+    if(g->flash){
+        static const char*const reply[]={"WRONG STATION / TIME LOST","ORDER COLLECTED","TABLE SERVED","ORDER EXPIRED"};
+        rect(6,18,228,10,INK);
+        txt(12,20,reply[g->event],g->event==1||g->event==2?MINT:PINK);
+    }
     rect(0,130,240,14,INK);
     txt(5,131,g->points?"SERVE TABLE":"PICK UP ORDER",g->points?GOLD:MINT);
     num(94,131,mg_cafe_table(g,g->score+g->misses)+1,WHITE);
@@ -471,24 +496,35 @@ static void mg_cafe_scene(const MgRound*g){
     rect(176,134,58,4,SLATE);
     rect(176,134,58*g->budget/mg_cafe_period(g->level),4,g->budget<24?RED:GOLD);
 }
+static int mg_cafe_action(MgRound*g){
+    g->flash=22;
+    if(mg_cafe_cell(g)!=mg_cafe_target(g)){
+        g->budget-=8;g->event=0;return 0;
+    }
+    if(!g->points){g->points=1;g->event=1;return 0;}
+    g->points=0;g->score++;g->event=2;return 1;
+}
 static int mg_cafe_step(MgRound*g,int held,int press){
     int complete=0;
+    if(g->flash)g->flash--;
+    /* Only the final two ticks of a walk may buffer an interaction.
+       A press cannot travel across another cell or an expired ticket. */
+    if(g->move>=4&&(press&1))g->jumpBuffer=1;
     if(!g->move){
-        g->dx=g->dy=0;
-        if(press&1){
-            if(mg_cafe_cell(g)==mg_cafe_target(g)){
-                if(!g->points)g->points=1;
-                else {g->points=0;g->score++;complete=1;}
-            }else g->budget-=8;
-        }else if((held&64)&&g->y>0)g->dy=-1;
+        g->dx=g->dy=0;g->jumpBuffer=0;
+        if(press&1)complete=mg_cafe_action(g);
+        else if((held&64)&&g->y>0)g->dy=-1;
         else if((held&128)&&g->y<2)g->dy=1;
         else if((held&16)&&g->x<3)g->dx=1;
         else if((held&32)&&g->x>0)g->dx=-1;
     }
     if((g->dx||g->dy)&&++g->move==6){
         g->x+=g->dx;g->y+=g->dy;g->dx=g->dy=g->move=0;
+        if(g->jumpBuffer){g->jumpBuffer=0;complete=mg_cafe_action(g);}
     }
-    if(!complete&&--g->budget<=0){g->misses++;g->points=0;complete=1;}
+    if(!complete&&--g->budget<=0){
+        g->misses++;g->points=g->jumpBuffer=0;complete=1;g->event=3;g->flash=22;
+    }
     if(complete){
         if(g->score+g->misses==g->total)
             return g->score<g->goal?MG_MISS:g->misses?MG_CLEAR:MG_GREAT;

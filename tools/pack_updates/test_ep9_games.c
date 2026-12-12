@@ -101,6 +101,19 @@ static void cafe_orders(void){
         capture=0;
         assert(total==6+2*level&&score==total);cases++;
     }
+    /* Press A during the final tick of every delivery walk. The real
+       frame loop must collect at the exact destination, never twice. */
+    for(int level=0;level<3;level++)for(int timetable=0;timetable<12;timetable++){
+        setup();int at=1,t=4,score=-1,total=-1;
+        for(int i=0;i<6+2*level;i++){
+            cafe_walk(&at,1,&t);buttons[t++]=1;t++;
+            cafe_walk(&at,table[charts[timetable%3][(i+2*level)%10]],&t);
+            buttons[t-1]|=1;t+=2;
+        }
+        capture=1;
+        assert(game(4,level,(unsigned)timetable,&score,&total)==MG_GREAT);
+        capture=0;assert(score==total&&total==6+2*level);cases++;
+    }
     /* Miss an order without picking anything up; then recover. */
     for(int level=0;level<3;level++){
         setup();int at=1,t=4+120-22*level,score=-1,total=-1;
@@ -117,7 +130,24 @@ static void cafe_orders(void){
         assert(mg_cafe_step(&r,0,1)==MG_PLAY&&r.points&&!r.score);
         cases++;
     }
-    printf("Cafe Table Service: %d full and partial real-controller shifts, pickup and wrong-table refusal passed\n",cases);
+    /* Late arrival, early tap, and expiration use the real step routine. */
+    for(int at=0;at<12;at++)for(int dir=0;dir<4;dir++)for(int edge=1;edge<=5;edge++){
+        int dx=(int[]){1,-1,0,0}[dir],dy=(int[]){0,0,1,-1}[dir];
+        int x=at%4+dx,y=at/4+dy;if(x<0||x>3||y<0||y>2)continue;
+        MgRound r={.total=6,.goal=4,.budget=120,.x=at%4,.y=at/4,.dx=dx,.dy=dy,.move=edge};
+        int target=x+4*y==1;
+        assert(mg_cafe_step(&r,0,1)==MG_PLAY);
+        while(r.move)assert(mg_cafe_step(&r,0,0)==MG_PLAY);
+        assert(r.x==x&&r.y==y&&!r.jumpBuffer&&!r.score);
+        assert(r.points==(target&&edge>=4));
+        if(edge>=4)assert(r.event==(target?1:0)&&r.flash>0);
+        if(edge==4){
+            r=(MgRound){.total=6,.goal=4,.budget=1,.x=at%4,.y=at/4,.dx=dx,.dy=dy,.move=4};
+            assert(mg_cafe_step(&r,0,1)==MG_PLAY&&r.misses==1&&!r.jumpBuffer);
+            assert(mg_cafe_step(&r,0,0)==MG_PLAY&&!r.points&&!r.score);
+        }
+    }
+    printf("Cafe Table Service: %d full, buffered and partial real-controller shifts; exact arrival, wrong-station and expired-ticket guards passed\n",cases);
 }
 static void check_inactive_turnout(void){
     /* Both levers can be set before selecting that side of the junction.

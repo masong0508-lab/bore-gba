@@ -142,3 +142,7 @@ Cafe replay preflight: retain a released frame after the explicit start press. I
 ## EP8 dirty-region clock rendering
 
 Both Watch decks keep their stable heading, portrait and control strip on dial selection and moves. Cursor updates transfer 236×67×2 = 31,624 bytes instead of 76,800 (58.8% less transfer); turn, undo and reset updates transfer 236×107×2 = 50,504 bytes (34.2% less). Board changes and returning from the journal still force full redraws. Repeated hints already at the selected dial and empty undo/reset do no transfer. No added persistent RAM or save changes. Host framebuffer fixture compares cursor and solve transitions in both decks against a complete redraw using deterministic drawing primitives. Native link and actual hardware frame timing remain to be checked.
+
+## EP9 Cafe interaction and depth polish
+
+Table Service now buffers A only in the last two ticks of the current walking step, then resolves it against the exact arrival cell. Early taps do not carry across cells, and expired tickets clear a buffered action. Adds brief pickup, service, wrong-station and expiry feedback and seated customers with the waiting customer's raised hand, drawn behind the table top. No change to score thresholds, wages, trip clock, story ranks or save format. Tests add 36 full buffered controller shifts to the previous 39 replays and exercise all adjacent-cell arrival directions, early presses and expiry boundaries. New native and standard builds are required; real frame-rate impact is not yet measured.
