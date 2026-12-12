@@ -80,7 +80,7 @@ static int bfStop,bfShake,bfFlashT,bfSlow,bfWtfT,bfFadeY,bfLive,bfPics;
 static int bfShownHp[2],bfShownTr[2],bfShownT,bfShownW;
 static const char *bfCall;static int bfCallT;static char bfCallB[12];
 static int bfMayMoon,bfCodeOn,hhPUid;
-static int round_count,frames,live_steps,script[3],pause_mode,pause_used,menu_calls;
+static int round_count,frames,live_steps,script[3],pause_mode,pause_used,menu_calls,expected_health=100;
 static void vsync(void){assert(++frames<5000);R_TM2D++;}
 static u16 keyNow(void){if(pause_mode&&!pause_used&&bfLive&&live_steps==2){pause_used=1;return K_START;}return 0;}
 static void bfReset(Bf*f,int x,int face){f->x=x*256;f->y=0;f->face=face;f->hp=f->trail=100;f->st=FS_IDLE;f->popped=0;if(f==bfF){round_count++;live_steps=0;}}
@@ -93,7 +93,7 @@ static void bfTauntGo(Bf*f){(void)f;abort();}
 static void bfFxTiles(void){}
 static void bfWtfTiles(void){}
 static void bfArRows(int a,int b){(void)a;(void)b;}
-static void bfHud(int t){bfShownT=t;}
+static void bfHud(int t){assert(bfF[0].hp==expected_health&&bfF[0].trail==expected_health&&bfF[1].hp==100);bfShownT=t;}
 static void bfHudBars(int t){bfShownT=t;}
 static void bfShow(int n){(void)n;}
 static void bfBanner(const char*a,const char*b){(void)a;(void)b;}
@@ -112,7 +112,7 @@ static void trial(int a,int b,int outcome){
     memset(bfF,0,sizeof bfF);bfF[0].wins=a;bfF[1].wins=b;
     static const int seq[4][3]={{0,0,0},{1,1,1},{0,1,0},{1,0,1}};
     memcpy(script,seq[outcome],sizeof script);round_count=frames=live_steps=0;bfLive=0;
-    int got=bfMatch(0),winner=outcome%2,rounds=outcome<2?2:3;
+    int got=bfMatch(0,2,100),winner=outcome%2,rounds=outcome<2?2:3;
     if(got!=!winner||round_count!=rounds||bfF[winner].wins!=2||bfF[1-winner].wins!=rounds-2){
         fprintf(stderr,"fresh match from %d-%d outcome=%d returned %d after %d rounds, wins %d-%d\n",a,b,outcome,got,round_count,bfF[0].wins,bfF[1].wins);abort();
     }
@@ -128,7 +128,13 @@ int main(void){
     pause_mode=4;pause_used=menu_calls=0;trial(2,2,2);assert(pause_used&&menu_calls==1);cases++;
     for(int mode=0;mode<2;mode++)for(int choice=0;choice<5;choice++){help_mode=mode;pause_mode=choice;menu_calls=help_calls=0;assert(bfPause(mode)==(choice==2));assert(menu_calls==1&&help_calls==(choice==3));cases++;}
     pause_mode=2;pause_used=menu_calls=round_count=frames=live_steps=bfLive=0;memset(bfF,0,sizeof bfF);
-    assert(bfMatch(0)==-1&&pause_used&&menu_calls==1&&round_count==1);cases++;
+    assert(bfMatch(0,2,100)==-1&&pause_used&&menu_calls==1&&round_count==1);cases++;
+    pause_mode=0;
+    for(int hp=25;hp<=100;hp+=75)for(int result=0;result<2;result++){
+        expected_health=hp;script[0]=result;round_count=frames=live_steps=bfLive=0;memset(bfF,0,sizeof bfF);
+        assert(bfMatch(0,1,hp)==!result&&round_count==1&&bfF[result].wins==1);cases++;
+    }
+    expected_health=100;
     printf("%d Arcade fresh-score, best-of-three, ladder, rematch, pause/resume and quit routes passed\n",cases);
 }
 '''
@@ -219,6 +225,62 @@ static void hud(void){
 int main(void){ordering();hud();for(helpMode=0;helpMode<2;helpMode++)assert(!bfPause(helpMode));assert(helpRows==24);puts("24 mode-specific move-list rows fit the actual game font");return 0;}
 '''
 
+CIRCUIT_PREFIX = r'''
+#include "rival_circuit.h"
+static const struct {const char*nm;} bfLadder[9]={{"R0"},{"R1"},{"R2"},{"R3"},{"R4"},{"R5"},{"R6"},{"R7"},{"R8"}};
+static int menus[48],nmenu,at,results[12],nresult,resultAt,chosenMode,chosenCard,expectedRival[12],expectedRule,scouts;
+static int menu(const char*t,const char*const*items,int n){
+    assert(at<nmenu&&items&&n>0);
+    int c=menus[at++];assert(c>=-1&&c<n);
+    if(!strncmp(t,"BOUT",4)){assert(n==3);assert(!strcmp(items[1],"SCOUTING REPORT"));}
+    return c;
+}
+static void helpScreen(const char*t,const char*const*l,int n){assert(!strcmp(t,"RIVAL SCOUT")&&n==5&&l[0]);scouts++;}
+static int trial(int mode,int rival,int rule){
+    assert(mode==chosenMode&&rival==expectedRival[resultAt]&&rule==expectedRule);
+    assert(resultAt<nresult);
+    return results[resultAt++];
+}
+static int bfRun(int rival,int rule){return trial(0,rival,rule);}
+static int bz3dRun(int rival,int rule){return trial(1,rival,rule);}
+'''
+CIRCUIT_TEST = r'''
+static void setup(const int*keys,int nk,const int*outcomes,int nr){
+    memcpy(menus,keys,nk*sizeof *keys);nmenu=nk;at=0;
+    memcpy(results,outcomes,nr*sizeof *outcomes);nresult=nr;resultAt=scouts=0;
+}
+int main(void){
+    int routes=0;
+    for(int mode=0;mode<2;mode++)for(int card=0;card<3;card++)for(int mask=0;mask<8;mask++){
+        chosenMode=mode;chosenCard=card;expectedRule=BF_RULE_CIRCUIT;
+        BfCircuit c;assert(bfCircuitStart(&c,card));int seen=0,wins=0,score[3];
+        for(int i=0;i<3;i++){
+            int rival=bfCircuitRival(&c);assert(rival>=0&&rival<9&&!(seen&(1<<rival)));seen|=1<<rival;
+            expectedRival[i]=rival;score[i]=(mask>>i)&1;
+            BfCircuit old=c;assert(!bfCircuitResult(&c,-1)&&!memcmp(&old,&c,sizeof c));
+            assert(bfCircuitResult(&c,score[i]));wins+=score[i];
+        }
+        assert(c.wins==wins&&c.bout==3&&bfCircuitRival(&c)<0&&!bfCircuitResult(&c,1));
+        int keys[]={5,mode,card,1,0,0,0,2};
+        setup(keys,8,score,3);assert(bfModePick()==0&&at==nmenu&&resultAt==nresult&&scouts==1);routes++;
+    }
+    // Cancelled bout does not consume its rival; leaving confirmation can resume.
+    chosenMode=0;expectedRule=BF_RULE_CIRCUIT;expectedRival[0]=expectedRival[1]=0;expectedRival[2]=1;expectedRival[3]=2;
+    {int keys[]={5,0,0,0,0,0,0,0,2},scores[]={-1,1,1,0};
+     setup(keys,9,scores,4);assert(!bfModePick()&&at==nmenu&&resultAt==4);routes++;}
+    // Comeback uses a one-round 25 HP rule without changing ladder rules.
+    for(int mode=0;mode<2;mode++)for(int rival=0;rival<9;rival++){
+        chosenMode=mode;expectedRule=BF_RULE_COMEBACK;expectedRival[0]=rival;
+        int keys[]={4,mode,rival,2},scores[]={1};setup(keys,4,scores,1);
+        assert(!bfModePick()&&at==nmenu&&resultAt==1);
+        assert(bfStartingHealth(rival,BF_RULE_COMEBACK)==25&&bfRoundsNeeded(rival,BF_RULE_COMEBACK)==1);
+        routes++;
+    }
+    assert(bfStartingHealth(-1,BF_RULE_PRACTICE)==100&&bfRoundsNeeded(-1,BF_RULE_PRACTICE)==2);
+    printf("%d native circuit, scout, cancellation and comeback menu routes passed\n",routes);
+}
+'''
+
 with tempfile.TemporaryDirectory(prefix='bortua-expansion-') as td:
     td = Path(td)
     feel = (ROOT / 'source/feel.h').read_text()
@@ -226,6 +288,7 @@ with tempfile.TemporaryDirectory(prefix='bortua-expansion-') as td:
     b = feel.index('\n', feel.index('static inline int fcos', a))
     (td / 'fsin.h').write_text(feel[a:b] + '\n')
     units = {
+        'circuit': COMMON + CIRCUIT_PREFIX + ''.join(fn(BALLZ,n) for n in ('bfPlayTrial','bfScout','bfPracticePick','bfCircuitPick','bfModePick')) + CIRCUIT_TEST,
         'arcade': COMMON + ARCADE_PREFIX + re.search(r'^static const u16 bfKon[^\n]*', ARCADE, re.M).group() + '\n' + fn(ARCADE, 'bfPause') + fn(ARCADE, 'bfMatch') + ARCADE_TEST,
         'render': COMMON + RENDER_PREFIX + ''.join(fn(MAIN.replace('IWRAM_THUMB __attribute__((noclone)) ', ''), n) for n in ('fIdx','fCode','fNext','tw','text')) + fn(BALLZ, 'bzAddBalls') + fn(BALLZ, 'bzDrawList') + fn(BALLZ, 'bzBar') + fn(BALLZ, 'bzHudBars') + fn(BALLZ, 'bzHud') + RENDER_HELP + fn(ARCADE, 'bfPause') + RENDER_TEST,
     }
