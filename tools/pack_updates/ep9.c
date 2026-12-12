@@ -277,7 +277,11 @@ static void title(void){
  rect(0,0,240,160,INK);panorama(92,0);
  panel(12,10,216,75);
  center(18,"EXPANSION 09",MINT);
+#ifdef BORE_LINKED_TRIP
+ letters(72,33,"BORE EP9",GOLD,2);
+#else
  letters(72,33,"Bore 1.5",GOLD,2);
+#endif
  center(57,"THE LAST TRAM",WHITE);
  center(71,"A BORE 2 PRELUDE",ICE);
  person(119,123,0,0);dog(100,123,0);
