@@ -65,7 +65,9 @@ ARCADE_PREFIX = r'''
 #define BF_BAN1 90
 #define BFA_RINGL 29
 #define BFA_RINGR 210
-#define TICKS_FRAME 1
+#include "fight_input.h"
+static int tick_quantum=1;
+#define TICKS_FRAME tick_quantum
 #define VRAM_ADDR 0
 static u16 R_TM2D;
 static u32 REG_DMA3SAD,REG_DMA3DAD,REG_DMA3CNT;
@@ -81,10 +83,26 @@ static int bfShownHp[2],bfShownTr[2],bfShownT,bfShownW;
 static const char *bfCall;static int bfCallT;static char bfCallB[12];
 static int bfMayMoon,bfCodeOn,hhPUid;
 static int round_count,frames,live_steps,script[3],pause_mode,pause_used,menu_calls,expected_health=100;
+static int input_test,input_sent,input_seen;
 static void vsync(void){assert(++frames<5000);R_TM2D++;}
-static u16 keyNow(void){if(pause_mode&&!pause_used&&bfLive&&live_steps==2){pause_used=1;return K_START;}return 0;}
+static u16 keyNow(void){
+ if(input_test&&!input_sent&&bfLive&&live_steps==2){input_sent=1;return K_A|K_RIGHT;}
+ if(pause_mode&&!pause_used&&bfLive&&live_steps==2){pause_used=1;return K_START;}
+ return 0;
+}
 static void bfReset(Bf*f,int x,int face){f->x=x*256;f->y=0;f->face=face;f->hp=f->trail=100;f->st=FS_IDLE;f->popped=0;if(f==bfF){round_count++;live_steps=0;}}
-static void bfStep(Bf*f,Bf*o,u16 k,u16 pr){(void)o;(void)k;(void)pr;if(f==bfF&&bfLive&&++live_steps>=6){int winner=script[round_count-1];bfF[1-winner].hp=0;bfF[1-winner].st=FS_KO;}}
+static void bfStep(Bf*f,Bf*o,u16 k,u16 pr){
+ (void)o;
+ if(f==bfF&&bfLive){
+  ++live_steps;
+  if(input_test){
+   if(live_steps==2&&input_test==1)bfStop=3;
+   if(live_steps==3){assert(pr==K_A&&k==(K_A|K_RIGHT));input_seen++;}
+   else assert(!pr);
+  }
+  if(live_steps>=6){int winner=script[round_count-1];bfF[1-winner].hp=0;bfF[1-winner].st=FS_KO;}
+ }
+}
 static int bfFree(const Bf*f){return f->st==FS_IDLE;}
 static u16 bfAi(Bf*f,Bf*o){(void)f;(void)o;return 0;}
 static int bfDist(void){return 80;}
@@ -135,6 +153,27 @@ int main(void){
         assert(bfMatch(0,1,hp)==!result&&round_count==1&&bfF[result].wins==1);cases++;
     }
     expected_health=100;
+    for(int kind=1;kind<=2;kind++){
+        input_test=kind;input_sent=input_seen=0;tick_quantum=kind==1?1:2;
+        round_count=frames=live_steps=bfLive=0;script[0]=0;memset(bfF,0,sizeof bfF);
+        assert(bfMatch(0,1,100)==1&&input_sent==1&&input_seen==1);
+    }
+    input_test=0;tick_quantum=1;
+    for(unsigned held=0;held<1024;held++)for(unsigned edge=0;edge<1024;edge++){
+        FightInput q={0};u16 state=0;
+        fight_input_latch(&q,(u16)held,(u16)edge,K_A|K_B|K_L);
+        fight_input_latch(&q,0,0,K_A|K_B|K_L);
+        unsigned expected=edge&(K_A|K_B|K_L);
+        assert(fight_input_take(&q,K_DOWN,&state)==expected&&state==(expected?held:K_DOWN));
+        assert(!fight_input_take(&q,K_DOWN,&state)&&state==K_DOWN);
+    }
+    {FightInput q={0};u16 held=0;
+     fight_input_latch(&q,K_A|K_LEFT,K_A,K_A|K_B);
+     fight_input_latch(&q,K_B|K_RIGHT,K_B,K_A|K_B);
+     assert(fight_input_take(&q,0,&held)==K_B&&held==(K_B|K_RIGHT));
+     fight_input_latch(&q,K_A,K_A,K_A|K_B);fight_input_clear(&q);
+     assert(!fight_input_take(&q,0,&held)&&held==0);}
+    puts("Arcade actual hit-stop and zero-step input replay, 1,048,576 latch combinations and no invented throw passed");
     printf("%d Arcade fresh-score, best-of-three, ladder, rematch, pause/resume and quit routes passed\n",cases);
 }
 '''
@@ -248,6 +287,51 @@ static void hud(void){
 int main(void){ordering();fitProjection();hud();for(helpMode=0;helpMode<2;helpMode++)assert(!bfPause(helpMode));assert(helpRows==24);puts("24 mode-specific move-list rows fit the actual game font");return 0;}
 '''
 
+SPHERE_PREFIX = r'''
+#include "bortua3dvisual.h"
+static u16 fb[SW*SH],expected[SW*SH];
+static int cX0,cY0;
+static unsigned cW=SW,cH=SH;
+'''
+SPHERE_TEST = r'''
+/* Independent scalar reference for the original three overlaid discs.
+ * Check actual framebuffer bytes, including the untouched clip border.
+ * The reference scans pixels, never uses the production width table. */
+static void scalarDisc(int x,int y,int r,u16 col){
+    if(r<1)r=1;if(r>BZ_RMAX)r=BZ_RMAX;
+    for(int yy=cY0;yy<cY0+(int)cH;yy++)for(int xx=cX0;xx<cX0+(int)cW;xx++){
+        int dx=xx-x,dy=yy-y;
+        if(dy>=-r&&dy<=r&&dx*dx+dy*dy<=r*r+r)expected[yy*SW+xx]=col;
+    }
+}
+static void oldBall(int x,int y,int r,const u16*m){
+    if(r<=4){scalarDisc(x,y,r,m[1]);return;}
+    if(r>BZ_RMAX)r=BZ_RMAX;
+    scalarDisc(x,y,r,m[0]);scalarDisc(x-r/6,y-r/6,r*4/5,m[1]);
+    if(r>=9)scalarDisc(x-r*2/5,y-r*2/5,r*2/5,m[2]);
+}
+int main(void){
+    static const u16 colors[]={123,456,789};
+    int checks=0,empty=0;
+    for(int clip=0;clip<3;clip++){
+        cX0=clip==2?36:0;cY0=clip?26:0;cW=clip==2?168:SW;cH=clip==2?102:SH-cY0;
+        for(int r=0;r<=52;r++){
+            const int xx[]={cX0-r-1,cX0-r,cX0,cX0+r,cX0+(int)cW/2,cX0+(int)cW-r,cX0+(int)cW,cX0+(int)cW+r-1,cX0+(int)cW+r};
+            const int yy[]={cY0-r-1,cY0-r,cY0,cY0+(int)cH/2,cY0+(int)cH,cY0+(int)cH+r};
+            for(unsigned i=0;i<sizeof xx/sizeof *xx;i++)for(unsigned j=0;j<sizeof yy/sizeof *yy;j++){
+                memset(fb,0x65,sizeof fb);memcpy(expected,fb,sizeof fb);
+                oldBall(xx[i],yy[j],r,colors);bzBallDraw(xx[i],yy[j],r,colors);
+                assert(!memcmp(fb,expected,sizeof fb));checks++;
+                int written=0;for(int p=0;p<SW*SH;p++)written+=fb[p]!=0x6565;
+                empty+=!written;
+            }
+        }
+    }
+    assert(empty>0);
+    printf("%d BALLZ clipped sphere pixel comparisons; %d fully empty draws verified\\n",checks,empty);
+    return 0;
+}
+'''
 CIRCUIT_PREFIX = r'''
 #include "rival_circuit.h"
 #include "bortua_fit.h"
@@ -399,6 +483,7 @@ with tempfile.TemporaryDirectory(prefix='bortua-expansion-') as td:
         'fit': COMMON + FIT_PREFIX + ''.join(fn(ARCADE,n) for n in ('bfMul','bfLift','bfRamp','bfPalMake','bfSetYou')) + fn(BALLZ,'bfFitPreview2D') + fn(BALLZ,'bfFitEdit') + FIT_TEST,
         'circuit': COMMON + CIRCUIT_PREFIX + ''.join(fn(BALLZ,n) for n in ('bfPlayTrial','bfScout','bfPracticePick','bfCircuitPick','bfModePick')) + CIRCUIT_TEST,
         'arcade': COMMON + ARCADE_PREFIX + re.search(r'^static const u16 bfKon[^\n]*', ARCADE, re.M).group() + '\n' + fn(ARCADE, 'bfPause') + fn(ARCADE, 'bfMatch') + ARCADE_TEST,
+        'sphere': COMMON + SPHERE_PREFIX + fn(MAIN.replace('IWRAM_ARM ', ''), 'discLut') + fn(BALLZ, 'bzDisc') + fn(BALLZ, 'bzBallDraw') + SPHERE_TEST,
         'render': COMMON + RENDER_PREFIX + ''.join(fn(MAIN.replace('IWRAM_THUMB __attribute__((noclone)) ', ''), n) for n in ('fIdx','fCode','fNext','tw','text')) + fn(BALLZ, 'bzAddBalls') + fn(BALLZ, 'bzDrawList') + fn(BALLZ, 'bzBar') + fn(BALLZ, 'bzHudBars') + fn(BALLZ, 'bzHud') + RENDER_HELP + fn(ARCADE, 'bfPause') + RENDER_TEST,
     }
     for name in sys.argv[1:] or units:

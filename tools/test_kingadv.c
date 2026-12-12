@@ -19,7 +19,57 @@ static int fresh(void){ memset(&R,0,sizeof R); memset(B,0,sizeof B); R.tier=0; R
 static int has(int kind){ KAdv a[KA_MAX]; int n=kaAdvise(&S,a,KA_MAX); for(int i=0;i<n;i++) if(a[i].kind==kind) return 1; return 0; }
 static int first(void){ KAdv a[KA_MAX]; int n=kaAdvise(&S,a,KA_MAX); return n?a[0].kind:-1; }
 static void roadAround(int b){ int adj[8], n=ksAdj(&S,&S.B[b],adj); for(int i=0;i<n;i++) if(S.cells[adj[i]]==KT_GRASS) { ksRoadSet(&S,adj[i]%S.dim,adj[i]/S.dim,1); break; } }
+static void networkTest(void){
+    int checks=0;
+    for(int layout=0;layout<64;layout++){
+        CHECK(fresh()==KSE_OK,"network init");
+        int d=S.dim,c=d/2;
+        memset(S.cells,KT_GRASS,(unsigned)(d*d));
+        int store=ksPlace(&S,KB_STORE,c-6,c-2,1),other=ksPlace(&S,KB_STORE,c+4,c-2,layout&1);
+        int work=ksPlace(&S,KB_WOODCUT,c-1,c+3,1),site=ksPlace(&S,KB_HUT,c+4,c+3,0);
+        int home=ksPlace(&S,KB_HUT,c-6,c+3,1);
+        CHECK(store>=0&&other>=0&&work>=0&&site>=0&&home>=0,"network buildings");
+        for(int x=c-6;x<=c+5;x++){
+            if(x==c-2&&(layout&2))continue;
+            if(x==c+2&&(layout&4))continue;
+            CHECK(ksRoadSet(&S,x,c,1)==KSE_OK,"main road");
+        }
+        if(layout&8)CHECK(ksRoadSet(&S,c-1,c+1,1)==KSE_OK,"worker approach");
+        CHECK(ksRoadSet(&S,c-1,c+2,1)==KSE_OK,"worker door");
+        if(layout&16)CHECK(ksRoadSet(&S,c+4,c+1,1)==KSE_OK,"site approach");
+        if(layout&32)CHECK(ksRoadSet(&S,c+4,c+2,1)==KSE_OK,"site door");
+        /* Compare nearest store against every completed store's actual
+         * production BFS map, including in-progress maps. */
+        int ref[KS_MAXN];for(int j=0;j<S.nN;j++)ref[j]=255;
+        for(int i=0;i<R.nB;i++)if(B[i].lvl&&ksT(B[i].type)->kind==KK_STORE){
+            int slot=ksMapFor(&S,i);CHECK(slot>=0,"map slot");
+            for(int step=0;step<KS_MAXN&&!S.mapReady[slot];step++)ksBfs(&S);
+            CHECK(S.mapReady[slot],"reference complete");
+            for(int j=0;j<S.nN;j++)if(S.dist[slot][j]<ref[j])ref[j]=S.dist[slot][j];
+        }
+        static KSim before;static KRealm realmBefore;static KBld bBefore[KS_MAXB];
+        before=S;realmBefore=R;memcpy(bBefore,B,sizeof B);
+        KaNetwork report;kaNetworkReport(&S,&report);
+        CHECK(!memcmp(&before,&S,sizeof S)&&!memcmp(&realmBefore,&R,sizeof R)&&!memcmp(bBefore,B,sizeof B),"report read-only");
+        int served=0;for(int j=0;j<S.nN;j++)served+=ref[j]<255;
+        CHECK(report.roads==S.nN&&report.served==served,"road coverage");
+        CHECK(report.status[home]==KAN_NOT_NEEDED,"built home excluded");
+        for(int i=0;i<R.nB;i++)if(i!=home){
+            int adj[8],n=ksAdj(&S,&B[i],adj),best=255,road=0;
+            for(int j=0;j<n;j++)for(int node=0;node<S.nN;node++)if(S.nodeCell[node]==adj[j]){road=1;if(ref[node]<best)best=ref[node];}
+            int expected=!road?KAN_NO_ROAD:B[i].lvl&&B[i].type==KB_STORE?KAN_STORE:best==255?KAN_UNREACHABLE:KAN_CONNECTED;
+            CHECK(report.status[i]==expected&&report.steps[i]==best,"building %d status %d vs %d",i,report.status[i],expected);
+            checks++;
+        }
+    }
+    CHECK(fresh()==KSE_OK,"no-store init");
+    int c=S.dim/2,b=ksPlace(&S,KB_QUARRY,c,c,1);
+    roadAround(b);KaNetwork n;kaNetworkReport(&S,&n);
+    CHECK(n.status[b]==KAN_NO_STORE&&!n.served,"no store available");
+    printf("Kingdom network report: %d building snapshots, 64 road layouts and live map parity checked\n",checks);
+}
 int main(void){
+    networkTest();
     printf("== kingadv: the advisor\n"); int d, c; char t[64];
     CHECK(fresh()==KSE_OK,"init"); d=S.dim; c=d/2; CHECK(first()==-1,"an empty realm needs no advice");
     // a producer and no storehouse

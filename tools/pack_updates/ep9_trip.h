@@ -367,22 +367,28 @@ static void challenge(Life*s,int id,int rank){
  static const char *const scores[]={"HITS","DISCS","DROPS","SENT"};
  static const char *const clear[]={"JO SAVED THE RECORDING.","REX DOES A VICTORY LAP.","THE BOSS ADDS YOU TO THE ROSTER.","THE CONDUCTOR SIGNS YOUR TIMECARD."};
  static const char *const retry[]={"TAP THE SHOWN KEY AT THE STRIPE.","JUMP FOR HIGH DISCS. RUN FOR LOW.","FOLLOW GOLD. BLUE MARKS THE NEXT.","TRACE THE GOLD RAIL TO WANTED."};
- int j=id-2,score,total;
- int points=game(j,rank,(s->day-1)*4+s->phase,&score,&total);
- if(points<0)return;
- int pay=0;
- if(points){
-  pay=challengePay(s,j,rank,points);
-  if(j<3&&s->won[j]<(unsigned)rank+1)s->won[j]=rank+1;
-  tick(s,pay);
+ int j=id-2;
+ for(;;){
+  int score,total;
+  int points=game(j,rank,(s->day-1)*4+s->phase,&score,&total);
+  if(points<0)return;
+  int pay=0;
+  if(points){
+   pay=challengePay(s,j,rank,points);
+   if(j<3&&s->won[j]<(unsigned)rank+1)s->won[j]=rank+1;
+   tick(s,pay);
+  }
+  street(s,id*120+60,0,0);
+  panel(6,91,228,64);
+  txt(14,100,points==2?"GREAT RUN!":points?"CLEARED!":"TRY AGAIN / NO TIME OR CASH LOST",points?GOLD:PINK);
+  txt(14,114,scores[j],ICE);num(50,114,score,WHITE);txt(67,114,"/",GRAY);num(79,114,total,WHITE);
+  txt(135,114,"PAY",ICE);num(162,114,pay*10,MINT);
+  txt(14,127,points?clear[j]:retry[j],WHITE);
+  txt(14,140,points?"A NEXT  B BACK":"R RETRY SAME COURSE  A/B BACK",MINT);
+  int k=readkey();
+  if(points||!(k&256))return;
+  /* Failed attempts do not change the timetable, ranks or wallet. */
  }
- street(s,id*120+60,0,0);
- panel(6,91,228,64);
- txt(14,100,points==2?"GREAT RUN!":points?"CLEARED!":"TRY AGAIN / NO TIME OR CASH LOST",points?GOLD:PINK);
- txt(14,114,scores[j],ICE);num(50,114,score,WHITE);txt(67,114,"/",GRAY);num(79,114,total,WHITE);
- txt(135,114,"PAY",ICE);num(162,114,pay*10,MINT);
- txt(14,127,points?clear[j]:retry[j],WHITE);
- txt(14,140,"A NEXT",MINT);readkey();
 }
 #include "ep9_waterfront.h"
 static void visitStop(Life*s,int id){
