@@ -36,7 +36,7 @@ static void center(int y,const char*s,int c){txt(120-3*len(s),y,s,c);}
 static void letters(int x,int y,const char*s,int c,int z){(void)z;txt(x,y,s,c);}
 static int buttons[2400],frame,menu[12],used,count;
 static const char *wantedSite,*wantedShoulder;
-static int wantedDistance,sawDirection;
+static int wantedDistance,sawDirection,retryShift,retryFrame;
 static int backIndex(void){return frame&1;}
 static int keys(void){return buttons[frame];}
 static void present(void){
@@ -50,7 +50,24 @@ static void present(void){
 static int readkey(void){
  assert(used<count && "the stop must return after the scripted actions");
  memcpy(cards[used],lines[100],sizeof cards[used]);
- return menu[used++];
+ int key=menu[used++];
+ if(retryShift&&(key&256)&&strstr(lines[100],"TRY AGAIN")){
+  retryFrame=frame;
+  int start=frame,side=0,points[2]={0};
+  static const int timetable[]={3,1,4,2,3,4};
+  memset(buttons,0,sizeof buttons);
+  if(retryShift==2){buttons[start+1]=2;return key;}
+  buttons[start+2]=1;
+  for(int i=0;i<6;i++){
+   int target=timetable[i]-1,t=start+5+24*i;
+   assert(t+4<2400);
+   if(side!=target/2)buttons[t]=64;
+   side=target/2;
+   if(points[side]!=target%2)buttons[t+2]=side?16:32;
+   points[side]=target%2;buttons[t+4]=1;
+  }
+ }
+ return key;
 }
 #include "ep9_games.h"
 #ifdef BORE_LINKED_TRIP
@@ -116,6 +133,17 @@ static void tram_shift(void){
  assert(s.day==31&&s.phase==0&&s.cash==20&&s.end==1&&used==5);
  assert(s.won[0]==2&&s.won[1]==1&&s.won[2]==3);
  signal_receipt(10,10,200);
+}
+static void replay_failed_shift(void){
+ Life start={.day=1,.cash=6},s=start;
+ inputs((int[]){64,1,1,256,1},5);
+ retryShift=1;retryFrame=0;visitStop(&s,5);retryShift=0;
+ assert(retryFrame>0&&used==count&&strstr(cards[3],"TRY AGAIN"));
+ assert(s.day==1&&s.phase==1&&s.cash==15);signal_receipt(6,6,90);
+ s=start;inputs((int[]){64,1,1,256},4);
+ retryShift=2;retryFrame=0;visitStop(&s,5);retryShift=0;
+ assert(retryFrame>0&&used==count&&!memcmp(&s,&start,sizeof s));
+ puts("Last Tram failed shift retry: same timetable, one successful payout and cancelled retry preserve state");
 }
 static void cafe_wages(void){
  for(int cash=0;cash<=63;cash++){
@@ -507,7 +535,7 @@ int main(void){
  assert(restore(&a,"22222S3Y")&&a.day==1&&a.cash==6);
  assert(restore(&a,"5ZZZZZZY")&&a.day==31&&a.cash==63&&a.phase==3&&a.cut==3&&a.won[2]==3);
  ticket(&a,code);assert(strcmp(code,"5ZZZZZZY")==0);
- cafe_wages();challenge_quotes();tram_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();
+ cafe_wages();challenge_quotes();tram_shift();replay_failed_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();
  inputs((int[]){2},1);trip();assert(used==1);
  puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts, three boarding routes and three waterfront manifests and 1386 bag/pin/stop cases passed");
 }
