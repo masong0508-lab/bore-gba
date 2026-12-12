@@ -7,6 +7,7 @@ on:
       - 'tools/test_legacy_transfer.c'
       - 'tools/test_legacy_export.py'
       - 'tools/test_legacy_expansion.py'
+      - 'tools/test_legacy_household_plan.c'
       - 'source/expand.h'
       - 'source/night_record.h'
       - 'source/ep9_passport.h'
@@ -32,3 +33,5 @@ jobs:
         run: |
           python3 tools/test_legacy_export.py
           python3 tools/test_legacy_expansion.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -fno-pie -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all tools/test_legacy_household_plan.c -o /tmp/legacy-household-plan
+          ASAN_OPTIONS=detect_leaks=0 /tmp/legacy-household-plan
