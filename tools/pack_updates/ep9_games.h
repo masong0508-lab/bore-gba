@@ -35,13 +35,13 @@ static void mg_common(const MgRound *g,int id){
 /* Rotate three authored courses using the existing saved day/phase.
    Timetable zero remains the original release chart and route. */
 static int mg_set(const MgRound*g){return g->timetable%3;}
-static const char*mg_schedule_name(const MgRound*g,int id){
+static const char*mg_schedule_name(unsigned timetable,int id){
  static const char*const names[3][3]={
   {"STAGE / FIRST SET","STAGE / AFTER HOURS","STAGE / BLUE HOUR"},
   {"FETCH / PIER DASH","FETCH / LOW TIDE","FETCH / PARK CIRCUIT"},
   {"COURIER / MARKET","COURIER / DOCKS","COURIER / CROSS TOWN"}
  };
- return id==3?"SIGNAL BOX / ROUTE TO WANTED":names[id][mg_set(g)];
+ return id==3?"SIGNAL BOX / ROUTE TO WANTED":names[id][timetable%3u];
 }
 static void mg_intro(const MgRound*g,int id){
     static const char *const first[]={"MATCH THE FALLING ARROW OR A","JUMP THE FENCES WITH A OR UP","FOLLOW THE ROADS WITH THE D PAD","UP FLIPS THE MAIN SWITCH"};
@@ -51,7 +51,7 @@ static void mg_intro(const MgRound*g,int id){
     rect(16,40,212,94,INK);
     rect(13,36,212,94,c);
     rect(15,38,208,90,DEEP);
-    txt(25,46,mg_schedule_name(g,id),c);
+    txt(25,46,mg_schedule_name((unsigned)g->timetable,id),c);
     txt(25,62,first[id],WHITE);
     txt(25,75,second[id],WHITE);
     txt(25,88,third[id],ICE);
