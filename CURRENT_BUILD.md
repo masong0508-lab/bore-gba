@@ -1259,3 +1259,8 @@ M51 [GBA build](https://github.com/masong0508-lab/bore-gba/actions/runs/47018776
 ## Continue from this checkpoint
 
 Continue from the latest verified revision in the build record. Priorities after M61 include individual household schedules and relationships, independent residence construction, and skating. Larger neighborhoods require versioned save migration. [Codex handoff](docs/BORE1_CODEX_HANDOFF.md) · [Ordered roadmap](docs/BORE1_SNES_ROADMAP.md)
+
+
+### Legacy copy-guide follow-up
+
+Source checkpoint 1cac1846dd446e6f533efcc6a85e10346eacc303 retains the native fighter build verified by run 48926220226, artifact 16595783377. Its ordinary GBA/SNES release gates remain separate. The new legacy-transfer-copy-guide-next line adds a temporary page-marking guide (Down mark/unmark, Up next unmarked) to all legacy password displays; navigation, group checksum, contents review and source data are unchanged. The family companion now accurately indicates that an updated family-import build is required. The source export regression covers all three resident card sizes, mark clearing, wraparound, completed sets and exact packet round trips. Candidate validation is pending; do not confuse marked pages with successful imports.

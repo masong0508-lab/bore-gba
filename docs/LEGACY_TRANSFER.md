@@ -123,3 +123,8 @@ The household-card menu now includes Review Family Links, showing every unordere
 ## Optional Watch history extension
 
 Scope 3 retains the original bytes when the new optional presence bit 8 is clear. When it is set, append the exact 27-byte version-1 Watch record after the other optional data and before CRC32. This expands the maximum packet from 148 to 175 bytes (eight pages); all original layouts remain readable in the updated decoder. Old scope-3 readers reject the new bit rather than silently losing the Watch history. No changes to scope-1 resident or scope-2 household cards. Review Expansion History shows the frozen shared cartridge missions, player expansion records and all 26 best turn counts. The sequel does not yet import this scope-3 archive. If an optional resident field is unrepresentable, the source card menu now marks only that format unavailable and leaves valid shorter formats selectable.
+
+
+## Copied-page guide candidate
+
+The password display now shows a session-only marked-page count. Down marks or unmarks the currently displayed page; Up jumps to the next unmarked page, wrapping through the set. L/R and A still move between pages, and Select still opens the selected resident's contents review. Marks indicate pages the player has manually copied, not proof that BORE 2 accepted them; they reset when the display is reopened. The household companion requires a BORE 2 build with family import. No wire bytes, source save or destination mapping rules change. Regression coverage exercises all three card lengths, skipped pages, wraparound, completion, a fresh display and exact decoded packets.
