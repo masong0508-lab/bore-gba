@@ -12,9 +12,12 @@ typedef uint8_t u8;typedef uint16_t u16;
 #define XPF
 #define RGB(r,g,b) ((u16)((r)|((g)<<5)|((b)<<10)))
 enum {GOLD=1,WHITE=2,DIMC=3,K_A=1,K_B=2,K_SEL=4,K_START=8,K_RIGHT=16,K_LEFT=32,K_UP=64,K_DOWN=128,K_R=256,K_L=512};
+enum {LK_HSTYLE,LK_HAT,LK_BEARD,LK_GLASS,LK_EYES,LK_TOPSTY,LK_N};
+static u8 look[LK_N]={2,1,0,3,4,2};
+static u16 base[7]={0,RGB(24,19,12),0,0,0,RGB(8,4,2),RGB(12,20,25)};
 static WatchRecord watchRecord;
 static u8 sgPid=7;
-static int sgDirty,frames,toasts,switchOwner;
+static int sgDirty,frames,toasts,switchOwner,portraitFrames;
 static struct {const char*nm;} xmEpi[20];
 static u16 buttons[2048];static int at,count;
 static void push(int key){assert(count+2<2048);buttons[count++]=(u16)key;buttons[count++]=0;}
@@ -31,7 +34,7 @@ static int tw(const char*s,int sc){return (int)strlen(s)*sc;}
 static void rect(int x,int y,int w,int h,u16 c){(void)c;assert(x>=0&&y>=0&&x+w<=240&&y+h<=160);}
 static void box(int x,int y,int w,int h){rect(x,y,w,h,0);}
 static void disc(int x,int y,int r,u16 c){rect(x-r,y-r,2*r+1,2*r+1,c);}
-static void text(int x,int y,const char*s,u16 c,int scale){(void)c;(void)scale;assert(x>=0&&y>=0&&y<160&&s);}
+static void text(int x,int y,const char*s,u16 c,int scale){(void)c;(void)scale;assert(x>=0&&y>=0&&y<160&&s);if(!strcmp(s,"WATCH PORTRAIT"))portraitFrames++;}
 static void uiPresent(void){frames++;}
 static void vsync(void){}
 static void toast(const char*s){assert(!strcmp(s,"WATCH RECORD READY  SAVE GAME"));toasts++;}
@@ -45,7 +48,25 @@ static void solve(int level){
  assert(steps==d->par&&steps==watchPar[level]);
 }
 static void finish(void){buttons[count++]=K_B;exEpiWatch(0);assert(at==count&&frames>0);}
+static void portraitCheck(void){
+    u8 style[EPH_ROWS],before[EPH_ROWS],savedLook[LK_N];memcpy(savedLook,look,LK_N);
+    ephSeed(style,look[0],look[1],look[2],look[3],look[4],look[5]);
+    memcpy(before,style,sizeof style);
+    int countOptions=0;
+    for(int i=0;i<EPH_ROWS;i++)for(int option=0;option<ephCount[i];option++){
+        style[i]=(u8)option;ephPortrait(21,43,4,style,base[1],base[5],base[6]);
+        ephPortrait(214,5,1,style,base[1],base[5],base[6]);countOptions++;
+    }
+    memcpy(style,before,sizeof style);
+    begin();count=1;push(K_RIGHT);push(K_DOWN);push(K_LEFT);buttons[count++]=K_A;
+    ephEdit(style,base[1],base[5],base[6]);assert(at==count&&style[0]==(before[0]+1)%ephCount[0]&&style[1]==(before[1]+ephCount[1]-1)%ephCount[1]);
+    memcpy(before,style,sizeof style);
+    begin();count=1;push(K_RIGHT);buttons[count++]=K_B;ephEdit(style,base[1],base[5],base[6]);assert(at==count&&!memcmp(before,style,sizeof style));
+    assert(!memcmp(savedLook,look,LK_N));
+    printf("%d original Watch portrait options rendered at both scales, apply/cancel preserved resident\n",countOptions);
+}
 int main(void){
+ portraitCheck();
  for(int i=0;i<20;i++)xmEpi[i].nm="CHAPTER";
  watchRecordReset(&watchRecord,sgPid);
  begin();
@@ -54,6 +75,7 @@ int main(void){
  assert(watchRecordPresent(&watchRecord,7)&&!watchRecordPresent(&watchRecord,8));
  WatchRecord full=watchRecord;
  begin();solve(0);finish();assert(!sgDirty&&!toasts&&!memcmp(&full,&watchRecord,sizeof full));
+ begin();push(K_START);push(K_RIGHT);push(K_A);solve(0);finish();assert(!sgDirty&&!toasts&&!memcmp(&full,&watchRecord,sizeof full)&&portraitFrames>0);
  begin();push(K_A);finish();assert(!sgDirty&&!toasts&&!memcmp(&full,&watchRecord,sizeof full));
  unsigned char bytes[WATCH_RECORD_BYTES]={1};
  memcpy(bytes+1,full.best,WATCH_BOARDS);

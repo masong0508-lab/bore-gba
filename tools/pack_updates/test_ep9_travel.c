@@ -128,6 +128,31 @@ static void cafe_wages(void){
   else assert(s.phase==3&&s.day==1&&screen_has("YOUR WALLET IS FULL."));
  }
 }
+static void challenge_quotes(void){
+ int checks=0;
+ for(int id=0;id<4;id++)for(int rank=0;rank<3;rank++)
+ for(int grade=0;grade<=2;grade++)for(int cash=0;cash<64;cash++)
+ for(int flat=0;flat<4;flat++)for(int end=0;end<2;end++){
+  Life s={.day=9,.cash=(unsigned)cash,.flat=(unsigned)flat,.end=(unsigned)end};
+  Life before=s;
+  int want=grade?6+3*(grade-1)+3*rank+5*end+(id==2&&flat>=2?2:0)+(id==0&&flat==3?3:0):0;
+  if(want>63-cash)want=63-cash;
+  assert(challengePay(&s,id,rank,grade)==want&&!memcmp(&s,&before,sizeof s));
+  checks++;
+ }
+ /* Real difficulty menus at all three timetable positions. Cancel the
+    menu after reading the advertised payouts; don't start a game. */
+ for(int id=2;id<=4;id++)for(int rank=0;rank<3;rank++)for(int set=0;set<3;set++){
+  Life s={.day=1,.phase=(unsigned)set,.cash=60,.flat=3,.end=1,.pet=1};
+  Life before=s;int script[]={128,128,2};
+  inputs(script+2-rank,rank+1);visitStop(&s,id);
+  int clear,great;
+  assert(sscanf(lines[118]," CLEAR PAY %d GREAT PAY %d",&clear,&great)==2);
+  assert(clear==30&&great==30&&used==count&&!memcmp(&before,&s,sizeof s));
+  assert(screen_has(mg_schedule_name((unsigned)set,id-2)));
+ }
+ printf("EP9 venue quotes: %d pure grade/bonus/wallet cases and 27 real schedule/menu previews passed\n",checks);
+}
 static void board_routes(void){
  Life s={.day=1,.cash=6};
  inputs((int[]){1},1);assert(!notes(&s));
@@ -482,7 +507,7 @@ int main(void){
  assert(restore(&a,"22222S3Y")&&a.day==1&&a.cash==6);
  assert(restore(&a,"5ZZZZZZY")&&a.day==31&&a.cash==63&&a.phase==3&&a.cut==3&&a.won[2]==3);
  ticket(&a,code);assert(strcmp(code,"5ZZZZZZY")==0);
- cafe_wages();tram_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();
+ cafe_wages();challenge_quotes();tram_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();
  inputs((int[]){2},1);trip();assert(used==1);
  puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts, three boarding routes and three waterfront manifests and 1386 bag/pin/stop cases passed");
 }

@@ -295,8 +295,9 @@ static void ltExport(void){
         if(i==1)preview.present&=LT_NEEDS|LT_SKILLS|LT_EFFECTS;
         if(i==2)preview.present=0;
         int n=lt_encode(&preview,bytes,sizeof bytes);
-        if(!n){toast("THIS BORE NEEDS A NEWER TRANSFER FORMAT");return;}
-        char*e=slCat(sizeRows[i],sizeNames[i]);e=slCat(e,"  ");e=slNum(e,lt_page_count(n));slCat(e," PAGES");
+        char*e=slCat(sizeRows[i],sizeNames[i]);e=slCat(e,"  ");
+        if(n){e=slNum(e,lt_page_count(n));slCat(e," PAGES");}
+        else slCat(e,"UNAVAILABLE");
         sizes[i]=sizeRows[i];
     }
     sizes[3]="BACK";

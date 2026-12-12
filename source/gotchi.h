@@ -69,6 +69,8 @@ static void goMinute(void){   // sims.h simMinute: it lives on while you play, a
 #define GL_P 4
 // One bit per LCD dot; the last displayed rows make an unchanged picture free.
 // Both bitmaps together use 128 bytes instead of the old 512-byte byte grid.
+#include "gotchi_parts.h"
+static u16 goKit EWRAM_BSS;
 static u32 goDot[16] EWRAM_BSS, goDrawn[16] EWRAM_BSS;
 static u8 goLcdValid EWRAM_BSS, goLcdDark EWRAM_BSS;
 static void gdClear(void){ for(int y=0;y<16;y++) goDot[y]=0; }
@@ -92,7 +94,7 @@ static void goScene(int fr,int look){   // the blob on the LCD (look: -1 left, 1
     if(!(go.fl&GF_ON)){ return; }
     if((go.fl&GF_SLEEP)&&(go.fl&GF_DARK)){ gdArt(gaZ,5,24,2+bob,0); return; }
     int fl=look?look<0:(fr&2)!=0;
-    switch(go.stage){
+    if(!gp_pose(goDot,goKit,go.stage,(unsigned)fr,look,0))switch(go.stage){
     case GS_EGG: gdArt(gaEgg[bob],12,10,3,0); break;
     case GS_BABY: gdArt(gaBaby,8,x+2,7-bob,fl); break;
     case GS_CHILD: gdArt(gaChild,10,x+1,5-bob,fl); break;
@@ -416,8 +418,41 @@ static void goAct(int i){
     goTick(); goSave();
 }
 // ---- THE HANDHELD (expand.h exModeRun) ----
+/* A fitting preview uses the same LCD stamps as the care screen.
+ * All changes are visit-local; cancel keeps the previously worn outfit. */
+static void goPartsEdit(void){
+    unsigned kit=goKit&GP_ON?goKit:gp_seed(look[LK_SHAPE],look[LK_HSTYLE],look[LK_HAT],look[LK_EYES],look[LK_GLASS],look[LK_MOUTH],look[LK_SHOE]);
+    int row=0,dirty=1;u16 prev=keyNow();
+    for(;;){
+        if(dirty){
+            box(3,1,234,157);text(12,8,"POCKET PARTS",GOLD,1);text(130,8,"THIS VISIT ONLY",DIMC,1);
+            rect(8,30,88,88,RGB(9,17,15));rect(11,33,82,82,RGB(19,23,14));
+            gp_pose(goDot,kit,4,0,1,1);
+            for(int y=0;y<16;y++)for(int x=8;x<24;x++)
+                rect(12+5*(x-8),34+5*y,4,4,(goDot[y]>>x)&1u?RGB(4,6,3):RGB(17,21,12));
+            for(int i=0;i<GP_FIELDS;i++){
+                int y=30+18*i;
+                rect(103,y,129,16,i==row?RGB(9,18,20):RGB(4,8,13));
+                text(107,y+4,gpLabels[i],i==row?GOLD:DIMC,1);
+                text(170,y+4,gpNames[i][(kit>>(3*i))&7u],WHITE,1);
+            }
+            text(12,123,"UP/DOWN PICK  LEFT/RIGHT CHANGE",DIMC,1);
+            text(12,135,"A WEAR  B CANCEL  SELECT REMOVE",GOLD,1);
+            text(12,147,"AFTER HATCH  CARE STAYS THE SAME",DIMC,1);uiPresent();dirty=0;
+        }else vsync();
+        u16 k=keyNow(),pr=k&~prev;prev=k;
+        if(pr&(K_B|K_START))break;
+        if(pr&K_A){goKit=(u16)(kit|GP_ON);break;}
+        if(pr&K_SEL){goKit=0;break;}
+        if(pr&(K_UP|K_DOWN))row=(row+(pr&K_UP?4:1))%5;
+        else if(pr&(K_LEFT|K_RIGHT))kit=gp_step(kit,row,pr&K_LEFT?-1:1);
+        else continue;
+        dirty=1;sfxPlay(SFX_TICK);
+    }
+    goBody();
+}
 XPF static int goRun(void){
-    objHideAll(); REG_DISPCNT=0x0403;
+    objHideAll(); REG_DISPCNT=0x0403;goKit=0;
     if(!(go.fl&GF_ON)){ goNew(); goSave(); }
     goBody(); int sel=0, fr=0; u16 prev=keyNow(); static char nb[28]; goMa=goMb=0; goMT=0;
     goScene(0,0); goLcd(0); goIcons(sel);
@@ -428,7 +463,8 @@ XPF static int goRun(void){
         if(pr&(K_B|K_START)) break;
         int redraw=0;
         if(pr&K_RIGHT){ sel=(sel+1)&7; redraw=1; } if(pr&K_LEFT){ sel=(sel+7)&7; redraw=1; }
-        if(pr&K_A){ goAct(sel); redraw=1; prev=keyNow(); }
+        if(pr&K_SEL){goPartsEdit();redraw=1;prev=keyNow();}
+        else if(pr&K_A){ goAct(sel); redraw=1; prev=keyNow(); }
         if((t%30)==0){ fr++; goTick(); if((t%600)==0) goSave(); redraw=1; if(goNeeds()&&(fr&7)==0) sfxPlay(SFX_TICK); }
         if(goMT&&!--goMT) redraw=1;
         if(!redraw){ vsync(); continue; }
@@ -436,9 +472,9 @@ XPF static int goRun(void){
         if(!goMT){ char*e=slCat(nb,goNames[go.nm]); e=slCat(e,"  "); slCat(e,go.stage>=GS_TEEN?goFormNm[go.stage][go.form]:goStNm[go.stage]); goMa=nb; goMb=goIconNm[sel]; }
         goMsgDraw();
         if(!(go.fl&GF_ON)){ goMsg("IT WENT BACK TO ITS HOME PLANET","A NEW EGG WILL COME"); uiPresent(); for(int i=0;i<180;i++) vsync();
-            goNew(); goSave(); goBody(); goScene(0,0); goLcd(0); goIcons(sel); goMsg("A NEW EGG","KEEP IT CLOSE"); }
+            goKit=0;goNew(); goSave(); goBody(); goScene(0,0); goLcd(0); goIcons(sel); goMsg("A NEW EGG","KEEP IT CLOSE"); }
         uiPresent();
     }
-    goSave(); return go.stage;
+    goKit=0;goSave(); return go.stage;
 }
 static void sgEncGotchi(SlW*w){ goSave(); volatile u8*m=SRAM_BASE+GO_OFF; for(int i=0;i<GO_LEN;i++) slwPut(w,m[i]); }

@@ -33,7 +33,7 @@ EP6's caravan now has Royal Dispatch beside Market Calendar. The four original c
 
 ## Native fitting room and Gold Watch records
 
-Choose Create a Bore in EP4 Fight Modes to edit a fighter for the current visit only. Build, skin, hair and gear colors are resolved from the active resident with optional overrides. The editor shows the actual Arcade idle sprite or the native BALLZ model; Start toggles the preview, L/R changes the two tabs, Up/Down selects a field, Left/Right changes it, Select resets, A applies and B cancels. 2D seat and trim are sprite-only, while 3D head and hair change display silhouette only. The nine rivals also have individual 3D head/hair silhouettes. No live resident appearance, unlock, save field or attack/collision attribute changes; the fitting choices reset when leaving Fight Modes. EP5 and EP9 continue to use the active save's resident with no creator.
+Choose Create a Bore in EP4 Fight Modes to edit a fighter for the current visit only. Build, skin, hair and gear colors are resolved from the active resident with optional overrides. The editor shows the actual Arcade idle sprite or the native BALLZ model. The 3D preview frames the projected spheres within its own panel, without altering match geometry; Start cycles front, Arcade 2D, side A, back and side B previews, L/R changes the two tabs, Up/Down selects a field, Left/Right changes it, Select resets, A applies and B cancels. 2D seat and trim are sprite-only, while 3D head and hair change display silhouette only. The nine rivals also have individual 3D head/hair silhouettes. No live resident appearance, unlock, save field or attack/collision attribute changes; the fitting choices reset when leaving Fight Modes. EP5 and EP9 continue to use the active save's resident with no creator.
 
 EP8's shelf now opens Gold Watch directly, without requiring a live mission; closing credits remain gated by completed story missions. The native player file now retains best turns, solved and Gold counts for all 26 boards across visits and reloads. The regular non-linked build retains visit-only records. A completed board advances to an unfinished board, then one needing Gold. A 4,928-byte immutable lookup plus 52-byte offset table replaces the authored deck's search on input; exact distance/hints are independently checked by the reverse-BFS regression. The native candidate writes only an optional checked player-file chunk when scores have improved. No new fixed battery address or campaign reward.
 
@@ -42,6 +42,20 @@ EP8's shelf now opens Gold Watch directly, without requiring a live mission; clo
 Choose VIEW TRAVEL CARD in Last Tram's saved-trip menu to read the existing eight-symbol backup code, day/time, return stop, wallet, Jo relationship, Rex status, apartment upgrades, three game ranks and ending state without entering or changing the episode. The source-linked title now identifies itself as BORE EP9. The older pinned overlay title is unchanged.
 
 The native delivery manifest identifies the exact source commit, all nine episode numbers, the seven ordinary BPS slot patches, the two linked episodes and SHA-256 checksums for the ROMs, patches and documentation. The packaging gate independently reconstructs each pack and the whole cartridge in forward/reverse patch order. EP5 requires EP4; EP9 requires a saved life. Do not mix these files with the regular seven-pack ROM or the pinned December 9 overlay patch family.
+
+## New record review candidate
+
+Native EP5's saved-shift menu now offers View Bay Records, showing all five warehouse zones, exact best push counts and medals, and the remaining one-time milestone wages. The review never enters gameplay or changes money, resident appearance or the save. The expansion history archive includes the new EP8 best scores when available and offers three read-only review panels. These changes are candidates pending their own tests.
+
+## Restored native pocket customization
+
+In EP7, press Select on the handheld care screen for Pocket Parts. Its five rows contain the original six head, eye, mouth, body and feet choices. A wears the outfit, B cancels, Select removes it. It applies to hatched pet stages, not the egg or dark sleeping screen, and is reset on leaving the visit or replacing the pet. The care record and active Bore's appearance are untouched. In EP8, Start opens the optional original six-row Watch portrait editor; A applies, B cancels. The small portrait uses the active resident's colors and appearance choices as its initial state. Editing never resets the puzzle or changes the resident or saved best scores. These are session-only cosmetics, not additional creators in Night Shift or Last Tram.
+
+## Rotating Last Tram activity schedules
+
+The trip clock now selects one of three authored course sets for Neon Stage, Fetch and Courier. First Set/Pier Dash/Market retain the original timetable-zero charts. After Hours/Low Tide/Docks and Blue Hour/Park Circuit/Cross Town add two different note charts, obstacle sequences and delivery routes. The schedule repeats every three game phases (the day cap and eight-symbol card remain unchanged); all three difficulties use the same timing and rank progression rules as before. Signal Box retains its original twelve-position platform timetable.
+
+The venue displays the current course and exact CLEAR/GREAT payout for the highlighted difficulty before play, including the existing apartment and encore bonuses and wallet capacity. The receipt uses the same helper. No time or money is lost by declining the preview, and no additional save fields are needed. This follow-up requires its own native and pinned overlay tests.
 
 ## Compatibility and test limits
 

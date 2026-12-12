@@ -27,6 +27,11 @@ typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32;
 #define SH 160
 #define RGB(r,g,b) ((u16)((r)|((g)<<5)|((b)<<10)))
 #define WHITE RGB(31,31,31)
+#define GOLD RGB(31,26,6)
+#define DIMC RGB(18,22,28)
+enum {LK_SHAPE,LK_HSTYLE,LK_HAT,LK_EYES,LK_GLASS,LK_MOUTH,LK_SHOE,LK_N};
+static u8 look[LK_N];
+static u16 partKeys[32];static int partAt,partCount;
 enum { K_A=1, K_B=2, K_SEL=4, K_START=8, K_RIGHT=16, K_LEFT=32, K_UP=64, K_DOWN=128, K_R=256 };
 enum { SFX_TICK, SFX_STICK, SFX_BONK, SFX_MUNCH, SFX_FLUSH, V_yahoo, QE_GOTCHI };
 enum { GA_FEED, GA_SNACK, GA_PLAY, GA_CLEAN, GA_MED, GA_SCOLD, GA_LIGHT, GA_N };
@@ -38,7 +43,7 @@ static int lnoteT, installed=1, night, frames, full_copies, partial_copies, menu
 static int events[GA_N], voices, sounds, saw_loss, saw_egg, menu_calls;
 static u8 random_byte;
 static uint64_t rect_calls, pixel_writes, copied_bytes;
-enum { DR_IDLE, DR_WHICH, DR_COPY, DR_BEAT, DR_STAR, DR_FIRE, DR_HOP, DR_TRAIL, DR_HELD_A, DR_REPLACE, DR_STATS };
+enum { DR_IDLE, DR_WHICH, DR_COPY, DR_BEAT, DR_STAR, DR_FIRE, DR_HOP, DR_TRAIL, DR_HELD_A, DR_REPLACE, DR_STATS, DR_PARTS };
 static int driver, win_mask, cancel_phase;
 static u16 cancel_key, last_key;
 static u8 which_sent[5];
@@ -51,6 +56,7 @@ static u8 rnd8(void);
 static int xpHave(int p), simIsNight(void), isqrtI(int n);
 static void rect(int x,int y,int w,int h,u16 c), disc(int x,int y,int r,u16 c);
 static void s2rr(int x,int y,int w,int h,u16 c);
+static void box(int x,int y,int w,int h){rect(x,y,w,h,RGB(2,3,6));}
 static int text(int x,int y,const char *s,u16 c,int scale), tw(const char *s,int scale);
 static char *slCat(char *out,const char *s), *slNum(char *out,int n);
 static u16 keyNow(void);
@@ -68,6 +74,7 @@ static int feedback(void){
 }
 static u16 keyNow(void){
     assert(frames<5000); u16 key=0;
+    if(driver==DR_PARTS){assert(partAt<partCount);return partKeys[partAt++];}
     if(driver==DR_HELD_A) key=K_A;
     else if(driver==DR_REPLACE) key=saw_egg?K_B:0;
     else if(driver==DR_STATS) key=frames?K_START:0;
@@ -187,7 +194,7 @@ static void fixture(void){
     memset(SRAM_BASE,0xa5,sizeof SRAM_BASE); memset(fb,0x1b,sizeof fb); memset(events,0,sizeof events);
     memset(which_sent,0,sizeof which_sent); goClear(); go.fl=GF_ON; go.stage=GS_CHILD;
     go.hun=go.hap=3; go.wt=5; go.disc=50; go.age=1; goStage=go.stage;
-    goMa=goMb=0; goMT=0; goLcdValid=0; goBeepT=0;
+    goMa=goMb=0; goMT=0; goLcdValid=0; goBeepT=0;goKit=0;
     installed=1; night=frames=full_copies=partial_copies=menu_calls=voices=sounds=saw_loss=saw_egg=0;
     copied_bytes=rect_calls=pixel_writes=0; driver=DR_IDLE; menu_choice=0; win_mask=31;
     cancel_phase=0; cancel_key=last_key=0; random_byte=0;hop_sent=0;
@@ -382,7 +389,47 @@ static void saves_and_loss(void){
     puts("all eight legacy stage/form records, neighboring bytes, 20-byte player chunk, absent-pack suspension/resume, checksum rejection and visible saved replacement egg passed");
     assert(records==8);
 }
-int main(void){ pictures(); rendering_work(); fireflyMath(); trailMath(); games(); rewards(); saves_and_loss(); return 0; }
+static void edit_parts(const u16*keys,int n){
+    memcpy(partKeys,keys,n*sizeof *keys);partAt=0;partCount=n;driver=DR_PARTS;
+    goPartsEdit();assert(partAt==partCount);
+}
+static void pocketParts(void){
+    fixture();
+    /* Exhaust every original five-part combination at every life stage,
+       checking both facings, row bounds, and exact horizontal reflection. */
+    int cases=0;u32 a[16],b[16];
+    for(unsigned h=0;h<6;h++)for(unsigned e=0;e<6;e++)for(unsigned m=0;m<6;m++)for(unsigned t=0;t<6;t++)for(unsigned f=0;f<6;f++){
+        unsigned kit=GP_ON|h|(e<<3)|(m<<6)|(t<<9)|(f<<12);
+        assert(gp_valid(kit));
+        for(int i=0;i<GP_FIELDS;i++)assert(gp_step(gp_step(kit,i,1),i,-1)==kit);
+        for(int stage=1;stage<=4;stage++)for(unsigned bob=0;bob<2;bob++){
+            assert(gp_pose(a,kit,stage,bob,1,0)&&gp_pose(b,kit,stage,bob,-1,0));
+            u32 visible=0;
+            for(int y=0;y<16;y++){
+                u32 flip=0;for(int x=0;x<12;x++)if((a[y]>>(10+x))&1u)flip|=1u<<(21-x);
+                assert(!(a[y]&~(0xfffu<<10))&&b[y]==flip);visible|=a[y];
+            }
+            assert(visible);cases++;
+        }
+    }
+    assert(!gp_valid(GP_ON|6)&&!gp_valid(0x10000u));
+    assert(!gp_pose(a,GP_ON,0,0,0,0)&&!gp_pose(a,0,4,0,0,0));
+    for(int i=0;i<LK_N;i++)look[i]=(u8)(i+1);
+    u8 beforeLook[LK_N];memcpy(beforeLook,look,sizeof look);
+    Gotchi before=go;u8 saved[sizeof SRAM_BASE];memcpy(saved,SRAM_BASE,sizeof saved);
+    unsigned seed=gp_seed(look[LK_SHAPE],look[LK_HSTYLE],look[LK_HAT],look[LK_EYES],look[LK_GLASS],look[LK_MOUTH],look[LK_SHOE]);
+    const u16 apply[]={0,K_RIGHT,0,K_DOWN,0,K_LEFT,0,K_A};
+    edit_parts(apply,sizeof apply/sizeof *apply);
+    assert(goKit==(GP_ON|gp_step(gp_step(seed,0,1),1,-1)));
+    assert(gp_pose(a,goKit,go.stage,0,1,0));goScene(0,1);assert(!memcmp(a,goDot,sizeof a));
+    exact_lcd(0);
+    u16 worn=goKit;
+    const u16 cancel[]={0,K_LEFT,0,K_B};edit_parts(cancel,4);assert(goKit==worn);
+    const u16 remove[]={0,K_SEL};edit_parts(remove,2);assert(!goKit);
+    assert(!memcmp(&before,&go,sizeof go)&&!memcmp(saved,SRAM_BASE,sizeof saved)&&!memcmp(beforeLook,look,sizeof look));
+    printf("Pocket Parts: %d original costume/stage/facing pairs, actual apply/cancel/remove, LCD and source-save isolation passed\n",cases);
+}
+int main(void){ pictures(); rendering_work(); fireflyMath(); trailMath(); pocketParts(); games(); rewards(); saves_and_loss(); return 0; }
 '''
 
 

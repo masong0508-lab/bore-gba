@@ -32,8 +32,18 @@ static void mg_common(const MgRound *g,int id){
     txt(7,149,tips[id],WHITE);
     txt(195,149,"B BACK",GRAY);
 }
-static void mg_intro(int id){
-    static const char *const name[]={"STAGE","FETCH","COURIER","SIGNAL BOX / ROUTE TO WANTED"};
+/* Rotate three authored courses using the existing saved day/phase.
+   Timetable zero remains the original release chart and route. */
+static int mg_set(const MgRound*g){return g->timetable%3;}
+static const char*mg_schedule_name(unsigned timetable,int id){
+ static const char*const names[3][3]={
+  {"STAGE / FIRST SET","STAGE / AFTER HOURS","STAGE / BLUE HOUR"},
+  {"FETCH / PIER DASH","FETCH / LOW TIDE","FETCH / PARK CIRCUIT"},
+  {"COURIER / MARKET","COURIER / DOCKS","COURIER / CROSS TOWN"}
+ };
+ return id==3?"SIGNAL BOX / ROUTE TO WANTED":names[id][timetable%3u];
+}
+static void mg_intro(const MgRound*g,int id){
     static const char *const first[]={"MATCH THE FALLING ARROW OR A","JUMP THE FENCES WITH A OR UP","FOLLOW THE ROADS WITH THE D PAD","UP FLIPS THE MAIN SWITCH"};
     static const char *const second[]={"TAP AT THE STRIPE FOR A HIT","CATCH HIGH AND LOW DISCS","REACH EACH GOLD MAILBOX","LEFT/RIGHT FLIP THE SIDE POINTS"};
     static const char *const third[]={"CHAIN HITS FOR A GREAT SHOW","THREE CRASHES END YOUR RUN","CARS COST TIME   BLUE NEXT","A SENDS EARLY. TWO ERRORS END IT"};
@@ -41,7 +51,7 @@ static void mg_intro(int id){
     rect(16,40,212,94,INK);
     rect(13,36,212,94,c);
     rect(15,38,208,90,DEEP);
-    txt(25,46,name[id],c);
+    txt(25,46,mg_schedule_name((unsigned)g->timetable,id),c);
     txt(25,62,first[id],WHITE);
     txt(25,75,second[id],WHITE);
     txt(25,88,third[id],ICE);
@@ -53,12 +63,20 @@ static void mg_intro(int id){
 /* Stage. The authored chart plays at three tempos. Edge-triggered input
    prevents holding one lane or mashing chords through the whole song. */
 static int mg_beat(const MgRound *g,int i){
-    static const unsigned char swing[]={0,0,0,4,0,0,5,0};
-    return 58+i*(25-4*g->level)+swing[i&7];
+    static const unsigned char swing[3][8]={{0,0,0,4,0,0,5,0},{0,3,0,0,5,0,2,0},{0,0,4,0,2,5,0,0}};
+    return 58+i*(25-4*g->level)+swing[mg_set(g)][i&7];
 }
 static int mg_lane(int level,int i){
     static const unsigned char song[]={0,2,3,1,2,0,1,3,0,3,2,2,1,0,3,1,0,2,1,3};
     return song[(i+3*level)%20];
+}
+static int mg_stage_lane(const MgRound*g,int i){
+    static const unsigned char extra[2][20]={
+      {3,1,0,2,1,3,2,0,2,1,1,3,0,2,3,0,1,2,0,3},
+      {1,3,2,0,3,1,0,2,0,2,3,1,2,0,1,3,2,1,3,0}
+    };
+    int set=mg_set(g);
+    return set?extra[set-1][(i+3*g->level)%20]:mg_lane(g->level,i);
 }
 static void mg_note(int x,int y,int lane,int c){
     rect(x-10,y-6,20,13,INK);
@@ -116,7 +134,7 @@ static void mg_stage(const MgRound *g){
     for(int i=g->score+g->misses;i<g->total;i++){
         int dy=mg_beat(g,i)-t;
         if(dy>49)break;
-        int lane=mg_lane(g->level,i);
+        int lane=mg_stage_lane(g,i);
         mg_note(129+29*lane,115-2*dy,lane,cols[lane]);
     }
 }
@@ -127,7 +145,7 @@ static int mg_tap(MgRound *g,int press){
     if(g->flash)g->flash--;
     int key=press&(1|16|32|64|128);
     if(delta < -window || (key && delta<=window)){
-        int lane=mg_lane(g->level,i);
+        int lane=mg_stage_lane(g,i);
         g->lane=lane;g->flash=15;
         if(delta>=-window&&key==keysForLane[lane]){
             g->score++;g->streak++;
@@ -147,11 +165,15 @@ static int mg_tap(MgRound *g,int press){
 /* Fetch. Some floating discs have no fence. Running underneath these
    is safe but misses the disc. Start a jump up to four ticks before landing. */
 static int mg_disc(const MgRound *g,int i){
-    static const unsigned char chart[]={1,0,2,0,1,2,0,1,0,2,1,0,2,1,0,1,2,0};
-    return chart[(i+g->level*2)%18];
+    static const unsigned char chart[3][18]={
+      {1,0,2,0,1,2,0,1,0,2,1,0,2,1,0,1,2,0},
+      {0,2,0,1,0,2,1,0,1,0,2,0,1,2,0,2,1,0},
+      {2,1,0,2,0,1,0,1,2,0,2,1,0,1,0,2,0,1}
+    };
+    return chart[mg_set(g)][(i+g->level*2)%18];
 }
 static int mg_due(const MgRound *g,int i){
-    return 72+i*(42-g->level*4)+(i%3==1?4:0);
+    return 72+i*(42-g->level*4)+((i+mg_set(g))%3==1?4:0);
 }
 static int mg_height(int jump){return jump*(30-jump)*37/225;}
 static void mg_fetch(const MgRound *g){
@@ -225,8 +247,12 @@ static int mg_link(int x,int y){
     return y>=0&&y<3&&((cross[y]>>x)&1);
 }
 static int mg_stop(const MgRound *g,int n){
-    static const unsigned char stops[]={4,23,13,1,26,14,5,21,12,15,6,22};
-    return stops[n+g->level*2];
+    static const unsigned char stops[3][12]={
+      {4,23,13,1,26,14,5,21,12,15,6,22},
+      {17,9,26,2,25,7,27,5,15,4,22,1},
+      {4,11,24,5,12,21,6,25,2,27,9,13}
+    };
+    return stops[mg_set(g)][n+g->level*2];
 }
 static int mg_car(const MgRound *g,int j){
     int v=(g->frame+(g->level==2?g->frame/2:0)+j*91+36)&255;
@@ -371,13 +397,12 @@ static int game(int id,int difficulty,unsigned timetable,int *score,int *total){
     MgRound g;
     /* Keep the freestanding image free of libc initialization calls. */
     for(unsigned k=0;k<sizeof g;k++)((volatile unsigned char *)&g)[k]=0;
-    g.level=difficulty;
+    g.level=difficulty;g.timetable=timetable%12;
     g.total=id==0?12+4*difficulty:id==1?10+4*difficulty:4+2*difficulty;
     g.goal=id==2?g.total:(g.total*2+2)/3;
     g.lives=id==1?3:0;
     g.seconds=18+7*difficulty;g.budget=g.seconds*30;
     if(id==3){
-        g.timetable=timetable%12;
         g.total=6+2*difficulty;g.goal=g.total-1;g.budget=mg_signal_period(difficulty);
     }
     int previous=keys(),ready=0;
@@ -392,7 +417,7 @@ static int game(int id,int difficulty,unsigned timetable,int *score,int *total){
         mg_common(&g,id);
         if(id==2&&g.flash)txt(154,5,g.event?"OK":"-1",g.event?MINT:RED);
         int hud=keys();
-        if(!ready)mg_intro(id);
+        if(!ready)mg_intro(&g,id);
         int drawn=keys();
         present();
         int held=keys(),press=(mid&~previous)|(hud&~mid)|(drawn&~hud)|(held&~drawn);

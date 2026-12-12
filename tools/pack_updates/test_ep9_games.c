@@ -88,8 +88,61 @@ static void check_inactive_turnout(void){
     shownErrors=-1;mg_common(&g,3);assert(shownErrors==1);
     capture=0;calls=0;
 }
+/* Independently authored fixture schedules. Drive the actual frame loop
+ * for all twelve timetable positions and all three difficulties. */
+static void rotating_courses(void){
+ static const unsigned char lanes[3][20]={
+  {0,2,3,1,2,0,1,3,0,3,2,2,1,0,3,1,0,2,1,3},
+  {3,1,0,2,1,3,2,0,2,1,1,3,0,2,3,0,1,2,0,3},
+  {1,3,2,0,3,1,0,2,0,2,3,1,2,0,1,3,2,1,3,0}};
+ static const unsigned char swing[3][8]={{0,0,0,4,0,0,5,0},{0,3,0,0,5,0,2,0},{0,0,4,0,2,5,0,0}};
+ static const unsigned char discs[3][18]={
+  {1,0,2,0,1,2,0,1,0,2,1,0,2,1,0,1,2,0},
+  {0,2,0,1,0,2,1,0,1,0,2,0,1,2,0,2,1,0},
+  {2,1,0,2,0,1,0,1,2,0,2,1,0,1,0,2,0,1}};
+ static const unsigned char stops[3][12]={
+  {4,23,13,1,26,14,5,21,12,15,6,22},
+  {17,9,26,2,25,7,27,5,15,4,22,1},
+  {4,11,24,5,12,21,6,25,2,27,9,13}};
+ int routes=0,great=0;
+ for(int day=0;day<12;day++)for(int level=0;level<3;level++){
+  int set=day%3,score=0,total=0;
+  MgRound g={.level=level,.timetable=day};
+  assert(mg_set(&g)==set);
+  setup();
+  for(int i=0;i<12+4*level;i++){
+   int beat=58+i*(25-4*level)+swing[set][i&7],lane=lanes[set][(i+3*level)%20];
+   assert(mg_beat(&g,i)==beat&&mg_stage_lane(&g,i)==lane);
+   buttons[3+beat]=(int[]){32,64,16,1}[lane];
+  }
+  assert(game(0,level,(unsigned)day,&score,&total)==MG_GREAT&&score==total&&total==12+4*level);routes++;
+  setup();
+  for(int i=0;i<10+4*level;i++){
+   int kind=discs[set][(i+2*level)%18],due=72+i*(42-4*level)+((i+set)%3==1?4:0);
+   assert(mg_disc(&g,i)==kind&&mg_due(&g,i)==due);
+   if(kind)buttons[3+due-15]=i&1?1:64;
+  }
+  assert(game(1,level,(unsigned)day,&score,&total)==MG_GREAT&&score==total&&total==10+4*level);routes++;
+  setup();int at=0,t=3;unsigned seen=0;
+  for(int i=0;i<4+2*level;i++){
+   int dest=stops[set][i+2*level];assert(mg_stop(&g,i)==dest&&dest>0&&dest<28&&!(seen&(1u<<dest)));
+   seen|=1u<<dest;
+   while(at!=dest){
+    int key=step(at,dest);
+    assert(t+8<2400);
+    for(int tick=0;tick<8;tick++)buttons[t++]=key;
+    at+=key==16?1:key==32?-1:key==64?-7:7;
+   }
+  }
+  int grade=game(2,level,(unsigned)day,&score,&total);
+  assert(grade>=MG_CLEAR&&score==total&&total==4+2*level);
+  great+=grade==MG_GREAT;routes++;
+ }
+ printf("Rotating EP9 courses: %d full controller routes over all timetable positions and difficulties; %d/36 courier routes graded GREAT\n",routes,great);
+}
 int main(void){
     check_inactive_turnout();
+    rotating_courses();
     for(int level=0;level<3;level++){
         for(int id=0;id<4;id++){
             setup();buttons[1]=2;check(id,level,-1);
