@@ -6,7 +6,8 @@
 #include "legacy_transfer.h"
 #include "night_record.h"
 #include "ep9_passport.h"
-enum { LA_SCOPE=3, LA_MISSIONS=8, LA_PET=1, LA_NIGHT=2, LA_TRAM=4, LA_PET_BYTES=20 };
+#include "watch_record.h"
+enum { LA_SCOPE=3, LA_MISSIONS=8, LA_PET=1, LA_NIGHT=2, LA_TRAM=4, LA_WATCH=8, LA_PET_BYTES=20 };
 /* Stable order: base, EP1, EP2, EP3, EP4, EP6, EP7, EP8.
  * Mission completion is cartridge-wide; other fields are player-file
  * records. The active card CRC associates the snapshot, not ownership. */
@@ -18,6 +19,7 @@ typedef struct {
     uint8_t pet[LA_PET_BYTES];
     NightProgress night;
     char tram[9];
+    uint8_t watch[WATCH_BOARDS];
 } LaArchive;
 static inline int la_pet_valid(const uint8_t*p){
     if(p[0]!='G'||p[1]!='O'||p[2]>4||p[3]>(p[2]==4?2:p[2]==3?1:0)
@@ -28,15 +30,16 @@ static inline int la_pet_valid(const uint8_t*p){
     return sum==p[19];
 }
 static inline int la_valid(const LaArchive*a){
-    if(a->installed&~511u||a->present&~7u||a->fighter_wins>250||a->fighter_champ>1)return 0;
+    if(a->installed&~511u||a->present&~15u||a->fighter_wins>250||a->fighter_champ>1)return 0;
     for(int i=0;i<LA_MISSIONS;i++)if(a->done[i]>>la_chapters[i])return 0;
     if((a->present&LA_PET)&&!la_pet_valid(a->pet))return 0;
     if((a->present&LA_NIGHT)&&!nightProgressValid(&a->night))return 0;
     if((a->present&LA_TRAM)&&(!ep9CardValid(a->tram)||a->tram[8]))return 0;
+    if((a->present&LA_WATCH)&&!watchBestValid(a->watch))return 0;
     return 1;
 }
 static inline size_t la_size(unsigned flags){
-    return flags<=7?51u+((flags&LA_PET)?20u:0u)+((flags&LA_NIGHT)?69u:0u)+((flags&LA_TRAM)?8u:0u):0u;
+    return flags<=15?51u+((flags&LA_PET)?20u:0u)+((flags&LA_NIGHT)?69u:0u)+((flags&LA_TRAM)?8u:0u)+((flags&LA_WATCH)?WATCH_RECORD_BYTES:0u):0u;
 }
 static inline int la_encode(const LaArchive*a,uint8_t*out,size_t cap){
     if(!la_valid(a))return 0;
@@ -49,6 +52,7 @@ static inline int la_encode(const LaArchive*a,uint8_t*out,size_t cap){
     if(a->present&LA_PET){memcpy(b+p,a->pet,20);p+=20;}
     if(a->present&LA_NIGHT){for(int i=0;i<NIGHT_RECORD_BYTES;i++)b[p++]=nightRecordByte(&a->night,i);}
     if(a->present&LA_TRAM){memcpy(b+p,a->tram,8);p+=8;}
+    if(a->present&LA_WATCH){b[p++]=1;memcpy(b+p,a->watch,WATCH_BOARDS);p+=WATCH_BOARDS;}
     if(p+4!=n)return 0;
     lt_put32(b+p,lt_crc(b,p));memcpy(out,b,n);return (int)n;
 }
@@ -67,6 +71,11 @@ static inline int la_decode(const uint8_t*b,size_t n,LaArchive*out){
         a.night=r.progress;p+=NIGHT_RECORD_BYTES;
     }
     if(a.present&LA_TRAM){memcpy(a.tram,b+p,8);p+=8;}
+    if(a.present&LA_WATCH){
+        WatchRecord r={0};r.owner=1;
+        if(!watchRecordChunk(&r,b+p,WATCH_RECORD_BYTES,1))return 0;
+        memcpy(a.watch,r.best,WATCH_BOARDS);p+=WATCH_RECORD_BYTES;
+    }
     if(p+4!=n||!la_valid(&a))return 0;
     *out=a;return 1;
 }
