@@ -25,6 +25,12 @@ The next source candidate also brings the five original Firefly Flip boards into
 
 Moon Hop and Fruit Trail complete the native handheld's seven-game menu. They preserve the original obstacle widths, jump heights and five authored mazes; Fruit Trail has reset and reversible pickups. No new pet save fields. On a resident transfer card, Select reviews the actual encoded needs, skills, effect history and counters, with missing fields clearly labeled. A household companion warns when the future destination's structural relationship limits cannot represent the source graph; export remains read-only.
 
+## Native fighter and kingdom challenges
+
+EP4 Fight Modes now offers Rival Circuit and Comeback Challenge in both Arcade 2D and BALLZ 3D. The three original circuits select three distinct authored rivals and play a single full-health round per rival; two wins take the card, three sweep it. Scouting reports, rematches, change-rival and cancellation paths do not award any ladder wins, missions or championship. Comeback starts at 25 against 100 HP and uses the same round controller. The ordinary ladder remains best of three.
+
+EP6's caravan now has Royal Dispatch beside Market Calendar. The four original commissions require 10 of each of two goods and the exact premium-day payout. The checklist uses actual stock reductions and this visit's sale receipt, reports short stock, an incompatible premium window, extra cargo, payout mismatches and insufficient wallet room. The report is read-only; leaving the wagon ends its receipt, with no additional rewards or persistent contract flags.
+
 ## Compatibility and test limits
 
 The optional 'V' player chunk contains one version byte and eight checked travel-code characters. A separate optional 'N' chunk contains 69 bytes: version, thirty unsigned little-endian 16-bit best scores, and two 30-bit medal masks. Both use the existing checked player-file writer, and are absent until progress is earned. No battery address range is reserved or overwritten. The game uses the ordinary save-slot sizing, checksum and allocation. Missing chunks are valid older saves and start a new trip. Duplicate, malformed or wrong-version chunks reject that player-file load before applying it. Older readers skip unknown chunks; saving a native candidate file in an older edition can discard its trip card and warehouse records (do not downgrade a native save if retaining earned wages/medals). Back up your battery and keep a manual travel code.
