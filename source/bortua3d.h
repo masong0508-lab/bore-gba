@@ -66,8 +66,13 @@ static void bzShadow(const Bz*f){
 // Discs and shadows share the exact immutable ROM lookup; no entry-time bake.
 static void bzDisc(int cx,int cy,int r,u16 col){ if(r<1) r=1; if(r>BZ_RMAX) r=BZ_RMAX; discLut(cx,cy,r,col,bzHalfWidths(r)); }   // (discLut: main.c, in IWRAM)
 static void bzBallDraw(int x,int y,int r,const u16*m){   // a sphere: a dark rim, the body, a lit patch
-    if(r<=4){ bzDisc(x,y,r,m[1]); return; }
+    if(r<1) r=1;
     if(r>BZ_RMAX) r=BZ_RMAX;
+    // Both highlight discs fit inside the outer sphere's bounding box.
+    // Off-screen spheres need neither their three clipped raster passes
+    // nor their row arithmetic. Partial spheres retain the exact art.
+    if(x+r<cX0||y+r<cY0||x-r>=cX0+(int)cW||y-r>=cY0+(int)cH)return;
+    if(r<=4){ bzDisc(x,y,r,m[1]); return; }
     bzDisc(x,y,r,m[0]); bzDisc(x-r/6,y-r/6,r*4/5,m[1]); if(r>=9) bzDisc(x-r*2/5,y-r*2/5,r*2/5,m[2]);
 }
 static void bzSpark(const BzSpark*k){

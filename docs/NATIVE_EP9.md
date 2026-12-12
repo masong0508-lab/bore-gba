@@ -92,3 +92,7 @@ Last Tram failed activities offer R to retry the exact course and difficulty dir
 ## Last Tram exact waterfront route guidance
 
 Automatic guidance accounts for all three waybill states, current stop, automatic drop/load order, the two-parcel bag limit and the return to Dispatch. It indicates the next exchange or shoulder hop, minimum remaining crossings, and whether express, standard, or neither is still achievable. Manual waybill pins retain their existing behavior. The three authored express limits match the shortest complete routes (8, 10 and 6 crossings). A 486-byte immutable table replaces the old nearby-parcel priority rule; no runtime search or new save state. Host checks independently search and follow all 468 valid states; native and original overlay packaging remain gated.
+
+## BALLZ clipped sphere rendering
+
+The renderer rejects a sphere only when its full outer bounding box is outside the current clip rectangle. All three shaded layers, the original sphere proportions, depth ordering, and collision geometry remain unchanged for visible models. The shared disc scanline also skips an empty clipped row before forming its framebuffer pointer. No new static RAM. A host fixture compares the actual sphere/disc functions with an independent scalar rasterizer for all radii 0–52, screen edges, the fight HUD clip, and an inset preview clip (8,586 pixel-comparison cases). Native timing and link budgets still require measurement.
