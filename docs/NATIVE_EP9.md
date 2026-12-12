@@ -68,3 +68,23 @@ The optional build is `make native-ep9`. It produces `bore-native-ep9.gba`, a ma
 - [Complete EP1–9 Location Continuity Edition](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16537524585)
 - [Upgrade from Depth Edition](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16536133835)
 - [Individual EP4–9 patches](https://github.com/masong0508-lab/bore-gba/actions/runs/48811659738/artifacts/16535744169)
+
+## Expansion playability follow-up — Night Shift recovery
+
+The warehouse Guide retains exact authored and one-push rejoins, and now recognizes a two-push correction of a single displaced crate. It checks the worker's reachable side before both pushes and confirms the authored next stand is accessible after the correction. The first instruction is marked 2 PUSH FIX; the next push is recomputed after the board changes. Unproven positions still display OFF ROUTE, immovable crates still show CRATE STUCK, and any guide use prevents Clean. The 30 original bays, medal thresholds, saved records and worker appearance remain unchanged. The new production host fixture enumerates two legal detours at every authored push boundary and follows each proposed fix. Native and historical overlay builds require verification before release.
+
+## Native EP7 Fruit Trail route guidance
+
+All five original Fruit Trail boards now show both steps left and the exact shortest number needed to collect the remaining fruit. R displays a legal next direction only if a full solution fits the budget; if not, the screen recommends Undo or Reset. The original movement, reversible pickups, authored limits, care rewards and player save stay unchanged. A 2560-byte immutable ROM distance table plus its 12-byte offsets replaces runtime path search; the minimum routes are 8, 13, 20, 22, 23 steps. The host regression compares every indexed state against independent forward searches and solves all five rounds through the actual R-hint controller path. Native builds remain gated.
+
+## EP4 input and EP6 caravan follow-up
+
+Arcade and BALLZ retain the most recent combat-button edge, with its original held modifiers, until a live physics step. A skipped render step or impact freeze no longer discards the press. No input crosses a pause or round boundary; separate presses are not merged into a throw. The host Arcade controller fixture replays both timing cases and the shared latch across 1,048,576 combinations. Native timing and 3D feel still need verification.
+
+Royal Dispatch now offers an explicit, confirmed sale of only the remaining required cargo, using the current receipt, premium schedule, actual stock and remaining wallet capacity. A quote is rechecked before the sale; an already complete, mispriced, short or unaffordable commission is not charged again. Odd-unit split-sale rounding that makes the exact target impossible is reported early. No new persistent flags, money grants or save changes. The economy fixture checks 1,936 full/partial combinations and ledger conservation; hosted builds remain required.
+
+## EP8 Watch journal and EP9 activity retry
+
+Start in Gold Watch now opens a five-row board journal with all 26 titles, best turns, par and medal status. Up/Down selects a board, L/R changes page, Select jumps to the next unfinished or Gold goal, A opens it and B preserves the current puzzle. Start inside the journal retains the optional visit-local portrait editor. Neither browsing nor cancel changes the player record; selecting another board resets only the visit's live puzzle. Controller fixtures cover direct board 26 access, goal jumping and a mid-solve cancel before a par finish.
+
+Last Tram failed activities offer R to retry the exact course and difficulty directly. A/B leaves the receipt; a successful retry advances the clock and grants its ordinary capped wage once. Cancelling a retried round leaves the previous trip unchanged. The native and overlay host replays drive an initial missed signal shift, a successful same-timetable retry and a cancelled retry. No new save bits, character editor or automatic rewards.
