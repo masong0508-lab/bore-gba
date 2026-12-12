@@ -404,6 +404,22 @@ int main(void){
         bfFitClear(&f);bfFitStep(&f,field,-1);assert(f.v[field]==bfFitCount[field]-1);
         bfFitStep(&f,field,1);assert(f.v[field]==0);
     }
+    /* Existing skin-colored clothing modes must follow custom skin;
+       explicit gear overrides win, and child restrictions stay intact. */
+    int paletteCases=0;
+    for(int age=AG_CHILD;age<=AG_ELDER;age++)for(int tone=0;tone<7;tone++)
+    for(int top=0;top<2;top++)for(int bottom=0;bottom<2;bottom++){
+        stage=(u8)age;look[LK_TOPSTY]=4;look[LK_BOTSTY]=3;
+        bfFitClear(&bfFit);bfFit.v[BFF_SKIN]=(u8)tone;
+        bfFit.v[BFF_TOP]=(u8)top;bfFit.v[BFF_BOTTOM]=(u8)bottom;bfSetYou(bfF);
+        u16 skin=tone?bfFitSkin[tone-1]:base[1];
+        assert(bfF[0].pal[3]==skin);
+        assert(bfF[0].pal[6]==(top?bfFitColor[0]:age>=AG_ADULT?skin:base[6]));
+        assert(bfF[0].pal[9]==(bottom?bfFitColor[0]:age>=AG_ADULT?skin:base[7]));
+        assert(bfF[0].botc==bfF[0].pal[9]);paletteCases++;
+    }
+    stage=AG_ADULT;look[LK_TOPSTY]=look[LK_BOTSTY]=0;
+    printf("%d custom skin, clothing and age combinations preserved palette continuity\n",paletteCases);
     stage=AG_CHILD;bfFitClear(&bfFit);bfFit.v[BFF_SEAT]=3;bfSetYou(bfF);
     assert(bfF[0].butt==BFS_FLAT&&!bfF[0].adult);stage=AG_ADULT;
     bfFitClear(&bfFit);bfSetYou(bfF);memset(canvas,0,sizeof canvas);bfFitPreview2D();
