@@ -90,7 +90,7 @@ static void cafe_orders(void){
     };
     int cases=0;
     for(int level=0;level<3;level++)for(int timetable=0;timetable<12;timetable++){
-        setup();int at=1,t=3,score=-1,total=-1;
+        setup();int at=1,t=4,score=-1,total=-1;
         for(int i=0;i<6+2*level;i++){
             cafe_walk(&at,1,&t);buttons[t++]=1;t++;
             cafe_walk(&at,table[charts[timetable%3][(i+2*level)%10]],&t);
@@ -103,7 +103,7 @@ static void cafe_orders(void){
     }
     /* Miss an order without picking anything up; then recover. */
     for(int level=0;level<3;level++){
-        setup();int at=1,t=3+120-22*level,score=-1,total=-1;
+        setup();int at=1,t=4+120-22*level,score=-1,total=-1;
         for(int i=1;i<6+2*level;i++){
             cafe_walk(&at,1,&t);buttons[t++]=1;t++;
             cafe_walk(&at,table[charts[0][(i+2*level)%10]],&t);

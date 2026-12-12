@@ -26,7 +26,7 @@ static void mg_common(const MgRound *g,int id){
         txt(216,5,"/2",GRAY);
     }else{
         txt(175,5,id==2||id==4?"TIME":"GOAL",ICE);
-        num(208,5,id==2||id==4?g->seconds:g->goal,(id==2||id==4)&&g->seconds<=1?RED:MINT);
+        num(208,5,id==2||id==4?g->seconds:g->goal,((id==2&&g->seconds<=5)||(id==4&&g->seconds<=1))?RED:MINT);
     }
     rect(0,144,240,16,INK);
     txt(7,149,tips[id],WHITE);
@@ -424,8 +424,12 @@ static void mg_cafe_furniture(int cell,int target){
     rect(x-9,y+3,18,3,target?GOLD:SLATE);
     if(!counter){
         int table=cell==4?1:cell==7?2:3;
-        num(x-3,y+8,table,target?GOLD:WHITE);
+        num(x+15,y-10,table,target?GOLD:WHITE);
     }else txt(x-12,y+8,"PICK",target?GOLD:WHITE);
+}
+static void mg_cafe_person(const MgRound*g,int x,int y){
+    person(x,y,0,g->move?g->frame:0);
+    if(g->points){rect(x+5,y-10,9,3,WHITE);rect(x+7,y-13,5,3,ORANGE);}
 }
 static void mg_cafe_scene(const MgRound*g){
     rect(0,0,240,160,DEEP);
@@ -449,16 +453,15 @@ static void mg_cafe_scene(const MgRound*g){
     int drawn=0;
     for(int row=0;row<3;row++){
         int fy=mg_cafe_py(row);
-        if(!drawn&&py<fy){person(px,py,0,g->move?g->frame:0);drawn=1;}
+        if(!drawn&&py<fy){mg_cafe_person(g,px,py);drawn=1;}
         for(int x=0;x<4;x++){
             int cell=row*4+x;
             if(cell==1||cell==4||cell==7||cell==10)mg_cafe_furniture(cell,cell==target);
             else rect(mg_cafe_px(x,row)-2,fy+3,5,2,SLATE);
         }
-        if(!drawn&&py==fy){person(px,py,0,g->move?g->frame:0);drawn=1;}
+        if(!drawn&&py==fy){mg_cafe_person(g,px,py);drawn=1;}
     }
-    if(!drawn)person(px,py,0,g->move?g->frame:0);
-    if(g->points){rect(px+5,py-10,9,3,WHITE);rect(px+7,py-13,5,3,ORANGE);}
+    if(!drawn)mg_cafe_person(g,px,py);
     rect(0,130,240,14,INK);
     txt(5,131,g->points?"SERVE TABLE":"PICK UP ORDER",g->points?GOLD:MINT);
     num(94,131,mg_cafe_table(g,g->score+g->misses)+1,WHITE);

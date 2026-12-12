@@ -163,7 +163,7 @@ static void cafe_service(void){
  int keys[]={64,1,1,1}; /* Cafe fourth entry, Easy, receipt. */
  Life s={.day=1,.cash=6};
  inputs(keys,4);
- int at=1,t=3;
+ int at=1,t=4; /* Release the start press before the first pickup. */
  for(int i=0;i<6;i++){
   int destinations[]={1,stops[tickets[i]]};
   for(int j=0;j<2;j++){
