@@ -327,6 +327,11 @@ def verify_gameplay(rom):
     arcade = replace(arcade, 'bfLadder', rows(LADDER, 9, 20, '<5H5B'))
     art = replace(art, 'bfaReach', ','.join(map(str, struct.unpack_from('<93b', rom, REACH))))
     test = test.replace('#include "../source/bortua3dcore.h"', core)
+    # The retained renderer tests now include the immutable visual helpers.
+    # Embed the real header alongside the core in the temporary fixture.
+    visual_include = '#include "../source/bortua3dvisual.h"'
+    if visual_include in test:
+        test = test.replace(visual_include, (source / 'bortua3dvisual.h').read_text())
     test = test.replace('int main(void){', 'int core_tests(void){')
     # The stock ring-out test assumes a 15 HP palm. Require 14 here, and
     # keep its fall, velocity, pose and frame checks completely intact.
