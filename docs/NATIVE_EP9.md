@@ -150,3 +150,7 @@ Table Service now buffers A only in the last two ticks of the current walking st
 ## EP4 opponent decision recovery and range
 
 Both fighter modes now avoid choosing attacks while the existing combat state is locked by attack recovery, hit/block stun or a throw. Cooldowns still elapse and the opponent may use its one legal airborne attack when in reach. On the ground, a selected attack outside its actual reach becomes a short approach rather than an empty swing; damage, collision, animation, move list, ladder and persistent records remain unchanged. Host tests exercise locked frames without RNG calls, per-move reach boundaries, both landing/airborne guards, and actual BALLZ attack selection. The existing AI fight simulations remain enabled. This is a gameplay and avoidable-computation change, not a measured FPS improvement; new builds and difficulty feel still need verification.
+
+## EP4 BALLZ shadow clipping
+
+Shadow ellipse projection, shading and immutable width lookup are unchanged. Reject wholly invisible shadow bounds and visit only rows intersecting the current clip; a row outside the horizontal clip also skips its rectangle call. No extra saved or static data. Adds 5,145 framebuffer comparisons with independent scalar ellipse widths across three clip rectangles, seven heights and five widths, including the large-radius fallback. Actual cartridge frame timing remains unmeasured.

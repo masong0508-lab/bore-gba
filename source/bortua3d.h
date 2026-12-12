@@ -56,12 +56,26 @@ static void bzBackdrop(int top){   // sky, the crowd's skyline, and the ring: ev
 }
 // Already baked for sphere drawing when BALLZ MODE starts; reuse for ordinary-sized shadows too.
 #include "bortua3dvisual.h"
+/* Shadows use the original ellipse widths. Reject the bounding box
+ * first, then visit only scanlines inside the current clip. */
+static void bzShadowRows(int sx,int sy,int rx,int ry){
+    int right=cX0+(int)cW,bottom=cY0+(int)cH;
+    if(sx+rx<cX0||sx-rx>=right||sy+ry<cY0||sy-ry>=bottom)return;
+    int first=-ry,last=ry;
+    if(sy+first<cY0)first=cY0-sy;
+    if(sy+last>=bottom)last=bottom-1-sy;
+    const u8*widths=ry<=BZ_RMAX?bzHalfWidths(ry):0;
+    for(int dy=first;dy<=last;dy++){
+        int ad=dy<0?-dy:dy;
+        int rad=widths?(ad==ry?0:widths[ad]):bzSqrt(ry*ry-ad*ad),hw=rx*rad/ry;
+        if(sx+hw>=cX0&&sx-hw<right)rect(sx-hw,sy+dy,hw*2+1,1,RGB(1,2,6));
+    }
+}
 static void bzShadow(const Bz*f){
     const BzCam*c=&bzCam; int sx,sy,iv; if(f->fall||!bzProjI(c,bzCamS,bzCamC,f->x,0,f->z,&sx,&sy,&iv)) return;
     int k=256-f->y*256/2600; if(k<40) k=40;
     int rx=(520*iv>>16)*k>>8, ry=rx*c->h*(iv>>8)/(c->f*256); if(ry<1) ry=1; if(rx<2) return;
-    const u8*widths=ry<=BZ_RMAX?bzHalfWidths(ry):0;
-    for(int dy=-ry;dy<=ry;dy++){ int ad=dy<0?-dy:dy; int rad=widths?(ad==ry?0:widths[ad]):bzSqrt(ry*ry-ad*ad); int hw=rx*rad/ry; rect(sx-hw,sy+dy,hw*2+1,1,RGB(1,2,6)); }
+    bzShadowRows(sx,sy,rx,ry);
 }
 // Discs and shadows share the exact immutable ROM lookup; no entry-time bake.
 static void bzDisc(int cx,int cy,int r,u16 col){ if(r<1) r=1; if(r>BZ_RMAX) r=BZ_RMAX; discLut(cx,cy,r,col,bzHalfWidths(r)); }   // (discLut: main.c, in IWRAM)

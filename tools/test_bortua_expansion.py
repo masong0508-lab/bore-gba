@@ -17,6 +17,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 ARCADE = (ROOT / 'source/bortua.h').read_text()
 BALLZ = (ROOT / 'source/bortua3d.h').read_text()
+BALLZ_CORE = (ROOT / 'source/bortua3dcore.h').read_text()
 MAIN = (ROOT / 'source/main.c').read_text()
 
 
@@ -332,6 +333,15 @@ SPHERE_PREFIX = r'''
 static u16 fb[SW*SH],expected[SW*SH];
 static int cX0,cY0;
 static unsigned cW=SW,cH=SH;
+static unsigned shadow_calls;
+static void rect(int x,int y,int w,int h,u16 c){
+    shadow_calls++;
+    int x1=x+w,y1=y+h;
+    if(x<cX0)x=cX0;if(y<cY0)y=cY0;
+    if(x1>cX0+(int)cW)x1=cX0+(int)cW;
+    if(y1>cY0+(int)cH)y1=cY0+(int)cH;
+    for(int yy=y;yy<y1;yy++)for(int xx=x;xx<x1;xx++)fb[yy*SW+xx]=c;
+}
 '''
 SPHERE_TEST = r'''
 /* Independent scalar reference for the original three overlaid discs.
@@ -350,7 +360,34 @@ static void oldBall(int x,int y,int r,const u16*m){
     scalarDisc(x,y,r,m[0]);scalarDisc(x-r/6,y-r/6,r*4/5,m[1]);
     if(r>=9)scalarDisc(x-r*2/5,y-r*2/5,r*2/5,m[2]);
 }
+static void shadowEquivalence(void){
+    const int widths[]={2,6,22,54,91},heights[]={1,2,5,12,44,45,70};
+    unsigned prior=0,actual=0;int cases=0;
+    for(int clip=0;clip<3;clip++){
+        cX0=clip==2?36:0;cY0=clip?26:0;cW=clip==2?168:SW;cH=clip==2?102:SH-cY0;
+        for(unsigned a=0;a<sizeof widths/sizeof *widths;a++)for(unsigned b=0;b<sizeof heights/sizeof *heights;b++){
+            int rx=widths[a],ry=heights[b];
+            int xx[]={cX0-rx-1,cX0-rx,cX0,cX0+(int)cW/2,cX0+(int)cW,cX0+(int)cW+rx-1,cX0+(int)cW+rx};
+            int yy[]={cY0-ry-1,cY0-ry,cY0,cY0+(int)cH/2,cY0+(int)cH,cY0+(int)cH+ry-1,cY0+(int)cH+ry};
+            for(unsigned i=0;i<sizeof xx/sizeof *xx;i++)for(unsigned j=0;j<sizeof yy/sizeof *yy;j++){
+                int sx=xx[i],sy=yy[j];memset(fb,0x65,sizeof fb);memcpy(expected,fb,sizeof fb);
+                for(int dy=-ry;dy<=ry;dy++){
+                    int y=sy+dy;if(y<cY0||y>=cY0+(int)cH)continue;
+                    int v=ry*ry-dy*dy+(ry<=BZ_RMAX&&abs(dy)!=ry?ry:0),rad=0;
+                    while((rad+1)*(rad+1)<=v)rad++;
+                    int hw=rx*rad/ry;
+                    for(int x=cX0;x<cX0+(int)cW;x++)if(abs(x-sx)<=hw)expected[y*SW+x]=RGB(1,2,6);
+                }
+                shadow_calls=0;bzShadowRows(sx,sy,rx,ry);assert(!memcmp(expected,fb,sizeof fb));
+                assert(shadow_calls<=(unsigned)(2*ry+1));prior+=(unsigned)(2*ry+1);actual+=shadow_calls;cases++;
+            }
+        }
+    }
+    assert(actual<prior/2);
+    printf("%d BALLZ shadow clip pixel comparisons; %u -> %u scanline draws\\n",cases,prior,actual);
+}
 int main(void){
+    shadowEquivalence();
     static const u16 colors[]={123,456,789};
     int checks=0,empty=0;
     for(int clip=0;clip<3;clip++){
@@ -535,7 +572,7 @@ with tempfile.TemporaryDirectory(prefix='bortua-expansion-') as td:
         'circuit': COMMON + CIRCUIT_PREFIX + ''.join(fn(BALLZ,n) for n in ('bfPlayTrial','bfScout','bfPracticePick','bfCircuitPick','bfModePick')) + CIRCUIT_TEST,
         'ai': COMMON.replace('static int rnd8(void){return 255;}', 'static unsigned ai_random_calls;static int rnd8(void){ai_random_calls++;return 255;}') + AI_PREFIX + ARCADE[ARCADE.index('enum { MV_'):ARCADE.index('static int bfReach')] + re.search(r'^enum \{ FS_[^\n]*', ARCADE, re.M).group() + '\n' + ''.join(fn(ARCADE,n) for n in ('bfReach','bfDist','bfFree','bfAi')) + AI_TEST,
         'arcade': COMMON + ARCADE_PREFIX + re.search(r'^static const u16 bfKon[^\n]*', ARCADE, re.M).group() + '\n' + fn(ARCADE, 'bfPause') + fn(ARCADE, 'bfMatch') + ARCADE_TEST,
-        'sphere': COMMON + SPHERE_PREFIX + fn(MAIN.replace('IWRAM_ARM ', ''), 'discLut') + fn(BALLZ, 'bzDisc') + fn(BALLZ, 'bzBallDraw') + SPHERE_TEST,
+        'sphere': COMMON + SPHERE_PREFIX + fn(BALLZ_CORE, 'bzSqrt') + fn(BALLZ, 'bzShadowRows') + fn(MAIN.replace('IWRAM_ARM ', ''), 'discLut') + fn(BALLZ, 'bzDisc') + fn(BALLZ, 'bzBallDraw') + SPHERE_TEST,
         'render': COMMON + RENDER_PREFIX + ''.join(fn(MAIN.replace('IWRAM_THUMB __attribute__((noclone)) ', ''), n) for n in ('fIdx','fCode','fNext','tw','text')) + fn(BALLZ, 'bzAddBalls') + fn(BALLZ, 'bzDrawList') + fn(BALLZ, 'bzBar') + fn(BALLZ, 'bzHudBars') + fn(BALLZ, 'bzHud') + RENDER_HELP + fn(ARCADE, 'bfPause') + RENDER_TEST,
     }
     for name in sys.argv[1:] or units:
