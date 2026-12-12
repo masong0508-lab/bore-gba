@@ -59,12 +59,64 @@ static int ltCapture(LtRecord*r,int m){
     for(int i=0;i<LT_LOOK_N;i++)r->look[i]=lk[ltSourceLook[i]];
     return changed;
 }
-static void ltShowPacket(const u8*packet,int n,const char*heading,const char*first,const char*last,const char*summary,const char*notice){
+/* Review the exact selected card, not the currently changing game state.
+   The preview neither edits the resident nor grants destination effects. */
+static void ltReviewValue(int y,const char*label,u32 v){
+    char b[12];int n=0;do{b[n++]=(char)('0'+v%10u);v/=10u;}while(v);
+    for(int i=0;i<n/2;i++){char c=b[i];b[i]=b[n-1-i];b[n-1-i]=c;}b[n]=0;
+    text(12,y,label,DIMC,1);text(159,y,b,WHITE,1);
+}
+static void ltReview(const LtRecord*r){
+    static const char*const stageName[5]={"BABY","CHILD","TEEN","ADULT","ELDER"};
+    static const char*const needs[8]={"FOOD","BLADDER","REST","HYGIENE","COMFORT","FUN","SOCIAL","ROOM"};
+    static const char*const skills[9]={"COOKING","LOGIC","BODY","CHARISMA","CREATIVITY","GRINDING","AIR TRICKS","BALANCE","SKATING"};
+    static const char*const abilities[5]={"SPEED","JUMP","GRIP","STYLE","STAMINA"};
+    static const char*const stats[18]={"SCORE","SECONDS PLAYED","TRICKS","BEST COMBO","BEST TRICK","BAILS","DEATHS","DAYS","LIVES","COMBOS","WANTS","PROMOTIONS","AIR TRICKS","GRINDS","MEALS","BOARD SECONDS","GRIND SECONDS","STEPS"};
+    static const char*const titles[5]={"IDENTITY AND NEEDS","SKILL HISTORY","SOURCE EFFECT HISTORY","LIFETIME RECORD 1/2","LIFETIME RECORD 2/2"};
+    int view=0,dirty=1;u16 prev=keyNow();
+    for(;;){
+        u16 k=keyNow(),pr=k&~prev;prev=k;
+        if(pr&(K_B|K_START|K_SEL))return;
+        if(pr&(K_A|K_RIGHT|K_R)){view=(view+1)%5;dirty=1;}
+        if(pr&(K_LEFT|K_L)){view=(view+4)%5;dirty=1;}
+        if(!dirty){vsync();continue;}dirty=0;
+        box(3,1,234,157);text(12,8,titles[view],GOLD,1);
+        text(12,21,r->first,WHITE,1);text(115,21,r->last,WHITE,1);
+        if(view==0){
+            text(12,33,stageName[r->stage],GOLD,1);ltReviewValue(33,"",r->age);
+            text(195,33,"DAYS",DIMC,1);
+            if(r->present&LT_NEEDS){
+                for(int i=0;i<8;i++){
+                    if(r->need_mask&(1u<<i))ltReviewValue(46+10*i,needs[i],r->needs[i]);
+                    else {text(12,46+10*i,needs[i],DIMC,1);text(159,46+10*i,"--",DIMC,1);}
+                }
+            }else text(12,54,"NEEDS NOT INCLUDED",DIMC,1);
+        }else if(view==1){
+            if(r->present&LT_SKILLS){for(int i=0;i<9;i++)ltReviewValue(35+10*i,skills[i],r->skills[i]);}
+            else text(12,54,"SKILLS NOT INCLUDED",DIMC,1);
+        }else if(view==2){
+            if(r->present&LT_EFFECTS){
+                for(int i=0;i<5;i++)ltReviewValue(35+10*i,abilities[i],r->ability[i]);
+                ltReviewValue(85,"ASPIRATION POINTS",r->aspiration_points);
+                ltReviewValue(95,"JENES",r->dna);
+                ltReviewValue(105,"CAREER RANK",r->rank);
+                text(12,118,"HISTORY ONLY  NOT A BONUS GRANT",GOLD,1);
+            }else text(12,54,"EFFECT HISTORY NOT INCLUDED",DIMC,1);
+        }else{
+            if(r->present&LT_STATS){int at=(view-3)*9;for(int i=0;i<9;i++)ltReviewValue(35+10*i,stats[at+i],r->stats[at+i]);}
+            else text(12,54,"LIFETIME STATS NOT INCLUDED",DIMC,1);
+        }
+        text(12,139,"L/R NEXT VIEW  B RETURN TO CODE",GOLD,1);
+        text(12,150,"EXACT VALUES IN SELECTED CARD",DIMC,1);uiPresent();
+    }
+}
+static void ltShowPacket(const u8*packet,int n,const char*heading,const char*first,const char*last,const char*summary,const char*notice,const LtRecord*review){
     int total=lt_page_count(n),page=0,dirty=1;u16 prev=keyNow();
     if(!total)return;
     for(;;){
         u16 k=keyNow(),pr=k&~prev;prev=k;
         if(pr&(K_B|K_START))return;
+        if(review&&(pr&K_SEL)){ltReview(review);prev=keyNow();dirty=1;continue;}
         if(pr&(K_A|K_RIGHT|K_R)){page=(page+1)%total;dirty=1;}
         if(pr&(K_LEFT|K_L)){page=(page+total-1)%total;dirty=1;}
         if(!dirty){vsync();continue;}dirty=0;
@@ -87,6 +139,7 @@ static void ltShowPacket(const u8*packet,int n,const char*heading,const char*fir
         text(12,114,summary,DIMC,1);
         text(12,124,notice,DIMC,1);
         text(12,139,"L/R PAGE   A NEXT   B BACK",GOLD,1);
+        if(review)text(12,150,"SELECT REVIEW CONTENTS",DIMC,1);
         uiPresent();
     }
 }
@@ -96,7 +149,7 @@ static void ltShow(const LtRecord*r,int renamed){
     ltShowPacket(packet,n,"LEGACY TRANSFER TO BORE 2",r->first,r->last,
         (r->present&LT_SKILLS)?"INCLUDES ACTIVE LIFE SKILL HISTORY":
         (r->present&LT_NEEDS)?"RESIDENT LOOK  NEEDS  PERSONALITY":"IDENTITY  APPEARANCE  PERSONALITY",
-        renamed?"UNSUPPORTED NAME LETTERS CHANGED":"NO SOURCE SAVE DATA IS CHANGED");
+        renamed?"UNSUPPORTED NAME LETTERS CHANGED":"NO SOURCE SAVE DATA IS CHANGED",r);
 }
 /* Freeze the active player first, followed by the visible household order.
    These indices are only local to this export; never encode native UIDs. */
@@ -142,7 +195,7 @@ static void ltHouseExport(void){
         if(c<0)return;
         if(c==0){
             ltShowPacket(packet,n,"HOUSEHOLD RELATIONSHIPS","RELATIONSHIP","COMPANION",
-                         "COPY EVERY FULL MEMBER CARD","SEQUEL FAMILY IMPORT NOT READY");
+                         "COPY EVERY FULL MEMBER CARD","SEQUEL FAMILY IMPORT NOT READY",0);
         }else{
             LtRecord r;int changed=ltCapture(&r,members[c-1]);
             if(lh_card_slot(&h,&r)!=c-1){toast("HOUSEHOLD CHANGED  REOPEN EXPORT");return;}
