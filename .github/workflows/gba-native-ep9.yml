@@ -2,7 +2,7 @@ name: Native Last Tram player-save candidate
 on:
   workflow_dispatch:
   push:
-    branches: [main, legacy-household-transfer-candidate, native-expansion-records-next, ep4-9-playability-polish, ep4-9-handheld-guidance, ep4-9-combat-market, ep4-9-notebook-retry, ep4-9-waterfront-planner, ep4-9-render-planner, ep4-9-kingdom-logistics, ep4-9-care-logistics, ep4-9-waterfront-six-contracts, ep4-9-six-shifts-grand-circuits, ep4-9-expanded-replay-fix, ep4-9-lantern-dash, ep4-9-lantern-eight-commissions, ep4-9-mirror-warehouse, ep4-9-mirror-reverse-watch, ep4-9-cafe-table-service, ep4-9-cafe-service-replay]
+    branches: [main, legacy-household-transfer-candidate, native-expansion-records-next, ep4-9-playability-polish, ep4-9-handheld-guidance, ep4-9-combat-market, ep4-9-notebook-retry, ep4-9-waterfront-planner, ep4-9-render-planner, ep4-9-kingdom-logistics, ep4-9-care-logistics, ep4-9-waterfront-six-contracts, ep4-9-six-shifts-grand-circuits, ep4-9-expanded-replay-fix, ep4-9-lantern-dash, ep4-9-lantern-eight-commissions, ep4-9-mirror-warehouse, ep4-9-mirror-reverse-watch, ep4-9-cafe-table-service, ep4-9-cafe-service-replay, ep4-9-watch-dirty-render]
     paths:
       - 'source/**'
       - 'tools/pack_updates/ep9*'

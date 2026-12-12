@@ -18,6 +18,9 @@ static u16 base[7]={0,RGB(24,19,12),0,0,0,RGB(8,4,2),RGB(12,20,25)};
 static WatchRecord watchRecord;
 static u8 sgPid=7;
 static int sgDirty,frames,toasts,switchOwner,portraitFrames,journalFrames,reverseDraw,reverseGold;
+static uint16_t canvas[240*160],display[240*160],snapshot[240*160];
+static unsigned long long copied;
+static int partials,fulls;
 static struct {const char*nm;} xmEpi[20];
 static u16 buttons[2048];static int at,count;
 static void push(int key){assert(count+2<2048);buttons[count++]=(u16)key;buttons[count++]=0;}
@@ -31,14 +34,54 @@ static u16 keyNow(void){
 static char*slCat(char*d,const char*s){while((*d=*s++))d++;return d;}
 static char*slNum(char*d,int n){return d+sprintf(d,"%d",n);}
 static int tw(const char*s,int sc){return (int)strlen(s)*sc;}
-static void rect(int x,int y,int w,int h,u16 c){(void)c;assert(x>=0&&y>=0&&x+w<=240&&y+h<=160);}
-static void box(int x,int y,int w,int h){rect(x,y,w,h,0);}
+static void rect(int x,int y,int w,int h,u16 c){
+ assert(x>=0&&y>=0&&x+w<=240&&y+h<=160);
+ for(int j=y;j<y+h;j++)for(int i=x;i<x+w;i++)canvas[j*240+i]=c;
+}
+static void box(int x,int y,int w,int h){rect(x-1,y-1,w+2,h+2,GOLD);rect(x,y,w,h,RGB(3,4,7));}
 static void disc(int x,int y,int r,u16 c){rect(x-r,y-r,2*r+1,2*r+1,c);}
-static void text(int x,int y,const char*s,u16 c,int scale){(void)c;(void)scale;assert(x>=0&&y>=0&&y<160&&s);if(!strcmp(s,"WATCH PORTRAIT"))portraitFrames++;if(!strcmp(s,"WATCH JOURNAL"))journalFrames++;if(y==8)reverseDraw=!strncmp(s,"REVERSE WATCH",13);if(y==130&&reverseDraw&&!strcmp(s,"GOLD  A NEXT"))reverseGold++;}
-static void uiPresent(void){frames++;}
+static void text(int x,int y,const char*s,u16 c,int scale){assert(x>=0&&y>=0&&y<160&&s);
+ /* Distinct deterministic glyph pixels including descender row, so
+    stale strings and incorrect clears are visible to the pixel check. */
+ for(int i=0;s[i]&&x+i*scale<240;i++)for(int j=0;j<7*scale&&y+j<160;j++)
+  canvas[(y+j)*240+x+i*scale]=(u16)(c+(unsigned char)s[i]+j);
+if(!strcmp(s,"WATCH PORTRAIT"))portraitFrames++;if(!strcmp(s,"WATCH JOURNAL"))journalFrames++;if(y==8)reverseDraw=!strncmp(s,"REVERSE WATCH",13);if(y==130&&reverseDraw&&!strcmp(s,"GOLD  A NEXT"))reverseGold++;}
+static void uiPresent(void){frames++;fulls++;copied+=sizeof canvas;memcpy(display,canvas,sizeof canvas);}
+static void uiPresentRect(int x0,int y0,int x1,int y1){
+ assert(x0>=0&&x1<=240&&y0>=0&&y1<=160&&x0<x1&&y0<y1);
+ frames++;partials++;copied+=2ull*(x1-x0)*(y1-y0);
+ for(int y=y0;y<y1;y++)memcpy(display+y*240+x0,canvas+y*240+x0,2*(x1-x0));
+ assert(!memcmp(display,canvas,sizeof canvas));
+}
 static void vsync(void){}
 static void toast(const char*s){assert(!strcmp(s,"WATCH RECORD READY  SAVE GAME"));toasts++;}
 #include "../source/epi_watch_ui.h"
+static void draw_equivalence(void){
+ u8 portrait[EPH_ROWS];ephSeed(portrait,look[0],look[1],look[2],look[3],look[4],look[5]);
+ int checks=0;unsigned long long partialBytes=0,fullBytes=0;
+ for(int reverse=0;reverse<2;reverse++)for(int i=0;i<EW_DECKS;i++){
+  const EpiWatch*d=&ewDeck[i];EwProgress p={0};unsigned state=d->start;
+  ephDrawBoard(i,state,0,0,reverse,&p,portrait,base[1],base[5],base[6],EW_DRAW_FULL);
+  for(int sel=0;sel<d->n;sel++){
+   unsigned long long before=copied;
+   ephDrawBoard(i,state,sel,0,reverse,&p,portrait,base[1],base[5],base[6],EW_DRAW_CURSOR);
+   partialBytes+=copied-before;memcpy(snapshot,canvas,sizeof canvas);
+   before=copied;ephDrawBoard(i,state,sel,0,reverse,&p,portrait,base[1],base[5],base[6],EW_DRAW_FULL);
+   fullBytes+=copied-before;assert(!memcmp(snapshot,canvas,sizeof canvas));checks++;
+  }
+  int steps=0,sel=0;
+  while(state!=d->goal){
+   assert(ewModeDistance(d,state,reverse,&sel)>0);state=ewModeTurn(state,d->mask[sel],reverse);
+   ewRecord(&p,i,state,++steps);unsigned long long before=copied;
+   ephDrawBoard(i,state,sel,steps,reverse,&p,portrait,base[1],base[5],base[6],EW_DRAW_TURN);
+   partialBytes+=copied-before;memcpy(snapshot,canvas,sizeof canvas);
+   before=copied;ephDrawBoard(i,state,sel,steps,reverse,&p,portrait,base[1],base[5],base[6],EW_DRAW_FULL);
+   fullBytes+=copied-before;assert(!memcmp(snapshot,canvas,sizeof canvas));checks++;
+  }
+ }
+ assert(partialBytes<fullBytes*7/10);
+ printf("Watch dirty renderer: %d full/partial frame comparisons, %llu -> %llu display bytes\\n",checks,fullBytes,partialBytes);
+}
 static void solve(int level){
  const EpiWatch*d=&ewDeck[level];unsigned state=d->start;int steps=0;
  while(state!=d->goal){
@@ -76,6 +119,7 @@ static void portraitCheck(void){
 int main(void){
  portraitCheck();
  for(int i=0;i<20;i++)xmEpi[i].nm="CHAPTER";
+ draw_equivalence();
  watchRecordReset(&watchRecord,sgPid);
  WatchRecord empty=watchRecord;
  begin();reverseGold=0;push(K_START);push(K_RIGHT);push(K_A);
