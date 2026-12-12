@@ -8,6 +8,7 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 source=(ROOT/"source/expand.h").read_text()
 capture=source[source.index("static int exLegacyCapture("):source.index("/* Review the exact frozen archive;")]
+review=source[source.index("static void exLegacyReview("):source.index("static void exLegacyArchive(")]
 fixture=r'''
 #include <assert.h>
 #include <stdio.h>
@@ -26,6 +27,23 @@ static int xpHave(int p){return (installed>>p)&1u;}
 static int exDone(int p,int m){return (bits[p]>>m)&1u;}
 static int ltBound(int n,int hi){return n<0?0:n>hi?hi:n;}
 static void goPack(volatile u8*m){for(int i=0;i<20;i++)m[i]=sourcePet[i];}
+enum { K_A=1,K_B=2,K_START=8,K_RIGHT=16,K_LEFT=32,K_R=256,K_L=512,GOLD=1,WHITE=2,DIMC=3 };
+static int keys[20],keyAt,keyCount,frames,reviewSeen,watchScores,absent,missions;
+static u16 keyNow(void){assert(keyAt<keyCount);return (u16)keys[keyAt++];}
+static void vsync(void){}
+static char*slCat(char*d,const char*s){while((*d=*s++))d++;return d;}
+static char*slNum(char*d,int n){return d+sprintf(d,"%d",n);}
+static void box(int x,int y,int w,int h){assert(x>=0&&y>=0&&x+w<=240&&y+h<=160);}
+static void text(int x,int y,const char*s,int c,int z){
+ (void)c;(void)z;assert(x>=0&&x<240&&y>=0&&y<160);
+ if(!strcmp(s,"CARTRIDGE MISSIONS"))reviewSeen|=1;
+ if(!strcmp(s,"PLAYER EXPANSION RECORDS"))reviewSeen|=2;
+ if(!strcmp(s,"GOLD WATCH BEST TURNS"))reviewSeen|=4;
+ if(!strcmp(s,"1: 2")||!strcmp(s,"26: 99"))watchScores++;
+ if(strstr(s,"NOT INCLUDED"))absent++;
+ if(y>=35&&y<=112&&x==126&&strchr(s,'/'))missions++;
+}
+static void uiPresent(void){frames++;}
 static void petChecksum(void){u8 s=0x47;for(int i=2;i<19;i++)s=(u8)(s*5+sourcePet[i]);sourcePet[19]=s;}
 '''
 tests=r'''
@@ -46,6 +64,14 @@ static void checkWire(LaArchive*a,const LtRecord*r){
         assert(!la_decode(b,i,&decoded));
     }
     assert(!la_encode(a,re,n-1));
+}
+static void checkReview(const LaArchive*a,int full){
+    LaArchive before=*a;
+    int script[]={0,0,K_R,0,K_R,0,K_B};
+    memcpy(keys,script,sizeof script);keyAt=frames=reviewSeen=watchScores=absent=missions=0;keyCount=sizeof script/sizeof *script;
+    exLegacyReview(a);
+    assert(keyAt==keyCount&&frames==3&&reviewSeen==7&&missions==8);
+    assert(watchScores==(full?2:0)&&absent==(full?0:4)&&!memcmp(&before,a,sizeof before));
 }
 int main(void){
     LtRecord r={0};memcpy(r.first,"ORIGINAL",9);r.stage=3;
@@ -78,6 +104,7 @@ int main(void){
         ep9Passport.owner=(mask&LA_TRAM)?7:8;
         watchRecord.owner=(mask&LA_WATCH)?7:8;
         assert(exLegacyCapture(&a,&r)&&a.present==mask);checkWire(&a,&r);
+        if(!mask||mask==15)checkReview(&a,mask==15);
     }
     /* Scope-3 legacy bytes are unchanged for archives without watch data. */
     LaArchive old=a;old.present=7;
@@ -104,6 +131,6 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory() as d:
     c=Path(d)/"archive.c";exe=Path(d)/"archive"
-    c.write_text(fixture+capture+tests)
+    c.write_text(fixture+capture+review+tests)
     subprocess.run([os.environ.get("CC","cc"),"-std=c11","-O2","-fsanitize=address,undefined","-fno-sanitize-recover=all","-fno-pie","-no-pie","-I"+str(ROOT/"source"),str(c),"-o",str(exe)],check=True)
     subprocess.run([str(exe)],check=True,env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0"))
