@@ -1,7 +1,7 @@
 name: Legacy Transfer wire compatibility
 on:
   push:
-    branches: [main, legacy-transfer-v1, legacy-transfer-integration]
+    branches: [main, legacy-transfer-v1, legacy-transfer-integration, legacy-household-transfer-candidate]
     paths:
       - 'source/legacy*'
       - 'tools/test_legacy_transfer.c'
@@ -24,5 +24,5 @@ jobs:
         run: |
           cc -std=c11 -O2 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie -Isource tools/test_legacy_transfer.c -o /tmp/bore-legacy-transfer
           ASAN_OPTIONS=detect_leaks=0 /tmp/bore-legacy-transfer
-      - name: Verify live resident export and all displayed code pages
+      - name: Verify resident and household export, all displayed pages and graph compatibility
         run: python3 tools/test_legacy_export.py
