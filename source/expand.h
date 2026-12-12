@@ -1737,7 +1737,7 @@ static void exLegacyArchive(void){
         if(c<0||c==2)return;
         if(!c)ltShow(&r,renamed);
         else ltShowPacket(b,n,"BORE EXPANSION HISTORY","CARTRIDGE","AND SAVE RECORDS",
-                          "HISTORY ONLY  NO REWARD GRANTS","KEEP WITH YOUR FULL BORE CARD");
+                          "HISTORY ONLY  NO REWARD GRANTS","KEEP WITH YOUR FULL BORE CARD",0);
     }
 }
 /* One source-linked directory for the six later expansions. Keep all
