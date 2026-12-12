@@ -163,6 +163,16 @@ static const char* nextStop(const Life*s,int route){
 #endif
 static int unlocked(const Life*s,int i){return !nextStop(s,i);}
 static int cafePay(const Life*s){return cap(5,63-(int)s->cash);}
+/* The venue preview and actual receipt use exactly the same wage policy.
+ * Keep the original caps, encore and furniture bonuses. */
+static inline int challengePay(const Life*s,int gameId,int rank,int grade){
+ if(gameId<0||gameId>3||rank<0||rank>2||grade<1||grade>2)return 0;
+ int pay=(grade==2?9:6)+rank*3;
+ if(s->end)pay+=5;
+ if(gameId==2&&s->flat>=2)pay+=2;
+ if(gameId==0&&s->flat==3)pay+=3;
+ return cap(pay,63-(int)s->cash);
+}
 static void tick(Life*s,int wage){
  if(++s->phase>=4){s->phase=0;s->day=cap(s->day+1,31);}
  s->cash=cap((int)s->cash+wage,63);
@@ -362,12 +372,9 @@ static void challenge(Life*s,int id,int rank){
  if(points<0)return;
  int pay=0;
  if(points){
-  pay=(points==2?9:6)+rank*3;
-  if(s->end)pay+=5;
-  if(j==2&&s->flat>=2)pay+=2;
-  if(j==0&&s->flat==3)pay+=3;
+  pay=challengePay(s,j,rank,points);
   if(j<3&&s->won[j]<(unsigned)rank+1)s->won[j]=rank+1;
-  pay=cap(pay,63-s->cash);tick(s,pay);
+  tick(s,pay);
  }
  street(s,id*120+60,0,0);
  panel(6,91,228,64);
@@ -411,6 +418,9 @@ static void visitStop(Life*s,int id){
    if(!hint)hint="READY TO BOARD. A TO LEAVE.";
   }
   if(signalLevels)hint=row==0?"6 TRAINS / ONE WRONG STOP ALLOWED":row==1?"8 TRAINS / LESS TIME PER TRAIN":"10 TRAINS / FASTEST DEPARTURES";
+#ifndef EP9_SMOKE
+  else if(rank&&row<3){MgRound today={0};today.timetable=((s->day-1)*4+s->phase)%12;hint=mg_schedule_name(&today,id-2);}
+#endif
   street(s,id*120+60,0,0);
   if(!id)home(s);
   else{
@@ -426,6 +436,10 @@ static void visitStop(Life*s,int id){
    int y=44+j*16;if(j==row)rect(px+4,y-4,113,15,MINT);
    txt(px+8,y,rows[j],row==j?INK:WHITE);
    if((rank&&id!=5&&s->won[id-2]>(unsigned)j)||(desk&&j<3&&unlocked(s,j)))txt(px+103,y,"!",row==j?INK:GOLD);
+  }
+  if(rank&&row<3){
+   rect(0,114,240,15,INK);txt(8,118,"CLEAR PAY",ICE);num(69,118,challengePay(s,id-2,row,1)*10,MINT);
+   txt(121,118,"GREAT PAY",ICE);num(182,118,challengePay(s,id-2,row,2)*10,GOLD);
   }
   rect(0,130,240,30,INK);center(135,hint,WHITE);center(148,"UP DOWN PICK   A GO   B BACK",MINT);
   int k=readkey();
