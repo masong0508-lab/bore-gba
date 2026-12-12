@@ -12,13 +12,17 @@ static BzSp bzSp[2*BZ_NBALL]; static u8 bzOrd[2*BZ_NBALL]; static int bzNSp;
 typedef struct { s32 x, z; int y, t; } BzSpark;
 static BzSpark bzSpk[2];
 static int bzStop, bzShake, bzFlash, bzCamSel, bzMoveSel;
+static u8 bzHeadStyle[2],bzHairStyle[2];  // display only; never used by the combat core
 static void bzMaterials(int i){   // the colours of fighter i from its sprite palette (bortua.h made them): the three shades of each material
-    const u16*p=bfF[i].pal; u16 c[5]; c[0]=p[3]; c[1]=p[6]; c[2]=p[9]; c[3]=p[12]; c[4]=RGB(5,4,8);
+    const u16*p=bfF[i].pal; u16 c[5]; c[0]=p[3]; c[1]=p[6]; c[2]=p[9]; c[3]=p[12]; c[4]=i==0&&bfFit.v[BFF_SHOE]?p[13]:RGB(5,4,8);
     for(int m=0;m<5;m++) bfRamp(bzM[i][m],c[m]);
 }
 static void bzSetFighter(int i,int stage){   // fighter i of the match: who it is, how it is built
     const Bf*b=&bfF[i]; Bz*f=&bzF[i]; (void)stage;
     f->pw=b->pw; f->sp=b->sp; f->d=b->d; f->body=b->body==BFB_HEAVY?1:b->body==BFB_SLIM?2:0; f->wins=0;
+    static const u8 rivalHead[9]={0,1,2,3,2,1,1,3,0},rivalHair[9]={2,3,5,4,1,2,3,4,0};
+    bzHeadStyle[i]=i&&stage>=0&&stage<9?rivalHead[stage]:bfFit.v[BFF_HEAD];
+    bzHairStyle[i]=i&&stage>=0&&stage<9?rivalHair[stage]:bfFit.v[BFF_HAIRFORM];
     bzMaterials(i);
 }
 static void bzBegin(void){   // a round's start: on their marks, the camera beside them
@@ -74,6 +78,9 @@ static void bzSpark(const BzSpark*k){
 }
 static void bzAddBalls(int w){   // fighter w's balls into the draw list
     BzBall bl[BZ_NBALL]; bzBalls(&bzF[w],bl);
+    bl[0].r=bfFitHeadRadius(bl[0].r,bzHeadStyle[w]);
+    bl[1].r=bfFitHairRadius(bl[1].r,bzHairStyle[w]);
+    bl[1].y+=bfFitHairLift(bzHairStyle[w]);
     for(int i=0;i<BZ_NBALL;i++){ int sx,sy,iv; if(bl[i].r<=0||!bzProjI(&bzCam,bzCamS,bzCamC,bl[i].x,bl[i].y,bl[i].z,&sx,&sy,&iv)) continue;
         BzSp*q=&bzSp[bzNSp]; q->x=(s16)sx; q->y=(s16)sy; q->z=(s16)(iv>>5); q->r=(s16)((bzVisualRadius(bl[i].r,i)*iv)>>16); q->who=(u8)w; q->ball=bl[i].col; bzNSp++; }   // reciprocal depth: bigger = nearer, so ascending order draws far first
 }
@@ -280,17 +287,86 @@ static void bfCircuitPick(void){
         if(repeat!=1)return;
     }
 }
-XPF static int bfModePick(void){
-    static const char*const it[]={"ARCADE MODE   2D","BALLZ MODE   3D","RIVAL PRACTICE   2D","RIVAL PRACTICE   3D","COMEBACK CHALLENGE","RIVAL CIRCUIT"};
-    int q=menu("BORTUA FIGHTER",it,6);
-    if(q==0)return bfRun(-1,BF_RULE_PRACTICE);
-    if(q==1)return bz3dRun(-1,BF_RULE_PRACTICE);
-    if(q==2||q==3)bfPracticePick(q-2,BF_RULE_PRACTICE);
-    if(q==4){
-        static const char*const modes[]={"ARCADE 2D","BALLZ 3D"};
-        int mode=menu("COMEBACK 25 VS 100 HP",modes,2);
-        if(mode>=0&&mode<2)bfPracticePick(mode,BF_RULE_COMEBACK);
+/* Both views use the actual selected fighter rendering. The sprite
+ * preview decodes one existing idle frame into the usual OBJ tiles and
+ * reads its indexed pixels. No second framebuffer or permanent tile cache. */
+static void bfFitPreview2D(void){
+    Bf*p=&bfF[0];p->shown=-1;bfReset(p,60,1);bfTiles(0);
+    const volatile u16*tiles=(const volatile u16*)OBJ_VRAM;
+    for(int y=0;y<128;y++){
+        int start=0,prior=0;
+        for(int x=0;x<=64;x++){
+            int c=0;
+            if(x<64){
+                int k=((y>>3)*8+(x>>3))*16+(y&7)*2+((x&7)>>2);
+                c=(tiles[k]>>((x&3)*4))&15;
+            }
+            if(c!=prior){if(prior)rect(20+start,14+y,x-start,1,p->pal[prior]);start=x;prior=c;}
+        }
     }
-    if(q==5)bfCircuitPick();
-    return 0;
+}
+static void bfFitPreview3D(int angle){
+    bzSetFighter(0,-1);bzReset(&bzF[0],0,0,angle);
+    bzCam=(BzCam){0,1170,-3050,1350,54,178};
+    bzCamS=fsin(bzCam.yaw);bzCamC=fcos(bzCam.yaw);bzShake=0;
+    bzShadow(&bzF[0]);bzNSp=0;bzAddBalls(0);bzDrawList();
+}
+static void bfFitEdit(void){
+    BfFit previous=bfFit;int page=0,row=0,view=1,angle=128,dirty=1;
+    u16 prev=keyNow(),display=REG_DISPCNT;
+    objHideAll();zoomOff();REG_DISPCNT=0x0403;
+    for(;;){
+        if(dirty){
+            clipAll();rect(0,0,SW,SH,RGB(2,4,9));rect(0,0,240,14,RGB(9,14,22));
+            text(8,4,"CREATE A BORE",GOLD,1);text(152,4,"FIGHTER ONLY",DIMC,1);
+            for(int y=17;y<143;y+=3)rect(6,y,92,3,RGB(4+(y-17)/25,7+(y-17)/24,14+(y-17)/24));
+            bfSetYou(&bfF[0]);
+            if(view)bfFitPreview3D(angle);else bfFitPreview2D();
+            rect(6,17,92,12,RGB(4,8,16));text(10,20,view?"BALLZ 3D":"ARCADE 2D",GOLD,1);
+            for(int r=0;r<5;r++){
+                int field=page*5+r,y=25+r*20;
+                u16 color=r==row?RGB(11,20,24):RGB(5,9,15);
+                rect(103,y,130,18,color);
+                text(109,y+2,bfFitLabel[field],r==row?GOLD:DIMC,1);
+                text(109,y+10,bfFitName(&bfFit,field),WHITE,1);
+            }
+            text(104,127,page?"2/2  GEAR AND HEAD":"1/2  BUILD AND STYLE",GOLD,1);
+            text(104,137,"START VIEW  L/R TAB",DIMC,1);
+            rect(0,146,240,14,RGB(5,10,17));
+            text(6,149,"A APPLY  B CANCEL  SEL RESET",GOLD,1);
+            uiPresent();dirty=0;
+        }else vsync();
+        u16 k=keyNow(),pr=k&~prev;prev=k;
+        if(pr&K_B){bfFit=previous;break;}
+        if(pr&K_A)break;
+        if(pr&K_SEL){bfFitClear(&bfFit);dirty=1;continue;}
+        if(pr&K_START){view^=1;dirty=1;continue;}
+        if(pr&(K_L|K_R)){page^=1;row=0;dirty=1;continue;}
+        if(pr&K_UP){row=(row+4)%5;dirty=1;}
+        else if(pr&K_DOWN){row=(row+1)%5;dirty=1;}
+        else if(pr&(K_LEFT|K_RIGHT)){bfFitStep(&bfFit,page*5+row,pr&K_LEFT?-1:1);dirty=1;}
+    }
+    objHideAll();REG_DISPCNT=display;hhSlotsFree();hhExtraDone();
+    bfF[0].shown=-1;keyFlush();
+}
+XPF static int bfModePick(void){
+    static const char*const it[]={"ARCADE MODE   2D","BALLZ MODE   3D","RIVAL PRACTICE   2D","RIVAL PRACTICE   3D","COMEBACK CHALLENGE","RIVAL CIRCUIT","CREATE A BORE"};
+    bfFitClear(&bfFit);
+    int result=0;
+    for(;;){
+        int q=menu("BORTUA FIGHTER",it,7);
+        if(q==6){bfFitEdit();continue;}
+        if(q==0)result=bfRun(-1,BF_RULE_PRACTICE);
+        if(q==1)result=bz3dRun(-1,BF_RULE_PRACTICE);
+        if(q==2||q==3)bfPracticePick(q-2,BF_RULE_PRACTICE);
+        if(q==4){
+            static const char*const modes[]={"ARCADE 2D","BALLZ 3D"};
+            int mode=menu("COMEBACK 25 VS 100 HP",modes,2);
+            if(mode>=0&&mode<2)bfPracticePick(mode,BF_RULE_COMEBACK);
+        }
+        if(q==5)bfCircuitPick();
+        break;
+    }
+    bfFitClear(&bfFit);
+    return result;
 }
