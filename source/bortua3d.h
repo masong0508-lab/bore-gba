@@ -122,10 +122,10 @@ static void bzPad(u16 k,BzIn*in,u16 pr){
     in->a=(k&K_A)!=0; in->b=(k&K_B)!=0; in->guard=(k&K_R)!=0; in->pa=(pr&K_A)!=0; in->pb=(pr&K_B)!=0; in->pj=(pr&K_L)!=0;
 }
 // ---- one match (best of three). 1 = you won, 0 = you lost, -1 = you quit ----
-static int bzMatch(int stage){
+static int bzMatch(int stage,int targetWins,int startHealth){
     Bz*p=&bzF[0], *o=&bzF[1]; (void)stage; p->wins=o->wins=0;
     for(int round=1;;round++){
-        bzBegin(); bzCallT=0; bzCall=0;
+        bzBegin(); p->hp=p->trail=startHealth; bzCallT=0; bzCall=0;
         int phase=0, pt=0, secs=30, winner=-1; const char*why=0; u16 prev=keyNow();
         char rname[12]; { char*e=slCat(rname,round==3?"FINAL ROUND":"ROUND "); if(round<3) slNum(e,round); }
         bzHud(30); bzScene(); bzPresent();
@@ -172,8 +172,8 @@ static int bzMatch(int stage){
             bzHudBars(secs);
             bzPresent();
         }
-        if(p->wins>=2) return 1;
-        if(o->wins>=2) return 0;
+        if(p->wins>=targetWins) return 1;
+        if(o->wins>=targetWins) return 0;
     }
 }
 // ---- the cards between fights: the ring, the fighters standing on it, the camera turning slowly ----
@@ -193,19 +193,19 @@ static int bzCard(const char*t1,const char*t2,const char*t3,int both,int frames,
         if(c>20&&(pr&K_A)) return 1; if(c>20&&(pr&K_B)) return 0; if(frames&&c>=frames) return -1; }
 }
 // ---- BALLZ MODE ----
-XPF static int bz3dRun(int practice){
+XPF static int bz3dRun(int practice,int rule){
     objHideAll(); zoomOff(); u16 al=R_BLDAL; REG_DISPCNT=0x0403; R_BLDCNT=0; R_BLDY=0;
     bfLoad(); bzMoveSel=xo[XO_BZMOVE];
-    int stage=practice>=0?practice:0, won=0;
+    int stage=practice>=0?practice:0, won=practice>=0?-1:0;
     bfSetYou(&bfF[0]);
     for(;;){
         bfSetThem(&bfF[1],stage); bzSetFighter(0,stage); bzSetFighter(1,stage);
-        { char b[24]; char*e=slCat(b,practice>=0?"PRACTICE ":stage==8?"FINAL STAGE":"STAGE "); if(practice>=0||stage<8) slNum(e,stage+1);
+        { char b[24]; char*e=slCat(b,practice>=0?(rule==BF_RULE_COMEBACK?"COMEBACK ":rule==BF_RULE_CIRCUIT?"CIRCUIT ":"PRACTICE "):stage==8?"FINAL STAGE":"STAGE "); if(practice>=0||stage<8) slNum(e,stage+1);
           char vs[40]; e=slCat(vs,bfF[0].nm); e=slCat(e,"  VS  "); slCat(e,bfLadder[stage].nm);
           bzCamSel=BC_SIDE; if(!bzCard(b,vs,"A FIGHT   B QUIT",1,0,0,0)) break; }
         bzCamSel=xo[XO_BZCAM];
-        int r=bzMatch(stage); if(r<0) break;
-        if(practice>=0)break;  // no career wins, championship or mission rewards in practice
+        int r=bzMatch(stage,bfRoundsNeeded(practice,rule),bfStartingHealth(practice,rule)); if(r<0) break;
+        if(practice>=0){won=r;break;}  // no career wins, championship or mission rewards in practice
         if(r==1){ won++; if(bfWins<250) bfWins++; bfSave(); stQEvent(QE_KO,1);
             if(stage==8){ bfChamp=1; bfSave(); voxPlay(V_yahoo); bzCamSel=BC_SIDE; bzCard("BORTUA CHAMPION","NOBODY IS BORED OF YOU NOW",0,0,420,0,1); break; }
             stage++; }
@@ -219,15 +219,78 @@ XPF static int bz3dRun(int practice){
     return won;
 }
 // ---- the mode shelf: ARCADE MODE (2D, bortua.h) or BALLZ MODE (3D, this file) ----
-XPF static int bfModePick(void){
-    static const char* const it[4]={"ARCADE MODE   2D","BALLZ MODE   3D","RIVAL PRACTICE   2D","RIVAL PRACTICE   3D"};
-    int q=menu("BORTUA FIGHTER",it,4);
-    if(q==0) return bfRun(-1);
-    if(q==1) return bz3dRun(-1);
-    if(q==2||q==3){
-        const char*names[9];for(int i=0;i<9;i++)names[i]=bfLadder[i].nm;
-        int rival=menu("PRACTICE  NO RECORD CREDIT",names,9);
-        if(rival>=0&&rival<9){if(q==2)bfRun(rival);else bz3dRun(rival);}
+/* Shared practice and circuit menus do not award ladder records. */
+static int bfPlayTrial(int mode,int rival,int rule){
+    return mode?bz3dRun(rival,rule):bfRun(rival,rule);
+}
+static void bfScout(int mode,int rival){
+    static const char*const tips[9]={
+        "Slow approach. Jab as he steps in.",
+        "Quick feet. Guard, then punch.",
+        "Heavy hits. Block before you answer.",
+        "Keep room to step back after a kick.",
+        "Slow and strong. Let him miss first.",
+        "Fastest rival. Guard his approach.",
+        "Fast pressure. Hold the ring center.",
+        "Strong counters. Use short attacks.",
+        "Frequent guard. Throw close with A+B."
+    };
+    const char*lines[]={bfLadder[rival].nm,tips[rival],
+        mode?"R|GUARD":"L OR R|GUARD","A+B|CLOSE THROW","No ladder credit in this mode."};
+    helpScreen("RIVAL SCOUT",lines,5);
+}
+static void bfPracticePick(int mode,int rule){
+    const char*names[9];for(int i=0;i<9;i++)names[i]=bfLadder[i].nm;
+    static const char*const again[]={"REMATCH","CHANGE RIVAL","FIGHT MODES"};
+    for(;;){
+        int rival=menu(rule==BF_RULE_COMEBACK?"COMEBACK 25 VS 100 HP":"PICK A RIVAL",names,9);
+        if(rival<0||rival>=9)return;
+        int q=0;
+        while(q==0){
+            int result=bfPlayTrial(mode,rival,rule);
+            if(result<0)return;
+            q=menu(result?"PRACTICE WON":"PRACTICE LOST",again,3);
+        }
+        if(q!=1)return;
     }
+}
+static void bfCircuitPick(void){
+    static const char*const modes[]={"ARCADE 2D","BALLZ 3D"};
+    static const char*const cards[]={"LOCAL OPEN","CLUB CUP","MASTERS"};
+    static const char*const finish[]={"RUN IT BACK","CHANGE CIRCUIT","FIGHT MODES"};
+    static const char*const quit[]={"KEEP FIGHTING","LEAVE CIRCUIT"};
+    int mode=menu("RIVAL CIRCUIT",modes,2);if(mode<0||mode>1)return;
+    for(;;){
+        int card=menu("3 BOUTS / WIN 2",cards,3);if(card<0||card>=3)return;
+        int repeat;
+        do{
+            BfCircuit c;bfCircuitStart(&c,card);
+            while(c.bout<3){
+                int rival=bfCircuitRival(&c);
+                char heading[]="BOUT 1/3   WINS 0/3";
+                heading[5]=(char)('1'+c.bout);heading[16]=(char)('0'+c.wins);
+                const char*rows[]={bfLadder[rival].nm,"SCOUTING REPORT","LEAVE CIRCUIT"};
+                int choice=menu(heading,rows,3);
+                if(choice==1){bfScout(mode,rival);continue;}
+                if(choice==0&&bfCircuitResult(&c,bfPlayTrial(mode,rival,BF_RULE_CIRCUIT)))continue;
+                if(menu("LEAVE THIS RUN?",quit,2)==1)return;
+            }
+            repeat=menu(c.wins==3?"CIRCUIT SWEEP 3/3":c.wins==2?"CIRCUIT WON 2/3":c.wins==1?"CIRCUIT LOST 1/3":"CIRCUIT LOST 0/3",finish,3);
+        }while(repeat==0);
+        if(repeat!=1)return;
+    }
+}
+XPF static int bfModePick(void){
+    static const char*const it[]={"ARCADE MODE   2D","BALLZ MODE   3D","RIVAL PRACTICE   2D","RIVAL PRACTICE   3D","COMEBACK CHALLENGE","RIVAL CIRCUIT"};
+    int q=menu("BORTUA FIGHTER",it,6);
+    if(q==0)return bfRun(-1,BF_RULE_PRACTICE);
+    if(q==1)return bz3dRun(-1,BF_RULE_PRACTICE);
+    if(q==2||q==3)bfPracticePick(q-2,BF_RULE_PRACTICE);
+    if(q==4){
+        static const char*const modes[]={"ARCADE 2D","BALLZ 3D"};
+        int mode=menu("COMEBACK 25 VS 100 HP",modes,2);
+        if(mode>=0&&mode<2)bfPracticePick(mode,BF_RULE_COMEBACK);
+    }
+    if(q==5)bfCircuitPick();
     return 0;
 }
