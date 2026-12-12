@@ -17,7 +17,7 @@ static u8 look[LK_N]={2,1,0,3,4,2};
 static u16 base[7]={0,RGB(24,19,12),0,0,0,RGB(8,4,2),RGB(12,20,25)};
 static WatchRecord watchRecord;
 static u8 sgPid=7;
-static int sgDirty,frames,toasts,switchOwner,portraitFrames,journalFrames;
+static int sgDirty,frames,toasts,switchOwner,portraitFrames,journalFrames,reverseDraw,reverseGold;
 static struct {const char*nm;} xmEpi[20];
 static u16 buttons[2048];static int at,count;
 static void push(int key){assert(count+2<2048);buttons[count++]=(u16)key;buttons[count++]=0;}
@@ -34,7 +34,7 @@ static int tw(const char*s,int sc){return (int)strlen(s)*sc;}
 static void rect(int x,int y,int w,int h,u16 c){(void)c;assert(x>=0&&y>=0&&x+w<=240&&y+h<=160);}
 static void box(int x,int y,int w,int h){rect(x,y,w,h,0);}
 static void disc(int x,int y,int r,u16 c){rect(x-r,y-r,2*r+1,2*r+1,c);}
-static void text(int x,int y,const char*s,u16 c,int scale){(void)c;(void)scale;assert(x>=0&&y>=0&&y<160&&s);if(!strcmp(s,"WATCH PORTRAIT"))portraitFrames++;if(!strcmp(s,"WATCH JOURNAL"))journalFrames++;}
+static void text(int x,int y,const char*s,u16 c,int scale){(void)c;(void)scale;assert(x>=0&&y>=0&&y<160&&s);if(!strcmp(s,"WATCH PORTRAIT"))portraitFrames++;if(!strcmp(s,"WATCH JOURNAL"))journalFrames++;if(y==8)reverseDraw=!strncmp(s,"REVERSE WATCH",13);if(y==130&&reverseDraw&&!strcmp(s,"GOLD  A NEXT"))reverseGold++;}
 static void uiPresent(void){frames++;}
 static void vsync(void){}
 static void toast(const char*s){assert(!strcmp(s,"WATCH RECORD READY  SAVE GAME"));toasts++;}
@@ -46,6 +46,14 @@ static void solve(int level){
   push(K_SEL);push(K_A);state=ewTurn(state,d->mask[hint]);steps++;
  }
  assert(steps==d->par&&steps==watchPar[level]);
+}
+static void solveReverse(int level){
+ const EpiWatch*d=&ewDeck[level];unsigned state=d->start;int steps=0;
+ while(state!=d->goal){
+  int hint;assert(ewModeDistance(d,state,1,&hint)>0&&hint>=0&&hint<d->n);
+  push(K_SEL);push(K_A);state=ewModeTurn(state,d->mask[hint],1);steps++;
+ }
+ assert(steps==ewModePar(d,1));
 }
 static void finish(void){buttons[count++]=K_B;exEpiWatch(0);assert(at==count&&frames>0);}
 static void portraitCheck(void){
@@ -69,12 +77,16 @@ int main(void){
  portraitCheck();
  for(int i=0;i<20;i++)xmEpi[i].nm="CHAPTER";
  watchRecordReset(&watchRecord,sgPid);
+ WatchRecord empty=watchRecord;
+ begin();reverseGold=0;push(K_START);push(K_RIGHT);push(K_A);
+ for(int i=0;i<WATCH_BOARDS;i++){solveReverse(i);if(i+1<WATCH_BOARDS)push(K_A);}
+ finish();assert(reverseGold==WATCH_BOARDS&&!sgDirty&&!toasts&&!memcmp(&empty,&watchRecord,sizeof empty));
  /* Open the journal mid-solve, browse and cancel, then finish at par. */
  begin();
  for(unsigned state=ewDeck[0].start;state!=ewDeck[0].goal;){
   int hint;assert(ewDistance(&ewDeck[0],state,&hint)>0);
   push(K_SEL);push(K_A);state=ewTurn(state,ewDeck[0].mask[hint]);
-  if(state!=ewDeck[0].goal){push(K_START);push(K_R);push(K_B);}
+  if(state!=ewDeck[0].goal){push(K_START);push(K_RIGHT);push(K_R);push(K_B);}
  }
  finish();assert(sgDirty&&watchRecord.best[0]==watchPar[0]&&journalFrames>0);
  watchRecordReset(&watchRecord,sgPid);

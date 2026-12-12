@@ -86,4 +86,42 @@ static inline int ewNextGoal(const EwProgress*p,int level){
  }
  return (level+1)%EW_DECKS;
 }
+/* Counterclockwise practice is an exact change of coordinates:
+ * reflect each dial about its own target (2*goal-state mod 4).
+ * A counterclockwise turn becomes a clockwise turn in the existing
+ * immutable lookup. No additional tables or saved record fields. */
+static inline unsigned ewModeTurn(unsigned state,unsigned mask,int reverse){
+ if(!reverse)return ewTurn(state,mask);
+ for(unsigned i=0;i<4;i++)if(mask&(1u<<i)){
+  unsigned k=i*2;state=(state&~(3u<<k))|((((state>>k)+3u)&3u)<<k);
+ }
+ return state;
+}
+static inline int ewModeDistance(const EpiWatch*d,unsigned state,int reverse,int*hint){
+ if(reverse){
+  unsigned reflected=0;
+  for(int i=0;i<d->n;i++){
+   unsigned k=2u*(unsigned)i,g=(d->goal>>k)&3u,s=(state>>k)&3u;
+   reflected|=((2u*g+4u-s)&3u)<<k;
+  }
+  state=reflected;
+ }
+ return ewDistance(d,state,hint);
+}
+static inline int ewModePar(const EpiWatch*d,int reverse){
+ return reverse?ewModeDistance(d,d->start,1,0):d->par;
+}
+static inline int ewModeGold(const EwProgress*p,int reverse){
+ if(!reverse)return ewGold(p);
+ int n=0;for(int i=0;i<EW_DECKS;i++)n+=p->best[i]&&p->best[i]<=ewModePar(&ewDeck[i],1);
+ return n;
+}
+static inline int ewModeNextGoal(const EwProgress*p,int level,int reverse){
+ if(!reverse)return ewNextGoal(p,level);
+ for(int pass=0;pass<2;pass++)for(int d=1;d<=EW_DECKS;d++){
+  int i=(level+d)%EW_DECKS;
+  if(!p->best[i]||(pass&&p->best[i]>ewModePar(&ewDeck[i],1)))return i;
+ }
+ return (level+1)%EW_DECKS;
+}
 #endif
