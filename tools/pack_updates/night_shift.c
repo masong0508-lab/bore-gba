@@ -344,7 +344,7 @@ static int play(Run *p,int k){
 typedef struct {int best[COUNT];unsigned gold,clean;} Shift;
 /* Prefer remaining clears, then Gold, then Clean. Start after the current
    bay so Select advances around the current goal tier without trapping it. */
-static int next_goal(const Shift*s,int current){
+static inline int next_goal(const Shift*s,int current){
  for(int tier=0;tier<3;tier++)for(int step=1;step<=COUNT;step++){
   int i=(current+step)%COUNT;unsigned bit=1u<<i;
   if(tier==0?!s->best[i]:tier==1?!(s->gold&bit):!(s->clean&bit))return i;
