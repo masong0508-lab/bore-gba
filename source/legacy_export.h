@@ -68,11 +68,12 @@ static void ltShowPacket(const u8*packet,int n,const char*heading,const char*fir
         if(pr&(K_A|K_RIGHT|K_R)){page=(page+1)%total;dirty=1;}
         if(pr&(K_LEFT|K_L)){page=(page+total-1)%total;dirty=1;}
         if(!dirty){vsync();continue;}dirty=0;
-        char code[LT_PAGE_CHARS+1],line[28],num[26];
+        char code[LT_PAGE_CHARS+1],line[28],num[32];
         if(!lt_page(packet,(size_t)n,page,code))return;
         box(3,1,234,157);text(12,9,heading,GOLD,1);
         text(12,23,first,WHITE,1);text(115,23,last,WHITE,1);
-        char *e=slCat(num,"PAGE ");e=slNum(e,page+1);e=slCat(e," OF ");slNum(e,total);
+        char *e=slCat(num,"PAGE ");e=slNum(e,page+1);e=slCat(e," OF ");e=slNum(e,total);
+        e=slCat(e,"  SET ");for(int i=3;i<7;i++)*e++=code[i];*e=0;
         text(12,36,num,GOLD,1);
         rect(9,49,222,51,RGB(5,6,10));
         for(int i=0;i<LT_PAGE_CHARS;){
@@ -129,8 +130,13 @@ static void ltHouseExport(void){
     if(!ltCaptureHouse(&h,members)){toast("HOUSEHOLD CANNOT BE MATCHED SAFELY");return;}
     int n=lh_encode(&h,packet,sizeof packet);
     if(!n){toast("HOUSEHOLD NEEDS NEWER FORMAT");return;}
-    const char*items[LH_N+1];items[0]="RELATIONSHIP COMPANION";
-    for(int i=0;i<h.count;i++)items[i+1]=i?hhM[members[i]].name:"CURRENT BORE";
+    const char*items[LH_N+1];char names[LH_N][32];items[0]="RELATIONSHIP COMPANION";
+    for(int i=0;i<h.count;i++){
+        char*e=slNum(names[i],i+1);e=slCat(e,"  ");
+        if(i){e=slCat(e,hhM[members[i]].name);e=slCat(e," ");slCat(e,hhM[members[i]].last);}
+        else slCat(e,"CURRENT BORE");
+        items[i+1]=names[i];
+    }
     for(;;){
         int c=menu("HOUSEHOLD LEGACY CARDS",items,h.count+1);
         if(c<0)return;
@@ -160,7 +166,18 @@ static void ltExport(void){
     /* Shorter cards trade off optional data, not identity or appearance.
        The full record remains the default and never duplicates shared
        active-life skills into another household member. */
-    static const char*const sizes[]={"FULL LEGACY RECORD","LOOK AND LIFE SKILLS","IDENTITY AND LOOK ONLY","BACK"};
+    static const char*const sizeNames[]={"FULL RECORD","LOOK AND LIVE STATS","IDENTITY AND LOOK"};
+    char sizeRows[3][36];const char* sizes[4];
+    for(int i=0;i<3;i++){
+        LtRecord preview=r;u8 bytes[LT_MAX];
+        if(i==1)preview.present&=LT_NEEDS|LT_SKILLS|LT_EFFECTS;
+        if(i==2)preview.present=0;
+        int n=lt_encode(&preview,bytes,sizeof bytes);
+        if(!n){toast("THIS BORE NEEDS A NEWER TRANSFER FORMAT");return;}
+        char*e=slCat(sizeRows[i],sizeNames[i]);e=slCat(e,"  ");e=slNum(e,lt_page_count(n));slCat(e," PAGES");
+        sizes[i]=sizeRows[i];
+    }
+    sizes[3]="BACK";
     int kind=menu("HOW MUCH TO TRANSFER?",sizes,4);
     if(kind<0||kind==3)return;
     if(kind==1)r.present&=LT_NEEDS|LT_SKILLS|LT_EFFECTS;
