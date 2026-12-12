@@ -19,6 +19,121 @@ typedef struct {
  const char *feedback;
 } Courier;
 
+/* Exact shortest-stop planner over all 27 waybill status combinations
+ * and six positions for each authored manifest. Local exchange costs
+ * zero stops and uses the same drop-first, load-second bag policy.
+ * Low five bits = minimum remaining stop crossings (including return
+ * to Dispatch); high bits = exchange, right, left, sign off.
+ * 255 marks the impossible three-parcel bag state. ROM only. */
+enum { CO_EXCHANGE, CO_RIGHT, CO_LEFT, CO_SIGNOFF };
+static const B coPlan[3][27*6]={
+ { /* FIRST SERVICE */
+  6,7,72,41,40,7,
+  6,71,40,7,40,7,
+  6,71,40,39,38,5,
+  70,7,40,39,38,5,
+  70,71,40,7,38,5,
+  70,71,40,39,38,5,
+  70,7,40,39,38,5,
+  70,71,40,7,38,5,
+  70,71,40,39,38,5,
+  6,5,70,71,40,39,
+  38,5,38,5,70,39,
+  4,3,68,69,38,37,
+  38,5,70,39,38,5,
+  255,255,255,255,255,255,
+  36,3,68,69,38,5,
+  36,3,68,69,38,37,
+  36,3,68,5,38,37,
+  36,3,68,69,38,37,
+  6,5,70,71,40,39,
+  4,69,38,5,38,37,
+  2,67,68,37,36,35,
+  38,5,70,39,38,5,
+  68,37,36,3,36,3,
+  66,67,36,35,34,1,
+  36,3,68,69,38,37,
+  36,35,34,1,66,67,
+  66,35,34,33,96,65,
+ },
+ { /* SHOW CALL */
+  8,41,8,9,42,41,
+  6,71,40,7,40,7,
+  6,71,40,7,40,39,
+  40,39,6,5,70,71,
+  70,39,6,39,38,5,
+  38,37,4,3,68,69,
+  40,39,6,5,70,71,
+  70,39,38,5,38,5,
+  38,37,36,3,68,69,
+  6,71,8,41,40,39,
+  70,71,8,39,38,5,
+  4,69,6,39,38,37,
+  38,37,4,69,70,39,
+  255,255,255,255,255,255,
+  36,35,2,67,68,37,
+  38,37,4,69,70,39,
+  38,37,4,69,38,5,
+  36,35,2,67,68,37,
+  6,71,8,41,40,39,
+  6,71,40,39,38,5,
+  4,69,70,39,38,37,
+  38,37,4,69,70,39,
+  38,37,4,69,38,5,
+  36,35,2,67,68,37,
+  38,37,4,69,70,39,
+  66,67,36,35,34,1,
+  66,35,34,33,96,65,
+ },
+ { /* NIGHT MAIL */
+  40,39,6,5,70,71,
+  6,37,4,69,70,39,
+  38,5,4,69,70,39,
+  40,7,38,5,70,71,
+  4,3,68,69,38,37,
+  36,3,68,69,38,37,
+  40,7,38,5,70,71,
+  4,3,68,69,38,37,
+  36,3,68,69,38,37,
+  72,41,8,9,40,7,
+  6,71,72,41,40,7,
+  38,37,4,69,70,7,
+  40,7,72,41,40,7,
+  255,255,255,255,255,255,
+  36,3,68,69,38,5,
+  40,39,38,5,70,7,
+  2,67,68,37,36,3,
+  66,67,36,35,34,1,
+  40,39,6,5,70,71,
+  6,37,4,69,70,39,
+  38,37,4,69,70,39,
+  40,7,38,5,70,71,
+  4,3,68,69,38,37,
+  36,3,68,69,38,37,
+  40,39,38,5,70,71,
+  2,67,68,37,36,35,
+  66,35,34,33,96,65,
+ },
+};
+static int courierPlan(const Courier*r,int stop){
+ int m=0;while(m<3&&r->manifest!=&manifests[m])m++;
+ if(m==3||stop<0||stop>=6||r->bag>2)return 255;
+ int state=0,mul=1;
+ for(int i=0;i<3;i++){
+  if(r->status[i]<0||r->status[i]>SIGNED)return 255;
+  state+=mul*r->status[i];mul*=3;
+ }
+ return coPlan[m][6*state+stop];
+}
+static void routeBudget(const Courier*r,int stop){
+ int plan=courierPlan(r,stop);
+ if(plan==255)return;
+ int need=plan&31,left=r->manifest->express-r->stops;
+ rect(0,146,240,14,INK);
+ txt(8,148,"NEED",GRAY);num(39,148,need,GOLD);
+ txt(62,148,need<=left?"EXPRESS OK":need<=left+4?"STANDARD ONLY":"OUT OF ROUTE",need<=left?MINT:need<=left+4?GOLD:PINK);
+ txt(171,148,"START LIST",ICE);
+}
 static int streetMove(int x,int held,int press){
  if(press&768)return 60+120*((x/120+(press&256?1:5))%6);
  if(held&48){
@@ -57,7 +172,10 @@ static void manifestCard(const Courier *r,int picking,int focus){
   txt(30,y+13,place[p->from],ICE);txt(104,y+13,">",GOLD);txt(119,y+13,place[p->to],ICE);
  }
  center(124,picking?"CARRY TWO. A PICKS UP AND DELIVERS.":"UP/DOWN CHOOSE A WAYBILL OR AUTO",WHITE);
- center(137,picking?"RETURN TO DISPATCH WITH THREE SIGNATURES":"GOLD MARKS ITS NEXT STOP ON THE MAP",ICE);
+ if(picking){
+  int plan=courierPlan(r,4);
+  txt(8,137,"RETURN TO DISPATCH / MIN",ICE);num(158,137,plan&31,GOLD);txt(182,137,"STOPS",ICE);
+ }else center(137,"GOLD MARKS ITS NEXT STOP ON THE MAP",ICE);
  center(150,picking?"A ACCEPT SHIFT    B BACK":"A APPLY    B CLOSE    START CLOSE",MINT);
 }
 static void liveManifest(Courier *r){
@@ -106,17 +224,18 @@ static int pinTarget(const Courier *r,int stop){
 }
 static void deliveryHint(const Courier *r,int stop,int target){
  if(r->flash&&target<0){center(134,r->feedback,MINT);return;}
- if(r->signedCount==3){center(134,stop==4?"A SIGN OFF AT DISPATCH":"ALL SIGNED / RETURN TO DISPATCH",GOLD);return;}
- /* Show local handoffs first, then a carried parcel's recipient, then a
-    pickup. The manifest always shows all three so the driver can reorder. */
- int best=target,priority=-1;
- if(target<0)for(int i=0;i<3;i++){
-  int status=r->status[i];
-  if(status==SIGNED||(status==AWAITING_PICKUP&&r->bag==2))continue;
-  int site=parcelSite(r,i);
-  int weight=2*(site==stop)+(status==IN_BAG);
-  if(weight>priority){best=i;priority=weight;}
+ if(target<0){
+  int plan=courierPlan(r,stop);
+  if(plan==255){center(134,"START FOR THE WAYBILLS",ICE);return;}
+  int action=plan>>5;
+  if(action==CO_SIGNOFF){center(134,"A SIGN OFF AT DISPATCH",GOLD);return;}
+  if(action==CO_EXCHANGE){txt(7,134,"A EXCHANGE AT",MINT);txt(101,134,place[stop],WHITE);return;}
+  int next=(stop+(action==CO_RIGHT?1:5))%6;
+  txt(7,134,action==CO_RIGHT?"R NEXT STOP":"L NEXT STOP",MINT);txt(101,134,place[next],WHITE);
+  return;
  }
+ if(r->signedCount==3){center(134,stop==4?"A SIGN OFF AT DISPATCH":"ALL SIGNED / RETURN TO DISPATCH",GOLD);return;}
+ int best=target;
  const Parcel *p=&r->manifest->parcel[best];
  int carrying=r->status[best]==IN_BAG,site=parcelSite(r,best);
  if(site==stop){
@@ -160,6 +279,7 @@ static void deliveryStreet(const Life *s,const Courier *r,int x,int t,int walkin
   rect(0,130,240,30,INK);deliveryHint(r,x/120,target);
   if(target!=r->tracked-1)center(148,"BAG FULL / DELIVER FIRST   START LIST",GOLD);
   else if(r->tracked&&message)center(148,message,MINT);
+  else if(!r->tracked)routeBudget(r,x/120);
   else center(148,"L/R STOP   START LIST   B QUIT",ICE);
  }
  last->x=x;last->stops=r->stops;last->bag=r->bag;last->signedCount=r->signedCount;

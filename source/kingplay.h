@@ -208,13 +208,35 @@ static const char* const kpStageMsg[KG_CASTLE]={ "FOUNDATION LAID", "WALLS STAND
 // simMoneyAdd), B leaves. The books stay true: what is sold leaves the stockpile and S->made together, like a bridge's stone.
 /* Read-only receipt and live dispatch checklist. The paused caravan
    does not advance production or consume a reward while browsing. */
-static void kpDispatch(const KSim*S,const KaReceipt*r){
+static void kpDispatch(KSim*S,KaReceipt*r){
     int at=kaOrderPick(S->R->day),dirty=1;u16 prev=keyNow();
     for(;;){
         u16 k=keyNow(),pr=k&~prev;prev=k;
-        if(pr&(K_A|K_B|K_START))return;
+        if(pr&(K_B|K_START))return;
         if(pr&(K_RIGHT|K_R)){at=(at+1)%KA_ORDER_N;dirty=1;}
         if(pr&(K_LEFT|K_L)){at=(at+KA_ORDER_N-1)%KA_ORDER_N;dirty=1;}
+        if(pr&K_A){
+            KaDispatchBatch quote;
+            if(kaDispatchQuote(S,r,at,MONEY_CAP-simMoney,&quote)){
+                char a[48],b[48],title[32],*e;
+                e=khCat(a,"SELL ");e=khNum(e,quote.qty[0]);e=khCat(e," ");khCat(e,kaGoodNm[quote.good[0]]);
+                e=khCat(b,"AND ");e=khNum(e,quote.qty[1]);e=khCat(e," ");khCat(e,kaGoodNm[quote.good[1]]);
+                e=khCat(title,"COMPLETE ORDER +");khNum(e,quote.pay);
+                const char*items[3]={a,b,"CANCEL"};
+                // The first two rows describe the same confirmed sale.
+                // Use a distinct confirmation below so browsing cannot sell.
+                int pick=menu(title,items,3);
+                if(pick>=0&&pick<2){
+                    static const char*const confirm[]={"SELL BOTH LOADS","CANCEL"};
+                    if(menu("CONFIRM DISPATCH",confirm,2)==0){
+                        int pay=kaDispatchSell(S,r,at,MONEY_CAP-simMoney,&quote);
+                        if(pay){simMoneyAdd((money_t)pay);sfxPlay(SFX_CASH);toast("ORDER MATCHED");}
+                        else toast("QUOTE CHANGED  CHECK THE ORDER");
+                    }
+                }
+                prev=keyNow();dirty=1;
+            }else {sfxPlay(SFX_BONK);dirty=1;}
+        }
         if(!dirty){vsync();continue;}dirty=0;
         const KaOrder*o=&kaOrders[at];KaOrderView v=kaOrderView(S,r,at,MONEY_CAP-simMoney);
         const int goods[2]={o->first,o->second},sold[2]={v.first,v.second};
@@ -248,7 +270,7 @@ static void kpDispatch(const KSim*S,const KaReceipt*r){
             e=khNum(e,v.amount);e=khCat(e," ");khCat(e,kaGoodNm[v.next]);status=line;break;
         }
         text(12,127,status,v.status==KA_ORDER_MATCH?RGB(10,28,18):GOLD,1);
-        text(12,146,"L/R ORDER   A/B BACK",DIMC,1);uiPresent();
+        text(12,146,v.status==KA_ORDER_NEXT?"L/R ORDER  A FILL  B BACK":"L/R ORDER  B BACK",DIMC,1);uiPresent();
     }
 }
 static void kpTrade(KmMem*m,KView*V,const char**say){

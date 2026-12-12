@@ -2,7 +2,7 @@ name: Native Last Tram player-save candidate
 on:
   workflow_dispatch:
   push:
-    branches: [main, legacy-household-transfer-candidate, native-expansion-records-next]
+    branches: [main, legacy-household-transfer-candidate, native-expansion-records-next, ep4-9-playability-polish, ep4-9-handheld-guidance, ep4-9-combat-market, ep4-9-notebook-retry, ep4-9-waterfront-planner, ep4-9-render-planner]
     paths:
       - 'source/**'
       - 'tools/pack_updates/ep9*'
@@ -29,6 +29,7 @@ on:
       - 'tools/make_packs.py'
       - 'tools/test_night_native_wrapper.c'
       - 'tools/pack_updates/night_shift.c'
+      - 'tools/pack_updates/test_night.c'
       - 'tools/pack_updates/rooms.h'
       - 'Makefile'
       - '.github/workflows/gba-native-ep9.yml'
