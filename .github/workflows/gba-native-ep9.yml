@@ -20,6 +20,7 @@ on:
       - 'tools/test_gotchi_games.py'
       - 'tools/test_legacy_export.py'
       - 'tools/test_legacy_expansion.py'
+      - 'tools/test_legacy_household_plan.c'
       - 'tools/test_expansion_menu.py'
       - 'tools/make_packs.py'
       - 'tools/test_night_native_wrapper.c'
@@ -75,6 +76,8 @@ jobs:
           python3 tools/test_expansion_menu.py
           python3 tools/test_legacy_export.py
           python3 tools/test_legacy_expansion.py
+          cc -std=c11 -O2 -Wall -Wextra -Werror -fno-pie -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all tools/test_legacy_household_plan.c -o /tmp/legacy-household-plan
+          ASAN_OPTIONS=detect_leaks=0 /tmp/legacy-household-plan
           python3 tools/test_gotchi_games.py
           cc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-pie -no-pie tools/test_epi_watch.c -o /tmp/epi-watch
           ASAN_OPTIONS=detect_leaks=0 /tmp/epi-watch
