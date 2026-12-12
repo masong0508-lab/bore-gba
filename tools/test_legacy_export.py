@@ -26,7 +26,7 @@ typedef uint8_t u8;typedef uint16_t u16;typedef uint32_t u32;
 #define WHITE 2
 #define DIMC 3
 #define RGB(r,g,b) ((u16)((r)|((g)<<5)|((b)<<10)))
-enum { K_A=1,K_B=2,K_START=8,K_RIGHT=16,K_LEFT=32,K_R=256,K_L=512 };
+enum { K_A=1,K_B=2,K_SEL=4,K_START=8,K_RIGHT=16,K_LEFT=32,K_R=256,K_L=512 };
 static u8 look[LK_N],pTr[5]={5,8,6,3,3},stage=3,ageDays=12,pAsp=2,pLtw=1,sgPid=1;
 static char hhPName[12]="ORIGINAL",hhPLast[12]="BORE";
 typedef struct { u8 look[LK_N],stage,asp,ltw,tr[5],uid,need[7];char name[12],last[12]; } HhSim;
@@ -46,6 +46,9 @@ static void toast(const char*s){(void)s;}
 static void vsync(void){}
 static int picks[3],menus,frame,keysAt,keys[40],keyCount;
 static char page[90];
+static int reviewMode,reviewFrames,reviewMask,reviewSeen;
+static unsigned reviewMax;
+static const char*const reviewTitles[]={"IDENTITY AND NEEDS","SKILL HISTORY","SOURCE EFFECT HISTORY","LIFETIME RECORD 1/2","LIFETIME RECORD 2/2"};
 static int menu(const char*t,const char*const*it,int n){
     assert(menus<3);if(!menus){assert(!strcmp(t,"EXPORT WHICH BORE?")&&n==4&&!strcmp(it[1],"MOSS")&&!strcmp(it[3],"ENTIRE HOUSEHOLD"));}
     else if(picks[0]==3)assert(!strcmp(t,"HOUSEHOLD LEGACY CARDS")&&n==4&&!strcmp(it[0],"RELATIONSHIP COMPANION"));
@@ -55,12 +58,23 @@ static int menu(const char*t,const char*const*it,int n){
 static u16 keyNow(void){assert(keysAt<keyCount);return (u16)keys[keysAt++];}
 static int text(int x,int y,const char*s,u16 c,int z){
     (void)c;(void)z;assert(x>=0&&y>=0&&y<160);
+    if(reviewMode&&y==8){
+        for(int i=0;i<5;i++)if(!strcmp(s,reviewTitles[i]))reviewSeen|=1<<i;
+    }
+    if(reviewMode&&x==159&&!strcmp(s,"4294967295"))reviewMax++;
+    if(reviewMode&&strstr(s,"NOT INCLUDED")){
+        if(!strcmp(s,"NEEDS NOT INCLUDED"))reviewMask|=1;
+        if(!strcmp(s,"SKILLS NOT INCLUDED"))reviewMask|=2;
+        if(!strcmp(s,"LIFETIME STATS NOT INCLUDED"))reviewMask|=4;
+        if(!strcmp(s,"EFFECT HISTORY NOT INCLUDED"))reviewMask|=8;
+    }
     if(y==53||y==67||y==81){assert(strlen(page)+strlen(s)<sizeof page);strcat(page,s);}
     return x;
 }
 #include "legacy_transfer.h"
 static LtPages received;
 static void uiPresent(void){
+    if(!page[0]){assert(reviewMode);reviewFrames++;return;}
     assert(lt_page_add(&received,page));page[0]=0;frame++;
 }
 '''
@@ -146,6 +160,25 @@ static void exerciseHouseWire(void){
     h.edge[0][1].kin=7;assert(!lh_encode(&h,b,sizeof b));
     h.edge[0][1].kin=3;h.card[1]=h.card[0];assert(!lh_encode(&h,b,sizeof b));
 }
+static void exerciseReview(int kind){
+    LtRecord r,decoded;ltCapture(&r,-1);r.stats[0]=0xffffffffu;
+    if(kind==1)r.present&=LT_NEEDS|LT_SKILLS|LT_EFFECTS;
+    if(kind==2)r.present=0;
+    u8 encoded[LT_MAX],after[LT_MAX];int n=lt_encode(&r,encoded,sizeof encoded);
+    assert(n>0);
+    reviewMode=1;reviewFrames=reviewMask=reviewSeen=reviewMax=0;
+    frame=keysAt=keyCount=0;page[0]=0;memset(&received,0,sizeof received);
+    keys[keyCount++]=0;keys[keyCount++]=0;keys[keyCount++]=K_SEL;
+    keys[keyCount++]=K_SEL;keys[keyCount++]=0;
+    for(int i=1;i<5;i++){keys[keyCount++]=K_R;keys[keyCount++]=0;}
+    keys[keyCount++]=K_B;keys[keyCount++]=K_B;keys[keyCount++]=0;keys[keyCount++]=K_B;
+    ltShow(&r,0);
+    assert(keysAt==keyCount&&frame==2&&reviewFrames==5&&reviewSeen==31);
+    assert(reviewMask==(kind==0?0:kind==1?4:15)&&reviewMax==(unsigned)(kind==0));
+    assert(lt_encode(&r,after,sizeof after)==n&&!memcmp(encoded,after,n));
+    assert(received.seen==1&&lt_page_count(n)==received.total);
+    reviewMode=0;(void)decoded;
+}
 int main(void){
     for(int i=0;i<108;i++)look[i]=(u8)(lt_limits[i]-1);
     strcpy(hhM[0].name,"MOSS");strcpy(hhM[0].last,"BORE");
@@ -156,7 +189,8 @@ int main(void){
     exercise(0,0,10,15);exercise(0,1,7,11);exercise(0,2,5,0);
     exercise(1,0,9,5);exercise(1,1,6,1);exercise(1,2,5,0);
     exerciseHouse();exerciseHouseWire();
-    puts("Original export: all six resident/card-size routes, household companion and maximum-size wire round trips passed");
+    for(int kind=0;kind<3;kind++)exerciseReview(kind);
+    puts("Original export: all six resident/card-size routes, household companion, maximum-size wire round trips and all 15 selected-card review pages passed");
 }
 '''
 with tempfile.TemporaryDirectory() as d:
