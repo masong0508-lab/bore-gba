@@ -45,6 +45,7 @@ PREFIX = r'''
 #define EWRAM_BSS
 #include "ep9_passport.h"
 #include "night_record.h"
+#include "watch_record.h"
 typedef uint8_t u8;
 typedef int8_t s8;
 typedef uint16_t u16;
@@ -70,6 +71,7 @@ static u8 sgPid,slHPid;
 static int sgDirty;
 static Ep9Passport ep9Passport;
 static NightRecord nightRecord;
+static WatchRecord watchRecord;
 #define SLC_PERSON 'C'
 #define SLC_LIFE 'L'
 #define SLC_STATS 'T'
@@ -161,9 +163,11 @@ static void setup(int id,unsigned seed,const char*card){
  sgPid=(u8)id;
  ep9PassportReset(&ep9Passport,sgPid);
  nightRecordReset(&nightRecord,sgPid);
+ watchRecordReset(&watchRecord,sgPid);
  if(card){
   assert(ep9PassportStore(&ep9Passport,sgPid,card));
   NightProgress p=makeNight(seed);assert(nightRecordStore(&nightRecord,sgPid,&p));
+  unsigned board=seed%WATCH_BOARDS;watchRecord.best[board]=watchPar[board];
  }
  for(unsigned i=0;i<sizeof person;i++)person[i]=(u8)(seed+i*3);
  person[0]=17;
@@ -185,6 +189,8 @@ static void expect(int id,unsigned seed,const char*card){
  if(card)assert(!strcmp(ep9Passport.code,card));
  assert(nightRecordPresent(&nightRecord,sgPid)==(card!=0));
  if(card){NightProgress expected=makeNight(seed);assert(nightProgressEqual(&nightRecord.progress,&expected));}
+ assert(watchRecordPresent(&watchRecord,sgPid)==(card!=0));
+ for(int i=0;i<WATCH_BOARDS;i++)assert(watchRecord.best[i]==(card&&i==(int)(seed%WATCH_BOARDS)?watchPar[i]:0));
 }
 static int load(int id){
  slScan();int slot=sgFind(id);assert(slot>=0);
@@ -193,7 +199,7 @@ static int load(int id){
 static void reboot(void){
  memset(person,0,sizeof person);memset(familyState,0,sizeof familyState);
  memset(lifeState,0,sizeof lifeState);memset(mission,0,sizeof mission);
- ep9PassportReset(&ep9Passport,0);nightRecordReset(&nightRecord,0);sgPid=0;sgDirty=0;pDna=pUnl=0;
+ ep9PassportReset(&ep9Passport,0);nightRecordReset(&nightRecord,0);watchRecordReset(&watchRecord,0);sgPid=0;sgDirty=0;pDna=pUnl=0;
  memset(slI,0,sizeof slI);memset(slGood,0,sizeof slGood);
  memset(slOwner,0,sizeof slOwner);
 }
@@ -207,7 +213,7 @@ static int chunk_offset(const volatile u8*p,int len,int tag){
 static void damaged(int slot,int tag,int duplicate){
  SlInfo i;assert(slInfo(slot,&i));
  u8 body[SLOT_SZ];
- int size=tag=='N'?NIGHT_RECORD_BYTES+3:12;
+ int size=tag=='J'?WATCH_RECORD_BYTES+3:tag=='N'?NIGHT_RECORD_BYTES+3:12;
  assert(i.span==1&&i.len+size<=(int)sizeof body);
  volatile u8*p=SLB(slot)+SLOT_HDR;
  for(int n=0;n<i.len;n++)body[n]=p[n];
@@ -243,24 +249,26 @@ int main(void){
  assert(ep9PassportStore(&ep9Passport,1,b));assert(!sgSaveI());
  reboot();assert(!load(1));expect(1,33,b);assert(!load(2));expect(2,77,b);
  /* Late household failure must not replace the outgoing passport. */
- Ep9Passport before=ep9Passport;NightRecord beforeNight=nightRecord;restoreFails=1;
+ Ep9Passport before=ep9Passport;NightRecord beforeNight=nightRecord;WatchRecord beforeWatch=watchRecord;restoreFails=1;
  assert(load(1)==SLE_FMT);restoreFails=0;
  assert(!memcmp(&before,&ep9Passport,sizeof before)&&sgPid==2);
  assert(nightRecord.owner==beforeNight.owner&&nightProgressEqual(&beforeNight.progress,&nightRecord.progress));
+ assert(!memcmp(&beforeWatch,&watchRecord,sizeof watchRecord));
  assert(!load(2));expect(2,77,b);
  /* The malformed trip is rejected in the first, non-applying pass. */
  slScan();int bad=sgFind(1);
  memcpy(snapshot,battery+SLO(bad),sizeof snapshot);
  int applied=applies;
- for(int kind=0;kind<2;kind++)for(int duplicate=0;duplicate<2;duplicate++){
-  damaged(bad,kind?'N':'V',duplicate);
+ for(int kind=0;kind<3;kind++)for(int duplicate=0;duplicate<2;duplicate++){
+  damaged(bad,kind==2?'J':kind?'N':'V',duplicate);
   assert(sgLoadPlayer(bad)==SLE_FMT&&applies==applied);
   assert(!memcmp(&before,&ep9Passport,sizeof before)&&sgPid==2);
   assert(nightRecord.owner==beforeNight.owner&&nightProgressEqual(&beforeNight.progress,&nightRecord.progress));
+ assert(!memcmp(&beforeWatch,&watchRecord,sizeof watchRecord));
   memcpy(battery+SLO(bad),snapshot,sizeof snapshot);
  }
  assert(!sgDeletePid(1));assert(!sgDeletePid(2));
- assert(!ep9PassportPresent(&ep9Passport,2)&&!nightRecordPresent(&nightRecord,2)&&!sgPid);
+ assert(!ep9PassportPresent(&ep9Passport,2)&&!nightRecordPresent(&nightRecord,2)&&!watchRecordPresent(&watchRecord,2)&&!sgPid);
  /* A nearly full old single-slot player cannot silently be overwritten
     when the optional 12-byte chunk requires a second slot. */
  memset(battery,255,sizeof battery);setup(1,19,0);
@@ -280,8 +288,11 @@ int main(void){
  NightProgress progress=makeNight(19);assert(nightRecordStore(&nightRecord,1,&progress));
  assert(sgSaveI()==SLE_NOROOM);
  assert(!memcmp(snapshot,battery+SLO(old),sizeof snapshot));
+ nightRecordReset(&nightRecord,1);watchRecordReset(&watchRecord,1);watchRecord.best[0]=watchPar[0];
+ assert(sgSaveI()==SLE_NOROOM);
+ assert(!memcmp(snapshot,battery+SLO(old),sizeof snapshot));
  reboot();assert(!load(1));expect(1,19,0);
- puts("Production slot writer/parser: EP5/EP9 player reload, legacy file, retry, duplicate rejection, failed household load, delete and capacity guards passed");
+ puts("Production slot writer/parser: EP5/EP8/EP9 player reload, legacy file, retry, duplicate rejection, failed household load, delete and capacity guards passed");
  return 0;
 }
 '''
@@ -297,7 +308,7 @@ def main():
     native = "\n".join((PREFIX,chunks,writer,fn(SLOTS,"slChunk"),header,
                          fn(SLOTS,"slHdrWrite"),fn(SLOTS,"slHeader"),fn(SLOTS,"slVerify"),
                          "static void slDelete(int s){svWr(SLO(s),0);svWr(SLO(s)+1,0);}",
-                         FIXTURES,fn(SAVE,"sgEncTrip"),fn(SAVE,"sgEncNight"),fn(SAVE,"sgBuild"),fn(SAVE,"sgFind"),
+                         FIXTURES,fn(SAVE,"sgEncTrip"),fn(SAVE,"sgEncNight"),fn(SAVE,"sgEncWatch"),fn(SAVE,"sgBuild"),fn(SAVE,"sgFind"),
                          fn(SAVE,"sgSaveI"),fn(SAVE,"sgParse"),fn(SAVE,"sgLoadPlayer"),
                          fn(SAVE,"sgDeletePid"),TESTS))
     with tempfile.TemporaryDirectory() as tmp:
