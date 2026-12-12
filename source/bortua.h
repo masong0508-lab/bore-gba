@@ -339,8 +339,16 @@ static void bfStep(Bf*f,Bf*o,u16 k,u16 pr){   // the moves and the physics of on
     f->cnt++; bfPickFr(f);
 }
 static u16 bfAi(Bf*f,Bf*o){   // the opponent's pad: approach, poke, block what it sees coming, sometimes a special
+    if(o->popped||f->popped||o->st==FS_KO||o->st==FS_WIN||f->st==FS_KO||f->st==FS_WIN)return 0;
+    /* The core cannot accept a new attack during hit/attack/throw
+       recovery. Advance the old cooldown, not a wasted decision/RNG
+       roll. A jump may still issue its one legal aerial attack. */
+    if(!bfFree(f)){
+        f->aiDo=0;if(f->aiT>0)f->aiT--;
+        if(f->st==FS_JUMP&&!f->jatk&&(f->vy<=0||f->y<-20)&&bfDist()<=bfReach(MV_KICK)+BF_BODY)return K_B;
+        return 0;
+    }
     int d=bfDist(), lv=f->d, fwd=f->face>0?K_RIGHT:K_LEFT, back=f->face>0?K_LEFT:K_RIGHT; u16 k=0;
-    if(o->popped) return 0;
     if(o->st==FS_TAUNT&&(rnd8()&15)<4+lv) return d>40?fwd:(rnd8()&1)?K_B:K_A;   // (pants down: go and spank them)
     if(o->st==FS_ATK&&o->t<=bfMv[o->mv].start&&d<=bfReach(o->mv)+BF_BODY+8&&f->aiDo!=2){ if((rnd8()*100>>8)<14+lv*9){ f->aiDo=2; f->aiT=10+(rnd8()&7); } }
     if(f->aiT>0){ f->aiT--; }
@@ -359,6 +367,18 @@ static u16 bfAi(Bf*f,Bf*o){   // the opponent's pad: approach, poke, block what 
         case 8: k|=K_DOWN|K_B; f->aiDo=0; break;                     // sweep
         case 9: k|=K_A|K_B; f->aiDo=0; break;                        // throw
         case 10: k|=back; break;                                     // back off
+    }
+    /* Recheck the selected move's own range rather than swinging into
+       empty space. Retry the approach promptly; leave defensive choices
+       and all existing move damage/recovery data untouched. */
+    int mv=-1,limit=0;
+    if((k&(K_A|K_B))==(K_A|K_B)){mv=MV_THROW;limit=BF_SEP+8;}
+    else if(k&K_A)mv=k&K_DOWN?MV_LPUNCH:k&fwd?MV_PALM:MV_PUNCH;
+    else if(k&K_B)mv=k&K_DOWN?MV_LKICK:k&back?MV_SPIN:MV_KICK;
+    if(mv>=0){
+        int reach=bfReach(mv)+BF_BODY;
+        if(limit&&limit<reach)reach=limit;
+        if(d>reach){f->aiDo=1;f->aiT=4;return (u16)fwd;}
     }
     return k;
 }

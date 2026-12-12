@@ -59,6 +59,46 @@ static char*slCat(char*d,const char*s){while(*s)*d++=*s++;*d=0;return d;}
 static char*slNum(char*d,int n){sprintf(d,"%d",n);return d+strlen(d);}
 static int rnd8(void){return 255;}
 '''
+AI_PREFIX = r'''
+typedef int8_t s8;
+#include "bortuaart.h"
+#define BF_BODY 8
+#define BF_SEP 34
+typedef struct{int x,face,st,t,mv,aiT,aiDo,y,vy;u8 d,jatk,popped;}Bf;
+static Bf bfF[2];
+'''
+AI_TEST = r'''
+int main(void){
+    int cases=0;
+    Bf*f=&bfF[0],*o=&bfF[1];
+    int locked[]={FS_ATK,FS_HIT,FS_BLOCK,FS_THROWN,FS_TAUNT};
+    for(int lv=0;lv<=9;lv++)for(unsigned j=0;j<sizeof locked/sizeof *locked;j++)
+    for(int cooldown=0;cooldown<24;cooldown++)for(int action=0;action<11;action++){
+        *f=(Bf){.face=1,.st=locked[j],.aiT=cooldown,.aiDo=action,.d=(u8)lv};
+        *o=(Bf){.x=36*256,.face=-1,.st=FS_ATK,.mv=MV_PUNCH,.t=1};
+        unsigned before=ai_random_calls;
+        assert(!bfAi(f,o)&&ai_random_calls==before);
+        assert(!f->aiDo&&f->aiT==(cooldown?cooldown-1:0));cases++;
+    }
+    const int choice[]={7,3,4,5,8,9},moves[]={MV_PUNCH,MV_KICK,MV_PALM,MV_SPIN,MV_LKICK,MV_THROW};
+    const u16 keys[]={K_A,K_B,K_RIGHT|K_A,K_LEFT|K_B,K_DOWN|K_B,K_A|K_B};
+    for(int lv=0;lv<=9;lv++)for(int i=0;i<6;i++)for(int beyond=0;beyond<2;beyond++){
+        int reach=bfReach(moves[i])+BF_BODY;if(i==5&&reach>BF_SEP+8)reach=BF_SEP+8;
+        *f=(Bf){.face=1,.st=FS_IDLE,.aiT=1,.aiDo=choice[i],.d=(u8)lv};
+        *o=(Bf){.x=(reach+beyond)*256,.face=-1,.st=FS_IDLE};
+        u16 k=bfAi(f,o);
+        if(beyond)assert(k==K_RIGHT&&f->aiDo==1&&f->aiT==4);
+        else assert(k==keys[i]);
+        cases++;
+    }
+    for(int used=0;used<2;used++)for(int far=0;far<2;far++)for(int landing=0;landing<2;landing++){
+        *f=(Bf){.face=1,.st=FS_JUMP,.y=landing?-4:-60,.vy=landing?100:-100,.jatk=(u8)used};
+        *o=(Bf){.x=(far?100:36)*256,.face=-1,.st=FS_IDLE};
+        assert(bfAi(f,o)==(!used&&!far&&!landing?K_B:0));cases++;
+    }
+    printf("%d Arcade recovery, range and jump decision cases passed\\n",cases);
+}
+'''
 ARCADE_PREFIX = r'''
 #define BF_HUDH 30
 #define BF_BAN0 40
@@ -493,6 +533,7 @@ with tempfile.TemporaryDirectory(prefix='bortua-expansion-') as td:
     units = {
         'fit': COMMON + FIT_PREFIX + ''.join(fn(ARCADE,n) for n in ('bfMul','bfLift','bfRamp','bfPalMake','bfSetYou')) + fn(BALLZ,'bfFitPreview2D') + fn(BALLZ,'bfFitEdit') + FIT_TEST,
         'circuit': COMMON + CIRCUIT_PREFIX + ''.join(fn(BALLZ,n) for n in ('bfPlayTrial','bfScout','bfPracticePick','bfCircuitPick','bfModePick')) + CIRCUIT_TEST,
+        'ai': COMMON.replace('static int rnd8(void){return 255;}', 'static unsigned ai_random_calls;static int rnd8(void){ai_random_calls++;return 255;}') + AI_PREFIX + ARCADE[ARCADE.index('enum { MV_'):ARCADE.index('static int bfReach')] + re.search(r'^enum \{ FS_[^\n]*', ARCADE, re.M).group() + '\n' + ''.join(fn(ARCADE,n) for n in ('bfReach','bfDist','bfFree','bfAi')) + AI_TEST,
         'arcade': COMMON + ARCADE_PREFIX + re.search(r'^static const u16 bfKon[^\n]*', ARCADE, re.M).group() + '\n' + fn(ARCADE, 'bfPause') + fn(ARCADE, 'bfMatch') + ARCADE_TEST,
         'sphere': COMMON + SPHERE_PREFIX + fn(MAIN.replace('IWRAM_ARM ', ''), 'discLut') + fn(BALLZ, 'bzDisc') + fn(BALLZ, 'bzBallDraw') + SPHERE_TEST,
         'render': COMMON + RENDER_PREFIX + ''.join(fn(MAIN.replace('IWRAM_THUMB __attribute__((noclone)) ', ''), n) for n in ('fIdx','fCode','fNext','tw','text')) + fn(BALLZ, 'bzAddBalls') + fn(BALLZ, 'bzDrawList') + fn(BALLZ, 'bzBar') + fn(BALLZ, 'bzHudBars') + fn(BALLZ, 'bzHud') + RENDER_HELP + fn(ARCADE, 'bfPause') + RENDER_TEST,
