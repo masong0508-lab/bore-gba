@@ -10,7 +10,7 @@ static void card(LhHouse*h,int i,const LtRecord*r){
     h->card[i]=lt_get32(bytes+n-4);
 }
 int main(void){
-    LtRecord r[4]={{0}},ordered[4];
+    LtRecord r[4]={0},ordered[4];
     for(int i=0;i<4;i++){
         r[i].first[0]=(char)('A'+i);r[i].stage=i<2?3:i==2?1:2;
     }
