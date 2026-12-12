@@ -6462,6 +6462,8 @@ static void s3Tip(const char*t){ rect(0,150,SW,10,RGB(2,5,12)); rect(0,150,SW,1,
 #ifdef BORE_NATIVE_EP9
 #include "ep9link.h"
 #include "nightlink.h"
+#include "watch_record.h"
+static WatchRecord watchRecord EWRAM_BSS;
 #endif
 #include "expand.h"        // the seven expansion packs and their missions
 #include "space.h"         // BORE-OUT MAN!: the launch and the spacewalk
@@ -6575,6 +6577,7 @@ static int newGame(int slot){   // 1 = it started (and ended: back to the main m
 #ifdef BORE_NATIVE_EP9
     ep9PassportReset(&ep9Passport,sgPid);
     nightRecordReset(&nightRecord,sgPid);
+    watchRecordReset(&watchRecord,sgPid);
 #endif
     int homeFirst=sgPid&&c!=3;   // a new player with no home yet: no save file until they have bought one   // a NEW PLAYER gets a home lot and a save file of their own; a new life started elsewhere belongs to no save file
     twKeep=0; simsNewLife(); prClear(); moodReset(); lscore=0; simLastScore=0;
