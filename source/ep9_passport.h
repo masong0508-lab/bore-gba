@@ -12,17 +12,33 @@ static inline int ep9Digit(unsigned char c){
  for(int i=0;i<32;i++)if((unsigned char)a[i]==c)return i;
  return -1;
 }
-static inline int ep9CardValid(const volatile char *code){
- unsigned check=9,v=0;
+/* Decode the existing eight-symbol card for read-only progress review.
+ * No additional serialized fields, and failure leaves the output untouched. */
+typedef struct {
+ unsigned char day,phase,cash,bond,pet,flat,won[3],end,stop;
+} Ep9CardInfo;
+static inline int ep9CardRead(const volatile char *code,Ep9CardInfo *out){
+ unsigned check=9,v=0,stop=0;
  for(int i=6;i>=0;i--){
   int d=ep9Digit((unsigned char)code[i]);
   if(d<0||(!i&&d>=28))return 0;
+  if(!i)stop=(unsigned)d>>2;
   check=check*13u+(unsigned)d;
  }
  if(ep9Digit((unsigned char)code[7])!=(int)(check&31))return 0;
  for(int i=0;i<7;i++)v=v*32u+(unsigned)(ep9Digit((unsigned char)code[i])&(i?31:3));
- return (v&31u)!=0;
+ if(!(v&31u))return 0;
+ if(out){
+  Ep9CardInfo info={0};
+  info.day=v&31u;info.phase=(v>>5)&3u;info.cash=(v>>7)&63u;
+  info.bond=(v>>13)&3u;info.pet=(v>>15)&1u;info.flat=(v>>16)&3u;
+  for(int i=0;i<3;i++)info.won[i]=(v>>(21+2*i))&3u;
+  info.end=(v>>27)&1u;info.stop=(unsigned char)stop;
+  *out=info;
+ }
+ return 1;
 }
+static inline int ep9CardValid(const volatile char *code){return ep9CardRead(code,0);}
 static inline void ep9PassportReset(Ep9Passport *p,unsigned char owner){
  p->owner=owner;
  for(int i=0;i<9;i++)p->code[i]=0;
