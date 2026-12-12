@@ -142,7 +142,9 @@ int main(void){
 RENDER_PREFIX = r'''
 #include "fsin.h"
 #include "bortua3dcore.h"
-#include "bortua3dvisual.h"
+ #include "bortua3dvisual.h"
+#include "bortua_fit.h"
+static u8 bzHeadStyle[2],bzHairStyle[2];
 static Bz bzF[2];static BzCam bzCam;static u16 bzM[2][5][3];
 typedef struct{s16 x,y,r,z;u8 who,ball;}BzSp;
 static BzSp bzSp[2*BZ_NBALL];static u8 bzOrd[2*BZ_NBALL];static int bzNSp;
@@ -227,6 +229,10 @@ int main(void){ordering();hud();for(helpMode=0;helpMode<2;helpMode++)assert(!bfP
 
 CIRCUIT_PREFIX = r'''
 #include "rival_circuit.h"
+#include "bortua_fit.h"
+static BfFit bfFit;
+static int edits;
+static void bfFitEdit(void){edits++;bfFitStep(&bfFit,BFF_BUILD,1);}
 static const struct {const char*nm;} bfLadder[9]={{"R0"},{"R1"},{"R2"},{"R3"},{"R4"},{"R5"},{"R6"},{"R7"},{"R8"}};
 static int menus[48],nmenu,at,results[12],nresult,resultAt,chosenMode,chosenCard,expectedRival[12],expectedRule,scouts;
 static int menu(const char*t,const char*const*items,int n){
@@ -277,7 +283,88 @@ int main(void){
         routes++;
     }
     assert(bfStartingHealth(-1,BF_RULE_PRACTICE)==100&&bfRoundsNeeded(-1,BF_RULE_PRACTICE)==2);
+    {int keys[]={6,-1},score[]={0};edits=0;
+     setup(keys,2,score,0);assert(!bfModePick()&&at==nmenu&&edits==1&&!bfFit.v[BFF_BUILD]);routes++;}
     printf("%d native circuit, scout, cancellation and comeback menu routes passed\n",routes);
+}
+'''
+
+FIT_PREFIX = r'''
+#include "bortua_fit.h"
+enum { BFB_STANDARD,BFB_HEAVY,BFB_SLIM,BFS_FLAT=0,BFS_ROUND,BFS_BIG };
+enum { LK_SEX,LK_WEIGHT,LK_BUTT,LK_BUTTW,LK_TOPSTY,LK_BOTSTY,LK_N };
+enum { AG_BABY,AG_CHILD,AG_TEEN,AG_ADULT,AG_ELDER,SX_FEMALE=1,BUTT_OFF=9 };
+static u8 look[LK_N],stage=AG_ADULT,sUnlock,bfMayMoon;
+static char hhPName[12]="SOURCE";
+static u16 base[8]={0,RGB(20,12,9),0,0,0,RGB(10,11,12),RGB(13,14,15),RGB(16,17,18)};
+static void setColors(void){}
+static int slideEffS(int n){return n;}
+static int slidePos(int n){return n;}
+typedef struct {int body,butt,shown;u8 adult,pw,sp,d;u16 pal[16],botc;const char*nm;} Bf;
+static Bf bfF[2];static BfFit bfFit;
+static u16 tiles[2048],canvas[SW*SH],REG_DISPCNT=0x0403;
+#define OBJ_VRAM tiles
+#define GOLD RGB(31,26,6)
+static int keys[64],keyAt,keyN,frames,decoded,preview3d,cleanup,flushed;
+static u16 keyNow(void){assert(keyAt<keyN);return keys[keyAt++];}
+static void vsync(void){}
+static void uiPresent(void){assert(bfFitValid(&bfFit));frames++;}
+static void clipAll(void){}
+static void objHideAll(void){}
+static void zoomOff(void){}
+static void hhSlotsFree(void){cleanup++;}
+static void hhExtraDone(void){cleanup++;}
+static void keyFlush(void){flushed++;}
+static void rect(int x,int y,int w,int h,u16 c){
+    assert(x>=0&&y>=0&&w>=0&&h>=0&&x+w<=SW&&y+h<=SH);
+    for(int j=y;j<y+h;j++)for(int i=x;i<x+w;i++)canvas[j*SW+i]=c;
+}
+static void text(int x,int y,const char*s,u16 c,int scale){(void)c;assert(x>=0&&x+strlen(s)*3*scale<=SW&&y>=0&&y+7*scale<=SH);}
+static void bfReset(Bf*p,int x,int face){(void)x;(void)face;assert(p==bfF&&p->shown==-1);}
+static void bfTiles(int i){assert(i==0);for(int j=0;j<2048;j++)tiles[j]=(u16)0x6630;decoded++;}
+static void bfFitPreview3D(int angle){assert(angle>=0&&angle<256);preview3d++;}
+'''
+FIT_TEST = r'''
+static void drive(const int*k,int n){
+    memcpy(keys,k,n*sizeof *keys);keyAt=frames=decoded=preview3d=cleanup=flushed=0;keyN=n;
+    u8 old[LK_N];memcpy(old,look,sizeof old);
+    bfFitEdit();
+    assert(keyAt==keyN&&frames>0&&cleanup==2&&flushed==1&&REG_DISPCNT==0x0403&&!memcmp(old,look,sizeof old));
+}
+int main(void){
+    bfFitClear(&bfFit);look[LK_WEIGHT]=2;look[LK_BUTT]=6;
+    bfSetYou(&bfF[0]);Bf original=bfF[0];
+    assert(original.body==BFB_HEAVY&&original.butt==BFS_BIG&&original.pal[3]==base[1]);
+    int cases=0;
+    for(int field=0;field<BFF_N;field++){
+        BfFit f={0};
+        for(int v=0;v<bfFitCount[field];v++){
+            f.v[field]=(u8)v;bfFit=f;bfSetYou(&bfF[0]);Bf*b=&bfF[0];
+            assert(b->pw==original.pw&&b->sp==original.sp&&b->d==original.d&&b->adult==original.adult);
+            if(field==BFF_BUILD&&v)assert(b->body==v-1);
+            if(field==BFF_SEAT&&v)assert(b->butt==v-1);
+            if(field==BFF_SKIN&&v)assert(b->pal[3]==bfFitSkin[v-1]);
+            if(field==BFF_TOP&&v)assert(b->pal[6]==bfFitColor[v-1]);
+            if(field==BFF_BOTTOM&&v)assert(b->pal[9]==bfFitColor[v-1]&&b->botc==b->pal[9]);
+            if(field==BFF_TRIM&&v)assert(b->pal[14]==bfFitColor[v-1]);
+            if(field==BFF_SHOE&&v)assert(b->pal[13]==bfFitColor[v-1]);
+            assert(bfFitName(&f,field)[0]);cases++;
+        }
+        bfFitClear(&f);bfFitStep(&f,field,-1);assert(f.v[field]==bfFitCount[field]-1);
+        bfFitStep(&f,field,1);assert(f.v[field]==0);
+    }
+    stage=AG_CHILD;bfFitClear(&bfFit);bfFit.v[BFF_SEAT]=3;bfSetYou(bfF);
+    assert(bfF[0].butt==BFS_FLAT&&!bfF[0].adult);stage=AG_ADULT;
+    bfFitClear(&bfFit);bfSetYou(bfF);memset(canvas,0,sizeof canvas);bfFitPreview2D();
+    assert(canvas[14*SW+20]==0&&canvas[14*SW+21]==bfF[0].pal[3]&&canvas[14*SW+22]==bfF[0].pal[6]);
+    {int k[]={0,K_RIGHT,0,K_DOWN,0,K_RIGHT,0,K_START,0,K_R,0,K_RIGHT,0,K_A};
+     drive(k,sizeof k/sizeof *k);assert(decoded>0&&preview3d>0&&bfFit.v[BFF_BUILD]==1&&bfFit.v[BFF_SEAT]==1&&bfFit.v[BFF_BOTTOM]==1);}
+    BfFit applied=bfFit;
+    {int k[]={0,K_RIGHT,0,K_B};drive(k,4);assert(!memcmp(&bfFit,&applied,sizeof bfFit));}
+    {int k[]={0,K_SEL,0,K_A};drive(k,4);for(int i=0;i<BFF_N;i++)assert(!bfFit.v[i]);}
+    for(int i=0;i<4;i++)assert(bfFitHeadRadius(190,i)>0);
+    assert(!bfFitHairRadius(135,1)&&bfFitHairRadius(135,3)>135);
+    printf("%d actual fighter appearance options, palette and 2D preview pixels, apply/cancel/reset, source and combat isolation passed\n",cases);
 }
 '''
 
@@ -288,6 +375,7 @@ with tempfile.TemporaryDirectory(prefix='bortua-expansion-') as td:
     b = feel.index('\n', feel.index('static inline int fcos', a))
     (td / 'fsin.h').write_text(feel[a:b] + '\n')
     units = {
+        'fit': COMMON + FIT_PREFIX + ''.join(fn(ARCADE,n) for n in ('bfMul','bfLift','bfRamp','bfPalMake','bfSetYou')) + fn(BALLZ,'bfFitPreview2D') + fn(BALLZ,'bfFitEdit') + FIT_TEST,
         'circuit': COMMON + CIRCUIT_PREFIX + ''.join(fn(BALLZ,n) for n in ('bfPlayTrial','bfScout','bfPracticePick','bfCircuitPick','bfModePick')) + CIRCUIT_TEST,
         'arcade': COMMON + ARCADE_PREFIX + re.search(r'^static const u16 bfKon[^\n]*', ARCADE, re.M).group() + '\n' + fn(ARCADE, 'bfPause') + fn(ARCADE, 'bfMatch') + ARCADE_TEST,
         'render': COMMON + RENDER_PREFIX + ''.join(fn(MAIN.replace('IWRAM_THUMB __attribute__((noclone)) ', ''), n) for n in ('fIdx','fCode','fNext','tw','text')) + fn(BALLZ, 'bzAddBalls') + fn(BALLZ, 'bzDrawList') + fn(BALLZ, 'bzBar') + fn(BALLZ, 'bzHudBars') + fn(BALLZ, 'bzHud') + RENDER_HELP + fn(ARCADE, 'bfPause') + RENDER_TEST,
