@@ -1,6 +1,7 @@
 /* Original BORE: export a snapshot of a real resident. Never switches the
  * controlled Sim, consumes an item, modifies the source save or writes SRAM. */
 #include "legacy_transfer.h"
+#include "legacy_household.h"
 static const u8 ltSourceLook[LT_LOOK_N]={
     LK_SHAPE,LK_SKIN,LK_EYES,LK_MOUTH,LK_EARS,LK_HSTYLE,LK_HCOL,LK_TOP,LK_BOT,LK_BASE,LK_EARSZ,LK_EARLF,
     LK_TAIL,LK_HORNS,LK_BACK,LK_HAT,LK_HATCOL,LK_BEARD,LK_TOPSTY,LK_BOTSTY,LK_SHOE,LK_BROW,LK_NOSE,LK_CHEEK,
@@ -58,10 +59,9 @@ static int ltCapture(LtRecord*r,int m){
     for(int i=0;i<LT_LOOK_N;i++)r->look[i]=lk[ltSourceLook[i]];
     return changed;
 }
-static void ltShow(const LtRecord*r,int renamed){
-    u8 packet[LT_MAX];int n=lt_encode(r,packet,sizeof packet);
-    if(!n){toast("THIS BORE NEEDS A NEWER TRANSFER FORMAT");return;}
+static void ltShowPacket(const u8*packet,int n,const char*heading,const char*first,const char*last,const char*summary,const char*notice){
     int total=lt_page_count(n),page=0,dirty=1;u16 prev=keyNow();
+    if(!total)return;
     for(;;){
         u16 k=keyNow(),pr=k&~prev;prev=k;
         if(pr&(K_B|K_START))return;
@@ -70,8 +70,8 @@ static void ltShow(const LtRecord*r,int renamed){
         if(!dirty){vsync();continue;}dirty=0;
         char code[LT_PAGE_CHARS+1],line[28],num[26];
         if(!lt_page(packet,(size_t)n,page,code))return;
-        box(3,1,234,157);text(12,9,"LEGACY TRANSFER TO BORE 2",GOLD,1);
-        text(12,23,r->first,WHITE,1);text(115,23,r->last,WHITE,1);
+        box(3,1,234,157);text(12,9,heading,GOLD,1);
+        text(12,23,first,WHITE,1);text(115,23,last,WHITE,1);
         char *e=slCat(num,"PAGE ");e=slNum(e,page+1);e=slCat(e," OF ");slNum(e,total);
         text(12,36,num,GOLD,1);
         rect(9,49,222,51,RGB(5,6,10));
@@ -83,23 +83,79 @@ static void ltShow(const LtRecord*r,int renamed){
             line[j]=0;text(15,53+(start/20)*14,line,WHITE,1);
         }
         text(12,104,"COPY ALL PAGES  IN ANY ORDER",DIMC,1);
-        text(12,114,(r->present&LT_SKILLS)?"INCLUDES ACTIVE LIFE SKILL HISTORY":
-                    (r->present&LT_NEEDS)?"RESIDENT LOOK  NEEDS  PERSONALITY":"IDENTITY  APPEARANCE  PERSONALITY",DIMC,1);
-        text(12,124,renamed?"UNSUPPORTED NAME LETTERS CHANGED":"NO SOURCE SAVE DATA IS CHANGED",DIMC,1);
+        text(12,114,summary,DIMC,1);
+        text(12,124,notice,DIMC,1);
         text(12,139,"L/R PAGE   A NEXT   B BACK",GOLD,1);
         uiPresent();
     }
 }
+static void ltShow(const LtRecord*r,int renamed){
+    u8 packet[LT_MAX];int n=lt_encode(r,packet,sizeof packet);
+    if(!n){toast("THIS BORE NEEDS A NEWER TRANSFER FORMAT");return;}
+    ltShowPacket(packet,n,"LEGACY TRANSFER TO BORE 2",r->first,r->last,
+        (r->present&LT_SKILLS)?"INCLUDES ACTIVE LIFE SKILL HISTORY":
+        (r->present&LT_NEEDS)?"RESIDENT LOOK  NEEDS  PERSONALITY":"IDENTITY  APPEARANCE  PERSONALITY",
+        renamed?"UNSUPPORTED NAME LETTERS CHANGED":"NO SOURCE SAVE DATA IS CHANGED");
+}
+/* Freeze the active player first, followed by the visible household order.
+   These indices are only local to this export; never encode native UIDs. */
+static int ltCaptureHouse(LhHouse*h,int*members){
+    memset(h,0,sizeof *h);
+    if(hhN<1||hhN>=LH_N||hhPUid<0||hhPUid>=HU_N)return 0;
+    int uid[LH_N];members[0]=-1;uid[0]=hhPUid;h->count=1;
+    for(int i=0;i<hhN;i++){
+        int u=hhM[i].uid;
+        if(u<0||u>=HU_N)return 0;
+        for(int j=0;j<h->count;j++)if(uid[j]==u)return 0;
+        members[h->count]=i;uid[h->count++]=u;
+    }
+    for(int i=0;i<h->count;i++){
+        LtRecord r;u8 b[LT_MAX];ltCapture(&r,members[i]);
+        int n=lt_encode(&r,b,sizeof b);if(!n)return 0;
+        h->card[i]=lt_get32(b+n-4);
+        for(int j=0;j<h->count;j++)if(i!=j){
+            LhEdge*e=&h->edge[i][j];int a=uid[i],z=uid[j];
+            e->daily=relD[a][z];e->lifetime=relL[a][z];e->flags=relF[a][z];e->kin=kin[a][z];
+        }
+    }
+    return lh_valid(h);
+}
+/* Export all cards in one paused menu so needs, stats and the relationship
+   snapshot cannot drift between the member pages. The scope-2 companion
+   is a candidate archive: current sequel single-resident imports cannot
+   restore it yet. No change to source saves or active character. */
+static void ltHouseExport(void){
+    LhHouse h;int members[LH_N];u8 packet[LT_MAX];
+    if(!ltCaptureHouse(&h,members)){toast("HOUSEHOLD CANNOT BE MATCHED SAFELY");return;}
+    int n=lh_encode(&h,packet,sizeof packet);
+    if(!n){toast("HOUSEHOLD NEEDS NEWER FORMAT");return;}
+    const char*items[LH_N+1];items[0]="RELATIONSHIP COMPANION";
+    for(int i=0;i<h.count;i++)items[i+1]=i?hhM[members[i]].name:"CURRENT BORE";
+    for(;;){
+        int c=menu("HOUSEHOLD LEGACY CARDS",items,h.count+1);
+        if(c<0)return;
+        if(c==0){
+            ltShowPacket(packet,n,"HOUSEHOLD RELATIONSHIPS","RELATIONSHIP","COMPANION",
+                         "COPY EVERY FULL MEMBER CARD","SEQUEL FAMILY IMPORT NOT READY");
+        }else{
+            LtRecord r;int changed=ltCapture(&r,members[c-1]);
+            if(lh_card_slot(&h,&r)!=c-1){toast("HOUSEHOLD CHANGED  REOPEN EXPORT");return;}
+            ltShow(&r,changed);
+        }
+    }
+}
 static void ltExport(void){
     if(!sgPid){toast("OPEN A SAVED LIFE FIRST");return;}
-    const char*items[HH_MAX+1];int members[HH_MAX+1],n=0;
+    const char*items[HH_MAX+2];int members[HH_MAX+2],n=0;
     items[n]="CURRENT BORE";members[n++]=-1;
     for(int i=0;i<hhN&&n<HH_MAX+1;i++){
         if(hhM[i].uid==hhPUid)continue;
         items[n]=hhM[i].name;members[n++]=i;
     }
+    if(hhN){items[n]="ENTIRE HOUSEHOLD";members[n++]=-2;}
     int c=menu("EXPORT WHICH BORE?",items,n);
     if(c<0)return;
+    if(members[c]==-2){ltHouseExport();return;}
     LtRecord r;int changed=ltCapture(&r,members[c]);
     /* Shorter cards trade off optional data, not identity or appearance.
        The full record remains the default and never duplicates shared
