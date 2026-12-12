@@ -221,11 +221,13 @@ static void drive_waterfront(const char *route){
  }
 }
 static void waterfront_contracts(void){
- static const char *const express[]={"RRALARRARRARA","RRARRRALARRRALA","LALALALALALA"};
- static const int deskKeys[3][6]={{64,1,1,1},{64,1,128,1,1},{64,1,128,128,1,1}};
- for(int contract=0;contract<3;contract++){
+ static const char *const express[]={"RRALARRARRARA","RRARRRALARRRALA","LALALALALALA","RRRARALALALALA","ALALARARRALA","RARALLALLARRAA"};
+ assert(sizeof express/sizeof *express==CO_MANIFEST_N);
+ for(int contract=0;contract<CO_MANIFEST_N;contract++){
   Life s={.day=1,.cash=6};
-  inputs(deskKeys[contract],4+contract);drive_waterfront(express[contract]);visitStop(&s,4);
+  int keys[12]={64,1};for(int j=0;j<contract;j++)keys[2+j]=128;
+  keys[2+contract]=keys[3+contract]=1;
+  inputs(keys,4+contract);drive_waterfront(express[contract]);visitStop(&s,4);
   assert(s.phase==1&&s.cash==18&&used==count);
 #ifdef BORE_RESIDENT_TRIP
   assert(screen_has("EXPRESS")&&s.won[2]==2&&!unlocked(&s,2));
@@ -236,6 +238,16 @@ static void waterfront_contracts(void){
 #else
   assert(screen_has("EXPRESS")&&!s.won[2]&&!unlocked(&s,2));
 #endif
+ }
+ /* The final delivery itself costs no crossings. Use the entire
+    standard budget, arrive at Dispatch carrying the final parcel,
+    exchange, then sign off. No duplicate payment. */
+ {
+  Life late={.day=1,.cash=6};
+  int keys[]={64,1,64,1,1}; /* Up from first wraps to Homeward Run. */
+  inputs(keys,5);drive_waterfront("LRLRRARALLALLARRAA");visitStop(&late,4);
+  assert(late.day==1&&late.phase==1&&late.cash==15&&used==count);
+  assert(screen_has("ROUTE DELIVERED")&&!screen_has("EXPRESS"));
  }
  Life s={.day=31,.phase=3,.cash=31,.flat=2,.end=1,.won={2,0,1}};
  int desk[]={64,1,1,1};
@@ -370,7 +382,7 @@ static int courierReference(const Courier*r,int stop){
 }
 static void courier_planner(void){
  int checked=0;
- for(int m=0;m<3;m++)for(int state=0;state<27;state++)for(int stop=0;stop<6;stop++){
+ for(int m=0;m<CO_MANIFEST_N;m++)for(int state=0;state<27;state++)for(int stop=0;stop<6;stop++){
   Courier r=courierFrom(&manifests[m],state),before=r;
   int plan=courierPlan(&r,stop);
   if(r.bag>2){assert(plan==255);continue;}
@@ -387,8 +399,8 @@ static void courier_planner(void){
   }
   checked++;
  }
- assert(checked==468);
- for(int m=0;m<3;m++){
+ assert(checked==156*CO_MANIFEST_N);
+ for(int m=0;m<CO_MANIFEST_N;m++){
   Courier r={.manifest=&manifests[m]};int plan=courierPlan(&r,4);
   assert((plan&31)==r.manifest->express);
   manifestCard(&r,1,0);assert(screen_has("RETURN TO DISPATCH / MIN"));
@@ -451,7 +463,7 @@ static void waterfront_state_matrix(void){
    }
   }
  }
- assert(cases==1386);
+ assert(cases==462*CO_MANIFEST_N);
 }
 #ifdef BORE_RESIDENT_TRIP
 static void return_locations(void){
@@ -592,5 +604,5 @@ int main(void){
  ticket(&a,code);assert(strcmp(code,"5ZZZZZZY")==0);
  cafe_wages();challenge_quotes();tram_shift();replay_failed_shift();board_routes();waterfront_contracts();waterfront_bag();waybill_directions();waterfront_state_matrix();courier_planner();
  inputs((int[]){2},1);trip();assert(used==1);
- puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts, three boarding routes and three waterfront manifests and 1386 bag/pin/stop cases passed");
+ puts("8192 round trips, 65536 single-symbol typos, legacy codes, signal shifts, three boarding routes and six waterfront manifests and 2772 bag/pin/stop cases passed");
 }

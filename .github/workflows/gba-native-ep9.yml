@@ -2,7 +2,7 @@ name: Native Last Tram player-save candidate
 on:
   workflow_dispatch:
   push:
-    branches: [main, legacy-household-transfer-candidate, native-expansion-records-next, ep4-9-playability-polish, ep4-9-handheld-guidance, ep4-9-combat-market, ep4-9-notebook-retry, ep4-9-waterfront-planner, ep4-9-render-planner, ep4-9-kingdom-logistics, ep4-9-care-logistics]
+    branches: [main, legacy-household-transfer-candidate, native-expansion-records-next, ep4-9-playability-polish, ep4-9-handheld-guidance, ep4-9-combat-market, ep4-9-notebook-retry, ep4-9-waterfront-planner, ep4-9-render-planner, ep4-9-kingdom-logistics, ep4-9-care-logistics, ep4-9-waterfront-six-contracts]
     paths:
       - 'source/**'
       - 'tools/pack_updates/ep9*'

@@ -10,8 +10,12 @@ typedef struct {const char *name; Parcel parcel[3]; int express;} Manifest;
 static const Manifest manifests[]={
  {"FIRST SERVICE",{{"BREAKFAST BOX",1,3},{"LUNCH TIN",0,5},{"CREW ROSTER",5,1}},8},
  {"SHOW CALL",{{"SHOW POSTERS",2,5},{"STAGE COAT",0,2},{"AMP CABLES",3,2}},10},
- {"NIGHT MAIL",{{"ROOM KEYS",3,0},{"LIVE TAPE",2,1},{"TRAM TICKETS",1,5}},6}
+ {"NIGHT MAIL",{{"ROOM KEYS",3,0},{"LIVE TAPE",2,1},{"TRAM TICKETS",1,5}},6},
+ {"MORNING RUSH",{{"COFFEE FLASK",1,0},{"SET LIST",1,2},{"CREW LUNCH",1,5}},8},
+ {"STUDIO RELAY",{{"SOUND KIT",4,2},{"REHEARSAL TAPE",2,3},{"FERRY PASS",3,5}},6},
+ {"HOMEWARD RUN",{{"LOST LUGGAGE",0,4},{"TICKET BOOK",2,4},{"MAIL SACK",5,4}},8},
 };
+enum { CO_MANIFEST_N=sizeof manifests/sizeof manifests[0] };
 enum {AWAITING_PICKUP,IN_BAG,SIGNED};
 typedef struct {
  const Manifest *manifest;
@@ -26,7 +30,7 @@ typedef struct {
  * to Dispatch); high bits = exchange, right, left, sign off.
  * 255 marks the impossible three-parcel bag state. ROM only. */
 enum { CO_EXCHANGE, CO_RIGHT, CO_LEFT, CO_SIGNOFF };
-static const B coPlan[3][27*6]={
+static const B coPlan[CO_MANIFEST_N][27*6]={
  { /* FIRST SERVICE */
   6,7,72,41,40,7,
   6,71,40,7,40,7,
@@ -114,10 +118,97 @@ static const B coPlan[3][27*6]={
   2,67,68,37,36,35,
   66,35,34,33,96,65,
  },
+ { /* MORNING RUSH */
+  38,5,70,71,40,39,
+  6,5,70,71,40,39,
+  38,5,70,71,40,39,
+  38,5,4,69,70,39,
+  6,37,4,69,70,39,
+  38,5,4,69,70,39,
+  36,3,68,69,38,37,
+  4,3,68,69,38,37,
+  36,3,68,69,38,37,
+  40,7,72,41,40,7,
+  6,71,40,39,38,5,
+  38,5,70,39,38,5,
+  38,37,4,69,70,7,
+  255,255,255,255,255,255,
+  38,37,4,69,38,5,
+  36,3,68,69,38,5,
+  2,67,68,37,36,3,
+  66,67,36,35,34,1,
+  38,5,70,71,40,39,
+  4,5,70,39,38,37,
+  36,3,68,69,38,37,
+  38,5,4,69,70,39,
+  4,37,4,69,38,37,
+  36,35,2,67,68,37,
+  36,3,68,69,38,37,
+  2,67,68,37,36,35,
+  66,35,34,33,96,65,
+ },
+ { /* STUDIO RELAY */
+  72,41,8,7,6,71,
+  38,37,4,5,70,39,
+  38,37,4,5,70,39,
+  72,41,40,7,6,71,
+  38,37,4,5,70,39,
+  38,37,36,3,68,69,
+  72,41,40,7,6,71,
+  38,37,4,5,70,39,
+  38,37,36,3,68,69,
+  70,71,8,39,6,5,
+  38,37,4,69,38,5,
+  38,37,4,69,38,5,
+  70,71,40,7,38,5,
+  255,255,255,255,255,255,
+  68,37,36,3,36,3,
+  70,71,40,39,6,5,
+  38,37,4,69,38,5,
+  66,67,36,35,34,1,
+  70,39,6,37,4,69,
+  36,35,2,67,68,37,
+  36,35,2,67,68,37,
+  70,39,38,5,4,69,
+  36,35,2,3,68,37,
+  36,35,34,1,66,67,
+  70,39,38,37,4,69,
+  36,35,2,67,68,37,
+  66,35,34,33,96,65,
+ },
+ { /* HOMEWARD RUN */
+  6,39,6,71,40,7,
+  38,37,4,69,6,5,
+  38,37,4,69,38,5,
+  4,69,38,37,4,5,
+  68,37,36,35,2,67,
+  66,67,36,35,2,1,
+  2,67,68,37,36,3,
+  66,67,36,35,2,1,
+  66,67,36,35,34,1,
+  6,39,6,39,6,39,
+  70,39,38,37,4,69,
+  36,35,2,67,4,37,
+  70,39,38,37,4,69,
+  255,255,255,255,255,255,
+  66,35,34,33,0,65,
+  2,67,68,37,4,35,
+  66,35,34,33,0,65,
+  66,35,34,33,0,65,
+  4,37,4,69,38,37,
+  36,35,2,67,4,37,
+  36,35,2,67,68,37,
+  2,67,68,37,4,35,
+  66,35,34,33,0,65,
+  66,35,34,33,0,65,
+  2,67,68,37,36,35,
+  66,35,34,33,0,65,
+  66,35,34,33,96,65,
+ },
 };
 static int courierPlan(const Courier*r,int stop){
- int m=0;while(m<3&&r->manifest!=&manifests[m])m++;
- if(m==3||stop<0||stop>=6||r->bag>2)return 255;
+ int m=0;while(m<CO_MANIFEST_N&&r->manifest!=&manifests[m])m++;
+ if(m==CO_MANIFEST_N||stop<0||stop>=6||r->bag>2)return 255;
  int state=0,mul=1;
  for(int i=0;i<3;i++){
   if(r->status[i]<0||r->status[i]>SIGNED)return 255;
@@ -154,7 +245,11 @@ static void manifestCard(const Courier *r,int picking,int focus){
  rect(0,0,240,160,DEEP);
  rect(0,0,240,16,TEAL);txt(8,4,"DISPATCH / WATERFRONT RUN",WHITE);
  txt(8,21,m->name,GOLD);
- txt(130,21,picking?"UP/DOWN CONTRACT":focus?"TRACK WAYBILL":"AUTO GUIDANCE",ICE);
+ if(picking){
+  int index=0;while(index<CO_MANIFEST_N&&m!=&manifests[index])index++;
+  num(104,21,index+1,WHITE);txt(112,21,"/",ICE);num(119,21,CO_MANIFEST_N,WHITE);
+  txt(135,21,"UP/DOWN CONTRACT",ICE);
+ }else txt(130,21,focus?"TRACK WAYBILL":"AUTO GUIDANCE",ICE);
  txt(8,34,"STOPS LEFT",GRAY);num(75,34,m->express+4-r->stops,WHITE);
 #ifdef BORE_RESIDENT_TRIP
  int left=m->express-r->stops;
@@ -317,7 +412,7 @@ static void waterfrontRun(Life *s){
   r.manifest=&manifests[choice];manifestCard(&r,1,0);
   int k=readkey();if(k&2)return;
   if(k&1)break;
-  if(k&192)choice=(choice+(k&128?1:2))%3;
+  if(k&192)choice=(choice+(k&128?1:CO_MANIFEST_N-1))%CO_MANIFEST_N;
  }
  int x=540,t=0,prev=keys(),limit=r.manifest->express+4;
  StreetCache cache;resetStreet(&cache,s);
@@ -340,7 +435,9 @@ static void waterfrontRun(Life *s){
     r.stops++;r.flash=0;
    }
    x=next;
-   if(r.stops==limit&&(x/120!=4||r.signedCount!=3)){contractReceipt(s,&r,x,0);return;}
+   /* A zero-distance handoff at Dispatch is legal even at the final
+      crossing. Do not close the shift before the last parcel is signed. */
+   if(r.stops==limit&&(x/120!=4||(courierPlan(&r,4)&31)!=0)){contractReceipt(s,&r,x,0);return;}
    if(press&1){
     if(x/120==4&&r.signedCount==3){contractReceipt(s,&r,x,1);return;}
     exchange(&r,x/120);
