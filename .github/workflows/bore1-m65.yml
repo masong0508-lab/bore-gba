@@ -1,0 +1,251 @@
+name: BORE 1 SNES M65
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'snes/bore1/milestone65/**'
+      - 'snes/bore1/milestone63/**'
+      - 'snes/bore1/milestone62/**'
+      - 'snes/bore1/milestone61/**'
+      - 'source/fontdata.h'
+      - 'source/titlelogo.h'
+      - 'source/titleimg.h'
+      - 'source/venues.h'
+      - '.github/workflows/bore1-m65.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow==13.0.0 numpy==2.4.6 scipy==1.17.1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47154707785
+          name: m59-turbo-experimental
+          path: build/baseline/standard
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47154707785
+          name: m59-safe-candidate
+          path: build/baseline/safe
+      - name: Reproduce inputs and verify the new banked images
+        run: |
+          python -c 'import sys; sys.path.insert(0,"tools"); import build_bore1_release as b; assert b.verify_sources()==401'
+          for speed in standard safe; do
+            (cd build/baseline/$speed && sha256sum --check SHA256SUMS.txt)
+            python snes/bore1/milestone60/build_milestone60.py --baseline build/baseline --out-dir build/m60-$speed --speed $speed
+            python snes/bore1/milestone61/build_milestone61.py --baseline build/baseline --out-dir build/m61-$speed --speed $speed
+          done
+          m=snes/bore1/milestone65
+          python "$m/build_milestone65.py"
+          for speed in standard safe; do
+            (cd build/m65-$speed && sha256sum *.sfc > SHA256SUMS.txt)
+            git rev-parse HEAD > build/m65-$speed/SOURCE_COMMIT.txt
+            cp "$m/START_HERE.txt" build/m65-$speed/
+          done
+          python "$m/package.py"
+          python "$m/verify_models.py" --baseline build/baseline --out-dir build/model
+      - name: Rebuild from the offline kit
+        run: |
+          unzip -q build/player/BORE-SNES-Source.zip -d build/repro
+          cd build/repro
+          sha256sum --check SHA256SUMS.txt
+          python snes/bore1/milestone65/build_milestone65.py
+          for speed in standard safe; do
+            (cd build/m65-$speed && sha256sum --check ../../../m65-$speed/SHA256SUMS.txt)
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BORE-SNES-M65
+          path: build/player/*.zip
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m65-model-report
+          path: build/model/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m65-standard
+          path: build/m65-standard/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m65-safe
+          path: build/m65-safe/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m65-m60-audio-reference
+          path: |
+            build/m60-standard/*.sfc
+            build/m60-safe/*.sfc
+  snes9x:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: snes9xgit/snes9x
+          ref: 204ea1c0b851f960cbf223075eb1c25641cb483c
+      - run: make -C libretro -j2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m65-test-snes9x
+          path: |
+            LICENSE
+            libretro/snes9x_libretro.so
+
+  inherited:
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [growth, flow, geometry, legacy, zoom, pan, dense, towns, saves]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install Pillow==13.0.0 numpy==2.4.6 scipy==1.17.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: m65-safe
+          path: build/m65-safe
+      - run: |
+          (cd build/m65-safe && sha256sum --check SHA256SUMS.txt)
+          python snes/bore1/milestone65/verify_inherited.py ${{ matrix.group }} --rom-dir build/m65-safe --out-dir build/inherited
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m65-inherited-${{ matrix.group }}
+          path: build/inherited/
+
+  audio:
+    needs: [candidate, snes9x]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [stock-ntsc, stock-pal, sa1-ntsc, fx2-ntsc, fx2-pal]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy Pillow
+      - uses: actions/download-artifact@v4
+        with:
+          name: m65-test-snes9x
+          path: build/core
+      - uses: actions/download-artifact@v4
+        with:
+          name: m65-standard
+          path: build/m65-standard
+      - uses: actions/download-artifact@v4
+        with:
+          name: m65-safe
+          path: build/m65-safe
+      - uses: actions/download-artifact@v4
+        with:
+          name: m65-m60-audio-reference
+          path: build
+      - run: |
+          for speed in standard safe; do
+            (cd build/m65-$speed && sha256sum --check SHA256SUMS.txt)
+          done
+          python snes/bore1/milestone65/verify_system.py audio --target ${{ matrix.target }} --core build/core/libretro/snes9x_libretro.so --output build/audio
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m65-audio-${{ matrix.target }}
+          path: build/audio/
+
+  full-gameplay:
+    needs: [candidate, snes9x]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [stock-ntsc, stock-pal, sa1-ntsc, fx2-ntsc, fx2-pal]
+        speed: [standard, safe]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy Pillow
+      - uses: actions/download-artifact@v4
+        with:
+          name: m65-test-snes9x
+          path: build/core
+      - uses: actions/download-artifact@v4
+        with:
+          name: m65-${{ matrix.speed }}
+          path: build/m65-${{ matrix.speed }}
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47021394524
+          name: bore1-m42-reference
+          path: build/m42
+      - run: |
+          (cd build/m65-${{ matrix.speed }} && sha256sum --check SHA256SUMS.txt)
+          (cd build/m42 && sha256sum --check SHA256SUMS.txt)
+          python snes/bore1/milestone65/verify_system.py gameplay --target ${{ matrix.target }} --speed ${{ matrix.speed }} --core build/core/libretro/snes9x_libretro.so --output build/full
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m65-full-gameplay-${{ matrix.speed }}-${{ matrix.target }}
+          path: build/full/
+
+  publish:
+    needs: [candidate, inherited, audio, full-gameplay]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BORE-SNES-M65
+          path: verified
+      - name: Add the tested M65 images to the existing release and verify downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        working-directory: verified
+        run: |
+          set -euo pipefail
+          unzip -q BORE-SNES.zip -d images
+          echo "e777527cbd43fd1d38ed63683e628ba59a351f3c9eab63577d987888a4ed5b65  images/SHA256SUMS.txt" | sha256sum --check -
+          (cd images && sha256sum --check SHA256SUMS.txt)
+          mv BORE-SNES.zip BORE-SNES-M65.zip
+          cp images/BORE-FX2.sfc BORE-FX2-M65.sfc
+          cp images/BORE.sfc BORE-M65.sfc
+          cp images/BORE-SA1.sfc BORE-SA1-M65.sfc
+          gh release view latest --json assets --jq '.assets[].name' > existing
+          mkdir -p downloaded
+          for asset in BORE-FX2-M65.sfc BORE-M65.sfc BORE-SA1-M65.sfc BORE-SNES-M65.zip; do
+            if ! grep -Fxq "$asset" existing; then
+              gh release upload latest "$asset"
+            fi
+            gh release download latest --pattern "$asset" --dir downloaded
+            cmp "$asset" "downloaded/$asset"
+          done

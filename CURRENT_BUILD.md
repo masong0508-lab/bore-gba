@@ -1,4 +1,12 @@
 # BORE 1 current build and continuation
+## December 13, 2026 • BORE for Super NES M65
+
+Parent d4c25d5ba5f6528989eab61ef521dbbeedbc7af5 contains M64 and the GBA Pier Mix. [M65](snes/bore1/milestone65/README.md) leaves GBA, the older builders and M61 input hashes untouched. Use the M65 Actions run for the standard and conservative cartridges. The publish job checks the exact player manifest after the gameplay, inherited and audio jobs, adds versioned downloads to the existing latest release and compares the downloaded bytes.
+
+In Create a Bore, Y rotates by 45 degrees, Select undoes or redoes the last edit and Job shows starting pay and skill. studio.py uses a compact GSU plot loop, eight 4 KiB rendered pages in 70:1000–8FFF and a scratch record at 70:9000. Preserve the battery prefix, the version 0x64 optional profile, WRAM 1C64–1C9E and clean_run.py scratch 1CA0–1CA3. In Boardwalk Jam land a flip and grind without bailing on each lap. X retries at the finish for one Rest.
+
+Build with build_milestone65.py and package.py in the milestone folder. smoke_port.py checks eight VRAM hashes, two complete rotations, GSU completion, reversible edits, cold saves, perfect and missed laps and the retry gate. See .github/workflows/bore1-m65.yml for offline reproduction, save fixtures, instruction models, Snes9x NTSC and PAL routes and audio. Use Snes9x for the 4 MiB Super FX map, stock for bsnes. SA-1 remains experimental. Next investigate a 2 MiB compatible FX layout and test cartridge resets and real hardware. Keep M64 as a fallback.
+
 ## December 13, 2026 • BORE for Super NES M64 and the Pier Mix ride on GBA
 
 Parent de0bd52a09eabcdeae3a6229fede475970d4fd0f includes PR 106. Keep the previous M63 release and the four M61 input hashes in milestone62/inputs.json. [M64](snes/bore1/milestone64/README.md) builds BORE-FX2.sfc, BORE.sfc and BORE-SA1.sfc in standard and conservative versions. The new Super FX 2 target is for Snes9x. superfx.py relocates the upper 2 MiB and studio.py generates programs for four character views. The GSU plots each turn. The main processor handles the simulation, drawing the rest of the game and changing the palette. Hardware compatibility needs testing, particularly the high ROM mapping and scratch RAM beyond the 4 KiB battery. The stock edition remains available.
