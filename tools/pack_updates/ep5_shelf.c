@@ -254,7 +254,7 @@ static int tip_count(int selected) {
     u32 tag = *(const volatile u32 *)tags[selected - 3];
     return tag == 0x32504954u ? 2 : tag == 0x31504954u ? 1 : 0; /* TIP2, TIP1 */
 }
-static void detail(int selected, int ingame, int help, int can_travel) {
+static void detail(int selected, int ingame, int help) {
     int id = order[selected], night = id == NIGHT_ID;
     int ready = night ? night_ready() : 0;
     int installed = night ? ready == 3 : id == TRAM_ID || HAS_PACK(id);
@@ -316,8 +316,6 @@ static void detail(int selected, int ingame, int help, int can_travel) {
         PILL(13 + w + pick, width(hint) + 10, hint);
     } else
         PILL(9 + w, width("LEFT RIGHT PICK") + 10, "LEFT RIGHT PICK");
-    if (id != TRAM_ID && can_travel)
-        right(146, "SELECT EP9", MINT);
 }
 __attribute__((section(".entry"))) void shelf(int ingame) {
     int selected = 0, dirty = 1, crane = -1, help = 0;
@@ -384,7 +382,7 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
             else
                 BANNER(id, 30, frame, DATA[id].title, shelf_name);
             covers(selected, count);
-            detail(selected, ingame, help, can_travel);
+            detail(selected, ingame, help);
             PRESENT();
             if (id == NIGHT_ID) {
                 crane = 143 + ((frame >> 2) & 63);

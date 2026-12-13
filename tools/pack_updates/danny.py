@@ -35,6 +35,46 @@ def adapt(d):
     edit(play, '    game.dirty=0;\n}\nstatic void draw_hidden',
          '    danny_checkpoint();\n    game.dirty=0;\n}\nstatic void draw_hidden')
 
+    # A guest ride uses a real platform on the current story map. No
+    # extra battery record or city tile is needed. Original menu entry
+    # stays available for deliberate slot selection and the complete film.
+    for name in ('station.h','link.h'):
+        shutil.copyfile(LINK/name,d/'src'/name)
+    edit(play,'static Story game;', '''#include "station.h"
+extern int danny_direct(void);
+extern void danny_return(void) __attribute__((noreturn));
+static Story game;''')
+    edit(play,'    story_draw_init();', '''    if(danny_direct() && !game.ended && !game.life_stage &&
+       !game.rescue_stage && !game.scene && !game.activity &&
+       (game.cinema==CINE_OPEN || game.cinema==CINE_NONE)){
+        /* Enter on the street, only dismiss the introductory greeting. */
+        game.cinema=CINE_NONE; game.dialogue=0; game.page=0; game.cinema_frame=0;
+    }
+    story_draw_init();''')
+    edit(play,'    story_tick(&game,keys);','''    if((keys&4) && !(game.old_keys&4) &&
+       last_tram_free(&game) && last_tram_near(&game)){
+        frame_runtime_stop();
+        write_save();
+        danny_return();
+    }
+    story_tick(&game,keys);''')
+    iso=d/'src/hd_isometric.c'
+    edit(iso, 'void hd_isometric_draw(uint8_t *p,const Story *s,unsigned tick){',
+         '''#define STEEL_ISOMETRIC
+#include "station.h"
+void hd_isometric_draw(uint8_t *p,const Story *s,unsigned tick){
+ int tram_x=20,tram_y=11;
+ story_world_place(&tram_x,&tram_y);''')
+    edit(iso,'   if(wx==lx&&wy==ly)lamp(p,sx,sy,tick);',
+         '''   if(wx==lx&&wy==ly)lamp(p,sx,sy,tick);
+   if(wx==tram_x && wy==tram_y)last_tram_sign(p,sx+30,sy+10,tick);''')
+    world=d/'src/hd_world.c'
+    edit(world,'void hd_world_draw(uint8_t *p,const Story *s,unsigned frame){',
+         '''#define STEEL_STREET
+#include "station.h"
+void hd_world_draw(uint8_t *p,const Story *s,unsigned frame){''')
+    edit(world,' heading(p,s);',' heading(p,s);\n last_tram_hud(p,s);')
+
     # Stamp only a new event, never an already completed save or an
     # unconfirmed job. The ticket is transient and belongs to this trip.
     edit(play, '    story_tick(&game,keys);', '''    unsigned home_before=game.flags&STORY_HOME;
@@ -50,6 +90,14 @@ def adapt(d):
     edit(main, 'static s16 sin_lut[256];', 'static s16 sin_lut[256] __attribute__((section(".ewram")));')
     edit(main, '    logo_play();', '    extern int danny_full_intro(void);\n    if(danny_full_intro()) logo_play();')
     edit(main, '    intro_play();', '    if(danny_full_intro()) intro_play();\n    else {intro_reload_title();music_start();}')
+    edit(main, '    title_setup();\n    int in_vblank = 0;', '''    extern int danny_direct(void);
+    if(danny_direct()){
+        /* Slot A first. Never replace a valid story just to travel. */
+        int slot=!play_slot_valid(0) && play_slot_valid(1);
+        in_game=1;
+        play_enter(1,slot);
+    }else title_setup();
+    int in_vblank = 0;''')
     ink = d/'src/hd_menu.c'
     edit(ink, 'D-PAD CHOOSE  A/START OPEN  B TITLE', 'D-PAD   A OPEN   B TITLE   SELECT TRAM')
     edit(ink, 'hd_text(p,179,26,"SIDE A / 01",HD_STONE_LIT,1,0);',

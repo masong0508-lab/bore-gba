@@ -11,7 +11,7 @@ If you have the complete cartridge from this build, you can start playing immedi
 
 ## Open Expansion Packs
 
-Use **Left/Right** or **L/R** to pick a cover, **A** to open it and **B** to leave. Tile **5** opens **Doin' BorverTime** directly. It needs **EP4 Bortua Fighter** installed. Tile **9** opens **Bore 1.5**. Select on the shelf also opens EP9.
+Use **Left/Right** or **L/R** to pick a cover, **A** to open it and **B** to leave. Tile **5** opens **Doin' BorverTime** directly. It needs **EP4 Bortua Fighter** installed. Tile **9** opens **Bore 1.5**.
 
 On an updated cover, press **Up** for the new challenge or **Down** for the previous one. Cycle through both tips and the progress page. **A** launches from any page. Changing covers restores the progress page.
 
@@ -129,15 +129,15 @@ Use **A** to play or advance, **Up** to undo, **L+R** for a hint and **Down** to
 
 ## 9 · Bore 1.5 — The Last Tram
 
-At the trip title, **A** begins a new trip and **Select** enters a travel code. Walk with **Left/Right**, jump one stop with **L/R** and enter with **A**. **Up/Down** tracks Move In, On Tour or Key Run. **Start** opens Notes. Copy the eight-character code before pressing **Select** in Notes to leave. The code carries trip progress and the return stop. Older codes start at the apartment. The December 9 patches do not automatically save this trip to your household.
+At the trip title, **A** begins a new trip and **Select** enters a travel code. Walk with **Left/Right**, jump one stop with **L/R** and enter with **A**. **Up/Down** tracks Move In, On Tour or Key Run. **B** opens Notes on the street. **Start** also opens Notes except at Last Tram on guest visits. Copy the eight-character code before pressing **Select** in Notes to leave. The code carries trip progress and the return stop. Older codes start at the apartment. The December 9 patches do not automatically save this trip to your household.
 
 ### Last Tram → Start for The Last Days of Danny Steel
 
 1. Use the **title screen’s Expansion Packs** menu. Pick **9 → Bore 1.5**. Begin a guest trip with **A** or import a travel code. From the apartment, tap **L** once to wrap around to Last Tram.
-2. Press **A** to open the tram desk, then **Start**. Keep the eight-character return ticket in case you turn the system off. **L/R** switches between the full opening and a quick ride to Danny’s title. **Select** toggles saving. **A** boards, **B** cancels.
-3. At Danny’s title press **Start**. Pick **New Game** or **Continue** and one of the two story files. The playable campaign includes the city, workshops, fights, music and endings. **B** skips the story opening. In the street, **R** opens notes and **Start** opens help.
+2. At Last Tram, press **Start** on the street. You can also open the desk with **A** and press **Start** there. Copy the eight-character ticket before boarding. **Select** changes the save mode if space is available. **A** boards and **B** stays on the pier.
+3. **Direct** goes into the playable Old Quarter by Potheads on a new trip. It continues story A if available, then B, otherwise starts A. To choose your file manually, press **L** for Main Menu before boarding. **R** from Direct plays the full opening. At Danny’s title press **Start** to choose New Game or Continue. In the street **R** opens notes and **Start** opens help.
 4. Find the letter from home or complete a shift at Potheads during this ride. Either stamps the ticket. Jo pays up to **30** on return, once per ride and within your waterfront wallet limit. Loading a file that already has the letter earns no stamp by itself.
-5. On the street press **Start**, then **B** to leave the story. At Danny’s main menu press **Select** to ride back. You’ll resume at Last Tram. Make a note of the new travel code before leaving the waterfront. Leaving after a return ride restarts BORE at its title.
+5. Follow the **T** and distance indicator back to the Old Quarter stop. When **Select Ride Home** appears, press **Select** to take the tram back to Jo. From elsewhere you can still press **Start**, then **B** to leave the story and **Select** from Danny’s main menu. Step off with **A**, then press **B** on the pier for Notes and copy your new code. Leaving after a return ride restarts BORE at its title.
 
 **Saving** — Save If Room uses two alternating copies of both story files together. Leave the **DANNY A** and **DANNY B** entries alone in BORE’s slot manager. Renaming, deleting or saving over them can lose Danny progress. Manage the story files in Danny’s own menu. Flash needs two free aligned sectors (four slots), SRAM needs two free slots. If there is insufficient space the menu shows **Session Only**. An existing intact copy can still load if available. Choosing Session Only on the ticket skips both loading and saving.
 

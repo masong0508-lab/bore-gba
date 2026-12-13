@@ -62,6 +62,7 @@ void danny_checkpoint(void){
     REG_IME=ime;
 }
 int danny_full_intro(void){return STEEL_TRANSFER->options&STEEL_FULL;}
+int danny_direct(void){return STEEL_TRANSFER->options&STEEL_DIRECT;}
 void danny_stamp(void){STEEL_TRANSFER->options|=STEEL_STAMP;}
 void danny_footer(unsigned char *p){
     const char *msg=write_failed?"SAVE ERROR":danny_available()?"BORE SAVE":"SESSION ONLY";

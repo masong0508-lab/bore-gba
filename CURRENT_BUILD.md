@@ -1,5 +1,12 @@
 # BORE 1 current build and continuation
 
+## December 13, 2026 • BORE on Super NES M63 and the GBA tram stop
+
+Integrated base 226267c491274787446b7d87144d32b748a97697 includes the head of PR 106. Use [milestone63](snes/bore1/milestone63/README.md) for the SNES port and [the travel guide](docs/GBA_OVERTIME.md) for the separate handheld patches.
+
+- M63 reuses BORE’s GBA title, logo, glyphs, town and character art. The SNES menu, player picker, eight-story shelf, Pause grid, My Sim and Room Studio use native selectable maps. The original HUD font and save layout remain intact. Standard stock ROM SHA-256 is ed3c7147c354748f74a20c06757eb20f0c39b569d4703c5b5ec6135c0d4a173c. Bank zero retains 965 bytes on stock and 180 on SA-1. The offline source kit rebuilt all four cartridges. Checks cover 401 recovery inputs, nine inherited groups, the venue and music models, 13 controller routes per speed and target, and the audio and transition routes. Snes9x covers stock NTSC, stock PAL and SA-1 NTSC. Real hardware timing, especially audio and forced blank transitions, remains to be checked.
+- GBA EP9 removes the title and shelf shortcut labels. Start at Last Tram on a guest trip opens the platform. Direct continues the first usable Danny story or starts on the street, with a marked return stop by Potheads. The optional opening, file menu, ticket, stamps and waterfront pay remain. See tools/pack_updates/ep9_steel.h, danny.py and danny/station.h. The full December 9 cartridge after applying EP4 through EP9 has SHA-256 762392797b272a25dca8181cfe3b1c9fa566fa462ab14b7ddf2b825fc2bf71de. Both base and full patch chains preserve EP1–3. The mGBA controller replay covers a direct session, the film, persistent save, reset, Continue and return. Storage and sanitizer checks cover guest saves, the EP9 challenges, warehouse and room scoring. The two engines still share only tickets and checkpoints. Active households must save and begin a title trip to take the train. Next verify the stop on handheld hardware, including long-lived story files.
+
 ## December 13, 2026 • BORE on Super NES, M62
 
 Continue the original isometric SNES game in [milestone62](snes/bore1/milestone62/README.md). The integrated source base is main `2029b598f3402f0d7b20ed7d970ec26574fff738`. The cartridge inputs retain M61 `c9751fb40bb33208db7cdcc743e56ab0cd7a12e7`, workflow 47201745134. [inputs.json](snes/bore1/milestone62/inputs.json) fixes their ROM and label hashes independently of the historical release status. Preserve M61 as a fallback. GBA game and patch content is unchanged.

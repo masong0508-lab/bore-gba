@@ -10,6 +10,7 @@ typedef struct {
 #define STEEL_GUEST 2
 #define STEEL_STAMP 4
 #define STEEL_ERROR 8
+#define STEEL_DIRECT 16
 static inline unsigned steelReward(unsigned cash,unsigned options){
     if(!(options&STEEL_STAMP)||cash>=63)return 0;
     return cash>60?63-cash:3;

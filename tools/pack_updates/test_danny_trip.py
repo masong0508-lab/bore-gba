@@ -81,14 +81,21 @@ def replay(rom, library):
         keys('1100 START 40')
         original = battery()
         assert len(original) == 131072
+        # Board in the street. A session trip reaches the in-world T stop
+        # and returns from it without passing through either title menu.
+        keys('UP UP A LEFT A A A L START SELECT A 360')
+        assert ticket()[1:] == (131072, 18, b'S2222S3Q'), ticket()
+        keys('SELECT 180')
+        assert ticket()[0] == 0x534c3931 and battery() == original, ticket()
+        keys('A B SELECT 1100 START 40')
         board = 'UP UP A LEFT A A A L A START '
         keys(board + 'SELECT R A 1750 START 150 A 100 A 260 B 160')
         _, capacity, flags, code = ticket()
         assert capacity == 131072 and flags == 3 and code == b'S2222S3Q'
-        keys('START 60 B 140 SELECT 100')
+        keys('START 60 B 140 SELECT 180')
         assert ticket()[0] == 0x534c3931 and battery() == original
         # Step out of the arrival dialog, reboard and make a persistent file.
-        keys('A A START A 340 START 150 A 100 A 260 B 160')
+        keys('A A START L A 420 START 150 A 100 A 260 B 160')
         assert ticket()[2:] == (0, code)
         keys('RIGHT LEFT DOWN UP START 70 B 150')
         written = battery()
@@ -97,14 +104,14 @@ def replay(rom, library):
         assert len(changed) == 2, changed
         assert {written[i+16:i+23] for i in changed} == {b'DANNY A', b'DANNY B'}
         assert all(original[i:i+4096] == b'\xff'*4096 and i % 4096 == 0 for i in changed)
-        keys('SELECT 100 A START SELECT 1100 START 40')
+        keys('SELECT 180 A B SELECT 1100 START 40')
         assert battery() == written
-        keys(board + 'A 340 START 150 DOWN A 110 A 170')
+        keys(board + 'L A 420 START 150 DOWN A 110 A 170')
         # Continue must reach a playable story, not a blank file or slot menu.
         assert ticket()[2:] == (0, code) and battery() == written
-        keys('B 90 LEFT RIGHT DOWN START 70 B 150 SELECT 90')
+        keys('B 90 LEFT RIGHT DOWN START 70 B 150 SELECT 180')
         assert ticket()[0] == 0x534c3931 and battery() != written
-        print('mGBA passed: full intro, session isolation, return code, new file, reset, Continue and return.')
+        print('mGBA passed: direct street trip, full intro, session isolation, return code, new file, reset, Continue and return.')
     finally:
         core.retro_unload_game()
         core.retro_deinit()

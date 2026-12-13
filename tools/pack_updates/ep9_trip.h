@@ -198,7 +198,12 @@ static void streetHud(const Life *s,int id){
  txt(136,4,s->pet?"REX":"---",s->pet?MINT:SLATE);
  txt(169,4,"CASH",GRAY);num(202,4,s->cash*10,MINT);
  rect(0,130,240,30,INK);rect(0,130,240,1,SLATE);
- txt(6,136,"A ENTER",MINT);txt(65,136,"L/R NEXT STOP",WHITE);txt(164,136,"START NOTES",GOLD);
+ txt(6,136,"A ENTER",MINT);txt(65,136,"L/R NEXT STOP",WHITE);
+#ifdef BORE_DANNY
+ txt(164,136,id==5&&!s->native?"START DANNY":"START NOTES",GOLD);
+#else
+ txt(164,136,"START NOTES",GOLD);
+#endif
  for(int j=0;j<6;j++)rect(6+17*j,150,14,4,j==id?MINT:SLATE);
 #ifdef BORE_RESIDENT_TRIP
  txt(119,147,"UP/DOWN TRACK",GRAY);
@@ -576,6 +581,11 @@ static void trip(void){
   for(;;){
    int held=keys(),press=held&~prev;prev=held;
    x=streetMove(x,held,press);
+#ifdef BORE_DANNY
+   if(x/120==5&&!s.native&&(press&8)){
+    boardSteel(&s);prev=keys();resetStreet(&cache,&s);
+   }else
+#endif
    if(press&1){visitStop(&s,x/120);prev=keys();resetStreet(&cache,&s);}
 #ifdef BORE_RESIDENT_TRIP
    else if(press&14){

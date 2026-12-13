@@ -283,15 +283,7 @@ void visit(void){
   dma((void*)0x02027270,v,19200);
   wait();IO(0)=display;
  }
- /* Inline prompt stays outside the animated strip in the old framebuffer. */
- const char*s="SELECT EP9";
- for(int y=0;y<13;y++)for(int x=0;x<68;x++)
-  v[240*(138+y)+8+x]=y==0||y==12?RGB(13,29,24):RGB(2,3,7);
- for(int i=0;i<10;i++){
-  int ch=s[i];if(ch==32)continue;
-  for(int x=0;x<5;x++)for(int y=0;y<7;y++)
-   if(glyph[ch>=65?ch-65:ch-48+26][x]&(1<<y))v[240*(141+y)+12+i*6+x]=i<6?0x7fff:RGB(31,24,4);
- }
+
 }
 #endif
 static void title(void){
