@@ -1,0 +1,28 @@
+{
+  "commit": "c9751fb40bb33208db7cdcc743e56ab0cd7a12e7",
+  "run": 47201745134,
+  "variants": {
+    "standard": {
+      "artifact": 15773742056,
+      "stock": {
+        "rom": "39d66d01770b42dac85e487accd1ea69b9a19024d1ceeb85a023b74d3c32507d",
+        "labels": "2ecf086e112ff1ed75b18d09b2229fce257534665f497d1e6e9674ba3d68ab6b"
+      },
+      "sa1": {
+        "rom": "a25f0939453ec334827cc9d0d4bdb6bafb8b2c728398c64533ae4369c019899a",
+        "labels": "4e13895a1c42450373557160545e0c1be3e506d518eedb6c250d072cdc87e331"
+      }
+    },
+    "safe": {
+      "artifact": 15773347483,
+      "stock": {
+        "rom": "ffeeff3dd0f833421f0070e715e348e506fade394aca728e2a81878347a22a9e",
+        "labels": "dace32e225e3556a824965b4bb371090ee8fbfb61dc0d51ca7af390eee1d4d96"
+      },
+      "sa1": {
+        "rom": "bd17a0a93d28e73f21fc25937b2b21b3eb34ddeabad50d156f483f5ff98d7824",
+        "labels": "221c9039c50ab369121f3704a08e35399689104544e23ed0ab767011b2917072"
+      }
+    }
+  }
+}

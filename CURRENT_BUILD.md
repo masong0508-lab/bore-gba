@@ -1,4 +1,13 @@
 # BORE 1 current build and continuation
+
+## December 13, 2026 • BORE on Super NES, M62
+
+Continue the original isometric SNES game in [milestone62](snes/bore1/milestone62/README.md). The integrated source base is main `2029b598f3402f0d7b20ed7d970ec26574fff738`. The cartridge inputs retain M61 `c9751fb40bb33208db7cdcc743e56ab0cd7a12e7`, workflow 47201745134. [inputs.json](snes/bore1/milestone62/inputs.json) fixes their ROM and label hashes independently of the historical release status. Preserve M61 as a fallback. GBA game and patch content is unchanged.
+
+Use [the player guide](snes/bore1/milestone62/START_HERE.txt) for the new menus. START then Y opens My Sim, including nine careers, eight skills, household routines and Boardwalk Jam. START then X opens Room Studio at home. The Skate Park counter also launches the run. The standard stock ROM SHA-256 is `6055b3385efef7b7f24122bbd9545b45efacf4da478c8ed23f3ca32a1ffd3b00`. The player archive includes both stock and experimental SA-1 with two audio transfer speeds.
+
+Local verification covered 401 recovery inputs, nine inherited groups, the venue and music models, 13 gameplay routes for each of six speed/target combinations and four audio routes on each of three targets. Snes9x stock NTSC, stock PAL and SA-1 NTSC passed migration, damaged optional records, room editing, promotion, household and skate routes. A clean source kit rebuild reproduced all four binaries. Real hardware timing remains unverified. The 16-lot, 24-cell, eight-member, ten-visible limits remain. Keep WRAM $1C00–$1C63 and relative battery records $0E00 and $0E40 reserved. Respect the new bank windows and remaining 996 stock / 211 SA-1 bytes before $FFC0. Next work includes independent house geometry, story-specific goals and more skate courses.
+
 ## December 13, 2026 • A round trip to Danny Steel in BORE EP9
 
 Started from main `42ae7e46658fd7cafb3e2a40701549eff304e0f6`. The player deliverable is the **six numbered BPS patches** from the expansion workflow. Apply EP4–9 in order to a December 9 base or full cartridge. With all packs present the result is 32,702,464 bytes, SHA-256 `5e4135bc31b8e419f04f02796bb372dcd26c1998557155b64948bff7c604e416`. [Controls, install order and save guidance](docs/GBA_OVERTIME.md).
