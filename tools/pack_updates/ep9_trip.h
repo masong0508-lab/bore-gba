@@ -402,6 +402,7 @@ static void challenge(Life*s,int id,int rank){
 #include "ep9_line.h"
 #ifdef BORE_DANNY
 #include "ep9_steel.h"
+#include "ep9_guest.h"
 #endif
 #endif
 static void visitStop(Life*s,int id){
@@ -418,8 +419,15 @@ static void visitStop(Life*s,int id){
   const char*hint=s->end?"ENCORE / EXTRA 50 PER WIN":"BEAT ANY LEVEL TO EARN CASH.";
   if(!id){
 #ifdef BORE_RESIDENT_TRIP
+#ifdef BORE_DANNY
+   if(!s->native){
+    rows[0]="CREATE A BORE";hint=row?furnitureMsg[s->flat]:"YOUR LOOK TRAVELS WITH YOUR TICKET.";
+   }else
+#endif
+   {
    rows[0]="CHECK IN";
    hint=!row?(s->native?"YOUR ACTIVE BORE / LOOK LOCKED":"GUEST TRIP / LOOK LOCKED"):furnitureMsg[s->flat];
+   }
 #else
    rows[0]="CREATE A BORE";hint=furnitureMsg[s->flat];
 #endif
@@ -494,6 +502,9 @@ static void visitStop(Life*s,int id){
   if(id==0){
    if(!row){
 #ifdef BORE_RESIDENT_TRIP
+#ifdef BORE_DANNY
+    if(!s->native){guestStudio(s);return;}
+#endif
     notice(s,0,"HOME","THE APARTMENT IS YOURS FOR THE TRIP.","YOUR BORE'S LOOK STAYS THE SAME.");
 #else
     edit(s);
@@ -565,6 +576,11 @@ static void trip(void){
    importResident(&s,resident);
 #endif
   }
+#ifdef BORE_DANNY
+  else if((k&8)&&!s.native){
+   if(!guestStudio(&s))continue;
+  }
+#endif
   else if(k&1){
 #ifdef BORE_LINKED_TRIP
    if(!resumed)

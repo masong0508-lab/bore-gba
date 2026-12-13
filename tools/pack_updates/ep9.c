@@ -295,7 +295,11 @@ static void title(void){
  center(71,"A BORE 2 PRELUDE",ICE);
  person(119,123,0,0);dog(100,123,0);
  center(134,"A NEW TRIP   SELECT ENTER CODE",MINT);
+#ifdef BORE_DANNY
+ center(147,"START CREATE A BORE   B BACK",ICE);
+#else
  center(147,"B BACK TO BORE",GRAY);
+#endif
 }
 static int readkey(void){
  int before=keys();present();

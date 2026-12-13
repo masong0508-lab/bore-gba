@@ -1,0 +1,101 @@
+BORE   /   SUPER NES                                     M64
+============================================================
+
+PLAY
+Unzip once and open BORE-FX2.sfc in Snes9x. No patcher or base game
+is required. Use a Super NES controller layout.
+
+  BORE-FX2.sfc             Super FX 2, 4 MiB. Start here in Snes9x.
+  BORE.sfc                 Stock LoROM, 4 MiB.
+  BORE-SA1.sfc             Experimental SA-1, 8 MiB.
+  Conservative/            Same games with slower music transfers.
+                           Try these if your audio cuts out.
+
+The normal and conservative versions have the same name. Keep them
+in separate folders. To continue a previous SNES life, back up its
+battery save, then use a copy with the matching cartridge name and
+mapper in your emulator's save folder. Use Continue after a cold boot.
+Do not load emulator snapshots from another build.
+
+CREATE A BORE
+At the title press START. Press Down, then A for Create a Bore.
+L/R changes tabs. Y turns the character. B cancels.
+  LOOK    Up/Down picks a preset. X mixes the colors.
+  TINT    Up/Down picks a part. Left/Right changes that color.
+  JOB     Up/Down chooses your first career.
+  NAME    Up/Down changes a letter. A advances. Left/Right moves.
+          X clears the selected letter. Six letters or spaces fit.
+START finishes from any tab. A also finishes outside NAME.
+
+The Super FX 2 draws the four character views in the creator.
+Stock and SA-1 use the same views stored as tiles. The world runs
+on the main processor in all three builds. Use Snes9x for FX2.
+The extended ROM and working RAM map is untested on hardware.
+
+FIRST MORNING
+Pick a town. Green Suburb includes the Skate Park. Preview the town
+with A, choose a home and press A to move in. Your first home is free.
+Main Menu > Expansions opens the eight built-in story choices,
+including the base campaign. Press Left/Right to preview a story
+and A to open it. Starting a life leaves your old save
+alone until you save again.
+
+D-pad moves. Face a furnishing and press A to use it. X rotates the
+view. Press START to pause, then choose SAVE before you quit.
+Return to the title with Main Menu > Save and Exit or Exit Without Save.
+
+PAUSE
+Up and Down move through the original seven commands. Left and
+Right move across columns. My Sim and Room occupy the right column.
+Y and X open them directly. Room is available at your own home.
+
+MAKE A ROOM
+At your own home, press START then X. Up/Down previews a finish.
+L/R changes the view. A applies both, B cancels, Y applies and
+opens furniture placement. In placement use X to cycle items and
+A to place. Return to Pause and save to keep changes.
+
+MY SIM
+Press START then Y. L/R cycles Life, Jobs, Skills and Skate.
+B goes back. Save Game is on the Pause menu.
+
+  Life      A calls a friend at home. Get 3 Bond, then press Y
+            to invite a housemate. X opens the household list.
+            Up/Down selects a housemate. L/R sets their routine.
+            A chats, X shares a meal and Y hangs out at friendship 3.
+            Urgent needs come first.
+
+  Jobs      Up/Down browses nine careers. Start in Entertainment.
+            A works at home. Each regular shift uses 2 Rest and
+            1 Food. You can work one career shift per day.
+            Train Creativity before your first shift for a promotion.
+            At rank 3, X chooses higher pay for another point of Rest.
+            A twice confirms a change of career and reduces rank.
+            Fast Food includes lunch and stops at rank 2.
+
+  Skills    Pick one of the first five skills and press A to practise
+            at home. The final three improve through skating. Try
+            community activities for more skill points.
+
+  Skate     Press A to start Boardwalk Jam. The shortcut from play
+            is START, Y, L, A. Another entrance is Green Suburb's
+            Skate Park. Approach the counter, press A and then X.
+            The run costs 1 Rest. Complete three laps to post a best.
+            Right pushes, Left brakes. A jumps, X flips in the air.
+            Hold Y as the board reaches the rail. Clear both cones,
+            chain landings and finish with 12+ to unlock Pro Skater.
+            Go to Jobs and apply. Save to keep your new record.
+
+TOWN
+Walk to TOWN. Up/Down selects a lot and A visits. R zooms in and
+L zooms out. Hold SELECT and move to pan. X opens the directory.
+SELECT + X starts a move for 10 Jenes. Y opens the land editor.
+L/R changes brush, A paints or builds. See How to Play for more.
+
+LIMITS
+This is a native SNES work in progress. Towns reach 24 x 24 cells,
+16 lots, eight household members and ten people on screen. Room
+Studio uses existing room shapes. The story list and three-lap skate
+course are SNES adaptations. GBA patch files and saves do not apply.
+The Jukebox has 11 songs plus a title-only theme outside the list.
+Audio is native. First loads can take time. Tested in Snes9x only.

@@ -15,9 +15,17 @@ static void steelArrival(Life *s){
  steelRide(s,1);
  if(flags&STEEL_DIRECT){
   unsigned pay=steelReward(s->cash,flags);
+  int mix=STEEL_TRANSFER->tracks==3;
+  if(mix&&s->bond<3)s->bond++;
   s->cash+=pay;
   steelPlatform(s,7,0,0,1);
-  center(135,(flags&STEEL_STAMP)?"JO / THANKS FOR HELPING DANNY.":"JO / WELCOME BACK TO THE PIER.",GOLD);
+  static const char *const epilogue[]={"","JO / HIS SONG MADE IT TO THE PIER.","JO / I SAVED HIM A WINDOW SEAT.","JO / I WILL KEEP HIS TAPE SAFE."};
+  unsigned ending=STEEL_TRANSFER->ending;
+  if(mix||ending){
+   rect(0,14,240,19,DEEP);
+   center(20,mix?"PIER MIX   3 OF 3   /   JO BOND":"THE LAST DAYS OF DANNY STEEL",MINT);
+  }
+  center(135,ending>=1&&ending<=3?epilogue[ending]:mix?"JO / OUR SONG IS ON THE RADIO!":(flags&STEEL_STAMP)?"JO / THANKS FOR HELPING DANNY.":"JO / WELCOME BACK TO THE PIER.",GOLD);
   center(147,(flags&STEEL_STAMP)?credit[pay]:"A   STEP OFF AT LAST TRAM",WHITE);
   readkey();
   return;
@@ -102,10 +110,16 @@ static void boardSteel(const Life *s){
   txt(29,132,(options&STEEL_DIRECT)?"DIRECT":(options&STEEL_FULL)?"FULL FILM":"MAIN MENU",WHITE);
   txt(100,132,"SELECT",MINT);
   txt(142,132,(options&STEEL_GUEST)?"SESSION ONLY":"SAVE IF ROOM",WHITE);
-  center(142,(options&STEEL_DIRECT)?"FOLLOW T / SELECT AT STOP TO RETURN":"SELECT AT DANNY'S MENU TO RETURN",ICE);
+  if(options&STEEL_DIRECT){
+   int mix=options&STEEL_MIX;
+   center(142,mix?"UP MIX ON   WALK TO 3 TAPES FOR JO":"UP PIER MIX OFF   T MARKS THE TRAM",mix?MINT:ICE);
+   rect(0,32,240,12,INK);
+   center(34,mix?"JO / BRING ME THE SOUNDS OF THE CITY":"JO / FIND THE LETTER OR WORK A SHIFT",GOLD);
+  }else center(142,"SELECT AT DANNY'S MENU TO RETURN",ICE);
   center(152,"A BOARD    B STAY    JO PAYS UP TO 30",GOLD);
   int k=readkey();
   if(k&2)return;
+  if((k&64)&&(options&STEEL_DIRECT))options^=STEEL_MIX;
   if(k&768){
    unsigned m=(options&STEEL_DIRECT)?0:(options&STEEL_FULL)?1:2;
    m=(m+(k&256?1:2))%3;

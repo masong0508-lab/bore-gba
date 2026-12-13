@@ -66,21 +66,45 @@ def replay(rom, library):
     def ticket():
         return struct.unpack('<III8s', c.string_at(regions[0x02000000] + 0x3ff00, 20))
 
-    def keys(actions):
+    def keys(actions, held=10, released=40):
         nonlocal button
         for key in actions.split():
             if not key.isdecimal():
                 button = 'B Y SELECT START UP DOWN LEFT RIGHT A X L R'.split().index(key)
-                for _ in range(10):
+                for _ in range(held):
                     core.retro_run()
             button = -1
-            for _ in range(int(key) if key.isdecimal() else 40):
+            for _ in range(int(key) if key.isdecimal() else released):
                 core.retro_run()
 
     try:
         keys('1100 START 40')
         original = battery()
         assert len(original) == 131072
+        # Dress a guest, enable Jo's remix and board. The custom look
+        # must survive the round trip without touching resident storage.
+        keys('UP UP A LEFT A START RIGHT DOWN RIGHT DOWN RIGHT A L START UP SELECT A 360')
+        _, capacity, flags, guest = ticket()
+        assert capacity == 131072 and flags == 50 and guest != b'S2222S3Q', ticket()
+        # The world seed mirrors this road in both axes. Walk every
+        # tile with the D-pad, checking pickups and the one-ride stamp.
+        ram = c.string_at(regions[0x02000000], 0x40000)
+        seed = ram[ram.index(b'WS\x01\0') + 4]
+        across, back = ('RIGHT', 'LEFT') if seed & 1 else ('LEFT', 'RIGHT')
+        up, down = ('DOWN', 'UP') if seed & 2 else ('UP', 'DOWN')
+        def walk(*steps):
+            for direction, count in steps:
+                keys(' '.join([direction]*count), 4, 19)
+            keys('80')
+        for n, moves in enumerate((((across,1),(up,3)), ((across,6),), ((across,7),))):
+            walk(*moves)
+            avatar, tapes = c.string_at(regions[0x02000000]+0x3ff00+21, 2)
+            assert avatar == 21 and tapes == n+1, (avatar, tapes, seed)
+            assert ticket()[2] == (54 if n == 2 else 50)
+        walk((down,2),(back,3),(down,1),(back,11))
+        keys('SELECT 240')
+        assert ticket() == (0x534c3931, capacity, 54, guest) and battery() == original
+        keys('A B SELECT 1100 START 40')
         # Board in the street. A session trip reaches the in-world T stop
         # and returns from it without passing through either title menu.
         keys('UP UP A LEFT A A A L START SELECT A 360')

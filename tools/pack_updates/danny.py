@@ -40,7 +40,8 @@ def adapt(d):
     # stays available for deliberate slot selection and the complete film.
     for name in ('station.h','link.h'):
         shutil.copyfile(LINK/name,d/'src'/name)
-    edit(play,'static Story game;', '''#include "station.h"
+    edit(play,'static Story game;', '''#define STEEL_RIDER
+#include "station.h"
 extern int danny_direct(void);
 extern void danny_return(void) __attribute__((noreturn));
 static Story game;''')
@@ -64,10 +65,16 @@ static Story game;''')
 #include "station.h"
 void hd_isometric_draw(uint8_t *p,const Story *s,unsigned tick){
  int tram_x=20,tram_y=11;
- story_world_place(&tram_x,&tram_y);''')
+ story_world_place(&tram_x,&tram_y);
+ int tape_x=-1,tape_y=-1;
+ int show_tape=pier_target(&tape_x,&tape_y);''')
     edit(iso,'   if(wx==lx&&wy==ly)lamp(p,sx,sy,tick);',
          '''   if(wx==lx&&wy==ly)lamp(p,sx,sy,tick);
-   if(wx==tram_x && wy==tram_y)last_tram_sign(p,sx+30,sy+10,tick);''')
+   if(show_tape&&wx==tape_x&&wy==tape_y)pier_cassette(p,sx+16,sy+9,tick);
+   if(wx==tram_x && wy==tram_y){
+    pier_guest(p,sx-5,sy+13,tick);
+    last_tram_sign(p,sx+30,sy+10,tick);
+   }''')
     world=d/'src/hd_world.c'
     edit(world,'void hd_world_draw(uint8_t *p,const Story *s,unsigned frame){',
          '''#define STEEL_STREET
@@ -80,11 +87,26 @@ void hd_world_draw(uint8_t *p,const Story *s,unsigned frame){''')
     edit(play, '    story_tick(&game,keys);', '''    unsigned home_before=game.flags&STORY_HOME;
     unsigned shift_before=game.daily_mask&STORY_DAY_SHIFT;
     story_tick(&game,keys);
+    pier_tick(&game);
     if((!home_before&&(game.flags&STORY_HOME))||
        (!shift_before&&(game.daily_mask&STORY_DAY_SHIFT))){
         extern void danny_stamp(void);
         danny_stamp();
     }''')
+
+    # End credits preserve their original timing. START on a direct
+    # ride saves the ending and goes straight back to the pier.
+    edit(play, 'write_save();music_set_cue(MUSIC_CUE_TITLE);',
+         '''write_save();
+        if(game.ended&&danny_direct()){
+            STEEL_TRANSFER->ending=game.ending;
+            danny_return();
+        }
+        music_set_cue(MUSIC_CUE_TITLE);''')
+    ending=d/'src/hd_ending.c'
+    edit(ending,'  hd_text(p,10,143,"START / RETURN TO MENU",HD_PAPER,1,1);',
+         '''  extern int danny_direct(void);
+  hd_text(p,10,143,danny_direct()?"START / TRAM TO JO":"START / RETURN TO MENU",HD_PAPER,1,1);''')
 
     main = d/'src/main.c'
     edit(main, 'static s16 sin_lut[256];', 'static s16 sin_lut[256] __attribute__((section(".ewram")));')

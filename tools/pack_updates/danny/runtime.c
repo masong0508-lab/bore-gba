@@ -99,7 +99,21 @@ __attribute__((noreturn)) void danny_join(unsigned capacity,unsigned options,con
     STEEL_TRANSFER->signature=0;
     STEEL_TRANSFER->capacity=capacity;
     STEEL_TRANSFER->options=options;
-    for(int i=0;i<9;i++)STEEL_TRANSFER->code[i]=code[i];
+    /* Read the same wardrobe fields as EP9 restore. Discard the three
+       route bits, keep all 32 original progress bits in order. */
+    const char *alphabet="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    unsigned value=0;
+    for(int i=0;i<9;i++){
+        STEEL_TRANSFER->code[i]=code[i];
+        if(i<7){
+            unsigned digit=0;
+            while(digit<32&&alphabet[digit]!=code[i])digit++;
+            value=(value<<5)|(digit&31);
+        }
+    }
+    STEEL_TRANSFER->passenger=(value>>28)|(((value>>18)&7)<<4)|(((value>>15)&1)<<7);
+    STEEL_TRANSFER->arrival=(options&STEEL_DIRECT)?90:0;
+    STEEL_TRANSFER->tracks=STEEL_TRANSFER->flash=STEEL_TRANSFER->ending=0;
     __asm__ volatile("ldr r3,=0x03007e00\nmov sp,r3\nbl danny_boot\n.ltorg\n" :::"r3","memory");
     __builtin_unreachable();
 }
