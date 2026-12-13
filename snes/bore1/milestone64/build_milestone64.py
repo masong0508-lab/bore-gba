@@ -309,8 +309,22 @@ def create(rom, labels, name):
         b.store(0x303A, 0)
         b.ld(0x3000)
         b.st(PROOF)
+        b.call("view_active")
         b.dma(0x701000, 4096, 0x5800)
     L("already")
+    E(0x60)
+
+    # The visible tiles remain unchanged for the whole render. Wait
+    # for the leading edge of VBlank so even the slowest NTSC turn
+    # has enough time for the entire 4096-byte transfer.
+    L("view_active")
+    b.ld(0x4212)
+    E(0x29, 128)
+    b.ne("view_active")
+    L("view_vblank")
+    b.ld(0x4212)
+    E(0x29, 128)
+    b.eq("view_vblank")
     E(0x60)
 
     L("render")
@@ -413,7 +427,14 @@ def create(rom, labels, name):
     b.jump("refresh")
     L("turn")
     b.cycle(VIEW, 4, 1)
-    b.jump("refresh")
+    # Keep the menu and palette intact. Only transfer the portrait.
+    b.store(EH, 0)
+    b.store(EL, 0)
+    if not fx:
+        b.call("view_active")
+    b.call("rotation")
+    b.store(0x4304, 0)
+    done()
     L("mix")
     b.ld(PAGE)
     b.ifeq(3, "erase")

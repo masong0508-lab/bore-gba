@@ -30,7 +30,8 @@ START finishes from any tab. A also finishes outside NAME.
 The Super FX 2 draws the four character views in the creator.
 Stock and SA-1 use the same views stored as tiles. The world runs
 on the main processor in all three builds. Use Snes9x for FX2.
-The extended ROM and working RAM map is untested on hardware.
+For bsnes, use BORE.sfc. Its Super FX mapper cannot see the upper
+half of this 4 MiB FX2 game. Hardware compatibility is unverified.
 
 FIRST MORNING
 Pick a town. Green Suburb includes the Skate Park. Preview the town
@@ -98,4 +99,4 @@ This is a native SNES work in progress. Towns reach 24 x 24 cells,
 Studio uses existing room shapes. The story list and three-lap skate
 course are SNES adaptations. GBA patch files and saves do not apply.
 The Jukebox has 11 songs plus a title-only theme outside the list.
-Audio is native. First loads can take time. Tested in Snes9x only.
+Audio is native. First loads can take time. Tested in Snes9x.

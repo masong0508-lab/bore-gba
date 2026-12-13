@@ -218,7 +218,16 @@ def verify(a):
         fx = a.rom.read_bytes()[0x7FD6] == 0x15
         for view in range(5):
             if view:
-                press("Y")
+                # Keep the old image on screen while the GSU is busy.
+                # A full turn may show only its two complete endpoints.
+                previous = m.sha(c.image().tobytes())
+                transition = []
+                for frame in range(28):
+                    c.run(1, *(["Y"] if frame < 4 else []))
+                    transition.append(m.sha(c.image().tobytes()))
+                assert previous != transition[-1]
+                assert set(transition) <= {previous, transition[-1]}, (view, transition[:5])
+                assert transition.count(previous) <= 5
             assert c.byte(0x1C83) == (0x64 if fx else 0)
             v = c.vram()
             actual = m.sha(b"".join(v[i : i + 384] for i in range(0xB000, 0xC000, 512)))
