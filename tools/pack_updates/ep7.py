@@ -287,7 +287,7 @@ BRIEFS = (
     'Bring home a second pet. Choose FEED by a hungry pet. A meal costs 5 simoleons.',
     'Raise Beep to TEEN. Check ATTENTION before using SCOLD. Only a false alarm earns discipline.',
     'Teach three tricks to one pet. Rest between lessons. Build Love to 90 with cuddles and treats.',
-    'Talk to a neighbour, finish a handheld game and have three friends. All eight games count.',
+    'Talk to a neighbour, finish a handheld game and have three friends. All nine games count.',
     'Keep two pets. Play with a pet and use SCOLD on a pet. A cuddle earns back the lost Love.',
     'Choose LET IT OUT by your pet. Visit the park. Build Love to 95 with cuddles or treats.',
     'Pick FEED and A MEAL on the handheld, feed a pet, and use HOUSE TRAIN until a pet reaches 60%.',
@@ -378,9 +378,9 @@ def apply(rom: bytearray):
     menu = word(0x1594) - 0x08000000
     old_games = struct.unpack_from('<III', rom, menu)
     assert [original(v) for v in old_games] == ['WHICH WAY?', 'COPY CAT', 'HEARTBEAT']
-    games = ['STAR CATCH','MOON HOP','FRUIT TRAIL','FIREFLY FLIP','LANTERN DASH']
-    point(0x1594, add(struct.pack('<8I', *old_games, *(string(name) for name in games))))
-    slot[0x12EC] = 8
+    games = ['STAR CATCH','MOON HOP','FRUIT TRAIL','FIREFLY FLIP','LANTERN DASH','TREAT TOWER']
+    point(0x1594, add(struct.pack('<9I', *old_games, *(string(name) for name in games))))
+    slot[0x12EC] = 9
     # Framebuffer, LCD area, DMA and vsyncUi used by the original HEARTBEAT.
     assert tuple(word(i) for i in (0x15a4,0x15d0,0x15d4,0x15d8,0x15dc,0x15e0,0x15e4)) == (
         0x02027270,0x56a8,0xdda8,0x040000d4,0x040000d8,0x040000dc,0x84000044)
@@ -445,7 +445,8 @@ def apply(rom: bytearray):
     assert len(slot) == SIZE and slot[:16] == rom[OFFSET:OFFSET+16]
     rom[OFFSET:OFFSET+SIZE] = slot
     return {'pocket_parts':['HEAD','EYES','MOUTH','BODY','FEET'],'choices_per_part':6,
-            'editor_key':'SELECT on care screen','new_game': 'STAR CATCH', 'rounds': 5, 'games': 8, 'extra_games': games[1:],
+            'editor_key':'SELECT on care screen','new_game': 'STAR CATCH', 'rounds': 5, 'games': 9, 'extra_games': games[1:],
+            'treat_tower_hint_key':'R','treat_tower_min_moves':[3,5,7,10,15],
             'live_meters': ['HUNGER','HAPPY'], 'shell_and_games_bytes': len(data), 'firefly_hint_key':'R',
             'fruit_trail_hint_key':'R','lantern_dash_gates':[4,5,6,7,8],
             'lantern_rush_gates':[6,7,8,9,10], 'lantern_rush_key':'SELECT during Lantern Dash',
@@ -500,6 +501,7 @@ def verify_gameplay(rom):
 
     frame, commands = 0, iter(())
     trail_status=[0,0,""]
+    tower_status=[0,0,""]
     dash_run=None
     flip_count,legend,minimum=None,None,None
 
@@ -514,7 +516,7 @@ def verify_gameplay(rom):
             u.emu_stop()
             return
         if a==KEY:
-            if pick in (5,6) and not winning:
+            if pick in (5,6,8) and not winning:
                 if previous_poll is not None:
                     assert video_frames==previous_poll+1
                 previous_poll=video_frames
@@ -523,7 +525,7 @@ def verify_gameplay(rom):
                 key=cancel
             elif pick==4 and not winning:
                 key=int(frame==21 and bool((mask>>roundNum)&1))
-            elif pick==5 and not winning:
+            elif pick in (5,8) and not winning:
                 key=next(commands)
             elif pick==7 and not winning:
                 # In the perfect run, win a classic round before switching.
@@ -544,12 +546,13 @@ def verify_gameplay(rom):
                     key=16 if x<16 else 32
                 actions+=1
             u.reg_write(R0,key)
-        elif a+BASE==0x0300072c and pick==5:
+        elif a+BASE==0x0300072c and pick in (5,8):
+            status=trail_status if pick==5 else tower_status
             x,y=u.reg_read(R0),u.reg_read(R1)
             value=bytes(u.mem_read(u.reg_read(R2),32)).split(b'\0')[0].decode()
-            if (x,y)==(54,122):trail_status[0]=int(value[:2])
-            if (x,y)==(105,122):trail_status[1]=int(value[5:])
-            if (x,y)==(54,132):trail_status[2]=value
+            if (x,y)==(54,122):status[0]=int(value[:2])
+            if (x,y)==(105,122):status[1]=int(value[5:])
+            if (x,y)==(54,132):status[2]=value
         elif a+BASE==0x0300072c and pick==6:
             x,y=u.reg_read(R0),u.reg_read(R1)
             value=bytes(u.mem_read(u.reg_read(R2),32)).split(b'\0')[0].decode()
@@ -568,14 +571,14 @@ def verify_gameplay(rom):
         elif a==0x1C18:
             events.append((u.reg_read(R0),u.reg_read(R1)))
         elif a==0x1C28:
-            assert u.reg_read(R2)==8
-            items=struct.unpack('<8I',u.mem_read(u.reg_read(R1),32))
-            assert [u.mem_read(i,32).split(b'\0')[0] for i in items]==[b'WHICH WAY?',b'COPY CAT',b'HEARTBEAT',b'STAR CATCH',b'MOON HOP',b'FRUIT TRAIL',b'FIREFLY FLIP',b'LANTERN DASH']
+            assert u.reg_read(R2)==9
+            items=struct.unpack('<9I',u.mem_read(u.reg_read(R1),36))
+            assert [u.mem_read(i,32).split(b'\0')[0] for i in items]==[b'WHICH WAY?',b'COPY CAT',b'HEARTBEAT',b'STAR CATCH',b'MOON HOP',b'FRUIT TRAIL',b'FIREFLY FLIP',b'LANTERN DASH',b'TREAT TOWER']
             u.reg_write(R0,pick & 0xffffffff)
         elif a==ROUND:
             title=u.mem_read(u.reg_read(R0),50).split(b'\0')[0].decode()
             roundNum=u.reg_read(R1)
-            winning=not title.startswith(('STAR CATCH','MOON HOP','FRUIT TRAIL','FIREFLY FLIP','LANTERN DASH','LANTERN RUSH'))
+            winning=not title.startswith(('STAR CATCH','MOON HOP','FRUIT TRAIL','FIREFLY FLIP','LANTERN DASH','LANTERN RUSH','TREAT TOWER'))
             frame=0
             previous_poll=None
             assert roundNum<5
@@ -585,7 +588,8 @@ def verify_gameplay(rom):
                         4:('MIND THE ROCK','OVER THE MOON!'),
                         5:('OUT OF STEPS','ALL FRUIT COLLECTED'),
                         6:('OUT OF FLIPS','ALL NINE AGLOW!'),
-                        7:('GATE HIT','GATES CLEARED')}
+                        7:('GATE HIT','GATES CLEARED'),
+                        8:('OUT OF MOVES','TREATS STACKED!')}
                 if pick==7 and rush:
                     if dash_run.rush:
                         titles[7]=(dash_run.failure,'RUSH CLEARED')
@@ -595,6 +599,14 @@ def verify_gameplay(rom):
                 if pick==6:
                     assert (test_firefly.lights(rows())[0]==511)==bool(mask>>roundNum&1)
                 if pick==7:dash_run.finished((mask>>roundNum)&1)
+                if pick==8:
+                    assert (tower_status[1]==0)==bool(mask>>roundNum&1)
+                    if tower_status[1]:assert tower_status[0]==0
+                    else:
+                        count=len(test_ep7_routes.TOWERS[roundNum][0])
+                        assert rows()==test_ep7_routes.tower_picture('R'*count,2)
+            elif pick==8:
+                commands=test_ep7_routes.tower(roundNum,rows,mask>>roundNum&1,lambda:tuple(tower_status))
             elif pick==7:
                 seed=int.from_bytes(uc.mem_read(SEED,4),'little')
                 in_rush=title.startswith('LANTERN RUSH')
@@ -702,9 +714,9 @@ def verify_gameplay(rom):
         uc.hook_add(UC_HOOK_CODE,hook,None,addr,addr)
     lanes,basket=set(),set()
     runs=0
-    # Drive all eight menu choices, every win mask and both exit buttons
+    # Drive all nine menu choices, every win mask and both exit buttons
     # during the descent and the score pause. Read the LCD, not RNG state.
-    choices=[(pick,False) for pick in range(-1,8)]+[(7,True)]
+    choices=[(pick,False) for pick in range(-1,9)]+[(7,True)]
     for pick,rush in choices:
      for mask in range(32 if pick>=3 else 1):
       for cancel,feedback in ([(0,False),(2,False),(8,False),(2,True),(8,True)] if pick>=3 and mask==0 else [(0,False)]):
@@ -726,7 +738,7 @@ def verify_gameplay(rom):
         assert uc.mem_read(DOT-4,4)==b'\x55'*4
         assert uc.mem_read(DOT+64,4)==b'\xaa'*4
         runs+=1
-    assert runs == 220
+    assert runs == 256
     assert len(lanes)==16 and len(basket)==26
     # Play a loss, cancel partway through a new game, then retry for three
     # wins with the very same pet and battery. Run stock goTick and goPack.
@@ -740,7 +752,7 @@ def verify_gameplay(rom):
     for offset,value in [(12,0x0203c4d8),(24,0x0203c4dc),(28,0x0203c4e0),(32,0x03005ff4)]:
         uc.mem_write(fp+offset,struct.pack('<I',value))
     pet_addr=DOT+64
-    for pick,rush in ((5,False),(6,False),(7,False),(7,True)):
+    for pick,rush in ((5,False),(6,False),(7,False),(7,True),(8,False)):
         uc.mem_write(record-1,b'\xa5'*22)
         uc.mem_write(pet_addr,bytes([2,0,1,0,3,2,50,5,0,32,0,0,0,0,0,0]))
         for mask,cancel,feedback in [(3,0,False),(0,8,False),(7,0,False)]:
@@ -808,6 +820,8 @@ def verify_gameplay(rom):
     return {'game_routes': runs, 'pocket_part_cases': 60, 'star_catch_win_masks': 32, 'moon_hop_win_masks': 32,
             'fruit_trail_win_masks': 32, 'fruit_trail_guided_steps': 86, 'lantern_dash_win_masks': 32,
             'lantern_rush_win_masks': 32, 'lantern_rush_save_routes': 3, 'firefly_flip_win_masks': 32,
+            'treat_tower_hint_cases': test_ep7_routes.verify_tower_hints(),
+            'treat_tower_win_masks': 32, 'treat_tower_save_routes': 3,
             'firefly_save_routes': 3, 'lantern_dash_save_routes': 3, 'fruit_trail_save_routes': 3,
             'firefly_hint_cases': test_firefly.verify_hint_states(), 'firefly_redraws_checked': redraw_count,
             'lanes': len(lanes),

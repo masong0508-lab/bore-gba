@@ -173,6 +173,20 @@ GUILD = {
 }
 
 
+# Target, Kit's clue (premium, partner, Guild) and the arrival message.
+# Each puzzle has exactly one solution among the 27 loading plans.
+CROWN = {
+    1:  (605, 14, 4, 0, "Pip marks the road to your other foot."),
+    2:  (810, 10, 6, 2, "Kit names the ferry Just One More Trip."),
+    4:  (1610, 6, 8, 4, "A sheep salutes the new sails."),
+    6:  (580, 4, 8, 6, "Pip flips the first pancake. Duck!"),
+    8:  (1140, 6, 2, 10, "Kit ties the ferry to your boot."),
+    10: (2720, 10, 2, 6, "The beacon finds Pip in the pantry."),
+    12: (1670, 8, 2, 8, "The ducks charge a toll in crumbs."),
+    14: (3380, 6, 4, 8, "Kit lights the town. The hens protest."),
+}
+
+
 def _survey(chapter, story, survey):
     pages = [story, survey]
     if chapter in DISPATCHES:
@@ -191,6 +205,10 @@ def _survey(chapter, story, survey):
             f"At Royal Dispatch, press START for Express. Send 4 {wanted} and 2 {other}. "
             f"Press START again for the Guild. Send 10 {first}, 10 {second} and 10 {extra}. "
             f"{note} START returns to Standard.",
+            "Kit's Crown Run. Press DOWN in Royal Dispatch with a fresh receipt. "
+            f"Plan three loads for exactly {CROWN[chapter][0]} simoleons on {wanted} days. "
+            "Up/down picks a stop. Left/right swaps cargo. SELECT gives a hint. "
+            "Confirm each sale. B ends the trip.",
         ))
     return "|".join(pages)
 
@@ -633,7 +651,7 @@ def apply(rom: bytearray):
     _backpacks(data)
     _workers(data)
     _giant_wardrobe(data)
-    report_bytes = ep6_dispatch.install_report(data, DISPATCHES, GUILD)
+    report_bytes = ep6_dispatch.install_report(data, DISPATCHES, GUILD, CROWN)
     for i, (_, a, b, intro, ending) in enumerate(CHAPTERS):
         at = MISSIONS + i * STRIDE
         _require(data[at+28:at+268] == _fit(a, 120) + _fit(b, 120), "brief readback")
@@ -658,7 +676,8 @@ def apply(rom: bytearray):
                             "12": "12 cloth and 60 deliveries per visit"},
                 survey_pages=len(SURVEYS), dispatches={str(i): row[0] for i, row in DISPATCHES.items()},
                 dispatch_report_bytes=report_bytes, express_orders=len(DISPATCHES), guild_orders=len(GUILD),
-                tasks=48, rewards={str(i+1): cash*100 for i, (_, cash) in PAY.items()},
+                crown_runs=len(CROWN), tasks=48, rewards={str(i+1): cash*100 for i, (_, cash) in PAY.items()},
                 art="4 forest silhouettes, meadow flowers, gentler grass, two-frame surf, paved roads, violet crystals, "
-                    "8 workplace signs, castle stage lights and crown, 4 Nubbin outfits, gold cursor and 4 giant backpacks, new faces and work gear across 36 giant frames",
+                    "8 workplace signs, castle stage lights and crown, 4 Nubbin outfits, gold cursor and 4 giant backpacks, new faces and work gear across 36 giant frames, "
+                    "Crown Run route icons and wagon progress",
                 saved_task_positions_preserved=47)

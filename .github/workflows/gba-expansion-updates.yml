@@ -26,7 +26,9 @@ jobs:
       - name: Install the ARM7 toolchain and test dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates gcc libc6-dev gcc-arm-none-eabi binutils-arm-none-eabi python3 python3-venv python3-pil python3-numpy
+          apt-get install -y --no-install-recommends git ca-certificates gcc libc6-dev liblz4-dev libinih1 gcc-arm-none-eabi binutils-arm-none-eabi python3 python3-venv python3-pil python3-numpy
+          # The fixture supplies the libretro frontend. Only unpack the core.
+          (cd /tmp && apt-get download libretro-mgba && dpkg-deb -x libretro-mgba_*.deb mgba)
           python3 -m venv --system-site-packages /tmp/bore-venv
           /tmp/bore-venv/bin/pip install unicorn==2.1.4
           echo /tmp/bore-venv/bin >> "$GITHUB_PATH"
@@ -89,10 +91,20 @@ jobs:
         run: |
           python tools/build_pack_updates.py ../input ../overtime-packs --test-rom ../overtime-packs.gba
           python tools/build_ep9.py ../input ../overtime-packs ../overtime-tram --test-rom ../overtime-tram.gba
+      - name: Check out the complete Danny Steel game
+        uses: actions/checkout@v4
+        with:
+          repository: masong0508-lab/danny-steel-sprite-intro
+          ref: c66b4fb0c502067d02116fed15a4a01ca1d84940
+          path: steel-source
+          persist-credentials: false
       - name: Build and verify the six expansion patches
         run: |
+          python tools/pack_updates/test_danny_store.py
           python tools/build_pack_updates.py input new-packs --no-installer --installed previous-packs.gba --installed overtime-packs.gba --test-rom new-packs.gba
-          python tools/build_ep9.py input new-packs new-tram --resident-candidate --player-patches player --installed previous-packs.gba --installed overtime-packs.gba --prior-ep9 previous-tram.gba --overtime-ep9 overtime-tram.gba --test-rom new-tram.gba
+          python tools/build_ep9.py input new-packs new-tram --danny-source steel-source --resident-candidate --player-patches player --installed previous-packs.gba --installed overtime-packs.gba --prior-ep9 previous-tram.gba --overtime-ep9 overtime-tram.gba --test-rom new-tram.gba
+      - name: Play round trips on the final cartridge
+        run: python tools/pack_updates/test_danny_trip.py new-tram.gba /tmp/mgba/usr/lib/x86_64-linux-gnu/libretro/mgba_libretro.so
       - name: Verify direct upgrade from the depth edition
         run: |
           PYTHONPATH=tools python - <<'PY'

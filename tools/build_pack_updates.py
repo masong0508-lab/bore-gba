@@ -95,6 +95,15 @@ ENCORE={
     7: 'f85b0afd6f2d8c812fbd3396f96205d47cc76b7a5d407bb9a662b7bbb3b41666',
     8: 'f2e3e3eb444d89e04879c8fc3c5c6ec2b6eab5716e30c9c1d8d5f427d8a4226b',
 }
+# Survival and Last Call at 42ae7e4, before adding EP9.
+CLOSING_FULL='64d485f09938e5a509c0444e3150c83fe3e19363ddff629a947d26be81512cd4'
+CLOSING={
+    4: 'c19a1dd2146280039a2113c53e6776ffbd795c82d738d66a6810a8a7f5bf56f3',
+    5: 'b44d18922222b1a2cbbf81ff5712888fe9222a3b27cab590196bdd25a16ef1da',
+    6: 'ab86f51ef75b454cb126384216ba7a14f3f56de1d5dbc60678245bf90559df2e',
+    7: '182ceb1f95fb3d1960694dc52f9143988348f6d8ed426e2ee5b0c5b5504b0192',
+    8: '6b118e8a82b3a4327bb512959c991d26a7ca56968c6a8af6c739e93677886e7d',
+}
 DEC10={
     4:PREVIOUS_EP4,
     5:'ff59b54c3315ed36c0b0750750665c4c0fa47af6d67bf85c4f165d232c01a524',
@@ -174,6 +183,7 @@ def verify(base,old,new,oldbp,patch,prev4,installed):
         CIRCUIT_FULL: CIRCUIT,
         TUNED_FULL: TUNED,
         ENCORE_FULL: ENCORE,
+        CLOSING_FULL: CLOSING,
     }
     for image in installed:
         digest=sha(image)
@@ -293,7 +303,7 @@ def main():
         # Cover hints describe only these updated challenges. Leave all
         # original headers, including the Fighter gate, intact.
         assert single[hi-8:hi-4] == b'\xff' * 4
-        single[hi-8:hi-4] = b'TIP1'
+        single[hi-8:hi-4] = b'TIP2'
         new[lo:hi]=compensate(single[lo:hi])
         meta=f'BORE EP{n} {TITLES[n]} for Dec 9 2026, f5f8463.'
         if n==5:meta+=' Open EP5 from the updated Expansion Packs menu with EP4 installed.'

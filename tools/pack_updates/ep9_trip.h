@@ -394,6 +394,10 @@ static void challenge(Life*s,int id,int rank){
 #ifdef BORE_RESIDENT_TRIP
 #include "ep9_soundcheck.h"
 #include "ep9_last_call.h"
+#include "ep9_line.h"
+#ifdef BORE_DANNY
+#include "ep9_steel.h"
+#endif
 #endif
 static void visitStop(Life*s,int id){
  int row=0,signalLevels=0,cafeLevels=0;
@@ -454,12 +458,24 @@ static void visitStop(Life*s,int id){
   }
   rect(0,130,240,30,INK);center(135,hint,WHITE);
 #ifdef BORE_RESIDENT_TRIP
+  if(desk){
+   rect(0,114,240,16,INK);
+#ifdef BORE_DANNY
+   center(118,"START DANNY STEEL   L NIGHT LINE",GOLD);
+#else
+   center(118,"L NIGHT LINE",GOLD);
+#endif
+  }
   center(148,desk?"A PICK   SELECT LAST CALL   B BACK":id==2?"A PLAY  SELECT SOUNDCHECK  B BACK":"UP DOWN PICK   A GO   B BACK",MINT);
 #else
   center(148,"UP DOWN PICK   A GO   B BACK",MINT);
 #endif
   int k=readkey();
 #ifdef BORE_RESIDENT_TRIP
+#ifdef BORE_DANNY
+  if(desk&&(k&8)){boardSteel(s);return;}
+#endif
+  if(desk&&(k&512)){nightLine(s);return;}
   if(desk&&(k&4)){lastCall(s);return;}
   if(id==2&&(k&4)){soundcheck(s);return;}
 #endif
@@ -525,6 +541,13 @@ static void trip(void){
 #else
   light(2,0);PAL[44]=0;
 #endif
+#ifdef BORE_DANNY
+  if(fromSteel()&&steelTicket(&s)){
+   look(&s);
+   steelArrival(&s);
+  }else
+#endif
+  {
   title();
 #ifdef BORE_LINKED_TRIP
   if(resumed){rect(0,132,240,12,INK);center(134,"A CONTINUE / SELECT IMPORT CODE",MINT);}
@@ -543,6 +566,7 @@ static void trip(void){
 #endif
    notice(&s,0,"A NOTE FROM JO","THE LAST TRAM IS STILL RUNNING.","FIND ME AT THE CAFE.  R NEXT STOP.");
   }else continue;
+  }
   int x=60,t=0,prev=keys();
 #ifdef BORE_RESIDENT_TRIP
   if(s.resumeStop)x=60+120*(s.resumeStop-1);

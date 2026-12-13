@@ -1,0 +1,120 @@
+"""Link the full Danny Steel campaign as a second ARM program on the EP9 cart.
+
+The source is the public playable project, pinned independently of BORE.
+Patch temporary copies only. Neither a standalone ROM nor footage is an input.
+"""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import shutil
+import subprocess
+import struct
+
+REVISION = 'c66b4fb0c502067d02116fed15a4a01ca1d84940'
+SPAN = (0x1113000, 0x1800000)
+HIGH = 0x1ba0000
+HERE = Path(__file__).resolve().parent
+LINK = HERE/'danny'
+
+
+def edit(path, old, new):
+    data = path.read_text()
+    if data.count(old) != 1:
+        raise ValueError(f'Unexpected source layout in {path.name}: {old}')
+    path.write_text(data.replace(old, new))
+
+
+def adapt(d):
+    play = d/'src/play.c'
+    edit(play, 'static volatile u8 *const save_ram = (volatile u8 *)0x0E000000;\n'
+         'const char story_sram_id[] __attribute__((used)) = "SRAM_V113";',
+         'extern unsigned char danny_ram[800];\n#define save_ram danny_ram\n'
+         'extern void danny_checkpoint(void);\n'
+         '_Static_assert(CITY_TOUR_OFFSET+CITY_TOUR_LEN*2<=sizeof danny_ram,"save range");')
+    edit(play, '    /* The global layout cursor intentionally survives deleting a save. */',
+         '    danny_checkpoint(); /* Erase only this Danny file. */')
+    edit(play, '    game.dirty=0;\n}\nstatic void draw_hidden',
+         '    danny_checkpoint();\n    game.dirty=0;\n}\nstatic void draw_hidden')
+
+    # Stamp only a new event, never an already completed save or an
+    # unconfirmed job. The ticket is transient and belongs to this trip.
+    edit(play, '    story_tick(&game,keys);', '''    unsigned home_before=game.flags&STORY_HOME;
+    unsigned shift_before=game.daily_mask&STORY_DAY_SHIFT;
+    story_tick(&game,keys);
+    if((!home_before&&(game.flags&STORY_HOME))||
+       (!shift_before&&(game.daily_mask&STORY_DAY_SHIFT))){
+        extern void danny_stamp(void);
+        danny_stamp();
+    }''')
+
+    main = d/'src/main.c'
+    edit(main, 'static s16 sin_lut[256];', 'static s16 sin_lut[256] __attribute__((section(".ewram")));')
+    edit(main, '    logo_play();', '    extern int danny_full_intro(void);\n    if(danny_full_intro()) logo_play();')
+    edit(main, '    intro_play();', '    if(danny_full_intro()) intro_play();\n    else {intro_reload_title();music_start();}')
+    ink = d/'src/hd_menu.c'
+    edit(ink, 'D-PAD CHOOSE  A/START OPEN  B TITLE', 'D-PAD   A OPEN   B TITLE   SELECT TRAM')
+    edit(ink, 'hd_text(p,179,26,"SIDE A / 01",HD_STONE_LIT,1,0);',
+         'if(page)hd_text(p,179,26,"SIDE A / 01",HD_STONE_LIT,1,0);')
+    menu = d/'src/menu.c'
+    edit(menu, ' volatile u32 *dest=', ''' extern void danny_footer(unsigned char *);
+ if(!level)danny_footer((unsigned char *)hd_shared_frame);
+ volatile u32 *dest=''')
+    edit(menu, ' int k=(int)~REG_KEYINPUT;', ''' int k=(int)~REG_KEYINPUT;
+ if(!level && state==M_IDLE && (k&4)){
+    extern void danny_return(void);
+    danny_return();
+ }''')
+
+    # Keep the complete film and arena. Prebake opponents and settled player
+    # stances. All other poses and all street views use the original native
+    # painters that already handle a cache miss on the standalone cartridge.
+    exporter = d/'tools/build_fighter_cache.c'
+    edit(exporter, ' players(1);', ' /* Ring poses are drawn by hd_arena_fighter_model. */')
+    edit(exporter, '   int x=brawl_lateral', '   if(from!=lane)continue;\n   int x=brawl_lateral')
+    edit(exporter, '    int z=brawl_depth', '    if(dep)continue;\n    int z=brawl_depth')
+
+
+def build(source, d, storage=HERE/'danny_store.c'):
+    source = Path(source).resolve()
+    def run(*args):
+        subprocess.run(args, cwd=d, check=True)
+    rev = subprocess.check_output(['git','rev-parse','HEAD'],cwd=source,text=True).strip()
+    if rev != REVISION:
+        raise ValueError(f'Danny source must be {REVISION}')
+    subprocess.run(['git','diff','--exit-code','--quiet','HEAD','--','src','assets','tools'],
+                   cwd=source,check=True)
+    for name in ('src','tools','assets'):
+        shutil.copytree(source/name, d/name)
+    adapt(d)
+    for tool in ('potheads','arena','fighter'):
+        run('sh', f'tools/build_{tool}_cache.sh')
+    # Only the ARM compile sees the freestanding string declarations.
+    (d/'string.h').write_text('#define memcpy __builtin_memcpy\n#define memset __builtin_memset\n'
+                              '#define strlen __builtin_strlen\n')
+    for name in ('arena','fighter'):
+        edit(d/f'tools/{name}_cache_blob.S',f'.rodata.{name}_cache','.steel_bank')
+    flags = ['-mcpu=arm7tdmi','-mthumb','-mthumb-interwork','-O2','-std=gnu11',
+             '-ffreestanding','-fno-strict-aliasing','-fno-unwind-tables',
+             '-fno-tree-loop-distribute-patterns','-fno-ipa-ra','-nostdlib',
+             '-Isrc','-I.','-DDANNY_OPENING_CACHE','-DDANNY_ARENA_CACHE','-DDANNY_FIGHTER_CACHE']
+    modules = sorted(str(p.relative_to(d)) for p in (d/'src').glob('*.c'))
+    run('arm-none-eabi-gcc',*flags,*modules,'tools/potheads_cache_blob.S',
+        'tools/arena_cache_blob.S','tools/fighter_cache_blob.S',LINK/'runtime.c',storage,
+        '-Wl,-T,'+str(LINK/'link.ld')+',-Map,danny.map','-o','danny.elf','-lgcc')
+    run('arm-none-eabi-size','-A','danny.elf')
+    run('arm-none-eabi-objcopy','-O','binary','-j','.low','-j','.iwram','danny.elf','low.bin')
+    run('arm-none-eabi-objcopy','-O','binary','-j','.bank','danny.elf','high.bin')
+    lo,hi = [(d/(tag+'.bin')).read_bytes() for tag in ('low','high')]
+    assert lo[:4]==b'DSB1' and len(lo)<=SPAN[1]-SPAN[0] and 0<len(hi)<=0x2000000-HIGH
+    assert struct.unpack_from('<I',lo,4)[0]==0x08000009+SPAN[0]
+    return lo,hi
+
+
+def install(rom, source):
+    a,b=SPAN
+    assert rom[a:b]==b'\xff'*(b-a) and len(rom)<=HIGH
+    with TemporaryDirectory() as tmp:
+        lo,hi=build(source,Path(tmp))
+    rom[a:a+len(lo)]=lo
+    rom.extend(b'\xff'*(HIGH-len(rom)))
+    rom.extend(hi)
+    return dict(danny_low_bytes=len(lo), danny_high_bytes=len(hi))

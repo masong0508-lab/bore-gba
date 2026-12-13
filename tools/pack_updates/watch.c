@@ -96,8 +96,7 @@ static void dial(int x,int value,int goal){
     for(int i=-3;i<=12;i++)box(x+dx*i-1,y+dy*i-1,3,3,value==goal?MINT:LIGHT);
     disc(x,y,3,GOLD);disc(x,y,1,INK);
 }
-static void appointment_status(const EpiWatch *d,int state,int steps,int reverse,int par){
-    int distance=ewModeDistance(d,state,reverse,0);
+static void minimum_status(int distance,int steps,int par){
     text(8,116,"MIN LEFT",DUST);
     num(62,116,distance,MINT);
     int finish=steps+distance;
@@ -236,6 +235,168 @@ static void fitting(B *v){
         dirty=1;
     }
 }
+typedef struct {int state,cursor,hinted,blocked;} WatchView;
+static void wheels(const EpiWatch *d,int cursor,int z,int full,const WatchView *previous,int blocked){
+    int fixed=z==d->goal,old_fixed=previous->state==d->goal;
+    int linked=fixed||(blocked&(1<<cursor))?0:d->mask[cursor];
+    int old_linked=full||old_fixed||(previous->blocked&(1<<previous->cursor))?0:d->mask[previous->cursor];
+    for(int i=0;i<d->n;i++){
+        int x=120+(2*i-d->n+1)*(d->n==3?34:28);
+        if(full){
+            disc(x,72,20,RGB(11,7,6));
+            disc(x,72,19,INK);
+        }
+        if(full||(((linked^old_linked)|(blocked^previous->blocked))&(1<<i))){
+            if(previous->blocked&(1<<i))box(x-5,45,11,6,INK);
+            bezel(x,linked&(1<<i));
+            if(blocked&(1<<i)){
+                box(x-3,45,7,4,ORANGE);box(x-1,46,3,2,INK);
+                box(x-5,48,11,4,ORANGE);box(x-1,49,3,2,INK);
+            }
+        }
+        int shift=i*2,value=(z>>shift)&3;
+        if(full||value!=((previous->state>>shift)&3))dial(x,value,(d->goal>>shift)&3);
+        int active=!fixed&&i==cursor;
+        if(full||active!=(!old_fixed&&i==previous->cursor)){
+            for(int k=0;k<5;k++)box(x-k,96+k,2*k+1,1,active?GOLD:INK);
+        }
+    }
+}
+typedef struct {
+    EpiWatch dial;
+    const char *name,*note;
+    const B *moves;
+    B first;
+} LockBoard;
+#include "lockstep.h"
+enum { LOCK_BOARDS=sizeof locks/sizeof locks[0] };
+typedef struct {B selected,best[LOCK_BOARDS];} LockVisit;
+
+/* One lock on three crowns, two adjacent locks on four. A lock stops
+   its button only. A linked hand underneath it still turns normally. */
+static int lock_mask(int phase,int n){
+    int mask=1<<phase;
+    if(n==4)mask|=1<<((phase+1)%n);
+    return mask;
+}
+static void lock_header(const LockVisit *visit,int page,const B *look){
+    box(0,0,240,160,INK);
+    box(0,0,240,18,RGB(4,7,13));box(0,17,240,1,ORANGE);
+    text(8,5,"LOCKSTEP",GOLD);portrait(214,0,1,look);
+    text(125,5,"BOARD",DUST);num(170,5,page+1,LIGHT);text(182,5,"/",DUST);num(188,5,LOCK_BOARDS,LIGHT);
+    int medals=0;
+    for(int i=0;i<LOCK_BOARDS;i++){
+        int best=visit->best[i];
+        int gold=best==locks[i].dial.par;
+        medals+=gold;
+        box(13+36*i,20,34,2,!best?SLATE:gold?GOLD:MINT);
+        if(i==page)box(13+36*i,22,34,1,LIGHT);
+    }
+    if(medals==LOCK_BOARDS)text(68,5,"ALL GOLD",MINT);
+    mid(27,locks[page].name,LIGHT);
+    box(0,126,240,1,SLATE);
+}
+static void par_best(int y,int par,int best){
+    text(91,y,"PAR",DUST);num(116,y,par,MINT);
+    text(166,y,"BEST",DUST);
+    if(best)num(200,y,best,GOLD);else text(200,y,"--",DUST);
+}
+static void lock_play(LockVisit *visit,B *look){
+    int page=visit->selected;
+    const LockBoard *board=locks+page;
+    const EpiWatch *d=&board->dial;
+    B history[TURN_LIMIT],*best=visit->best+page;
+    WatchView previous={-1,0,0,0};
+    int steps=0,z=d->start,cursor=0,hinted=0,prev=key(),shoulders=0,dirty=1,full=1;
+    for(;;){
+        vsync();
+        /* Phase follows the turn count, so undo needs only one hand
+           snapshot per step, even on the two-lock boards. */
+        int phase=(board->first+steps)%d->n;
+        int blocked=lock_mask(phase,d->n),fixed=z==d->goal;
+        int move=board->moves[(phase<<(2*d->n))+z];
+        if(dirty){
+            if(full){
+                lock_header(visit,page,look);
+                mid(140,"DOWN RETRY   SELECT LOOK   B BOARDS",DUST);
+                mid(151,"LOCKS SLIDE RIGHT AFTER EACH TURN",MINT);
+            }
+            if(full||fixed!=(previous.state==d->goal)){
+                box(0,37,240,8,INK);box(0,129,240,7,INK);
+                if(fixed)mid(38,steps==d->par?"LOCKSTEP GOLD":"LOCKSTEP CLEAR",MINT);
+                else mid(37,"MATCH EACH HAND TO ITS MINT MARK",DUST);
+                mid(129,fixed?"A BOARDS   UP UNDO LAST TURN":"LEFT/RIGHT PICK   UP UNDO   L+R HINT",LIGHT);
+            }
+            wheels(d,cursor,z,full,&previous,fixed?0:blocked);
+            box(0,103,240,20,INK);
+            if(fixed){
+                text(12,105,"TURNS",DUST);num(48,105,steps,LIGHT);
+                par_best(105,d->par,*best);
+                mid(116,board->note,LIGHT);
+            }else{
+                int stuck=blocked&(1<<cursor);
+                text(12,105,steps==TURN_LIMIT?"OUT OF TURNS":stuck?"LOCKED  PICK AGAIN":
+                     hinted?"HINT  A TURN HERE":"A TURNS GOLD DIALS",stuck?ORANGE:GOLD);
+                text(135,105,"TURNS",DUST);num(170,105,steps,LIGHT);
+                text(194,105,"PAR",DUST);num(217,105,d->par,MINT);
+                minimum_status(move&15,steps,d->par);
+            }
+            previous=(WatchView){z,cursor,hinted,fixed?0:blocked};
+            full=dirty=0;
+        }
+        int now=key(),pr=now&~prev;prev=now;
+        if((pr&2)||(fixed&&(pr&1)))return;
+        if(pr&4){fitting(look);prev=key();shoulders=0;full=dirty=1;continue;}
+        shoulders|=pr&768;
+        if(now&768)continue;
+        int hint=shoulders==768;shoulders=0;
+        if(hint){
+            if(!fixed&&steps<TURN_LIMIT&&!hinted){
+                cursor=move>>4;hinted=dirty=1;
+            }
+            continue;
+        }
+        if(pr&128){z=d->start;cursor=steps=0;}
+        else if((pr&64)&&steps)z=history[--steps];
+        else if(!fixed&&(pr&48))cursor=(cursor+(pr&16?1:d->n-1))%d->n;
+        else if((pr&1)&&steps<TURN_LIMIT&&!(blocked&(1<<cursor))){
+            history[steps++]=z;
+            z=ewTurn(z,d->mask[cursor]);
+            if(z==d->goal&&(!*best||steps<*best)){*best=steps;full=1;}
+            sfx(z==d->goal?12:9);
+        }else continue;
+        hinted=0;dirty=1;
+    }
+}
+static int lock_menu(LockVisit *visit,B *look){
+    int prev=key(),dirty=1;
+    for(;;){
+        vsync();
+        int page=visit->selected;
+        const LockBoard *b=locks+page;
+        const EpiWatch *d=&b->dial;
+        if(dirty){
+            lock_header(visit,page,look);
+            mid(37,"LOCKS SLIDE RIGHT AFTER EACH TURN",DUST);
+            WatchView preview={-1,0,0,0};
+            wheels(d,0,d->start,1,&preview,lock_mask(b->first,d->n));
+            mid(105,"ONLY LINKS CAN TURN A LOCKED HAND",LIGHT);
+            int best=visit->best[page];
+            text(12,116,!best?"NEW":best==d->par?"GOLD":"SOLVED",GOLD);
+            par_best(116,d->par,best);
+            mid(130,"LEFT/RIGHT BOARD   A PLAY   B JOURNAL",MINT);
+            mid(145,"UP/DOWN RELAY    BEST THIS VISIT",DUST);
+            dirty=0;
+        }
+        int now=key(),pr=now&~prev;prev=now;
+        if(pr&2)return 1;
+        if(pr&192)return 0;
+        if(pr&1){lock_play(visit,look);prev=key();}
+        else if(pr&48)visit->selected=(page+(pr&16?1:LOCK_BOARDS-1))%LOCK_BOARDS;
+        else continue;
+        dirty=1;
+    }
+}
 /* Signed one-based watch numbers. Negative stops rewind, positive ones
    advance. A detour costs four turns because quarter-turns commute. */
 enum { STOPS=3 };
@@ -250,7 +411,7 @@ static const Relay routes[]={
     {"ENCORE","THE KETTLE TAKES A SECOND BOW",{-24,10,-25},0}
 };
 enum { ROUTES=sizeof routes/sizeof routes[0] };
-typedef struct {B selected,best[ROUTES];} RelayVisit;
+typedef struct {B selected,best[ROUTES];LockVisit lock;} RelayVisit;
 typedef struct {
     const Relay *route;
     B *best;
@@ -310,14 +471,13 @@ static int notebook(const EwProgress records[2],int page,int reverse,RelayVisit 
         }
     }
 }
-typedef struct {int state,cursor,hinted;} WatchView;
+
 static void relay_status(const RelayRun *run,const EpiWatch *d,int state,int steps,int reverse,int hinted){
     int used=run->spent+steps,left=run->limit-used;
     int need=run->reserve+ewModeDistance(d,state,reverse,0);
     if(!need){
         text(12,105,"TURNS",DUST);num(48,105,used,LIGHT);
-        text(91,105,"PAR",DUST);num(116,105,run->par,MINT);
-        text(166,105,"BEST",DUST);num(200,105,*run->best,GOLD);
+        par_best(105,run->par,*run->best);
         mid(116,run->route->ending,LIGHT);
         return;
     }
@@ -368,25 +528,10 @@ static void draw(int page,int cursor,int z,int steps,const EwProgress *record,in
             mid(151,finish?"A OR B ROUTES":"B ROUTES",MINT);
         }
     }
-    int linked=fixed?0:d->mask[cursor];
-    int old_linked=full||old_fixed?0:d->mask[previous->cursor];
-    for(int i=0;i<d->n;i++){
-        int x=120+(2*i-d->n+1)*(d->n==3?34:28);
-        if(full){
-            disc(x,72,20,RGB(11,7,6));
-            disc(x,72,19,INK);
-        }
-        if(full||((linked^old_linked)&(1<<i)))bezel(x,linked&(1<<i));
-        int shift=i*2,value=(z>>shift)&3;
-        if(full||value!=((previous->state>>shift)&3))dial(x,value,(d->goal>>shift)&3);
-        int active=!fixed&&i==cursor;
-        if(full||active!=(!old_fixed&&i==previous->cursor)){
-            for(int k=0;k<5;k++)box(x-k,96+k,2*k+1,1,active?GOLD:INK);
-        }
-    }
+    wheels(d,cursor,z,full,previous,0);
     int score_changed=full||previous->state!=z;
     int cue_changed=score_changed||previous->hinted!=hinted;
-    *previous=(WatchView){z,cursor,hinted};
+    *previous=(WatchView){z,cursor,hinted,0};
     if(!cue_changed)return;
     if(!full){
         if(score_changed)box(0,103,240,20,INK);
@@ -399,7 +544,7 @@ static void draw(int page,int cursor,int z,int steps,const EwProgress *record,in
         if(!score_changed)return;
         text(135,105,"TURNS",DUST);num(170,105,steps,LIGHT);
         text(194,105,"PAR",DUST);num(217,105,par,MINT);
-        if(page>=CHAPTERS)appointment_status(d,z,steps,reverse,par);
+        if(page>=CHAPTERS)minimum_status(ewModeDistance(d,z,reverse,0),steps,par);
         else mid(116,steps==TURN_LIMIT?"TURN LIMIT   UP UNDO OR DOWN RETRY":
             steps>par?"OVER PAR   DOWN TO TRY AGAIN":reverse?"EACH TURN MOVES ONE QUARTER LEFT":"EACH TURN MOVES ONE QUARTER RIGHT",DUST);
     }else{
@@ -412,7 +557,7 @@ static void draw(int page,int cursor,int z,int steps,const EwProgress *record,in
    of the board suspended underneath it, including a pending winning undo. */
 static void relay_play(RelayRun *run,B *look){
     B history[TURN_LIMIT];
-    WatchView previous={-1,0,0};
+    WatchView previous={-1,0,0,0};
     int prev=key(),shoulders=0;
     for(;;){
         int board=run->route->board[run->stop],page=relay_page(board),reverse=board<0;
@@ -486,13 +631,11 @@ static void relays(RelayVisit *visit,B *look){
                 num(216,y,value,DUST);
             }
             text(11,100,"LIMIT",DUST);num(47,100,par+route->spare,LIGHT);
-            text(91,100,"PAR",DUST);num(116,100,par,MINT);
-            text(166,100,"BEST",DUST);
-            if(visit->best[at])num(200,100,visit->best[at],GOLD);else text(200,100,"--",DUST);
+            par_best(100,par,visit->best[at]);
             mid(115,"ALL THREE STOPS SHARE THE TURN LIMIT",LIGHT);
             box(0,126,240,1,SLATE);
             mid(130,"LEFT/RIGHT ROUTE   A PLAY   B JOURNAL",MINT);
-            mid(145,"FEWEST TURNS THIS VISIT",DUST);
+            mid(145,"UP/DOWN LOCKSTEP    BEST THIS VISIT",GOLD);
             dirty=0;
         }
         int now=key(),pr=now&~prev;prev=now;
@@ -500,6 +643,9 @@ static void relays(RelayVisit *visit,B *look){
         if(pr&1){
             RelayRun run={route,&visit->best[at],0,par,par+route->spare,0,par};
             relay_play(&run,look);
+            prev=key();
+        }else if(pr&192){
+            if(lock_menu(&visit->lock,look))return;
             prev=key();
         }else if(pr&48)visit->selected=(at+((pr&16)?1:ROUTES-1))%ROUTES;
         else continue;
@@ -510,13 +656,16 @@ static void play(int page,int open_book){
     /* Every legal turn fits in this small, bounded session history. */
     B history[TURN_LIMIT],look[ROWS];
     resident(look);
-    RelayVisit visit={0};
+    RelayVisit visit;
+    visit.selected=visit.lock.selected=0;
+    for(int i=0;i<ROUTES;i++)visit.best[i]=0;
+    for(int i=0;i<LOCK_BOARDS;i++)visit.lock.best[i]=0;
     EwProgress records[2];
     for(int mode=0;mode<2;mode++)for(int i=0;i<WATCHES;i++)records[mode].best[i]=0;
     int reverse=0;
     int cursor=0,steps=0,have=0,prev=key(),full=1,dirty=1;
     int shoulders=0,hinted=0,jump=0,other_set=CHAPTERS;
-    WatchView previous={-1,0,0};
+    WatchView previous={-1,0,0,0};
     int z=ewDeck[page].start;
     for(;;){
         if(open_book){

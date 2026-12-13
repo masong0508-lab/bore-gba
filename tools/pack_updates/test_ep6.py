@@ -126,7 +126,8 @@ def verify_dispatches(rom, live=False):
     keys, frames, labels = [], [], []
     preview_available = live
     report_frames = 0
-    expire_quote = False
+    expire_quote = 0
+    expire_at = 1
 
     def interact(uc, addr, size, _):
         nonlocal report_frames
@@ -137,10 +138,9 @@ def verify_dispatches(rom, live=False):
                 options = [string(word(table+i*4)) for i in range(uc.reg_read(UC_ARM_REG_R2))]
                 assert options[0] == 'CANCEL' and len(options) == 2
                 confirmations.append((title, options[1]))
-                if expire_quote:
-                    # Simulate a stale quote. One plank leaves the supply
-                    # ledger while the third line is awaiting confirmation.
-                    uc.mem_write(sim + 36 + 4*4, struct.pack('<i', 9))
+                if expire_quote and len(confirmations) == expire_at:
+                    # Lower the supply ledger during the confirmation menu.
+                    uc.mem_write(sim + 36 + 4*4, struct.pack('<i', expire_quote))
                 uc.reg_write(UC_ARM_REG_R0, selection.pop(0) & 0xffffffff)
                 uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
                 return
@@ -171,7 +171,10 @@ def verify_dispatches(rom, live=False):
     for addr in (menu, toast, 0x0802c134, 0x0806d26c, 0x0802f1f8, 0x0806de6c):
         cpu.hook_add(UC_HOOK_CODE, interact, begin=addr, end=addr)
     if live:
-        for addr in (0x080279c4, 0x08027e08, 0x03000420, 0x0300072c, 0x08027fa8):
+        # Inline the same no-op return for the high-volume ARM rectangle
+        # primitive so pixel art does not need a Python callback per span.
+        cpu.mem_write(0x03000420, struct.pack('<I', 0xe12fff1e))  # bx lr
+        for addr in (0x080279c4, 0x08027e08, 0x0300072c, 0x08027fa8):
             cpu.hook_add(UC_HOOK_CODE, interact, begin=addr, end=addr)
 
     def trade(day, wanted, inventory, lines, hand=(0, 0, 0), cash=100, fill=False):
@@ -210,7 +213,7 @@ def verify_dispatches(rom, live=False):
         after = struct.unpack('<8H', cpu.mem_read(realm + 20, 16))
         expected_ledger = list(after)
         if expire_quote:
-            expected_ledger[4] = 9
+            expected_ledger[4] = expire_quote
         assert tuple(expected_ledger) == struct.unpack('<8i', cpu.mem_read(sim + 36, 32))
         paid = struct.unpack('<Q', cpu.mem_read(wallet, 8))[0] - cash
         return string(word(reply)), paid, sum(inventory) - sum(after)
@@ -347,7 +350,7 @@ def verify_dispatches(rom, live=False):
                     (3,1,7,590,3800), (5,1,3,500,2275)]
         for (chapter,day,wanted,_), (premium,other,extra,small,large) in zip(commissions,variants,strict=True):
             ptr = word(cart + 0x1aa3610 + (chapter - 1) * 404 + 396)
-            page = string(ptr, 1600).split('|')[-1]
+            page = string(ptr, 1600).split('|')[-2]
             assert f'START FOR EXPRESS. SEND 4 {goods[premium]} AND 2 {goods[other]}.' in page
             assert f'AND 10 {goods[extra]}.' in page and 'START RETURNS TO STANDARD.' in page
             for mode,loads,pay in (
@@ -378,11 +381,11 @@ def verify_dispatches(rom, live=False):
             keys[:] = [0,8,0,8,0,1,0,2]
             assert trade(2,'STONE',pile,[8],cash=cash) == ('THE TRADER SHRUGS',0,0)
             assert not confirmations and reason in frames[-1]
-        expire_quote = True
+        expire_quote = 9
         keys[:] = [0,8,0,8,0,1,0,2]
         assert trade(2,'STONE',[10]*8,[8,1]) == ('THE TRADER SHRUGS',0,0)
         assert len(confirmations) == 1 and 'SHORT 1 PLANKS' in frames[-1]
-        expire_quote = False
+        expire_quote = 0
         keys[:] = [0,8,0,1,0,2]
         assert trade(2,'STONE',[2,4,0,0,0,0,0,0],[8,0]) == ('THE TRADER SHRUGS',0,0)
         assert confirmations == [('FILL ORDER +190','SELL 2 WOOD + 4 STONE')]
@@ -391,6 +394,106 @@ def verify_dispatches(rom, live=False):
         assert not confirmations and 'WAIT FOR THE PREMIUM VISIT' in frames[2]
         assert 'EXPRESS' in frames[4] and 'ROAD MARKERS' in frames[4]
         assert '10 EACH  QUOTE +575  TARGET +575' in frames[-1]
+        # Crown Run. Each commission has one exact three-stop solution.
+        # Use retail prices and independent fixtures for each of the 216 plans.
+        from itertools import product
+        solutions = [(605,'111'), (1610,'313'), (1140,'221'), (3380,'213'),
+                     (810,'133'), (580,'312'), (2720,'123'), (1670,'122')]
+        prices = (20,25,45,90,60,75,130,220)
+        recipes = (((6,0,0),(0,0,6),(0,4,2)), ((2,4,0),(0,2,4),(0,6,0)),
+                   ((6,0,0),(2,0,4),(4,0,2)))
+        def plan_keys(code):
+            # The wagon starts on the middle choice at each stop.
+            press = [128]
+            for i, digit in enumerate(code):
+                if i: press.append(128)
+                if digit != '2': press.append(32 if digit == '1' else 16)
+            return [0] + [b for p in press for b in (p,0)]
+
+        finales = set()
+        for (chapter,day,wanted,_), (p,o,x,_,_), (target,answer) in zip(
+                commissions,variants,solutions,strict=True):
+            ptr = word(cart + 0x1aa3610 + (chapter - 1) * 404 + 396)
+            page = string(ptr, 1600).split('|')[-1]
+            assert 'CROWN RUN' in page and f'{target} SIMOLEONS' in page
+            solutions_seen = []
+            for code in map(''.join, product('123',repeat=3)):
+                items = (p,o,x)
+                loads = [recipes[i][int(d)-1] for i,d in enumerate(code)]
+                pays = [sum(n*prices[g]*(3 if g==p else 2)//2
+                            for n,g in zip(row,items)) for row in loads]
+                total = sum(pays)
+                keys[:] = plan_keys(code)
+                if total != target:
+                    keys += [1,0,2,0,2]
+                    assert trade(day,wanted,[20]*8,[8]) == ('THE TRADER SHRUGS',0,0)
+                    assert not confirmations and not keys
+                    assert f'PLAN +{total}  TARGET +{target}' in frames[-2]
+                    continue
+                solutions_seen.append(code)
+                stock = [0]*8
+                for i,g in enumerate(items): stock[g] = sum(row[i] for row in loads)
+                keys += [4,0,1,0,1,0,1,0,2]
+                assert trade(day+67,wanted,stock,[8,1,1,1],fill=True) == (
+                    f'SOLD 18 GOODS  +{target} SIMOLEONS',target,18)
+                assert not keys and 'CROWN RUN COMPLETE' in frames[-1]
+                finales.add(frames[-1][-2])
+                clue = ' + '.join(f'{stock[g]} {goods[g]}' for g in items if stock[g])
+                assert f'KIT NEEDS {clue}' in frames[-4]
+                assert confirmations == [(f'FILL ORDER +{pay}', 'SELL '+' + '.join(
+                    f'{n} {goods[g]}' for n,g in zip(row,items) if n))
+                    for row,pay in zip(loads,pays)]
+                for j,frame in enumerate(frames[-3:],1):
+                    assert f'{j}/3 SENT  +{sum(pays[:j])}' in frame
+            assert solutions_seen == [answer]
+        assert len(finales) == 8
+        # The very first route works with the starting island's raw stock.
+        stock = [4,20,10,10,0,0,0,0]
+        keys[:] = [0,128,128,0,64,0,4,0,2,0,2]
+        assert trade(2,'STONE',stock,[8]) == ('THE TRADER SHRUGS',0,0)
+        assert 'KIT NEEDS 14 STONE + 4 WOOD' in frames[-2] and not keys
+        for button in (0,-1):
+            keys[:] = plan_keys('111') + [1,0,2,0,2]
+            assert trade(2,'STONE',stock,[8,button]) == ('THE TRADER SHRUGS',0,0)
+            assert len(confirmations)==1 and not keys
+        keys[:] = plan_keys('111') + [1,0,1,0,2]
+        assert trade(2,'STONE',stock,[8,1,0],fill=True) == (
+            'SOLD 6 GOODS  +225 SIMOLEONS',225,6)
+        assert '1/3 SENT  +225' in frames[-1] and not keys
+        for pile,cash,reason in (([3,20,0,0,0,0,0,0],100,'SHORT 1 WOOD'),
+                                 (stock,999999999999-604,'PURSE NEEDS ROOM FOR +605')):
+            keys[:] = plan_keys('111') + [1,0,2,0,2]
+            assert trade(2,'STONE',pile,[8],cash=cash) == ('THE TRADER SHRUGS',0,0)
+            assert not confirmations and reason in frames[-2] and not keys
+        keys[:] = plan_keys('111') + [1,0,1,0,1,0,2]
+        assert trade(2,'STONE',stock,[8,1,1,1],cash=999999999999-605,fill=True) == (
+            'SOLD 18 GOODS  +605 SIMOLEONS',605,18)
+        keys[:] = plan_keys('111') + [1,0,2,0,2]
+        assert trade(2,'STONE',stock,[0,8]) == ('SOLD 4 GOODS  +80 SIMOLEONS',80,4)
+        assert not confirmations and 'REOPEN WAGON FOR A FRESH RECEIPT' in frames[-2]
+        keys[:] = [0,32,0,32] + plan_keys('111') + [1,0,2,0,2]
+        assert trade(10,'PLANKS',[20]*8,[8]) == ('THE TRADER SHRUGS',0,0)
+        assert not confirmations and 'STONE PREMIUM IN 56 DAYS' in frames[-2]
+        # Loose Moorings needs six planks. Expire the supply ledger after
+        # preview but before SELL. Its first load alone would still fit.
+        expire_quote = 5
+        keys[:] = plan_keys('221') + [1,0,2,0,2]
+        assert trade(10,'PLANKS',[20]*8,[8,1]) == ('THE TRADER SHRUGS',0,0)
+        assert len(confirmations)==1 and 'SHORT 1 PLANKS' in frames[-2]
+        # The same fault during the second sale must preserve the first.
+        expire_at = 2
+        keys[:] = plan_keys('221') + [1,0,1,0,2]
+        assert trade(10,'PLANKS',[20]*8,[8,1,1],fill=True) == (
+            'SOLD 6 GOODS  +270 SIMOLEONS',270,6)
+        assert len(confirmations)==2 and 'SHORT 1 PLANKS' in frames[-1]
+        expire_quote = 0
+        # Lock the route after departure. Direction changes and START must
+        # neither replan a sold load nor affect the next confirmation.
+        keys[:] = plan_keys('111') + [1,0,16,0,8,0,1,0,1,0,2]
+        assert trade(2,'STONE',stock,[8,1,1,-1],fill=True) == (
+            'SOLD 12 GOODS  +380 SIMOLEONS',380,12)
+        assert '2/3 SENT  +380' in frames[-1] and not keys
+        results.update(crown_runs=8, crown_plans=216, crown_stops=24)
         # The initial report follows the next premium window even on
         # ordinary days. Compare the actual native card against a calendar
         # search independent of the report's modular arithmetic.
@@ -424,8 +527,9 @@ def verify_dispatches(rom, live=False):
         cpu.mem_write(0x0806d87c, struct.pack('<i',-516))
         cpu.mem_write(0x0806dc82, bytes.fromhex('8123'))
         cpu.ctl_remove_cache(0x0806dc82,0x0806dc98)
-        keys[:] = [0,2]
+        keys[:] = [0,128,0,2]
         assert trade(2,'STONE',[18]*8,[0,8,1]) == ('SOLD 20 GOODS  +575 SIMOLEONS',575,20)
+        assert not keys and all('CROWN RUN' not in frame for frame in frames)
         assert 'WOOD  HAVE 8  NEED 2' in frames[0] and 'THIS RECEIPT  10 GOODS  +200' in frames[0]
         results.update(stock_report_frames=report_frames, guard_mutations=24, old_report_abi=True,
                        express_orders=8, guild_orders=8, stale_quote_blocked=True,

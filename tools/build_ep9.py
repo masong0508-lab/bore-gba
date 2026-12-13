@@ -7,14 +7,14 @@ from pack_updates.ep9_installs import generate
 from pack_updates.test_ep6 import verify_shared as verify_dispatch
 from pack_updates.test_ep9_bridge import verify as verify_bridge
 from make_packs import bps_apply
-from pack_updates import ep9_engine as engine,ep9_save as save,ep9_city,shelf_install,ep5_shelf,player_patches
+from pack_updates import danny,test_danny,ep9_engine as engine,ep9_save as save,ep9_city,shelf_install,ep5_shelf,player_patches
 
 HERE=Path(__file__).resolve().parent/'pack_updates'
 END=0x1b60000
 HOOK=0xd2ba4
 BASE_END=0x1800000
 ENGINE_SPANS=[(HOOK,HOOK+8),(save.START,save.END)]+[(engine.IMAGE+a,engine.IMAGE+b) for a,b,_ in (engine.RECT,engine.TEXT)]
-SPANS=sorted(ENGINE_SPANS+shelf_install.SPANS)
+SPANS=sorted(ENGINE_SPANS+shelf_install.SPANS+[danny.SPAN])
 # Hashes of the December 10 Last Tram build at 52c1299. Slots are CRC neutral.
 PRIOR_SIZE=28901376
 PRIOR_CRC=0xcb345a48
@@ -30,7 +30,7 @@ PATCH='BORE-EP9-1-5.bps'
 REFRESH='BORE-EP9-Overtime-from-Last-Tram.bps'
 SITE='BORE-1-5-Updater.html'
 
-def program(resident_candidate=False):
+def program(resident_candidate=False,with_danny=False):
     with tempfile.TemporaryDirectory() as tmp:
         d=Path(tmp)
         ep9_city.write(d/'coast.h',perspective=resident_candidate)
@@ -45,11 +45,13 @@ def program(resident_candidate=False):
         subprocess.run(['arm-none-eabi-gcc','-mcpu=arm7tdmi','-mthumb','-O2','-fno-unwind-tables',
                         '-ffreestanding','-fno-builtin','-nostdlib','-fno-strict-aliasing','-I.',
                         *(['-DBORE_RESIDENT_TRIP','-fno-ipa-ra'] if resident_candidate else []),
+                        *(['-DBORE_DANNY'] if with_danny else []),
                         '-Wl,-T,visit.ld','-o','visit.elf',str(HERE/'ep9.c'),'-lgcc'],cwd=d,check=True)
         subprocess.run(['arm-none-eabi-objcopy','-O','binary','visit.elf','visit.bin'],cwd=d,check=True)
         return (d/'visit.bin').read_bytes()
 
-def enhance(base,shelf,resident_candidate=False):
+def enhance(base,shelf,resident_candidate=False,danny_source=None):
+    assert not danny_source or resident_candidate
     assert len(base)==END and base[HOOK:HOOK+8]==bytes.fromhex('55f730f90c9ba34a')
     assert base[0xd2e38:0xd2e3c]==pack('<I',0xa9f0)
     rom=bytearray(base)
@@ -59,7 +61,7 @@ def enhance(base,shelf,resident_candidate=False):
     for offset,payload in shelf['spans']:
         patch=base64.b64decode(payload,validate=True)
         rom[offset:offset+len(patch)]=patch
-    game=program(resident_candidate)
+    game=program(resident_candidate,bool(danny_source))
     if resident_candidate:
         # The new entry is separate from the original title detour. Check
         # its version, Thumb address, ROM bounds and deterministic payload.
@@ -73,10 +75,11 @@ def enhance(base,shelf,resident_candidate=False):
             target=unpack_from('<I',game,literal)[0]
             assert target&1 and 0x09b60040<=target<0x08000000+END+len(game)
             results[label+'_bridge']=dict(version=(magic>>24)-ord('0'),entry=hex(entry),target=hex(target),read_only=True)
-        assert game==program(True)
+        assert game==program(True,bool(danny_source))
         results['waterfront_art']=ep9_city.verify_perspective()
     assert len(game)+END<=0x2000000
     rom.extend(game)
+    if danny_source:results.update(danny.install(rom,danny_source))
     rom.extend(b'\xff'*(-len(rom)%0x10000))
     results['ep9_bytes']=len(game)
     return bytes(rom),results
@@ -103,6 +106,7 @@ def main():
     p.add_argument('--prior-ep9',type=Path,help='Verify migration from an existing Last Tram ROM')
     p.add_argument('--overtime-ep9',type=Path,help='Verify the previous Overtime cartridge')
     p.add_argument('--resident-candidate',action='store_true',help='Build the new resident bridge; do not claim the historical release hash')
+    p.add_argument('--danny-source',type=Path,help='Pinned Danny Steel game checkout for the Last Tram connection')
     a=p.parse_args()
     base=read(a.gba/'bore-base.gba',BASE)
     full=read(a.gba/'bore.gba',FULL)
@@ -112,11 +116,12 @@ def main():
     for path in packs:current=bps_apply(path.read_bytes(),current)
     meta=json.loads((a.packs/'verification.json').read_text())
     assert sha(current)==meta['slot_only_full_sha256'] and sha(base[:BASE_END])==meta['prefix']
-    revised,results=enhance(base,meta['shelf'],a.resident_candidate)
+    revised,results=enhance(base,meta['shelf'],a.resident_candidate,a.danny_source)
     if not a.resident_candidate:
         assert sha(revised[END:])==EP9_TAIL
     results.update(resident_candidate=a.resident_candidate,episode_sha256=sha(revised[END:]))
-    patch=shelf_install.write_bps(len(base),zlib.crc32(base),revised,SPANS+[(END,len(revised))],
+    shared=sorted(shelf_install.SPANS+([danny.SPAN] if a.danny_source else []))
+    patch=shelf_install.write_bps(len(base),zlib.crc32(base),revised,sorted(ENGINE_SPANS+shared)+[(END,len(revised))],
                                   'BORE / Expansion Pack 9: Bore 1.5')
     menu=(a.packs/shelf_install.PRE_PATCH).read_bytes()
     with_menu=bps_apply(menu,current)
@@ -130,11 +135,12 @@ def main():
         assert result==revised[:BASE_END]+src[BASE_END:END]+revised[END:]
         results['tested'].append(dict(source=sha(src),target=sha(result)))
     merged=bps_apply(patch,current)
+    if a.danny_source:results.update(test_danny.verify(merged,full))
     if a.test_rom:
         with a.test_rom.open('xb') as f:f.write(merged)
-    refresh=shelf_install.write_bps(PRIOR_SIZE,PRIOR_CRC,revised,shelf_install.SPANS+[(END,len(revised))],
+    refresh=shelf_install.write_bps(PRIOR_SIZE,PRIOR_CRC,revised,shared+[(END,len(revised))],
                                     'BORE Overtime and Expansion Packs menu / original Last Tram')
-    menu_after=shelf_install.write_bps(PRIOR_SIZE,OVERTIME_CRC,revised,shelf_install.SPANS+[(END,len(revised))],
+    menu_after=shelf_install.write_bps(PRIOR_SIZE,OVERTIME_CRC,revised,shared+[(END,len(revised))],
                                        'BORE Expansion Packs menu / after EP9 Overtime')
     if a.overtime_ep9:
         previous=a.overtime_ep9.read_bytes()

@@ -1,4 +1,4 @@
-"""Find the minimum push count from each Annex starting position independently."""
+"""Prove minimum push counts independently for the Annex and Stockroom."""
 from collections import deque
 from functools import lru_cache
 from heapq import heappop, heappush
@@ -73,7 +73,7 @@ def minimum_pushes(room):
     raise AssertionError('Unsolvable Night Shift bay')
 
 
-def verify_annex(layouts):
+def verify_deck(layouts):
     minima = []
     for line in layouts.splitlines():
         room, par = line.split('\t')
@@ -81,4 +81,14 @@ def verify_annex(layouts):
         assert pushes == int(par), (room, pushes, par)
         minima.append(pushes)
     assert len(minima) == 6, minima
+    return minima
+
+
+def verify_annex(layouts):
+    return verify_deck(layouts)
+
+
+def verify_stockroom(layouts):
+    minima = verify_deck(layouts)
+    assert minima == [30, 31, 32, 33, 34, 35], minima
     return minima

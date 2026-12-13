@@ -13,7 +13,20 @@ extern unsigned short ep9NativeKeys(void);
 #define wait() ep9NativeWait()
 static int keys(void){return ep9NativeKeys();}
 #else
+#ifdef BORE_DANNY
+#include "danny/link.h"
+static int fromSteel(void){
+ return !IO(0x208)&&STEEL_TRANSFER->signature==STEEL_RETURN;
+}
+static void wait(void){
+ if(!fromSteel()){((void(*)(void))0x08027e09u)();return;}
+ /* BORE's IRQ handler and globals are gone on the trip back. */
+ while(IO(6)>=160){}
+ while(IO(6)<160){}
+}
+#else
 #define wait() ((void(*)(void))0x08027e09u)()
+#endif
 static int keys(void){return (~IO(0x130))&1023;}
 #endif
 static U* page(void){return (U*)((IO(0)&16)?0x06000000:0x0600a000);}
@@ -217,6 +230,10 @@ __asm__(".section .entry,\"ax\"\n.thumb\n.balign 4\n"
         "ldr r3,=live_visit\n bx r3\n .ltorg\n"
         ".org 48\n .word 0x31544742\n .word 0x09b60039\n"
         "ldr r3,=guest_visit\n bx r3\n .ltorg\n"
+#ifdef BORE_DANNY
+        ".org 64\n .word 0x33525442\n .word 0x09b60049\n"
+        "ldr r3,=steel_return\n bx r3\n .ltorg\n"
+#endif
 #endif
         " .text\n");
 static void trip(void);
@@ -297,6 +314,19 @@ static int readkey(void){
  }
 }
 #include "ep9_trip.h"
+#ifdef BORE_DANNY
+__attribute__((noreturn)) void steel_return(void){
+ IO(0)=0x484;IO(0x20)=IO(0x26)=256;
+ light(2,0);PAL[45]=0;rect(0,0,240,160,INK);wait();IO(0)=0x414;
+ tripResident(0);
+ while(keys())wait();
+ /* Never return into stale BORE RAM. Restart from the cartridge entry. */
+ STEEL_TRANSFER->signature=0;
+ *(volatile B*)0x03007ffa=0;
+ __asm__ volatile("movs r0,#255\nswi 1\nswi 0" ::: "r0","memory");
+ __builtin_unreachable();
+}
+#endif
 #ifdef BORE_LINKED_TRIP
 /* Native candidate: no hardcoded EWRAM addresses, no ROM detours and no
    battery accesses. The game owns the card and its normal save policy. */

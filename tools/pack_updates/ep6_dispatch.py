@@ -82,13 +82,16 @@ def _program(address, source, directory):
     return directory.joinpath('code.bin').read_bytes()
 
 
-def install_report(slot, dispatches, guild):
+def install_report(slot, dispatches, guild, crown):
     rows = []
     for chapter, (name, _, first, second, pay, _, wanted, day) in dispatches.items():
         extra, _ = guild[chapter]
         assert wanted in (first, second) and len({first, second, extra}) == 3
-        rows.append('{%s,%d,%d,%d,%d,%d,%d}' % (json.dumps(name.upper()), GOODS.index(first),
-                    GOODS.index(second), GOODS.index(wanted), day, pay, GOODS.index(extra)))
+        target, p, o, x, ending = crown[chapter]
+        assert p+o+x == 18 and min(p,o,x) >= 0 and len(ending) <= 40
+        rows.append('{%s,%d,%d,%d,%d,%d,%d,%d,{%d,%d,%d},%s}' % (json.dumps(name.upper()), GOODS.index(first),
+                    GOODS.index(second), GOODS.index(wanted), day, pay, GOODS.index(extra),
+                    target, p, o, x, json.dumps(ending.upper())))
     with tempfile.TemporaryDirectory() as folder:
         directory = Path(folder)
         directory.joinpath('dispatches.h').write_text(

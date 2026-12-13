@@ -13,11 +13,20 @@ If you have the complete cartridge from this build, you can start playing immedi
 
 Use **Left/Right** or **L/R** to pick a cover, **A** to open it and **B** to leave. Tile **5** opens **Doin' BorverTime** directly. It needs **EP4 Bortua Fighter** installed. Tile **9** opens **Bore 1.5**. Select on the shelf also opens EP9.
 
-Press **Up** or **Down** on a cover from this set to see a challenge tip. Press again to see your progress. Changing covers also returns you to the regular view. **A** works from either view.
+On an updated cover, press **Up** for the new challenge or **Down** for the previous one. Cycle through both tips and the progress page. **A** launches from any page. Changing covers restores the progress page.
 
 For EP5 and EP9, the title menu gives you a guest visit. To bring your active Bore, load your life and use **Pause → Story → Expansion Packs**. Your appearance carries over. The warehouse records below last for that visit. Keep the waterfront travel code to resume your trip.
 
 ## 4 · Bortua Fighter
+
+### Crossover Cup
+
+Open **Fight Modes → Crossover Cup** and pick your starting style. Six single-round bouts alternate Arcade 2D and BALLZ 3D. Score **7 of 10** to take the cup.
+
+- **Fight** starts you at 100 HP. A win earns one point.
+- **Triple** starts you at 25 HP. A win earns three points. You get one Triple per style, so use Scout Card to choose your matchups. A completed loss spends that style’s Triple. Canceling at the VS screen keeps it available.
+
+Six ordinary wins fall one point short. You can win the cup with one successful Triple and four ordinary wins.
 
 ### Survival
 
@@ -46,6 +55,8 @@ To practice the handicap with any rival, choose **Rival Practice** and the Comeb
 
 Push each crate onto a loading pad. On the bay list, use **Left/Right** for a bay and **Up/Down** for a zone. Press **Up** from Docks to reach the Annex. Its six bays have pars of 19, 21, 23, 25, 27 and 29 pushes. **L** mirrors the 30 layouts and switches to a separate set of medals.
 
+For **Stockroom**, press **Start**, then **L** from the bay list. Each of the six new bays holds five crates. Their shortest solutions take 30, 31, 32, 33, 34 and 35 pushes. **L** on the preview mirrors the layout. Inside a bay, **L** shows the guide, **A** undoes a step and **Select** rewinds the last push. Stockroom and mirror records last for this visit. **B** on the Stockroom list returns to the main bays.
+
 Press **Start**, then **R** on the bay list for **Precision Shift**. Pick a card with **Left/Right**. **A** starts the run or advances after a clear. **R** restarts the whole card. **B** returns to the briefing. The current allowance keeps enough pushes in reserve for every remaining bay.
 
 | Card | Bays in order | Par | Push limit |
@@ -72,6 +83,8 @@ Gold means you made par. A Clean Shift also requires skipping the guide and undo
 
 Check the seasonal **WANTED** good and take the requested stock to the first storehouse's wagon. Use **HAND** with empty hands, press **A** and select **Royal Dispatch**. Browse eight commissions with **Left/Right** or **L/R**. **Select** jumps to the current or next premium order.
 
+Press **Down** at the wagon’s Royal Dispatch screen to plan a **Crown Run**. Each of the eight orders has three stops. Choose a stop with **Up/Down** and adjust its load with **Left/Right** or **L/R**. Match the total payout and check your stock. **Select** shows Kit’s hint. **A** previews the sale. Confirm each stop individually. The first sale locks your plan, and **B** after a sale keeps the proceeds and closes the receipt.
+
 Press **Start** to cycle the load size. Each of the eight orders offers three loads.
 
 - **Standard** takes ten units of each of two goods.
@@ -84,6 +97,8 @@ Match the quantities and target payout in one wagon visit. The receipt counts wh
 
 Open **Handheld → Play**.
 
+**Treat Tower** is game nine. Stack every ring on the right peg, smaller rings above larger ones. The five rounds take at least 3, 5, 7, 10 and 15 moves. **Left/Right** chooses a peg and **A** lifts or drops a ring. **R** suggests a shortest move from the current position. Compare NEED to your remaining moves and press **Select** for a fresh attempt. Win three rounds to earn a heart.
+
 - **Lantern Dash** is the eighth game. Use **Left/Right** to change lanes. Read the next gate in the top row and clear 30 gates over five rounds. **B** or **Start** exits.
 - **Lantern Rush** starts a fresh run when you press **Select** during Lantern Dash. Clear 6, 7, 8, 9 and 10 gates in successive rounds. Line up with the gap. Hold **A** when a star reaches you and release it for plain gates. A dot in the preview warns of a star. Win three rounds to earn a heart.
 - **Fruit Trail** shows the minimum steps left. Tap **R** to see a shortest move for free. **Select** undoes a step and restores any fruit you collected. **A** retries the board.
@@ -95,6 +110,10 @@ In an active mission journal, hold **R** for the Gold Watch or **L+R** for the n
 
 - **Notebook** — Left/Right switches decks. Up/Down selects a board. L/R skips five boards. Select finds the next goal. A opens a board and B goes back.
 - **Board** — Left/Right selects a move and A turns the marked dials. Up undoes, Down retries, L/R browses and L+R gives a shortest-path hint. Hold L and tap Down for the notebook. Hold R and tap Down to switch between chapters and Appointments.
+
+### Lockstep
+
+In the Watch Journal press **Start**, then **Up** or **Down** at Watch Relay. Choose one of six boards with **Left/Right** and press **A**. Each turn slides the locks one place right. Pick an unlocked dial with **Left/Right** and turn with **A**. **L+R** finds a shortest move. **Up** undoes both the turn and the lock movement. **Down** retries. Your best scores last for this visit.
 
 ### Watch Relay
 
@@ -111,6 +130,22 @@ Use **A** to play or advance, **Up** to undo, **L+R** for a hint and **Down** to
 ## 9 · Bore 1.5 — The Last Tram
 
 At the trip title, **A** begins a new trip and **Select** enters a travel code. Walk with **Left/Right**, jump one stop with **L/R** and enter with **A**. **Up/Down** tracks Move In, On Tour or Key Run. **Start** opens Notes. Copy the eight-character code before pressing **Select** in Notes to leave. The code carries trip progress and the return stop. Older codes start at the apartment. The December 9 patches do not automatically save this trip to your household.
+
+### Last Tram → Start for The Last Days of Danny Steel
+
+1. Use the **title screen’s Expansion Packs** menu. Pick **9 → Bore 1.5**. Begin a guest trip with **A** or import a travel code. From the apartment, tap **L** once to wrap around to Last Tram.
+2. Press **A** to open the tram desk, then **Start**. Keep the eight-character return ticket in case you turn the system off. **L/R** switches between the full opening and a quick ride to Danny’s title. **Select** toggles saving. **A** boards, **B** cancels.
+3. At Danny’s title press **Start**. Pick **New Game** or **Continue** and one of the two story files. The playable campaign includes the city, workshops, fights, music and endings. **B** skips the story opening. In the street, **R** opens notes and **Start** opens help.
+4. Find the letter from home or complete a shift at Potheads during this ride. Either stamps the ticket. Jo pays up to **30** on return, once per ride and within your waterfront wallet limit. Loading a file that already has the letter earns no stamp by itself.
+5. On the street press **Start**, then **B** to leave the story. At Danny’s main menu press **Select** to ride back. You’ll resume at Last Tram. Make a note of the new travel code before leaving the waterfront. Leaving after a return ride restarts BORE at its title.
+
+**Saving** — Save If Room uses two alternating copies of both story files together. Leave the **DANNY A** and **DANNY B** entries alone in BORE’s slot manager. Renaming, deleting or saving over them can lose Danny progress. Manage the story files in Danny’s own menu. Flash needs two free aligned sectors (four slots), SRAM needs two free slots. If there is insufficient space the menu shows **Session Only**. An existing intact copy can still load if available. Choosing Session Only on the ticket skips both loading and saving.
+
+**Active lives** — Save your BORE life and enter EP9 from the title to take this train. The full Danny game needs the handheld’s working memory. Resident trips still offer the waterfront games, including Night Line. A travel code restores the waterfront, while Danny’s files store his story separately.
+
+### Last Tram → L for Night Line
+
+Choose one of six routes with **Up/Down** and **A**. Slide the tram with the D-pad through **1 → 2 → 3 → H** in order. On routes three through six press **A** to swap mint and pink gates. **L** undoes a move, **R** hints and **Start** resets the route. Finish at par for gold or within two extra moves for a smaller fare. **A** or **B** collects the payout after arrival. Canceling an unfinished route costs no time or cash.
 
 ### Last Tram → Select for Last Call
 

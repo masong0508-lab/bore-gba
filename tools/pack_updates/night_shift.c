@@ -383,12 +383,20 @@ static int play(Run *p,int k){
 }
 /* A positive score is also the bay's clear marker. All bays start with
  * an unparked crate, so zero is available for an unplayed bay. */
-typedef struct {int best[COUNT];unsigned gold,clean;} Shift;
+/* The high bits belong to the Stockroom. Only the original 30 scores and
+ * medal bits cross the native save boundary. */
+typedef struct {int best[LAYOUTS];unsigned long long gold,clean;} Shift;
+static int deck_start(int id){return id<COUNT?0:COUNT;}
+static int deck_size(int id){return id<COUNT?COUNT:STOCKROOM_BAYS;}
+static int cycle_bay(int id,int offset){
+ int first=deck_start(id),size=deck_size(id);
+ return first+(id-first+offset+size)%size;
+}
 /* Prefer remaining clears, then Gold, then Clean. Start after the current
    bay so Select advances around the current goal tier without trapping it. */
 static inline int next_goal(const Shift*s,int current){
- for(int tier=0;tier<3;tier++)for(int step=1;step<=COUNT;step++){
-  int i=(current+step)%COUNT;unsigned bit=1u<<i;
+ for(int tier=0;tier<3;tier++)for(int step=1;step<=deck_size(current);step++){
+  int i=cycle_bay(current,step);unsigned long long bit=1ULL<<i;
   if(tier==0?!s->best[i]:tier==1?!(s->gold&bit):!(s->clean&bit))return i;
  }
  return current;
@@ -397,7 +405,7 @@ static int finish_bay(Shift *shift,const Run *p){
  int previous=shift->best[p->id];
  if(!previous || p->shoved<previous)shift->best[p->id]=p->shoved;
  if(p->shoved<=pars[p->id]){
-  unsigned bit=1u<<p->id;
+  unsigned long long bit=1ULL<<p->id;
   shift->gold|=bit;
   if(!p->assisted)shift->clean|=bit;
  }
@@ -406,8 +414,8 @@ static int finish_bay(Shift *shift,const Run *p){
 static void best_number(int x,int y,int best,U ink){
  if(best)num(x,y,best,ink);else say(x,y,"--",ink,1);
 }
-static const char *const zones[]={"DOCKS","DEPOT","VAULT","TOWER","ANNEX"};
-static const U accent[]={MINT,C(11,24,31),C(31,16,21),C(30,23,7),C(22,18,31)};
+static const char *const zones[]={"DOCKS","DEPOT","VAULT","TOWER","ANNEX","STOCK"};
+static const U accent[]={MINT,C(11,24,31),C(31,16,21),C(30,23,7),C(22,18,31),C(31,16,7)};
 static void shelf(int i,int z){
  int x=9+(i%10)*16,y=23+(i/10)*16;
  box(x,y,16,16,MATTE);
@@ -606,8 +614,8 @@ static void board(Run *p,int id,int full,int best){
   p->marks[i]=0;
  }
  if(full){
-  box(0,0,240,160,MATTE);box(0,0,240,18,C(4,7,12));say(9,5,p->mirror?"MIR":"BAY",accent[id/6],1);num(31,5,id+1,PAPER);
-  say(44,5,"/",PAPER,1);num(51,5,COUNT,PAPER);
+  box(0,0,240,160,MATTE);box(0,0,240,18,C(4,7,12));say(9,5,p->mirror?"MIR":"BAY",accent[id/6],1);num(31,5,id-deck_start(id)+1,PAPER);
+  say(44,5,"/",PAPER,1);num(51,5,deck_size(id),PAPER);
   say(78,5,titles[id],PAPER,1);say(199,5,zones[id/6],accent[id/6],1);
   box(8,22,162,114,LINE);
   for(int i=0;i<70;i++)tile(p,i);
@@ -634,12 +642,12 @@ static void modal(Run *p,int id,int help,int previous){
   say(23,89,"GOLD   FINISH AT PAR OR BETTER",SUN,1);
   say(23,99,"CLEAN  GOLD WITHOUT GUIDE OR UNDO",PAPER,1);
 #ifdef BORE_LINKED_NIGHT
-  say(23,109,p->mirror?"MIRROR BEST IS THIS SESSION":"BEST   FEWEST PUSHES IN YOUR LIFE",MINT,1);
-  say(23,116,p->mirror?"NO WAGES OR SAVED MEDALS":"CLEAR 50 / GOLD 25 / CLEAN 25",SUN,1);
+  say(23,109,id>=COUNT?"STOCKROOM BEST IS THIS SESSION":p->mirror?"MIRROR BEST IS THIS SESSION":"BEST   FEWEST PUSHES IN YOUR LIFE",MINT,1);
+  say(23,116,id>=COUNT||p->mirror?"NO WAGES OR SAVED MEDALS":"CLEAR 50 / GOLD 25 / CLEAN 25",SUN,1);
 #else
   say(23,109,"BEST   FEWEST PUSHES THIS SESSION",MINT,1);
 #endif
-  if(help==2)say(16,125,"R PRECISION SHIFT    A/B/START CLOSE",MINT,1);
+  if(help==2 && id<COUNT)say(16,125,"L STOCKROOM  R PRECISION  A/B CLOSE",MINT,1);
   else say(23,123,"A / B / START  CLOSE",MINT,1);
  }else{
   const char *result=p->shoved>pars[id]?"BAY CLEAR!":p->assisted?"GOLD SHIFT!":"CLEAN SHIFT!";
@@ -649,9 +657,10 @@ static void modal(Run *p,int id,int help,int previous){
                      p->shoved==previous?"TIED BEST":"BEST STANDS";
   say(26,85,record,MINT,1);
   if(previous){say(134,85,"PREV",PAPER,1);num(166,85,previous,PAPER);}
-  say(26,99,id+1==COUNT?"A  FINISH SHIFT":"A  NEXT BAY",MINT,1);
+  say(26,99,id+1==COUNT||id+1==LAYOUTS?"A  FINISH SHIFT":"A  NEXT BAY",MINT,1);
   say(26,113,"R  RETRY BAY     B  BAY SELECT",PAPER,1);
-  if(p->mirror)say(26,124,"MIRROR / SESSION RECORD ONLY",MINT,1);
+  if(id>=COUNT)say(26,124,"STOCKROOM / SESSION RECORD ONLY",MINT,1);
+  else if(p->mirror)say(26,124,"MIRROR / SESSION RECORD ONLY",MINT,1);
  }
 }
 /* Narrow lettering leaves the bay map and skyline visible at 2x scale. */
@@ -673,7 +682,7 @@ static void game_title(int x,int y,U ink){
  }
 }
 static void title_variant(int id,const Shift *shift,Suit suit,int mirror){
- int z=id/6;
+ int z=id/6,first=deck_start(id),size=deck_size(id);
  U light=accent[z];
  for(int i=0;i<16;i++)box(0,10*i,240,10,C(2+i/2+z*2,3+i/3,10+i));
  for(int i=0;i<53;i++)box((47*i+12)%237,(i*i*21+4)%74,1,1,C(21,19,26));
@@ -683,7 +692,8 @@ static void title_variant(int id,const Shift *shift,Suit suit,int mirror){
   for(int a=y+4;a<80;a+=7)for(int j=0;j<2;j++)box(15*i+3+j*6,a,3,3,(a+i+j)%3?LINE:SUN);
  }
  box(0,83,240,77,MATTE);box(0,81,240,2,light);
- say(10,8,mirror?"MIR / EP5":"BORE / EP5",SUN,1);game_title(11,25,MATTE);game_title(10,23,PAPER);
+ say(10,8,first?(mirror?"MIR STOCK":"STOCKROOM"):(mirror?"MIR / EP5":"BORE / EP5"),SUN,1);
+ game_title(11,25,MATTE);game_title(10,23,PAPER);
  crate(15,65,0);crate(31,65,0);crate(23,51,0);worker(47,48,1,2,suit);
  box(168,25,64,46,light);box(169,26,62,44,MATTE);
  for(int i=0;i<70;i++){
@@ -696,26 +706,29 @@ static void title_variant(int id,const Shift *shift,Suit suit,int mirror){
  }
  box(168,71,64,10,MATTE);say(170,73,"BEST",MINT,1);best_number(200,73,shift->best[id],PAPER);
  box(89,58,69,18,MATTE);say(95,63,zones[z],light,1);num(140,63,z+1,PAPER);
- say(10,90,"< BAY",light,1);num(48,90,id+1,PAPER);say(65,90,">",light,1);
+ say(10,90,"< BAY",light,1);num(48,90,id-first+1,PAPER);say(65,90,">",light,1);
  say(79,90,titles[id],PAPER,1);
  say(188,90,"PAR",SUN,1);num(214,90,pars[id],SUN);
  int gs=0,ws=0,cs=0;
- for(int i=0;i<COUNT;i++){
-  int x=10+i*7+2*(i/6);
+ for(int i=first;i<first+size;i++){
+  int x=first?10+(i-first)*37:10+i*7+2*(i/6);
   int g=shift->gold>>i&1,w=shift->best[i]!=0;
   int c=shift->clean>>i&1;
   gs+=g;ws+=w;cs+=c;
-  box(x,103,6,6,g?SUN:w?MINT:LINE);
-  if(c)box(x+2,104,2,4,PAPER);
-  if(i==id)box(x,111,6,2,PAPER);
+  int width=first?33:6;
+  box(x,103,width,6,g?SUN:w?MINT:LINE);
+  if(c)box(x+width/2-1,104,2,4,PAPER);
+  if(i==id)box(x,111,width,2,PAPER);
  }
- if(cs==COUNT)say(78,8,"ALL CLEAN!",SUN,1);
- else if(gs==COUNT)say(78,8,"PERFECT SHIFT!",SUN,1);
- else if(ws==COUNT)say(78,8,"ALL BAYS CLEAR",SUN,1);
+ if(cs==size)say(78,8,"ALL CLEAN!",SUN,1);
+ else if(gs==size)say(78,8,"PERFECT SHIFT!",SUN,1);
+ else if(ws==size)say(78,8,"ALL BAYS CLEAR",SUN,1);
+ else if(first)say(78,8,"SESSION ONLY",light,1);
  say(10,119,"CLEAR",MINT,1);num(45,119,ws,PAPER);
  say(71,119,"GOLD",SUN,1);num(101,119,gs,PAPER);
  say(129,119,"CLEAN",PAPER,1);num(167,119,cs,PAPER);
- say(10,132,"D-PAD BAY/ZONE",light,1);say(178,132,"L MIRROR",mirror?SUN:light,1);
+ say(10,132,first?"D-PAD BAY":"D-PAD BAY/ZONE",light,1);say(178,132,"L MIRROR",mirror?SUN:light,1);
+ say(99,132,first?"B MAIN":"START>L HARD",SUN,1);
  say(10,147,"A  CLOCK IN",SUN,1);
 #ifdef SOLO
  say(99,147,"SELECT LOOK",MINT,1);
@@ -723,8 +736,9 @@ static void title_variant(int id,const Shift *shift,Suit suit,int mirror){
  say(99,147,"SEL NEXT",MINT,1);
 #endif
  say(170,147,"START MENU",PAPER,1);
+ if(first)say(180,8,"5 CRATES",PAPER,1);
 #ifndef SOLO
- say(180,8,"B  BACK",PAPER,1);
+ else say(180,8,"B  BACK",PAPER,1);
 #endif
 }
 #ifdef HOST
@@ -786,12 +800,13 @@ __attribute__((section(".entry"),used)) void night(void){
  RAM(0x4000000)=0x403;RAM(0x4000084)=128;RAM(0x4000080)=0x2277;RAM(0x4000082)=2;
 #endif
  Run p;int hints=0,id=0,mode=0,old=keys(),again=0,dirty=1,full=1;int help_return=0,previous=0,mirror=0;
+ int return_id=0,return_mirror=0;
  B precision_best[CARDS];
  for(int i=0;i<CARDS;i++)precision_best[i]=0;
  Shift records[2];Shift *shift=&records[0];
  for(int variant=0;variant<2;variant++){
   records[variant].gold=records[variant].clean=0;
-  for(int i=0;i<COUNT;i++)records[variant].best[i]=0;
+  for(int i=0;i<LAYOUTS;i++)records[variant].best[i]=0;
  }
 #ifdef BORE_LINKED_NIGHT
  if(progress&&nightProgressValid(progress)){
@@ -833,6 +848,10 @@ __attribute__((section(".entry"),used)) void night(void){
   }
   #endif
   if(!mode){
+   if(id>=COUNT && (press&BACK)){
+    id=return_id;mirror=return_mirror;shift=&records[mirror];
+    load_variant(&p,id,mirror);dirty=1;fx(9);continue;
+   }
 #ifdef SOLO
    if(press&SEL){edit=p.worn;row=0;mode=4;dirty=1;fx(9);continue;}
 #else
@@ -843,7 +862,8 @@ __attribute__((section(".entry"),used)) void night(void){
 #ifdef BORE_LINKED_NIGHT
     if(progress){
      for(int i=0;i<COUNT;i++)progress->best[i]=(U)(records[0].best[i]>NIGHT_BEST_MAX?NIGHT_BEST_MAX:records[0].best[i]);
-     progress->gold=records[0].gold;progress->clean=records[0].clean;
+     const unsigned mask=(1u<<COUNT)-1;
+     progress->gold=records[0].gold&mask;progress->clean=records[0].clean&mask;
     }
 #endif
     return;
@@ -854,9 +874,8 @@ __attribute__((section(".entry"),used)) void night(void){
     hints=0;dirty=1;fx(9);continue;
    }
    if(press&(RIGHT|LEFT|UP|DOWN|R)){
-    id+=press&DOWN?6:press&UP?-6:press&(RIGHT|R)?1:-1;
-    if(id>=COUNT)id-=COUNT;
-    if(id<0)id+=COUNT;
+    int jump=id>=COUNT?1:6;
+    id=cycle_bay(id,press&DOWN?jump:press&UP?-jump:press&(RIGHT|R)?1:-1);
     dirty=1;fx(9);
    }else if(press&(A|START)){
     if(press&START){help_return=0;mode=2;}else {mode=1;load_variant(&p,id,mirror);}
@@ -865,7 +884,11 @@ __attribute__((section(".entry"),used)) void night(void){
    continue;
   }
   if(mode==2){
-   if(!help_return && (press&R)){
+   if(!help_return && id<COUNT && (press&L)){
+    return_id=id;return_mirror=mirror;
+    id=COUNT;mirror=0;shift=&records[0];load_variant(&p,id,mirror);
+    mode=0;dirty=1;fx(10);
+   }else if(!help_return && id<COUNT && (press&R)){
     precision_visit(&p,precision_best);load_variant(&p,id,mirror);
     old=keys();again=0;mode=0;full=dirty=1;
    }else if(press&(A|START|BACK)){mode=help_return;full=dirty=1;}
@@ -876,7 +899,7 @@ __attribute__((section(".entry"),used)) void night(void){
   if(mode==3){
    if(press&(A|START)){
     hints=0;
-    if(++id==COUNT)id=mode=0;else mode=1;
+    id=cycle_bay(id,1);mode=id!=deck_start(id);
     full=dirty=1;load_variant(&p,id,mirror);
    }
    continue;

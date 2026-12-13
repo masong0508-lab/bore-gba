@@ -253,21 +253,180 @@ static CIRCUIT_CODE void choose_survival(const char *const *modes,int *best){
     }
 }
 
+/* Six rounds alternate between the two original controllers. Each has
+   one triple attempt. A VS / pause exit posts no result and spends none. */
+enum { CUP_BOUTS=6, CUP_GOAL=7, CUP_MAX=10 };
+static const unsigned char cup_rivals[CUP_BOUTS]={0,4,2,5,6,8};
+typedef struct {
+    int first,bout,points,spent;
+    unsigned char earned[CUP_BOUTS];
+} Cup;
+
+static int cup_mode(const Cup *cup,int index){
+    return cup->first^(index&1);
+}
+
+static CIRCUIT_CODE void cup_background(int index){
+    backdrop("BORTUA FIGHTER");
+    banner(3,30,30*index,"CROSSOVER CUP","BORTUA FIGHTER");
+}
+
+/* The six tabs stay in fight order on the matchup, report and results. */
+static CIRCUIT_CODE void cup_tally(const Cup *cup,int selected){
+    unsigned short *fb=(unsigned short*)0x02027270;
+    for(int i=0;i<CUP_BOUTS;i++){
+        int x=10+37*i;
+        int points=i<cup->bout?cup->earned[i]:-1;
+        int color=points<0?0x5ef7:points==3?GOLD:points?MINT:0x4dff;
+        char label[8];
+        char *end=copy_label(label,cup_mode(cup,i)?"3D ":"2D ");
+        copy_label(end,points<0?"-":points==3?"+3":points?"+1":"L");
+        for(int j=0;j<34;j++){
+            fb[114*240+x+j]=i==selected?WHITE:0x4d66;
+            fb[115*240+x+j]=i==selected?GOLD:0x1c83;
+        }
+        text(x+5,118,label,i==selected && points<0?WHITE:color,1);
+    }
+}
+
+static CIRCUIT_CODE int cup_bout(const Cup *cup,int index,int report){
+    static const char *const choices[]={"FIGHT   100 HP / 1 PT","TRIPLE   25 HP / 3 PTS","SCOUT CARD"};
+    static const char *const spent[]={"FIGHT   100 HP / 1 PT","SCOUT CARD"};
+    static const char *const back[]={"BACK TO CARD"};
+    int mode=cup_mode(cup,index),rival=cup_rivals[index];
+    int ready=!(cup->spent & (1<<mode));
+    cup_background(index);
+    text(10,38,mode?"BALLZ 3D":"ARCADE 2D",WHITE,1);
+    text(65,38,ready?"TRIPLE READY":"TRIPLE USED",ready?MINT:0x5ef7,1);
+    stat(143,"PTS ",cup->points,GOLD);
+    text(191,38,"GOAL 7",WHITE,1);
+    cup_tally(cup,index);
+    text(10,128,scout_tips[rival],WHITE,1);
+    text(10,138,mode?"R guards.":"L or R guards.",MINT,1);
+    text(86,138,"A+B throws up close.",MINT,1);
+    if(index+1<CUP_BOUTS){
+        text(10,148,mode?"NEXT IN 2D":"NEXT IN 3D",GOLD,1);
+        text(70,148,ladder[5*cup_rivals[index+1]],WHITE,1);
+    }else{
+        text(10,148,"FINAL RIVAL",GOLD,1);
+        if(!report){
+            int needed=CUP_GOAL-cup->points;
+            text(77,148,needed<=0?"Cup secured. Play for points.":
+                        needed==1?"Any win takes the Cup.":
+                        ready && needed<=3?"Only a triple can win the Cup.":
+                        "Cup out of reach. Finish strong.",WHITE,1);
+        }
+    }
+    char heading[32];
+    char *end=copy_label(heading,"1/6   ");
+    heading[0]+=index;
+    copy_label(end,ladder[5*rival]);
+    if(report)return menu(heading,back,1);
+    int choice=ready?menu(heading,choices,3):menu(heading,spent,2);
+    return !ready && choice==1?2:choice;
+}
+
+static CIRCUIT_CODE void scout_cup(const Cup *cup){
+    char labels[CUP_BOUTS][24];
+    const char *rows[CUP_BOUTS];
+    for(int i=0;i<CUP_BOUTS;i++){
+        char *end=copy_label(labels[i],cup_mode(cup,i)?"3D   ":"2D   ");
+        copy_label(end,ladder[5*cup_rivals[i]]);
+        rows[i]=labels[i];
+    }
+    for(;;){
+        cup_background(cup->bout);
+        text(10,133,"A for advice. B returns to the current bout.",WHITE,1);
+        text(10,146,"One triple per mode, win or lose.",MINT,1);
+        int index=menu("SCOUT A RIVAL",rows,CUP_BOUTS);
+        if(index<0)return;
+        cup_bout(cup,index,1);
+    }
+}
+
+static CIRCUIT_CODE int play_cup(int first,int *best){
+    static const char *const quit[]={"KEEP FIGHTING","LEAVE RUN"};
+    static const char *const finish[]={"REMATCH","CHANGE OPENER","FIGHT MODES"};
+    Cup cup;
+    cup.first=first;
+    cup.bout=cup.points=cup.spent=0;
+    while(cup.bout<CUP_BOUTS){
+        int choice=cup_bout(&cup,cup.bout,0);
+        if(choice==2){
+            scout_cup(&cup);
+            continue;
+        }
+        if(choice>=0){
+            int mode=cup_mode(&cup,cup.bout);
+            int marker=(CIRCUIT | (choice?COMEBACK:0))+cup_rivals[cup.bout]+1;
+            unsigned result=play_round(mode,marker);
+            if(result>=COMPLETE && result<CIRCUIT){
+                if(choice)cup.spent|=1<<mode;
+                int points=result==COMPLETE?0:choice?3:1;
+                cup.earned[cup.bout++]=points;
+                cup.points+=points;
+                continue;
+            }
+        }
+        cup_background(cup.bout);
+        cup_tally(&cup,cup.bout);
+        text(10,132,"Leaving discards this run.",WHITE,1);
+        text(10,145,"Unfinished bouts cost no triple.",MINT,1);
+        if(menu("LEAVE THIS RUN?",quit,2)==1)return 1;
+    }
+    if(cup.points>*best)*best=cup.points;
+    cup_background(CUP_BOUTS);
+    stat(10,"PTS ",cup.points,GOLD);
+    text(89,38,"GOAL 7 PTS",WHITE,1);
+    stat(184,"BEST ",*best,MINT);
+    cup_tally(&cup,-1);
+    int arcade=0;
+    for(int i=first;i<CUP_BOUTS;i+=2)arcade+=cup.earned[i];
+    char split[32];
+    copy_label(split,"ARCADE  0/5    BALLZ  0/5");
+    split[8]+=arcade;
+    split[22]+=cup.points-arcade;
+    text(10,130,split,WHITE,1);
+    text(10,144,cup.points==CUP_MAX?"Six straight wins. Both triples landed.":
+                cup.points>=CUP_GOAL?"Cup secured. Can you score all 10?":
+                "Aim for 7. A triple win is worth 3.",MINT,1);
+    return menu(cup.points==CUP_MAX?"PERFECT CUP":cup.points>=CUP_GOAL?"CUP WON":"CUP LOST",finish,3);
+}
+
+static CIRCUIT_CODE void choose_cup(const char *const *modes,int *best){
+    for(;;){
+        cup_background(0);
+        text(10,38,"GOAL 7 PTS",GOLD,1);
+        text(86,38,"WIN A TRIPLE",WHITE,1);
+        stat(184,"BEST ",*best,MINT);
+        text(10,112,"Six bouts. Switch modes after each fight.",WHITE,1);
+        text(10,124,"Win at 100 HP for 1 point or 25 HP for 3.",GOLD,1);
+        text(10,136,"One triple per mode, win or lose.",MINT,1);
+        text(10,148,"Face BORAL in the other mode.",WHITE,1);
+        int first=menu("CHOOSE OPENER",modes,2);
+        if(first<0)return;
+        int next;
+        do {next=play_cup(first,best);} while(next==0);
+        if(next!=1)return;
+    }
+}
+
 __attribute__((section(".entry")))
 int choose_mode(const char *title,const char *const *modes,int count){
-    const char *picks[]={modes[0],modes[1],"CREATE A BORE","RIVAL PRACTICE","RIVAL CIRCUIT","SURVIVAL"};
-    int best[2]={0,0};
+    const char *picks[]={modes[0],modes[1],"CREATE A BORE","RIVAL PRACTICE","RIVAL CIRCUIT","SURVIVAL","CROSSOVER CUP"};
+    int best[2]={0,0},cup_best=0;
     const char *rules[4]={modes[0],modes[1],"ARCADE COMEBACK / 25 HP","BALLZ COMEBACK / 25 HP"};
     trial=0;
     for(;;){
-        int choice=menu(title,picks,6);
+        int choice=menu(title,picks,7);
         if(choice<2)return choice;
         if(choice==2){
             ((void(*)(void))0x0999f001)();
             continue;
         }
         if(choice>=4){
-            if(choice==5)choose_survival(modes,best);
+            if(choice==6)choose_cup(modes,&cup_best);
+            else if(choice==5)choose_survival(modes,best);
             else choose_circuit(modes);
             backdrop(title);
             banner(3,30,0,title,"FIGHT MODES");

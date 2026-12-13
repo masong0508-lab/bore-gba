@@ -4,7 +4,7 @@ import struct
 import subprocess
 import tempfile
 from pathlib import Path
-from .test_night_par import verify_annex
+from .test_night_par import verify_annex, verify_stockroom
 HERE=Path(__file__).resolve().parent
 OFFSET=0x19eb000
 END=0x1a20000
@@ -40,7 +40,10 @@ def apply(rom):
     b=compile_game(False,rom)
     assert rom[OFFSET:END]==b'\xff'*(END-OFFSET) and len(b)<END-OFFSET-4
     rom[OFFSET:OFFSET+len(b)]=b
-    return dict(resident_appearance_locked=True,title_guest_look=True,precision_bays=[28,29,30],precision_budget=83,precision_cards=5,precision_selector="LEFT/RIGHT on briefing",precision_session_only=True,standalone_locker_parts=[6,8,6,6,4,5],standalone_locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,session_best_bays=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='EP4 Bortua Fighter',launch='Title or active life: Expansion Packs, tile 5')
+    return dict(resident_appearance_locked=True,title_guest_look=True,
+                stockroom_bays=6,stockroom_mirrors=6,stockroom_session_only=True,
+                stockroom_key="START then L on bay preview",
+                precision_bays=[28,29,30],precision_budget=83,precision_cards=5,precision_selector="LEFT/RIGHT on briefing",precision_session_only=True,standalone_locker_parts=[6,8,6,6,4,5],standalone_locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,session_best_bays=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='EP4 Bortua Fighter',launch='Title or active life: Expansion Packs, tile 5')
 
 def verify_gameplay(rom):
     assert rom[OFFSET:OFFSET+8]==HEADER
@@ -51,7 +54,9 @@ def verify_gameplay(rom):
         env=dict(os.environ,ASAN_OPTIONS="detect_leaks=0")
         result=subprocess.check_output([exe],text=True,env=env).strip()
         layouts=subprocess.check_output([exe,'--annex'],text=True,env=env)
+        stockroom=subprocess.check_output([exe,'--stockroom'],text=True,env=env)
         visit=Path(d)/'precision'
         subprocess.run(cc+[str(HERE/'test_precision_visit.c'),'-o',visit],check=True)
         precision=subprocess.check_output([visit],text=True,env=env).strip()
-        return dict(host=result,expert_minimum_pushes=verify_annex(layouts),precision_linked=precision)
+        return dict(host=result,expert_minimum_pushes=verify_annex(layouts),
+                    stockroom_minimum_pushes=verify_stockroom(stockroom),precision_linked=precision)

@@ -1,4 +1,4 @@
-"""Native LCD and controller replays for the numbered pack's trail and gates."""
+"""Native LCD and controller replays for trail, gates and tower."""
 
 DIRECTIONS={'GO LEFT':32,'GO RIGHT':16,'GO UP':64,'GO DOWN':128}
 
@@ -116,3 +116,191 @@ class Dash:
         assert self.polls+1==(self.gate+1)*self.ticks
         correct=self.lane==self.pattern[self.gate] and bool(self.previous_key&1)==self.stars[self.gate]
         assert correct==win
+
+
+# Ring locations, smallest first. Build an independent graph of legal moves
+# for the displayed puzzle. A hint must reduce the remaining distance by one.
+TOWERS=(('LL',6),('RCL',8),('LLL',9),('LRCL',12),('LLLL',16))
+PEGS=('LEFT','MID','RIGHT')
+
+
+def tower_moves(board):
+    top=[board.find(i) for i in 'LCR']
+    for src,i in enumerate(top):
+        if i<0:continue
+        for dest,j in enumerate(top):
+            if j<0 or i<j:
+                yield src,dest,board[:i]+'LCR'[dest]+board[i+1:]
+
+
+def tower_distances(n):
+    goal='R'*n
+    dist={goal:0}
+    queue=[goal]
+    for board in queue:
+        for _,_,moved in tower_moves(board):
+            if moved not in dist:
+                queue.append(moved)
+                dist[moved]=1+dist[board]
+    assert len(dist)==3**n
+    return dist
+
+
+def tower_picture(board,cursor,origin=-1):
+    rows=[0]*16
+    held=board.find('LCR'[origin]) if origin>=0 else -1
+    for x,peg in zip((4,15,26),'LCR'):
+        for y in range(4,15):
+            rows[y]|=1<<x
+        rows[15]|=(511<<(x-4)) if peg=='R' else 31<<(x-2)
+        y=12
+        for i in reversed(range(len(board))):
+            if board[i]!=peg or i==held:continue
+            bits=((1<<(3+2*i))-1)<<(x-i-1)
+            rows[y]|=bits
+            rows[y+1]|=bits
+            y-=3
+    if board=='R'*len(board):
+        for y,bits in enumerate((10,31,14,4)):
+            rows[y]|=bits<<2|bits<<13
+        return tuple(rows)
+    x=4+11*cursor
+    if held>=0:
+        rows[0]=rows[1]=((1<<(3+2*held))-1)<<(x-held-1)
+    else:
+        rows[:3]=[31<<(x-2),7<<(x-1),1<<x]
+    return tuple(rows)
+
+
+def tower(round_num,rows,win,status):
+    opening,limit=TOWERS[round_num]
+    dist=tower_distances(len(opening))
+    assert dist[opening]==(3,5,7,10,15)[round_num]
+    board,budget,cursor,origin=opening,limit,0,-1
+
+    def check(caption=None):
+        assert rows()==tower_picture(board,cursor,origin),(board,cursor,origin,status())
+        moves,need,legend=status()
+        assert (moves,need)==(budget,dist[board]),status()
+        if caption:assert legend==caption,(legend,caption)
+
+    def to(peg):
+        nonlocal cursor
+        while cursor!=peg:
+            delta=1 if cursor<peg else -1
+            cursor+=delta
+            yield 16 if delta>0 else 32
+            check()
+            yield 0
+
+    def lift(peg,frames=1):
+        nonlocal origin
+        yield from to(peg)
+        origin=peg
+        for _ in range(frames):yield 1
+        check()
+        yield 0
+
+    def drop(peg,moved):
+        nonlocal origin,board,budget
+        yield from to(peg)
+        origin=-1
+        board=moved
+        budget-=1
+        yield 1
+        check()
+        yield 0
+
+    # A held through the menu cannot grab a ring, nor can holding it again
+    # immediately drop one. Invalid actions and hints spend no moves.
+    for _ in range(8):yield 1
+    check()
+    yield 0
+    if round_num==0:
+        yield from to(1)
+        yield 1
+        check('EMPTY PEG')
+        yield 0
+        yield from lift(0,10)
+        yield from drop(1,'CL')
+        yield from lift(0)
+        yield from to(1)
+        yield 1
+        check('TOO BIG  TRY ANOTHER PEG')
+        yield 0
+        yield 256
+        check('LEFT TO RIGHT')
+        yield from to(0)
+        origin=-1
+        yield 1
+        check()
+        yield 0
+    # Reset while holding a ring, including on later rounds.
+    yield from lift('LCR'.index(board[0]))
+    yield 256
+    if round_num==0:check('RETURN TO MID')
+    yield 4
+    board,budget,cursor,origin=opening,limit,0,-1
+    check()
+    yield 0
+    while budget and dist[board]:
+        choices=list(tower_moves(board))
+        if win:
+            yield 256
+            src,dest,moved=next(m for m in choices if dist[m[2]]<dist[board])
+            hint=PEGS[src]+' TO '+PEGS[dest]
+            check(hint)
+            yield 0
+            yield from lift(src)
+            check(hint)
+        else:
+            src,dest,moved=max(choices,key=lambda m:dist[m[2]])
+            if budget<dist[board]:
+                yield 256
+                check('TOO FEW MOVES  SEL RESET')
+                yield 0
+            yield from lift(src)
+        yield from drop(dest,moved)
+    raise AssertionError("Tower failed to finish after last drop")
+
+
+def verify_tower_hints():
+    """Check the compiled solver against every legal two-, three- and four-ring arrangement."""
+    import os
+    from pathlib import Path
+    import subprocess
+    import tempfile
+
+    probe=r'''#include <stdio.h>
+#include "ep7_handheld.c"
+int main(void){
+    char cells[5];
+    while(scanf("%4s",cells)==1){
+        Tower board={0};
+        while(cells[board.count]){
+            int i=board.count++;
+            board.peg[i]=cells[i]=='L'?0:cells[i]=='C'?1:2;
+        }
+        TowerHint h=tower_hint(&board);
+        printf("%d %d %d\n",h.need,h.src,h.dest);
+    }
+}
+'''
+    dist={key:d for n in (2,3,4) for key,d in tower_distances(n).items()}
+    with tempfile.TemporaryDirectory() as tmp:
+        src=Path(tmp)/'tower.c'
+        exe=Path(tmp)/'tower'
+        src.write_text(probe)
+        subprocess.run([os.environ.get('CC','cc'),'-std=c11','-O2',
+                        '-I',str(Path(__file__).parent.resolve()),str(src),'-o',str(exe)],check=True)
+        lines=subprocess.check_output([str(exe)],input='\n'.join(dist),text=True).splitlines()
+    assert len(lines)==len(dist)==117
+    for board,line in zip(dist,lines):
+        need,src,dest=map(int,line.split())
+        assert need==dist[board]
+        if need:
+            assert any((a,b)==(src,dest) and dist[moved]==need-1
+                       for a,b,moved in tower_moves(board)),(board,line)
+        else:
+            assert (src,dest)==(-1,-1)
+    return len(lines)

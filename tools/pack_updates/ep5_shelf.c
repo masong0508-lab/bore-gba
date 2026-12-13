@@ -223,7 +223,7 @@ static void round_box(int x, int y, int w, int h, u16 color) {
     RECT(x, y + 1, w, h - 2, color);
 }
 /* Indexed by cover position, independent of the original mission IDs. */
-static const char *const tips[][4] = {
+static const char *const original_tips[][4] = {
     {"SURVIVAL", "Fight Modes > Survival", "Nine rivals. First loss ends it.", "25 HP earns double. Kits heal."},
     {"PRECISION SHIFT", "Bay list: Start then R", "Left/Right picks a route.", "Save pushes for the later bays."},
     {"ROYAL DISPATCH", "At the storehouse wagon", "Start changes the order size.", "Select finds the next order."},
@@ -231,20 +231,40 @@ static const char *const tips[][4] = {
     {"WATCH RELAY", "Mission journal: press L+R", "Press Start in the notebook.", "Share turns across three boards."},
     {"LAST CALL", "Last Tram desk: press Select", "Finish three jobs to get paid.", "One R retry for the entire run."},
 };
+static const char *const new_tips[][4] = {
+    {"CROSSOVER CUP", "Fight Modes > Crossover Cup", "Six bouts alternate 2D and 3D.", "Triple at 25 HP. Aim for 7 points."},
+    {"STOCKROOM", "Bay preview: Start then L", "Six bays with five crates each.", "L mirrors a bay or guides a push."},
+    {"CROWN RUN", "Wagon > Royal Dispatch: press Down", "Match the payout with three loads.", "Select shows Kit's hint."},
+    {"TREAT TOWER", "Play > Game 9", "Stack the rings on the right peg.", "A lifts or drops. R gives a hint."},
+    {"LOCKSTEP", "Watch journal: press Start", "Press Up at Watch Relay.", "Locks slide right. L+R for a hint."},
+    {"NIGHT LINE", "Last Tram desk: press L", "Slide through 1, 2, 3, then H.", "A swaps gates. L undo. R hint."},
+};
+static const char *const guest_tip[] = {
+    "THE LAST DAYS OF DANNY STEEL", "Take a guest trip from the title menu.",
+    "Press Start at the Last Tram desk.", "L opens the Night Line puzzles."
+};
+static int tip_count(int selected) {
+    /* The four bytes before a slot's CRC adjustment identify its challenges.
+       EP9 is distributed together with its own shelf. */
+    static const u32 tags[] = {0x099eaff8, 0x09a1fff8, 0x09b5fff8, 0x09a5fff8, 0x09a9fff8};
+    if (selected < 3)
+        return 0;
+    if (order[selected] == TRAM_ID)
+        return 2;
+    u32 tag = *(const volatile u32 *)tags[selected - 3];
+    return tag == 0x32504954u ? 2 : tag == 0x31504954u ? 1 : 0; /* TIP2, TIP1 */
+}
 static void detail(int selected, int ingame, int help, int can_travel) {
     int id = order[selected], night = id == NIGHT_ID;
     int ready = night ? night_ready() : 0;
     int installed = night ? ready == 3 : id == TRAM_ID || HAS_PACK(id);
-    /* The shelf can be installed on a cartridge with older missions.
-       Each updated slot stores TIP1 just before its CRC adjustment. EP9
-       ships this shelf together with its own Last Tram program. */
-    static const u32 tags[] = {0x099eaff8, 0x09a1fff8, 0x09b5fff8, 0x09a5fff8, 0x09a9fff8};
-    int has_tips = installed && selected >= 3 &&
-                   (id == TRAM_ID || *(const volatile u32 *)tags[selected - 3] == 0x31504954u);
+    int pages = installed ? tip_count(selected) : 0;
     round_box(8, 86, 224, 56, RGB(10, 20, 30));
     round_box(9, 87, 222, 54, RGB(2, 6, 13));
-    if (has_tips && help) {
-        const char *const *card = tips[selected - 3];
+    if (pages && help) {
+        const char *const *card = help == pages ? original_tips[selected - 3] : new_tips[selected - 3];
+        if (id == TRAM_ID && help == 1 && *(const volatile u32 *)0x09113000 == 0x31425344u) /* DSB1 */
+            card = guest_tip;
         icon(id, 15, 96, 3, MINT);
         TEXT(48, 93, card[0], accent(), 1);
         TEXT(48, 105, card[1], MINT, 1);
@@ -287,9 +307,11 @@ static void detail(int selected, int ingame, int help, int can_travel) {
     const char *action = night ? (ready == 3 ? "A PLAY" : "A DETAILS") : id == TRAM_ID ? "A PLAY" : "A OPEN";
     int w = width(action) + 10;
     PILL(5, w, action);
-    if (has_tips) {
+    if (pages) {
         int pick = width("L/R PICK") + 10;
         const char *hint = help ? "UP BACK" : "UP TIPS";
+        if (pages == 2)
+            hint = !help ? "UP/DN TIPS" : help == 1 ? "UP/DN 1/2" : "UP/DN 2/2";
         PILL(9 + w, pick, "L/R PICK");
         PILL(13 + w + pick, width(hint) + 10, hint);
     } else
@@ -323,7 +345,11 @@ __attribute__((section(".entry"))) void shelf(int ingame) {
         if (press & (RIGHT | R | LEFT | L))
             help = 0;
         else if (selected >= 3 && (press & (UP | DOWN))) {
-            help = !help;
+            int pages = tip_count(selected);
+            if (press & UP)
+                help = help == pages ? 0 : help + 1;
+            else
+                help = help ? help - 1 : pages;
             dirty = 1;
         }
         int id = order[selected];

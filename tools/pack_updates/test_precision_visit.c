@@ -8,7 +8,7 @@
 static U frame[240*160] __attribute__((aligned(4)));
 static B resident[25];
 typedef struct {int key,x,y,scale;U color;const char *label;} Input;
-static Input inputs[10000];
+static Input inputs[15000];
 static int count,cursor;
 U *nightNativeFrame(void){return frame;}
 const B *nightNativeLook(void){return resident;}
@@ -20,7 +20,7 @@ U ep9NativeKeys(void){
  assert(cursor<count);Input in=inputs[cursor++];
  for(const char *s=in.label;s&&*s;s++,in.x+=6*in.scale){
   if(*s==' ')continue;
-  int g=*s>='A'?*s-'A':*s=='-'?37:*s-'0'+26;
+  int g=*s>='A'?*s-'A':*s=='!'?40:*s=='-'?37:*s-'0'+26;
   for(int col=0;col<5;col++)for(int row=0;row<7;row++)
    if(glyph[g][col]&(1<<row))
     assert(frame[240*(in.y+row*in.scale)+in.x+col*in.scale]==in.color);
@@ -63,6 +63,36 @@ static void stage(int bay,int mirror,const char *left,const char *allowance,int 
  expect(12,43,final?"CONTRACT FILLED":"BAY CLEAR",MINT,1);
  if(!final)tap(A);
 }
+/* Enter from a non-default Mirror bay. Finish the Stockroom in both
+   orientations and make sure we return to that same Mirror bay. */
+static void stockroom(void){
+ tap(RIGHT);tap(START);tap(L);
+ expect(10,8,"STOCKROOM",SUN,1);expect(48,90,"01",PAPER,1);
+ tap(LEFT);expect(48,90,"06",PAPER,1);
+ tap(RIGHT);tap(A);tap(L);expect(9,147,"PUSH",SUN,1);
+ tap(DOWN);tap(SEL);expect(178,62,"00",PAPER,1);
+ tap(DOWN);tap(A);expect(178,62,"00",PAPER,1);tap(R);expect(178,102,"CLEAN RUN",SUN,1);
+ tap(BACK);
+ for(int mirror=0;mirror<2;mirror++){
+  if(mirror)tap(L);
+  expect(200,73,"--",PAPER,1);
+  tap(A);
+  for(int id=30;id<36;id++){
+   expect(78,5,titles[id],PAPER,1);
+   for(const char *s=paths[id];*s;s++){
+    char c=*s;
+    if(mirror)c=c=='l'?'r':c=='r'?'l':c;
+    step(c);
+   }
+   expect(25,50,"CLEAN SHIFT!",SUN,2);
+   expect(26,85,"FIRST RECORD",MINT,1);
+   tap(A);
+  }
+  expect(78,8,"ALL CLEAN!",SUN,1);expect(200,73,"30",PAPER,1);
+ }
+ tap(BACK);expect(10,8,"MIR",SUN,1);expect(48,90,"02",PAPER,1);
+ tap(START);tap(L);expect(200,73,"30",PAPER,1);tap(BACK);tap(LEFT);
+}
 int main(void){
  NightProgress saved={{4},1,1},after=saved;
  send((Input){0});tap(L); /* Enter from Mirror and return to its same bay. */
@@ -96,8 +126,9 @@ int main(void){
  tap(RIGHT);card("MIRROR RUN","63","63","63");
  tap(RIGHT);card("GRAND TOUR","80","78","78");tap(BACK);
  expect(10,8,"MIR",SUN,1);expect(200,73,"--",PAPER,1);
+ stockroom();
  tap(L);expect(200,73,"04",PAPER,1);tap(BACK);
  nightNativeVisit(&after);
  assert(nightProgressEqual(&saved,&after) && nightProgressWage(&saved,&after)==0);
- puts("Precision Shift: linked controls, stuck and budget failures, 83/81/83 clears, five independent cards, mirror return and zero wages passed");
+ puts("Precision Shift: linked controls, stuck and budget failures, 83/81/83 clears, five independent cards, Stockroom and mirrored clears, mirror return and zero wages passed");
 }

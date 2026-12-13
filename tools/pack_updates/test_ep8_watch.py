@@ -435,6 +435,151 @@ def verify_relays(rom):
                 native_relay_visit_bests=True, native_relay_practice_preserved=True)
 
 
+class LockstepTests(unittest.TestCase):
+    def test_every_lock_position_has_an_optimal_legal_hint(self):
+        # Prove the distance recurrence independently on the forward game
+        # graph. Every non-final step must descend to a goal by exactly one.
+        self.assertEqual([row[-1] for row in watch.LOCKSTEP], [3,5,7,8,10,11])
+        for name, _, start, target, masks, first, par in watch.LOCKSTEP:
+            n = len(start)
+            moves = watch.lock_table(masks, target)
+            def value(hands, lock):
+                code = sum(h << (2*i) for i, h in enumerate(hands))
+                return moves[lock * 4**n + code]
+            self.assertEqual(value(start, first) & 15, par, name)
+            for lock in range(n):
+                legal = ((lock-1)%n, (lock-2)%n)
+                for hands in product(range(4), repeat=n):
+                    move = value(hands, lock)
+                    if hands == target:
+                        self.assertEqual(move, 0)
+                        continue
+                    after = {pick: value(turn_hands(hands,masks[pick]), (lock+1)%n) & 15
+                             for pick in legal}
+                    self.assertEqual(move & 15, 1 + min(after.values()))
+                    self.assertEqual(move & 15, 1 + after[move >> 4])
+        # A nominal three-turn repair needs a detour to wait out the lock.
+        _, _, start, goal, masks, _, _ = watch.LOCKSTEP[2]
+        self.assertEqual(minimum_turns(start, masks, goal), 3)
+
+
+def verify_lockstep(rom):
+    game = WatchJournal(rom, 0)
+    game.tap(1)
+    practice = game.region(0,0,240,160)
+    game.notebook()
+    game.tap(8)
+    game.tap(128)
+    def expect(x,y,s):
+        assert game.screen_text(x,y,len(s)) == s, (s,game.screen_text(x,y,len(s)))
+    def center(y,s):
+        expect(120-3*len(s),y,s)
+    expect(8,5,'LOCKSTEP')
+    game.tap(64)
+    expect(8,5,'WATCH RELAY')
+    game.tap(128)
+    turns = 0
+    for page,(title,note,start,goal,masks,first,par) in enumerate(watch.LOCKSTEP):
+        n = len(masks)
+        center(27,title)
+        expect(200,116,'--')
+        game.tap(1)
+        initial = game.region(0,0,240,160)
+        expect(217,105,f'{par:02}')
+        assert game.hands(n)==start and game.marks(n)==goal
+        for _ in range(first):
+            game.tap(16)
+        expect(12,105,'LOCKED')
+        frozen=game.region(0,0,240,160)
+        game.tap(1)
+        assert game.region(0,0,240,160)==frozen
+        game.tap(128)
+        assert game.region(0,0,240,160)==initial
+        state=start
+        for i in range(par):
+            lock=(first+i)%n
+            orange = 28 | 13<<5 | 6<<10
+            padlocks = {j for j,x in enumerate(game.dial_xs(n)) if game.pixel(x,48)==orange}
+            assert padlocks == {(lock+j)%n for j in range(n-2)}
+            expect(62,116,f'{par-i:02}')
+            game.hint()
+            pick=game.cursor(n)
+            assert pick in ((lock-1)%n,(lock-2)%n)
+            assert game.hands(n)==state
+            game.tap(1)
+            before=state
+            state=turn_hands(state,masks[pick])
+            assert game.hands(n)==state
+            turns+=1
+            if i==0:
+                snap=game.region(0,0,240,160)
+                game.tap(4)
+                game.tap(2)
+                assert game.region(0,0,240,160)==snap
+        assert state==goal
+        center(38,'LOCKSTEP GOLD')
+        center(116,note)
+        game.tap(64)
+        assert game.hands(n)==before
+        game.tap(1)
+        game.tap(1)
+        expect(200,116,f'{par:02}')
+        game.tap(16)
+    center(27,watch.LOCKSTEP[0][0])
+    expect(200,116,'03')
+    expect(68,5,'ALL GOLD')
+
+    # A double tap spends two moves on the first crown. The lock then
+    # rolls over that crown, forcing a detour and a seven-turn clear.
+    game.tap(1)
+    game.tap(1)
+    game.tap(1)
+    expect(62,116,'05')
+    expect(84,116,'PAR LOST')
+    for _ in range(5):
+        game.hint()
+        game.tap(1)
+    center(38,'LOCKSTEP CLEAR')
+    expect(48,105,'07')
+    expect(200,105,'03')
+
+    # This pattern never uses the third crown. Reach the limit, then
+    # undo twice and take the remaining two optimal turns to finish at 99.
+    game.tap(128)
+    for _ in range(33):
+        for button in (1,1,16,1,32):
+            game.tap(button)
+    expect(12,105,'OUT OF TURNS')
+    frozen=game.region(0,0,240,160)
+    game.hint()
+    game.tap(1)
+    assert game.region(0,0,240,160)==frozen
+    game.tap(64)
+    game.tap(64)
+    expect(84,116,'99 IN REACH')
+    for _ in range(2):
+        game.hint()
+        game.tap(1)
+    expect(48,105,'99')
+    expect(200,105,'03')
+    game.tap(2)
+    game.tap(2)
+    expect(146,5,'00')
+    game.tap(2)
+    assert game.region(0,0,240,160)==practice
+    game.leave()
+    game=WatchJournal(rom,0,book=True)
+    game.tap(8)
+    game.tap(64)
+    expect(200,116,'--')
+    game.tap(2)
+    game.tap(2)
+    game.leave()
+    return dict(native_lockstep_boards=len(watch.LOCKSTEP),native_lockstep_hint_turns=turns,
+                native_lockstep_undo_retry=True,native_lockstep_practice_preserved=True,
+                native_lockstep_visit_bests=True,native_lockstep_finish_at_limit=True)
+
+
 def verify_native(rom):
     levels = watch.make_levels()
     for chapter, (start, masks, _) in enumerate(levels[:20]):
@@ -527,7 +672,7 @@ def verify_native(rom):
     verify_appointment_hud(rom)
     verify_set_jump(rom)
     return dict(native_journal_entries=20, native_appointments=6, native_hint_turns=hints,
-                native_set_bookmarks=True, **verify_repaint(rom), **verify_reverse(rom), **verify_relays(rom),
+                native_set_bookmarks=True, **verify_repaint(rom), **verify_reverse(rom), **verify_relays(rom), **verify_lockstep(rom),
                 native_appointment_distance_readouts=hints, native_finish_at_limit=True,
                 native_off_route_hint=True, native_turn_limit_retry=True, native_full_undo_turns=99)
 

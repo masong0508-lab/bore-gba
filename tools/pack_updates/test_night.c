@@ -165,7 +165,7 @@ static void complete_route(Run *p,const char *route){
 static void mirror_deck(void){
  Shift records[2]={0};
  int moves=0,guided=0;
- for(int id=0;id<COUNT;id++){
+ for(int id=0;id<LAYOUTS;id++){
   Run p,normal;p.worn=normal.worn=initial();
   load_variant(&p,id,1);load(&normal,id);
   int start=p.pos,crates=p.left;
@@ -175,7 +175,7 @@ static void mirror_deck(void){
    int j=reflected_cell(i);
    assert(p.wall[i]==normal.wall[j]&&p.goal[i]==normal.goal[j]&&p.has[i]==normal.has[j]&&p.safe[i]==normal.safe[j]);
   }
-  title_variant(id,&records[1],p.worn,1);expect_text(10,8,"MIR / EP5",SUN);
+  title_variant(id,&records[1],p.worn,1);expect_text(10,8,id<COUNT?"MIR / EP5":"MIR STOCK",SUN);
   expect_text(178,132,"L MIRROR",SUN);board(&p,id,1,0);expect_text(9,5,"MIR",accent[id/6]);
   for(const char*s=paths[id];*s;s++){
    Guide g;assert(!blocked(&p)&&guide(&p,&g));
@@ -186,7 +186,7 @@ static void mirror_deck(void){
   }
   assert(!p.left&&p.shoved==pars[id]);finish_bay(&records[p.mirror],&p);
   assert(!records[0].best[id]&&!records[0].gold&&!records[0].clean);
-  modal(&p,id,0,0);expect_text(26,124,"MIRROR / SESSION RECORD ONLY",MINT);
+  modal(&p,id,0,0);expect_text(26,124,id>=COUNT?"STOCKROOM / SESSION RECORD ONLY":"MIRROR / SESSION RECORD ONLY",MINT);
   while(p.n)assert(play(&p,A));
   assert(p.pos==start&&p.left==crates&&!p.shoved&&!memcmp(before,p.has,sizeof before));
   load_variant(&p,id,1);
@@ -194,8 +194,8 @@ static void mirror_deck(void){
   assert(p.shoved==pars[id]);
   load_variant(&p,id,0);assert(!p.mirror&&p.pos==reflected_cell(start));
  }
- assert(records[1].gold==(1u<<COUNT)-1&&records[1].clean==records[1].gold);
- printf("Mirror warehouse: %d bays, %d reflected moves, %d guided pushes, isolated session medals and undo passed\n",COUNT,moves,guided);
+ assert(records[1].gold==(1ULL<<LAYOUTS)-1&&records[1].clean==records[1].gold);
+ printf("Mirror warehouse: %d bays, %d reflected moves, %d guided pushes, isolated session medals and undo passed\n",LAYOUTS,moves,guided);
 }
 static void session_bests(void){
  Shift shift={{0},0,0};
@@ -311,7 +311,7 @@ static void resident_continuity(void){
   for(int i=0;i<6;i++)assert(suit.v[i]<limits[i]);
   assert(!memcmp(native,original,sizeof native));
   Run p;p.worn=suit;
-  for(int id=0;id<COUNT;id++){
+  for(int id=0;id<LAYOUTS;id++){
    load(&p,id);
    assert(!memcmp(&p.worn,&suit,sizeof suit));
   }
@@ -320,6 +320,10 @@ static void resident_continuity(void){
 int main(int argc,char **argv){
  if(argc==2 && !strcmp(argv[1],"--annex")){
   for(int i=24;i<COUNT;i++)printf("%s\t%d\n",rooms[i],pars[i]);
+  return 0;
+ }
+ if(argc==2 && !strcmp(argv[1],"--stockroom")){
+  for(int i=COUNT;i<LAYOUTS;i++)printf("%s\t%d\n",rooms[i],pars[i]);
   return 0;
  }
  fill_equivalence();depth_art();resident_continuity();
@@ -370,7 +374,20 @@ int main(int argc,char **argv){
  goals.clean=all;
  for(int i=0;i<COUNT;i++)assert(next_goal(&goals,i)==i);
 
- for(int i=0;i<COUNT;i++){
+ assert(LAYOUTS==36);
+ for(int i=COUNT;i<LAYOUTS;i++){
+  assert(next_goal(&empty,i)==(i+1==LAYOUTS?COUNT:i+1));
+  assert(pars[i]==i);
+  for(int j=0;j<i;j++){
+   int diff=0,reflected=0;
+   for(int k=0;k<70;k++){
+    diff+=(rooms[i][k]=='#')!=(room_cell(j,k,0)=='#');
+    reflected+=(rooms[i][k]=='#')!=(room_cell(j,k,1)=='#');
+   }
+   assert(diff && reflected);
+  }
+ }
+ for(int i=0;i<LAYOUTS;i++){
   assert(strlen(rooms[i])==70 && strlen(paths[i])<=128 && strlen(titles[i])<=18);
   int seats=0,pads=0;
   for(int j=0;j<70;j++){
@@ -380,6 +397,7 @@ int main(int argc,char **argv){
   Run p;p.worn=initial();load(&p,i);
   int start=p.pos,remain=p.left;
   assert(seats==1 && p.left==pads && p.left>0);
+  if(i>=COUNT)assert(pads==5);
   if(i>=24)assert(pads>=4 && pars[i]>pars[i-1]);
   B old[70];memcpy(old,p.has,sizeof(old));
   title(i,&empty,p.worn);title(i,&completed,p.worn);
@@ -417,10 +435,10 @@ int main(int argc,char **argv){
    }
   }
  }
- for(int i=0;i<COUNT;i++)assert(campaign.best[i]==pars[i]);
+ for(int i=0;i<LAYOUTS;i++)assert(campaign.best[i]==pars[i]);
  assert(warnings>0 && rejoins>0);
  printf("%d one-push rejoins verified across all bays. ",rejoins);
- printf("%d two-push recoveries from %d legal detours across all 30 bays. ",two_fixes,two_checked);
+ printf("%d two-push recoveries from %d legal detours across all bays. ",two_fixes,two_checked);
  printf("%d solutions, %d moves and undos, %d guided moves, %d warning checks, %d mixed actions passed\n",
-        COUNT,steps,hinted,warnings,8000*COUNT);
+        LAYOUTS,steps,hinted,warnings,8000*LAYOUTS);
 }

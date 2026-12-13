@@ -125,8 +125,8 @@ def verify_labels(rom):
     return 2
 
 
-def verify_circuit(rom, *, survival=False):
-    """Enter the actual Fight Modes controller and follow full Circuit or Survival runs."""
+def verify_circuit(rom, *, survival=False, crossover=False):
+    """Enter the actual Fight Modes controller and follow full Circuit, Survival or Cup runs."""
     from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE
     from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
                                    UC_ARM_REG_R4, UC_ARM_REG_LR, UC_ARM_REG_SP, UC_ARM_REG_PC)
@@ -140,7 +140,7 @@ def verify_circuit(rom, *, survival=False):
     marker = 0x02001840
 
     def label(addr):
-        return bytes(cpu.mem_read(addr, 40)).split(b'\0')[0].decode()
+        return bytes(cpu.mem_read(addr, 64)).split(b'\0')[0].decode()
 
     advice = {
         'AKIRA YAWNKI':'Slow approach. Jab as he steps in.',
@@ -158,16 +158,23 @@ def verify_circuit(rom, *, survival=False):
     from .ep4 import _widths
     widths = _widths()
 
+    line_bounds = {}
     def observe(uc, addr, size, ctx):
         if addr in (backdrop,banner,text):
             if addr==backdrop:
                 paint.clear()
+                line_bounds.clear()
                 paint.append('background')
             elif addr==text:
                 line = label(uc.reg_read(UC_ARM_REG_R2))
-                if survival:
+                if survival or crossover:
                     x, y = uc.reg_read(UC_ARM_REG_R0), uc.reg_read(UC_ARM_REG_R1)
                     assert x + sum(widths[c] for c in line) <= 237 and y <= 151, (x,y,line)
+                    if crossover:
+                        end = x + sum(widths[c] for c in line)
+                        for (a,b),right in line_bounds.items():
+                            assert y+7<=b or y>=b+7 or end<=a or x>=right, (x,y,line,line_bounds)
+                        line_bounds[x,y] = end
                 paint.append(line)
             uc.reg_write(UC_ARM_REG_PC,uc.reg_read(UC_ARM_REG_LR))
             return
@@ -183,7 +190,20 @@ def verify_circuit(rom, *, survival=False):
             assert selected is None or selected in options, (selected, options)
             if heading!='BORTUA FIGHTER':
                 assert 'background' in paint,(heading,paint)
-                if survival:
+                if crossover:
+                    assert max(sum(widths[c] for c in line) for line in [title]+options) <= 196
+                    for line in score:
+                        if isinstance(line,list):
+                            assert [value for value in paint if value[:3] in ('2D ','3D ')]==line,paint
+                        else:
+                            assert line in paint,(heading,line,paint)
+                    if heading[1:3]=='/6':
+                        assert advice[heading.split('   ')[1]] in paint
+                        assert ('R guards.' if 'BALLZ 3D' in paint else 'L or R guards.') in paint
+                        if 'SCOUT CARD' in options:
+                            assert ('TRIPLE   25 HP / 3 PTS' in options)==('TRIPLE READY' in paint), (options,paint)
+                            assert options[0]=='FIGHT   100 HP / 1 PT'
+                elif survival:
                     if score:
                         kits, points, best, mode = score
                         assert f'KITS {kits}' in paint and f'SCORE {points:02}' in paint and f'BEST {best:02}' in paint, paint
@@ -265,13 +285,15 @@ def verify_circuit(rom, *, survival=False):
         cpu.reg_write(UC_ARM_REG_SP,sp)
         cpu.reg_write(UC_ARM_REG_LR,stop+1)
         cpu.reg_write(UC_ARM_REG_R4,0x22446688)
-        cpu.emu_start(0x098e8341,stop,count=500000 if survival else 90000)
+        cpu.emu_start(0x098e8341,stop,count=500000 if survival or crossover else 90000)
         assert not script and cpu.reg_read(UC_ARM_REG_PC)==stop
         assert cpu.reg_read(UC_ARM_REG_SP)==sp and cpu.reg_read(UC_ARM_REG_R4)==0x22446688
         assert cpu.mem_read(marker,1)[0]==0
 
     script = []
     back = pick('BORTUA FIGHTER',None)
+    if crossover:
+        return _crossover_routes(run, pick, back, mode_names)
     if survival:
         return _survival_routes(run, pick, back, mode_names)
     count = 0
@@ -358,3 +380,80 @@ def _survival_routes(run, pick, back, modes):
              pick('RUN OVER   0/9',None,2,0,2,mode),back])
         count+=1
     return count
+
+
+def _crossover_routes(run, pick, back, modes):
+    """Alternate native controllers and account for each mode's one triple attempt."""
+    start = pick('BORTUA FIGHTER','CROSSOVER CUP')
+    normal, triple = 'FIGHT   100 HP / 1 PT', 'TRIPLE   25 HP / 3 PTS'
+    rivals = ((0,'AKIRA YAWNKI'),(4,'JEFFRY MCSNORE'),(2,'LAU SNOOZE'),
+              (5,'KAGE-MARU-ZZZ'),(6,'SARAH BORYANT'),(8,'BORAL'))
+    styles = ('ARCADE 2D', 'BALLZ 3D')
+    def opener(mode, best=0):
+        return pick('CHOOSE OPENER',modes[mode] if mode is not None else None,
+                    'GOAL 7 PTS','WIN A TRIPLE',f'BEST {best:02}')
+    def bout(index, mode, points, ready, choice, *rows):
+        return pick(f'{index+1}/6   {rivals[index][1]}',choice,styles[mode],f'PTS {points:02}',
+                    'TRIPLE READY' if ready else 'TRIPLE USED','GOAL 7',*rows)
+
+    def play(first, tries, wins, score, verdict, next_move, best=0):
+        sequence = []
+        points = 0
+        spent = set()
+        for i,(rival,_) in enumerate(rivals):
+            mode = first if i in (0,2,4) else 1-first
+            risk = i in tries
+            preview = [rivals[i+1][1]] if i<5 else ['FINAL RIVAL']
+            if i==5:
+                if points>=7:
+                    preview.append('Cup secured. Play for points.')
+                elif points==6:
+                    preview.append('Any win takes the Cup.')
+                elif points in (4,5) and mode not in spent:
+                    preview.append('Only a triple can win the Cup.')
+                else:
+                    preview.append('Cup out of reach. Finish strong.')
+            sequence.append(bout(i,mode,points,mode not in spent,triple if risk else normal,*preview))
+            sequence.append(('round',mode,rival,wins[i],*((True,) if risk else ())))
+            if risk:
+                spent.add(mode)
+            points += (3 if risk else 1)*wins[i]
+        order = ('232323','323232')[first]
+        badges = [m+'D '+('L' if not won else '+3' if i in tries else '+1')
+                  for i,(m,won) in enumerate(zip(order,wins))]
+        arcade = sum((3 if i in tries else 1)*wins[i] for i in range(first,6,2))
+        sequence.append(pick(verdict,next_move,f'PTS {score:02}',f'BEST {max(best,score):02}',badges,
+                             f'ARCADE  {arcade}/5    BALLZ  {score-arcade}/5'))
+        return sequence
+
+    count = 0
+    for mode in range(2):
+        # A safe sweep falls short. A failed triple costs that mode's opportunity.
+        for tries, wins, score, verdict in (
+                ((),(1,1,1,1,1,1),6,'CUP LOST'),
+                ((0,1),(1,0,1,1,1,1),7,'CUP WON'),
+                ((2,5),(1,1,0,1,0,1),6,'CUP LOST'),
+                ((4,5),(1,1,1,1,1,1),10,'PERFECT CUP'),
+                ((0,3),(0,0,0,0,0,0),0,'CUP LOST')):
+            run([start,opener(mode)]+play(mode,tries,wins,score,verdict,'FIGHT MODES')+[back])
+            count += 1
+        # Review a later rival before deciding when to play the remaining triple.
+        # Cancel at VS and keep fighting. The point, mode and attempt must survive.
+        second = bout(1,1-mode,1,True,triple,'LAU SNOOZE')
+        run([start,opener(mode),bout(0,mode,0,True,normal),('round',mode,0,1),
+             bout(1,1-mode,1,True,'SCOUT CARD'),
+             pick('SCOUT A RIVAL',('3D   BORAL','2D   BORAL')[mode]),
+             bout(5,1-mode,1,True,'BACK TO CARD'),pick('SCOUT A RIVAL',None),
+             second,('round',1-mode,4,None,True),pick('LEAVE THIS RUN?',None),
+             second,('round',1-mode,4,1,True),bout(2,mode,4,True,None),
+             pick('LEAVE THIS RUN?','KEEP FIGHTING'),bout(2,mode,4,True,normal),
+             ('round',mode,2,1),bout(3,1-mode,5,False,None),
+             pick('LEAVE THIS RUN?','LEAVE RUN'),opener(None),back])
+        count += 1
+    # A rematch resets both attempts. The best completed score stays across
+    # opener changes, then expires on leaving Fight Modes.
+    run([start,opener(0)]+play(0,(0,1),(1,1,1,1,1,1),10,'PERFECT CUP','REMATCH')+
+        play(0,(0,1),(1,1,1,0,1,0),8,'CUP WON','CHANGE OPENER',10)+
+        [opener(1,10)]+play(1,(),(0,0,0,0,0,0),0,'CUP LOST',None,10)+[start,opener(None,10),back])
+    run([start,opener(None),back])
+    return count+2

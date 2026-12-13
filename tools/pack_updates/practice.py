@@ -1,4 +1,4 @@
-"""Install EP4's native Arcade, BALLZ, wardrobe, Rival Practice, Rival Circuit and Survival choices."""
+"""Install EP4's native Arcade, BALLZ, wardrobe, Rival Practice, Rival Circuit, Survival and Crossover Cup choices."""
 from hashlib import sha256
 from pathlib import Path
 import tempfile
@@ -52,7 +52,8 @@ def apply(rom):
     rom[ep4.GATE:ep4.GATE+len(old_gate)]=b'\xff'*len(old_gate)
     return dict(practice_rivals=9,practice_modes=2,comeback_start_hp=25,practice_bytes=len(buf),
                 circuit_cards=5,circuit_bouts=[3,3,3,5,9],circuit_modes=2,
-                survival_rivals=9,survival_modes=2,survival_kits=3,scouting_bytes=len(scout),**wardrobe)
+                survival_rivals=9,survival_modes=2,survival_kits=3,
+                crossover_bouts=6,crossover_goal=7,crossover_max=10,scouting_bytes=len(scout),**wardrobe)
 
 
 def verify(rom):
@@ -119,7 +120,7 @@ def verify(rom):
         uc.mem_write(base+ep4.BONUS,mark)
         expected=['ARCADE MODE   2D','BALLZ MODE   3D','CREATE A BORE']
         key=len(expected)
-        expected.extend(('RIVAL PRACTICE','RIVAL CIRCUIT','SURVIVAL'))
+        expected.extend(('RIVAL PRACTICE','RIVAL CIRCUIT','SURVIVAL','CROSSOVER CUP'))
         tests=[([i],[] if i<0 else [i],0) for i in range(-1,key-1)]
         tests.extend([([key-1,-1],["editor"],0),([key-1,1],["editor",1],0)])
         tests.extend([([key,-1,-1],[],0),([key,1,-1,0],[0],0)])
@@ -157,4 +158,5 @@ def verify(rom):
     return dict(thumb_menu_routes=count,round_hook_cases=test_practice_native.verify(rom),
                 rival_circuit_routes=test_practice_native.verify_circuit(rom),
                 survival_routes=test_practice_native.verify_circuit(rom,survival=True),
+                crossover_routes=test_practice_native.verify_circuit(rom,crossover=True),
                 ep5_wardrobe_labels=test_practice_native.verify_labels(rom))

@@ -635,6 +635,21 @@ static void playShift(int key){
   send_trains(destinations,6+shiftLevel*2);
  }
 }
+#include "test_ep9_line.h"
+#include "danny/link.h"
+static void round_trip(void){
+ for(int cash=0;cash<=63;cash++){
+  Life before={.day=9,.cash=cash,.phase=1,.pet=1,.flat=2,.bond=2,.resumeStop=6},after={0};
+  char code[9];ticket(&before,code);
+  assert(restore(&after,code)&&after.cash==cash&&after.resumeStop==6);
+  assert(!steelReward(cash,STEEL_FULL|STEEL_GUEST));
+  int reward=steelReward(cash,STEEL_STAMP);
+  assert(reward==cap(3,63-cash));
+  after.cash+=reward;
+  ticket(&after,code);
+  assert(restore(&before,code)&&before.cash==cash+reward&&before.pet&&before.day==9&&before.phase==1);
+ }
+}
 static void last_call_replays(void){
  Life s={.day=1,.cash=6},before=s;
  inputs((int[]){4,2},2);visitStop(&s,5);
@@ -747,7 +762,7 @@ int main(void){
  native_saved_visit();
 #endif
 #ifdef BORE_RESIDENT_TRIP
- last_call_replays();soundcheck_replay();resident_continuity();waterfront_progression();story_route_guide();return_locations();
+ round_trip();night_line_tests();last_call_replays();soundcheck_replay();resident_continuity();waterfront_progression();story_route_guide();return_locations();
 #endif
  Life a={0},b={0};
  unsigned v=7;

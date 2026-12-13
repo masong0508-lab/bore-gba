@@ -1,4 +1,4 @@
-/* Eight-game edition, linked inside the December 9 EP7 window.
+/* Nine-game edition, linked inside the December 9 EP7 window.
    Use the original display cache, its alignment padding and the framebuffer.
    Pet data is read-only. The existing PLAY handler scores completed games. */
 typedef unsigned char u8;
@@ -604,23 +604,158 @@ static int dash(int round,int rush){
     return 1;
 }
 
+/* Treat Tower. A ring stays assigned to its old peg until a legal drop.
+   Each board lists its pegs from smallest ring to largest. */
+enum { T_LEFT, T_MID, T_RIGHT };
+typedef struct {int count,limit;u8 peg[4];} Tower;
+static const Tower towers[]={
+    {2, 6,{T_LEFT,T_LEFT}},
+    {3, 8,{T_RIGHT,T_MID,T_LEFT}},
+    {3, 9,{T_LEFT,T_LEFT,T_LEFT}},
+    {4,12,{T_LEFT,T_RIGHT,T_MID,T_LEFT}},
+    {4,16,{T_LEFT,T_LEFT,T_LEFT,T_LEFT}}
+};
+
+typedef struct {int need,src,dest;} TowerHint;
+static TowerHint tower_hint(const Tower *board){
+    /* To move ring i to its goal, first gather all smaller rings on
+       the spare peg. Moving i and then stacking those rings costs 2^i.
+       The last unresolved subgoal gives the first legal move. */
+    TowerHint hint={0,-1,-1};
+    int goal=T_RIGHT;
+    for(int i=board->count-1;i>=0;i--){
+        int src=board->peg[i];
+        if(src==goal)continue;
+        hint.need+=1<<i;
+        hint.src=src;
+        hint.dest=goal;
+        goal=3-src-goal;
+    }
+    return hint;
+}
+
+static int tower_top(const Tower *board,int peg){
+    for(int i=0;i<board->count;i++)if(board->peg[i]==peg)return i;
+    return -1;
+}
+
+static u32 ring_bits(int peg,int ring){
+    return ((1u<<(3+2*ring))-1)<<(4+11*peg-1-ring);
+}
+
+static void tower_board(const Tower *board,int cursor,int held,int moves,
+                        const TowerHint *hint,const char *message){
+    clear();
+    for(int p=0;p<3;p++){
+        int x=4+11*p;
+        for(int y=4;y<15;y++)dots[y]|=1u<<x;
+        dots[15]|=ring_bits(p,p==T_RIGHT?3:1);
+        int y=12;
+        for(int i=board->count-1;i>=0;i--){
+            if(i==held||board->peg[i]!=p)continue;
+            u32 ring=ring_bits(p,i);
+            dots[y]|=ring;
+            dots[y+1]|=ring;
+            y-=3;
+        }
+    }
+    if(!hint->need){
+        /* Heart toppers on the empty pegs leave the whole stack visible. */
+        static const u8 heart[]={10,31,14,4};
+        for(int y=0;y<4;y++)dots[y]|=(heart[y]<<2)|(heart[y]<<13);
+    }else if(held<0){
+        dots[0]=ring_bits(cursor,1);
+        dots[1]=ring_bits(cursor,0);
+        dots[2]=1u<<(4+11*cursor);
+    }else dots[0]=dots[1]=ring_bits(cursor,held);
+    lcd(0);
+    rect(48,121,144,18,FRAME);
+    int need=hint->need,low=need>moves;
+    char left[]={'0'+moves/10,'0'+moves%10,' ','M','O','V','E','S',0};
+    char best[]={'N','E','E','D',' ','0'+need/10,'0'+need%10,0};
+    text(54,122,left,low?ROSE:AQUA,1);
+    text(105,122,best,low?ROSE:PALE,1);
+    text(154,122,"R HINT",WARM,1);
+    if(low)text(54,132,"TOO FEW MOVES  SEL RESET",ROSE,1);
+    else text(54,132,message?message:"B EXIT   WIN 3 FOR A HEART",message?WARM:PALE,1);
+    present();
+}
+
+static int tower(int round){
+    static const char *const hints[3][3]={
+        {"RETURN TO LEFT","LEFT TO MID","LEFT TO RIGHT"},
+        {"MID TO LEFT","RETURN TO MID","MID TO RIGHT"},
+        {"RIGHT TO LEFT","RIGHT TO MID","RETURN TO RIGHT"}
+    };
+    Tower board=towers[round];
+    int moves=board.limit,cursor=0,held=-1,prev=keys(),delay=0,guide=0;
+    const char *message=0;
+    rect(48,21,144,18,FRAME);
+    text(58,22,"LEFT RIGHT   A LIFT OR DROP",AQUA,1);
+    text(65,32,"SMALL ON BIG   SEL RESET",PALE,1);
+    for(;;){
+        TowerHint hint=tower_hint(&board);
+        if(guide&&hint.need&&!message){
+            int src=held<0?hint.src:board.peg[held];
+            message=hints[src][src==hint.src?hint.dest:src];
+        }
+        tower_board(&board,cursor,held,moves,&hint,message);
+        if(!hint.need||!moves)return !hint.need;
+        message=0;
+        for(;;){
+            int k=keys(),edge=k&~prev,dir=grid_direction(k,prev,&delay);
+            prev=k;
+            if(k&BACK)return -1;
+            if(edge&SELECT){
+                board=towers[round];
+                moves=board.limit;
+                held=-1;
+                delay=cursor=guide=0;
+                sfx(9);
+            }else if(edge&A){
+                int top=tower_top(&board,cursor);
+                if(held<0){
+                    if(top<0)message="EMPTY PEG";
+                    else held=top;
+                }else if(top>=0&&top<held){
+                    message="TOO BIG  TRY ANOTHER PEG";
+                }else{
+                    if(board.peg[held]!=cursor){
+                        board.peg[held]=cursor;
+                        --moves;
+                        guide=0;
+                    }
+                    held=-1;
+                }
+                sfx(message?0:9);
+            }else if(edge&R)guide=1;
+            else if(dir==LEFT&&cursor>0)--cursor;
+            else if(dir==RIGHT&&cursor<2)++cursor;
+            else{wait();continue;}
+            break;
+        }
+    }
+}
+
 int extra_play(int pick){
     static const char *const prompts[]={
         "MOON HOP  PRESS A TO JUMP",
         "FRUIT TRAIL  D PAD  GET ALL DIAMONDS",
         "FIREFLY FLIP  LIGHT ALL 9  A FLIPS A CROSS",
-        "LANTERN DASH  LEFT OR RIGHT"
+        "LANTERN DASH  LEFT OR RIGHT",
+        "TREAT TOWER  STACK ALL ON RIGHT"
     };
     static const char *const results[][2]={
         {"MIND THE ROCK","OVER THE MOON!"},
         {"OUT OF STEPS","ALL FRUIT COLLECTED"},
         {"OUT OF FLIPS","ALL NINE AGLOW!"},
-        {"GATE HIT","GATES CLEARED"}
+        {"GATE HIT","GATES CLEARED"},
+        {"OUT OF MOVES","TREATS STACKED!"}
     };
     int wins=0,rush=0;
     for(int r=0;r<5;){
         banner(rush?"LANTERN RUSH  LEFT OR RIGHT":prompts[pick-4],r,wins);
-        int result=pick==4?hop(r):pick==5?trail(r):pick==6?firefly(r):dash(r,rush);
+        int result=pick==4?hop(r):pick==5?trail(r):pick==6?firefly(r):pick==7?dash(r,rush):tower(r);
         if(result<0)return -1;
         if(result==START_RUSH){
             /* Rush is an independent five-round attempt, even if the
@@ -639,7 +774,7 @@ int extra_play(int pick){
             if(result==MISSED_STAR)message="HOLD A ON STARS";
             if(result==EXTRA_LIGHT)message="RELEASE A ON PLAIN GATES";
         }
-        if(pick==7){
+        if(pick==7||pick==8){
             rect(48,121,144,18,FRAME);
             text(68,126,"WIN 3 OF 5 FOR A HEART",WARM,1);
         }

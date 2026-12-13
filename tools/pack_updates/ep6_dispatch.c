@@ -38,7 +38,8 @@ typedef struct {
 } Load;
 typedef struct {
     const char *name;
-    int first, second, premium, day, target, extra;
+    int first, second, premium, day, target, extra, crown, hint[3];
+    const char *ending;
 } Order;
 #include "dispatches.h"
 
@@ -50,7 +51,7 @@ typedef struct {
 #define TEXT ((int (*)(int, int, const char *, u16, int))0x0300072d)
 #define NUMBER ((char *(*)(char *, int))0x080029e9)
 #define RGB(r,g,b) ((r) | ((g)<<5) | ((b)<<10))
-enum { A=1, B=2, SELECT=4, START=8, RIGHT=16, LEFT=32, R=256, L=512 };
+enum { A=1, B=2, SELECT=4, START=8, RIGHT=16, LEFT=32, UP=64, DOWN=128, R=256, L=512 };
 enum { INK=RGB(2,5,12), PANEL=RGB(5,12,20), MINT=RGB(16,30,21),
        GOLD=RGB(31,26,6), WHITE=RGB(31,31,31), DIM=RGB(20,24,28) };
 static const char *const goods[] = {"WOOD","STONE","WOOL","CRYSTAL","PLANKS","CUT STONE","CLOTH","POLISHED"};
@@ -159,20 +160,38 @@ static const char *order_state(const Order *order, const Load *load, const Sim *
     return line;
 }
 
-static int fill_order(const Order *order, const Load *load, Sim *sim, Receipt *receipt, const Batch *batch) {
-    char title[28], sale[56], message[56];
-    NUMBER(append(title,"FILL ORDER +"),batch->pay);
-    char *end = append(sale,"SELL ");
+static void list_goods(char *end, const Load *load, const int *quantity) {
     int listed = 0;
     for (int i=0; i<load->count; ++i) {
-        if (!batch->quantity[i]) continue;
+        if (!quantity[i]) continue;
         if (listed++) end = append(end," + ");
-        end = NUMBER(end,batch->quantity[i]);
+        end = NUMBER(end,quantity[i]);
         end = append(append(end," "),goods[load->item[i]]);
     }
+}
+
+static int confirm_sale(const Load *load, const Batch *batch) {
+    char title[28], sale[56];
+    NUMBER(append(title,"FILL ORDER +"),batch->pay);
+    list_goods(append(sale,"SELL "),load,batch->quantity);
     const char *choices[] = {"CANCEL",sale};
-    if (MENU(title,choices,2) != 1)
-        return 0;
+    return MENU(title,choices,2) == 1;
+}
+
+static void sell(const Load *load, Sim *sim, Receipt *receipt, const Batch *batch) {
+    for (int i=0; i<load->count; ++i) {
+        int item = load->item[i], n = batch->quantity[i];
+        sim->realm->goods[item] -= n;
+        sim->made[item] -= n;
+        receipt->units += n;
+    }
+    *receipt->purse += batch->pay;
+    receipt->paid += batch->pay;
+}
+
+static int fill_order(const Order *order, const Load *load, Sim *sim, Receipt *receipt, const Batch *batch) {
+    if (!confirm_sale(load,batch)) return 0;
+    char message[56];
     Batch fresh;
     order_state(order,load,sim,receipt,&fresh,message);
     if (fresh.pay != batch->pay)
@@ -180,14 +199,7 @@ static int fill_order(const Order *order, const Load *load, Sim *sim, Receipt *r
     for (int i=0; i<load->count; ++i)
         if (fresh.quantity[i] != batch->quantity[i])
             return 0;
-    for (int i=0; i<load->count; ++i) {
-        int item = load->item[i], n = fresh.quantity[i];
-        sim->realm->goods[item] -= n;
-        sim->made[item] -= n;
-        receipt->units += n;
-    }
-    *receipt->purse += fresh.pay;
-    receipt->paid += fresh.pay;
+    sell(load,sim,receipt,&fresh);
     return 1;
 }
 
@@ -249,6 +261,266 @@ static int due_order(const Realm *realm) {
     return index;
 }
 
+/* Three stops, three manifests apiece. Each column represents the wanted
+   good, its partner or the Guild supply. Even lots preserve the retail
+   premium's rounding when the same item is shipped twice. */
+static const u8 cargo[3][3][3] = {
+    {{6,0,0},{0,0,6},{0,4,2}},
+    {{2,4,0},{0,2,4},{0,6,0}},
+    {{6,0,0},{2,0,4},{4,0,2}},
+};
+
+static void itinerary(const Order *order, const int *choice, Load *load, Batch *stops) {
+    load->count = 3;
+    load->item[0] = order->premium;
+    load->item[1] = order->premium == order->first ? order->second : order->first;
+    load->item[2] = order->extra;
+    load->target = order->crown;
+    load->quote = 0;
+    for (int i=0; i<3; ++i) {
+        load->goal[i] = 0;
+        stops[i].pay = 0;
+    }
+    for (int s=0; s<3; ++s) {
+        for (int i=0; i<3; ++i) {
+            int n = cargo[s][choice[s]][i];
+            load->goal[i] += n;
+            stops[s].quantity[i] = n;
+            stops[s].pay += quote(load->item[i],order->day,n);
+        }
+        load->quote += stops[s].pay;
+    }
+}
+
+/* The plan locks at departure. Validate all remaining stops, including
+   purse capacity, both before and after each confirmation. */
+static const char *run_status(const Order *order, const Load *load, const Batch *stops, int sent,
+                              const Sim *sim, const Receipt *receipt, char *line) {
+    const Realm *realm = sim->realm;
+    if (receipt->units != 6*sent)
+        return "REOPEN WAGON FOR A FRESH RECEIPT";
+    unsigned elapsed = (realm->day - (unsigned)order->day) & 63;
+    if (elapsed >= 4) {
+        int days = 64 - (int)elapsed;
+        char *end = NUMBER(append(append(line,goods[order->premium])," PREMIUM IN "),days);
+        append(end, days == 1 ? " DAY" : " DAYS");
+        return line;
+    }
+    if (load->quote != load->target) {
+        int diff = load->quote - load->target;
+        char *end = NUMBER(append(line,diff>0 ? "OVER BY " : "UNDER BY "),diff>0 ? diff : -diff);
+        append(end,"  /  CHANGE A LOAD");
+        return line;
+    }
+    for (int i=0; i<3; ++i) {
+        int item = load->item[i], expected = 0;
+        for (int s=0; s<sent; ++s)
+            expected += stops[s].quantity[i];
+        if (receipt->opening[item]-realm->goods[item] != expected)
+            return "CARGO CHANGED  /  REOPEN WAGON";
+    }
+    if (sent == 3)
+        return receipt->paid == load->target ? "CROWN RUN COMPLETE" : "CHECK RECEIPT";
+    Batch remaining;
+    const char *status = order_state(order,load,sim,receipt,&remaining,line);
+    return remaining.pay ? (const char *)0 : status;
+}
+
+/* Repaint only on input. The wagon advances once per confirmed sale. */
+enum { CART=3, CROWN };
+static void emblem(int x, int y, int id) {
+    static const u16 palette[] = {INK, WHITE, DIM, GOLD, RGB(23,12,5),
+                                  RGB(11,24,31), RGB(31,10,8)};
+    static const char stamps[][11][12] = {
+        { /* Ferry at the pier */
+            ".....3.....",
+            "....13.....",
+            "...1132....",
+            "..111322...",
+            ".11113222..",
+            ".....3.....",
+            "33333333333",
+            ".444444444.",
+            "..4444444..",
+            "555..55..55",
+            "...55..55..",
+        },
+        { /* Windmill */
+            "..11.......",
+            "..11....11.",
+            "...11..111.",
+            "....1.11...",
+            "....636....",
+            "...1161....",
+            "..11.611...",
+            ".112232211.",
+            "...11121.1.",
+            "...14321...",
+            "..2243222..",
+        },
+        { /* Keep */
+            ".....3666..",
+            ".....36....",
+            "1.1..3..1.1",
+            "111.....111",
+            "222.1.1.222",
+            "13111111131",
+            "11122222111",
+            "22111311221",
+            "11113331111",
+            "12214341221",
+            "22224442222",
+        },
+        { /* Covered wagon */
+            "..111111...",
+            ".11111112..",
+            "111111122..",
+            "111111122..",
+            "222222222..",
+            "433333334..",
+            "44444444433",
+            ".4444444...",
+            ".33...33...",
+            "3443.3443..",
+            ".33...33...",
+        },
+        {
+            ".....3.....",
+            "1...333...1",
+            "33...3...33",
+            "333.333.333",
+            ".333333333.",
+            ".335333533.",
+            ".333363333.",
+            ".433333334.",
+            ".444444444.",
+            ".333333333.",
+            ".444444444.",
+        },
+    };
+    for (int row=0; row<11; ++row) {
+        const char *p = stamps[id][row];
+        for (int start=0; start<11;) {
+            int end = start+1;
+            while (p[start] == p[end]) ++end;
+            if (p[start] != '.')
+                RECT(x+start,y+row,end-start,1,palette[p[start]-'0']);
+            start = end;
+        }
+    }
+}
+
+static void draw_run(const Order *order, const Load *load, const Batch *stops, const int *choice,
+                     int cursor, int sent, const Receipt *receipt, const Realm *realm,
+                     const char *status, int hint) {
+    static const char *const place[] = {"PIER","MILL","KEEP"};
+    char line[64];
+    RECT(0,0,240,160,INK);
+    RECT(0,0,240,16,PANEL);
+    emblem(9,2,CROWN);
+    TEXT(26,4,"CROWN RUN",GOLD,1);
+    TEXT(116,4,order->name,WHITE,1);
+    char *end = NUMBER(append(line,"PLAN +"),load->quote);
+    NUMBER(append(end,"  TARGET +"),load->target);
+    TEXT(9,22,line,load->quote == load->target ? MINT : WHITE,1);
+    for (int i=0; i<4; ++i) {
+        int x = 148+i*25;
+        if (i) RECT(x-14,25,14,1,i<=sent ? MINT : PANEL);
+        if (i==sent) emblem(x,20,CART);
+        else RECT(x+3,23,5,5,i<sent ? MINT : DIM);
+    }
+    for (int s=0; s<3; ++s) {
+        int y = 39+s*16;
+        int active = s == (sent ? sent : cursor);
+        int color = s < sent ? MINT : active ? GOLD : WHITE;
+        if (active) RECT(6,y-4,228,15,PANEL);
+        end = append(line,place[s]);
+        NUMBER(append(end," "),choice[s]+1);
+        emblem(10,y-2,s);
+        TEXT(27,y,line,color,1);
+        list_goods(line,load,stops[s].quantity);
+        TEXT(70,y,line,color,1);
+        NUMBER(append(line,"+"),stops[s].pay);
+        TEXT(198,y,line,color,1);
+    }
+    if (!sent) {
+        /* Show the proposed cargo against live stock before launch. */
+        for (int i=0; i<3; ++i) {
+            int item = load->item[i], have = realm->goods[item];
+            int x = 10 + i*76;
+            TEXT(x,88,goods[item],DIM,1);
+            end = NUMBER(line,load->goal[i]);
+            NUMBER(append(end," / "),have);
+            TEXT(x,99,line,have < load->goal[i] ? GOLD : MINT,1);
+        }
+    } else {
+        end = NUMBER(line,sent);
+        NUMBER(append(end,"/3 SENT  +"),receipt->paid);
+        TEXT(10,93,line,MINT,1);
+        for (int i=0; i<3; ++i)
+            RECT(148+i*28,93,25,7,i<sent ? MINT : PANEL);
+    }
+    if (!sent && hint) {
+        list_goods(append(line,"KIT NEEDS "),load,order->hint);
+        TEXT(10,116,line,GOLD,1);
+    } else {
+        if (!status) {
+            end = append(line,"A TO REVIEW  /  NEXT STOP  ");
+            append(end,place[sent]);
+        }
+        TEXT(10,116,status ? status : line,status && sent<3 ? GOLD : MINT,1);
+    }
+    if (!sent)
+        TEXT(10,130,hint ? "PLAN / HAVE     SELECT HIDE HINT" : "PLAN / HAVE     SELECT KIT'S HINT",DIM,1);
+    else if (sent<3)
+        TEXT(10,130,"B ENDS THE TRIP WITH SALES SO FAR",DIM,1);
+    else
+        TEXT(10,130,order->ending,WHITE,1);
+    RECT(0,143,240,17,PANEL);
+    TEXT(9,148,sent == 3 ? "B CLOSE RECEIPT" : sent ? "A NEXT SALE   B CLOSE RECEIPT" :
+         "UP/DN STOP   L/R LOAD   A SEND   B BACK",WHITE,1);
+    PRESENT();
+}
+
+static int crown_run(const Order *order, Sim *sim, Receipt *receipt) {
+    int choice[3] = {1,1,1};
+    int cursor = 0, sent = 0, hint = 0;
+    u16 previous = KEYS();
+    for (;;) {
+        Load load;
+        Batch stops[3];
+        char line[64];
+        itinerary(order,choice,&load,stops);
+        const char *status = run_status(order,&load,stops,sent,sim,receipt,line);
+        draw_run(order,&load,stops,choice,cursor,sent,receipt,sim->realm,status,hint);
+        u16 pressed;
+        do {
+            WAIT();
+            u16 keys = KEYS();
+            pressed = keys & ~previous;
+            previous = keys;
+        } while (!(pressed & (A|B|SELECT|UP|DOWN|LEFT|RIGHT|L|R)));
+        if (pressed & B) return sent;
+        if (pressed & A) {
+            hint = 0;
+            if (!status && sent < 3) {
+                if (confirm_sale(&load,&stops[sent]) &&
+                    !run_status(order,&load,stops,sent,sim,receipt,line)) {
+                    sell(&load,sim,receipt,&stops[sent]);
+                    ++sent;
+                }
+                previous = KEYS();
+            }
+        } else if (!sent) {
+            if (pressed & SELECT) hint = !hint;
+            else if (pressed & DOWN) cursor = cursor == 2 ? 0 : cursor+1;
+            else if (pressed & UP) cursor = cursor ? cursor-1 : 2;
+            else if (pressed & (RIGHT|R)) choice[cursor] = choice[cursor]==2 ? 0 : choice[cursor]+1;
+            else if (pressed & (LEFT|L)) choice[cursor] = choice[cursor] ? choice[cursor]-1 : 2;
+        }
+    }
+}
+
 static int preview(const Realm *realm, Receipt *receipt, const u16 *opening) {
     int due = due_order(realm), index = due, filled = 0, mode = STANDARD;
     Sim *sim = opening ? ((TradeFrame *)((char *)receipt-__builtin_offsetof(TradeFrame,receipt)))->sim : (Sim *)0;
@@ -262,8 +534,8 @@ static int preview(const Realm *realm, Receipt *receipt, const u16 *opening) {
         char message[56];
         const char *status = opening ? order_state(order,&load,sim,receipt,&batch,message) : "";
         const char *controls = !opening ? "L/R ORDER  SEL DUE  B BACK"
-                            : batch.pay ? "L/R ORDER  SEL DUE  START SIZE  A FILL  B BACK"
-                                        : "L/R ORDER  SEL DUE  START SIZE  B BACK";
+                            : batch.pay ? "L/R  SEL DUE  START SIZE  DOWN RUN  A FILL  B BACK"
+                                        : "L/R  SEL DUE  START SIZE  DOWN RUN  B BACK";
         if (filled) {
             status = "ORDER MATCHED  /  B CLOSES THIS RECEIPT";
             controls = "B CLOSE RECEIPT";
@@ -275,11 +547,14 @@ static int preview(const Realm *realm, Receipt *receipt, const u16 *opening) {
             u16 keys = KEYS();
             pressed = keys & ~previous;
             previous = keys;
-        } while (!(pressed & (A|B|START|SELECT|RIGHT|R|LEFT|L)));
+        } while (!(pressed & (A|B|START|SELECT|RIGHT|R|LEFT|L|DOWN)));
         if (pressed & B || (!opening && (pressed & (A|START))))
             return filled;
         if (filled) continue;
-        if (pressed & START)
+        if (opening && (pressed & DOWN)) {
+            if (crown_run(order,sim,receipt)) return 1;
+            previous = KEYS();
+        } else if (pressed & START)
             mode = mode == GUILD ? STANDARD : mode+1;
         else if (pressed & SELECT)
             index = due;
