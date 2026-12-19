@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import struct
 
-REVISION = 'ea8ef3f5ecdc5f998d78acc096cc71f40241fa28'
+REVISION = '4fcefee497a5ebf8a0e085f9dbe46e598aae95db'
 SPAN = (0x1113000, 0x1800000)
 HIGH = 0x1ba0000
 HERE = Path(__file__).resolve().parent
@@ -134,13 +134,20 @@ void hd_world_draw(uint8_t *p,const Story *s,unsigned frame){''')
     danny_return();
  }''')
 
-    # Keep the complete film and arena. Prebake opponents and settled player
-    # stances. All other poses and all street views use the original native
-    # painters that already handle a cache miss on the standalone cartridge.
+    # Keep the complete film and arena. Prebake opponents, every settled
+    # player stance and action, and the guard poses Danny passes through on a
+    # sidestep or a knockback step. Those in-between poses were painted live,
+    # which made every sidestep drop frames. Ring poses and attacks thrown
+    # mid-step still use the native painters, which handle a cache miss.
     exporter = d/'tools/build_fighter_cache.c'
     edit(exporter, ' players(1);', ' /* Ring poses are drawn by hd_arena_fighter_model. */')
-    edit(exporter, '   int x=brawl_lateral', '   if(from!=lane)continue;\n   int x=brawl_lateral')
-    edit(exporter, '    int z=brawl_depth', '    if(dep)continue;\n    int z=brawl_depth')
+    edit(exporter, '    int z=brawl_depth', '    if(dep&&from!=lane)continue;\n    int z=brawl_depth')
+    edit(exporter, ' if(ring&&!settled&&!planted)return;',
+         ' if(gx)return; /* Sidestep frames keep only the guard poses. */\n'
+         ' if(ring&&!settled&&!planted)return;')
+    edit(exporter, ' if((!planted&&!settled)||(ring&&!settled))return;',
+         ' if(!settled)return; /* Knockback steps keep guard and recoil only. */\n'
+         ' if((!planted&&!settled)||(ring&&!settled))return;')
 
 
 def build(source, d, storage=HERE/'danny_store.c'):
