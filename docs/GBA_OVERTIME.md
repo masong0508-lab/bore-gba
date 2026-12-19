@@ -66,6 +66,7 @@ Press **Start**, then **R** on the bay list for **Precision Shift**. Pick a card
 | Crosstown | 10, 17, 23 | 38 | 40 |
 | Mirror Run | M25, M26, M27 | 63 | 63 |
 | Grand Tour | 06, M12, 18, M24, 30 | 78 | 80 |
+| Night Owl | 04, M11, 16, M22 | 41 | 44 |
 
 M marks a mirrored bay. Walking is free. The guide and undo are disabled during Precision Shift. Each card has its own best for this visit. Runs leave your wages and bay medals alone.
 
@@ -113,7 +114,7 @@ In an active mission journal, hold **R** for the Gold Watch or **L+R** for the n
 
 ### Lockstep
 
-In the Watch Journal press **Start**, then **Up** or **Down** at Watch Relay. Choose one of six boards with **Left/Right** and press **A**. Each turn slides the locks one place right. Pick an unlocked dial with **Left/Right** and turn with **A**. **L+R** finds a shortest move. **Up** undoes both the turn and the lock movement. **Down** retries. Your best scores last for this visit.
+In the Watch Journal press **Start**, then **Up** or **Down** at Watch Relay. Choose one of ten boards with **Left/Right** and press **A**. Each turn slides the locks one place right. Pick an unlocked dial with **Left/Right** and turn with **A**. **L+R** finds a shortest move. **Up** undoes both the turn and the lock movement. **Down** retries. Your best scores last for this visit.
 
 ### Watch Relay
 
@@ -124,6 +125,8 @@ Press **Start** in the Watch Journal. Choose a route with **Left/Right**. Each r
 | First Light | 14 | 22 |
 | Ghost Train | 16 | 20 |
 | Encore | 21 | 21 |
+| Late Shift | 24 | 28 |
+| Homecoming | 33 | 36 |
 
 Use **A** to play or advance, **Up** to undo, **L+R** for a hint and **Down** to restart the whole relay. **Select** changes the portrait. **B** returns to the route list, then the journal. Relay records last for the visit and leave practice scores intact.
 

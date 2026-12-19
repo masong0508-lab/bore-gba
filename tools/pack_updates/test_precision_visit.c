@@ -104,8 +104,9 @@ int main(void){
  solve_contract(0);expect(92,91,"81",PAPER,1);tap(R);
  solve_contract(1);expect(92,91,"81",PAPER,1);tap(BACK);
  card("ANNEX TRIO","83","81","81");
+ tap(LEFT);card("NIGHT OWL","44","41","--");
  tap(LEFT);card("GRAND TOUR","80","78","--");
- tap(RIGHT);tap(RIGHT);card("EARLY BIRD","22","18","--");tap(A);
+ tap(RIGHT);tap(RIGHT);tap(RIGHT);card("EARLY BIRD","22","18","--");tap(A);
  stage(3,0,"22","08",0);tap(BACK);card("EARLY BIRD","22","18","--");tap(A);
  stage(3,0,"22","08",0);stage(5,0,"18","10",0);stage(8,0,"12","12",1);
  expect(92,91,"18",PAPER,1);tap(A);
@@ -118,13 +119,18 @@ int main(void){
  tap(RIGHT);card("GRAND TOUR","80","78","--");tap(A);
  stage(6,0,"80","09",0);stage(12,1,"73","13",0);stage(18,0,"62","16",0);
  stage(24,1,"48","19",0);stage(30,0,"31","31",1);
- expect(92,91,"78",PAPER,1);tap(BACK);tap(BACK);
+ expect(92,91,"78",PAPER,1);tap(A);
+ tap(RIGHT);card("NIGHT OWL","44","41","--");tap(A);
+ stage(4,0,"44","08",0);stage(11,1,"39","13",0);stage(16,0,"29","15",0);
+ stage(22,1,"17","17",1);
+ expect(92,91,"41",PAPER,1);tap(BACK);tap(BACK);
  /* Re-enter from the manual. Per-card records survive a return to bay select. */
  tap(START);tap(R);card("ANNEX TRIO","83","81","81");
  tap(RIGHT);card("EARLY BIRD","22","18","18");
  tap(RIGHT);card("CROSSTOWN","40","38","38");
  tap(RIGHT);card("MIRROR RUN","63","63","63");
- tap(RIGHT);card("GRAND TOUR","80","78","78");tap(BACK);
+ tap(RIGHT);card("GRAND TOUR","80","78","78");
+ tap(RIGHT);card("NIGHT OWL","44","41","41");tap(BACK);
  expect(10,8,"MIR",SUN,1);expect(200,73,"--",PAPER,1);
  stockroom();
  tap(L);expect(200,73,"04",PAPER,1);tap(BACK);

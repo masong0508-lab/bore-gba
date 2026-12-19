@@ -107,6 +107,14 @@ LOCKSTEP = (
      (0,1,0,0), (2,0,3,1), (7,3,13,11), 1, 10),
     ('LOCKING UP', 'THE WATCH STOPS TO LET YOU SLEEP',
      (3,2,2,3), (2,3,1,0), (7,6,12,14), 1, 11),
+    ('NIGHT BUS', 'THE LAST STOP IS YOUR OWN STREET',
+     (3,1,3,3), (2,2,3,3), (5,10,4,12), 2, 9),
+    ('GARDEN GATE', 'THE ROSES WAITED ALL WINTER',
+     (0,1,3,2), (1,0,1,2), (3,11,6,12), 1, 11),
+    ('CLOCK TOWER', 'THE TOWN SETS ITS WATCH BY YOURS',
+     (3,3,2,0), (3,3,2,3), (13,2,14,10), 2, 12),
+    ('FRONT DOOR', 'THE KEY STILL FITS AFTER ALL',
+     (3,1,1,3), (3,2,0,2), (9,3,5,13), 2, 12),
 )
 
 def hand_code(hands):
@@ -182,7 +190,7 @@ def apply(rom):
     rom[HOOK:HOOK+4]=_bl(HOOK,ENTRY)
     return dict(watch_puzzles=len(NOTES)+len(APPOINTMENTS),reverse_puzzles=len(NOTES)+len(APPOINTMENTS),
                 watch_journal='L+R in the mission journal, or L+Down inside the Watch',appointments=len(APPOINTMENTS),
-                watch_relay='Start in the Watch Journal',watch_relay_routes=3,watch_relay_stops_per_route=3,
+                watch_relay='Start in the Watch Journal',watch_relay_routes=5,watch_relay_stops_per_route=3,
                 watch_lockstep='Up/Down on Watch Relay',watch_lockstep_boards=len(LOCKSTEP),
                 watch_cameo=True,watch_rows=6,watch_bytes=len(block),open='Hold R in the active EP8 mission journal')
 

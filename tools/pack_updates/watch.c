@@ -285,12 +285,14 @@ static void lock_header(const LockVisit *visit,int page,const B *look){
     text(8,5,"LOCKSTEP",GOLD);portrait(214,0,1,look);
     text(125,5,"BOARD",DUST);num(170,5,page+1,LIGHT);text(182,5,"/",DUST);num(188,5,LOCK_BOARDS,LIGHT);
     int medals=0;
+    /* One medal bar per board across the same 216-pixel strip. */
+    enum { STEP=216/LOCK_BOARDS };
     for(int i=0;i<LOCK_BOARDS;i++){
         int best=visit->best[i];
         int gold=best==locks[i].dial.par;
         medals+=gold;
-        box(13+36*i,20,34,2,!best?SLATE:gold?GOLD:MINT);
-        if(i==page)box(13+36*i,22,34,1,LIGHT);
+        box(13+STEP*i,20,STEP-2,2,!best?SLATE:gold?GOLD:MINT);
+        if(i==page)box(13+STEP*i,22,STEP-2,1,LIGHT);
     }
     if(medals==LOCK_BOARDS)text(68,5,"ALL GOLD",MINT);
     mid(27,locks[page].name,LIGHT);
@@ -408,7 +410,9 @@ typedef struct {
 static const Relay routes[]={
     {"FIRST LIGHT","THE DRIVER SAVED YOU THE FIRST ROLL",{21,-1,22},8},
     {"GHOST TRAIN","A COLD HAND PUNCHES YOUR TICKET",{9,-26,23},4},
-    {"ENCORE","THE KETTLE TAKES A SECOND BOW",{-24,10,-25},0}
+    {"ENCORE","THE KETTLE TAKES A SECOND BOW",{-24,10,-25},0},
+    {"LATE SHIFT","THE NIGHT GUARD WAVES YOU HOME",{17,-3,-22},4},
+    {"HOMECOMING","EVERY CLOCK IN THE HOUSE AGREES",{-8,26,-23},3}
 };
 enum { ROUTES=sizeof routes/sizeof routes[0] };
 typedef struct {B selected,best[ROUTES];LockVisit lock;} RelayVisit;

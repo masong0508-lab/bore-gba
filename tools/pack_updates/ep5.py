@@ -43,7 +43,7 @@ def apply(rom):
     return dict(resident_appearance_locked=True,title_guest_look=True,
                 stockroom_bays=6,stockroom_mirrors=6,stockroom_session_only=True,
                 stockroom_key="START then L on bay preview",
-                precision_bays=[28,29,30],precision_budget=83,precision_cards=5,precision_selector="LEFT/RIGHT on briefing",precision_session_only=True,standalone_locker_parts=[6,8,6,6,4,5],standalone_locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,session_best_bays=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='EP4 Bortua Fighter',launch='Title or active life: Expansion Packs, tile 5')
+                precision_bays=[28,29,30],precision_budget=83,precision_cards=6,precision_selector="LEFT/RIGHT on briefing",precision_session_only=True,standalone_locker_parts=[6,8,6,6,4,5],standalone_locker_key="SELECT on bay preview",bays=30,zones=5,clean_medals=30,session_best_bays=30,push_undo=True,guide=True,blocked_warnings=True,bytes=len(b),requires='EP4 Bortua Fighter',launch='Title or active life: Expansion Packs, tile 5')
 
 def verify_gameplay(rom):
     assert rom[OFFSET:OFFSET+8]==HEADER
