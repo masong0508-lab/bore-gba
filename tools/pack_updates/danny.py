@@ -137,11 +137,17 @@ void hd_world_draw(uint8_t *p,const Story *s,unsigned frame){''')
     # Keep the complete film and arena. Prebake opponents, every settled
     # player stance and action, and the guard poses Danny passes through on a
     # sidestep or a knockback step. Those in-between poses were painted live,
-    # which made every sidestep drop frames. Ring poses and attacks thrown
-    # mid-step still use the native painters, which handle a cache miss.
+    # which made every sidestep drop frames. The Park Shed ring keeps its
+    # settled stances and close-range attacks; without them the ring ran at
+    # about 11 frames a second. Attacks thrown mid-step and the ring's
+    # sidestep and far-range poses still use the native painters, which
+    # handle a cache miss.
     exporter = d/'tools/build_fighter_cache.c'
-    edit(exporter, ' players(1);', ' /* Ring poses are drawn by hd_arena_fighter_model. */')
-    edit(exporter, '    int z=brawl_depth', '    if(dep&&from!=lane)continue;\n    int z=brawl_depth')
+    edit(exporter, '   int x=brawl_lateral', '   if(ring&&from!=lane)continue;\n   int x=brawl_lateral')
+    edit(exporter, '    int z=brawl_depth', '    if(dep&&(ring||from!=lane))continue;\n    int z=brawl_depth')
+    edit(exporter, ' if((!planted&&!settled)||(ring&&!settled))return;',
+         ' if((!planted&&!settled)||(ring&&!settled))return;\n'
+         ' if(ring&&z!=BRAWL_CLOSE)return; /* Ring attacks land from close range. */')
     edit(exporter, ' if(ring&&!settled&&!planted)return;',
          ' if(gx)return; /* Sidestep frames keep only the guard poses. */\n'
          ' if(ring&&!settled&&!planted)return;')
