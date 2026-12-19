@@ -352,12 +352,14 @@ def verify_relays(rom):
     # Positive numbers are clockwise, negatives rewind. Replaying the first
     # run with a four-turn detour should retain the lower visit record.
     runs = (
-        ('FIRST LIGHT', (21,-1,22), 22, 14, 0),
-        ('FIRST LIGHT', (21,-1,22), 22, 14, 4),
-        ('GHOST TRAIN', (9,-26,23), 20, 16, 4),
-        ('ENCORE', (-24,10,-25), 21, 21, 0),
+        ('FIRST LIGHT', (21,-1,22), 22, 14, 0, False),
+        ('FIRST LIGHT', (21,-1,22), 22, 14, 4, True),
+        ('GHOST TRAIN', (9,-26,23), 20, 16, 4, True),
+        ('ENCORE', (-24,10,-25), 21, 21, 0, True),
+        ('LATE SHIFT', (17,-3,-22), 28, 24, 0, True),
+        ('HOMECOMING', (-8,26,-23), 36, 33, 0, False),
     )
-    for name, route, budget, par, extra in runs:
+    for name, route, budget, par, extra, advance in runs:
         start(name,budget)
         spent = 0
         for stop, board in enumerate(route):
@@ -411,7 +413,7 @@ def verify_relays(rom):
         assert game.screen_text(48,105,2) == f'{spent:02}'
         assert game.screen_text(200,105,2) == ('14' if name=='FIRST LIGHT' else f'{spent:02}')
         game.tap(1)
-        if extra:
+        if advance:
             game.tap(16)
     game.tap(16)  # wrap to First Light with its best still in place
     centered(24,'FIRST LIGHT')
@@ -431,7 +433,7 @@ def verify_relays(rom):
     game.tap(2)
     game.tap(2)
     game.leave()
-    return dict(native_relay_routes=3, native_relay_stops=9, native_relay_undo_retry=True,
+    return dict(native_relay_routes=5, native_relay_stops=15, native_relay_undo_retry=True,
                 native_relay_visit_bests=True, native_relay_practice_preserved=True)
 
 
@@ -439,7 +441,7 @@ class LockstepTests(unittest.TestCase):
     def test_every_lock_position_has_an_optimal_legal_hint(self):
         # Prove the distance recurrence independently on the forward game
         # graph. Every non-final step must descend to a goal by exactly one.
-        self.assertEqual([row[-1] for row in watch.LOCKSTEP], [3,5,7,8,10,11])
+        self.assertEqual([row[-1] for row in watch.LOCKSTEP], [3,5,7,8,10,11,9,11,12,12])
         for name, _, start, target, masks, first, par in watch.LOCKSTEP:
             n = len(start)
             moves = watch.lock_table(masks, target)

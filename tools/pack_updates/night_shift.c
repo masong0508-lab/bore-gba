@@ -448,7 +448,8 @@ static const Contract contracts[]={
  {"EARLY BIRD",3,22,{3,5,8}},
  {"CROSSTOWN",3,40,{10,17,23}},
  {"MIRROR RUN",3,63,{-25,-26,-27}},
- {"GRAND TOUR",5,80,{6,-12,18,-24,30}}
+ {"GRAND TOUR",5,80,{6,-12,18,-24,30}},
+ {"NIGHT OWL",4,44,{4,-11,16,-22}}
 };
 enum { CARDS=sizeof contracts/sizeof *contracts };
 enum PrecisionScreen { BRIEF, FLOOR, CHECKPOINT, OVER_BUDGET, JAMMED, COMPLETE };
