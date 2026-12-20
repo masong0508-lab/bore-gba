@@ -1,4 +1,11 @@
 # BORE 1 current build and continuation
+
+## December 19, 2026 • BOREagotchi! on Game Boy Advance
+
+Starting revision `6f7df4187cd8f52e20d1c29c7d7139a84dae4601` already includes the head of PR 106. EP7 has two editions. The linked version starts at `source/gotchi.h`. The separate December 9 update starts at `tools/pack_updates/ep7_handheld.c` and uses the original row pointers patched by `ep7.py`. Both use `source/gotchi_case.h` for the shaded case, hatch progress and hunger and happiness meters. The linked game also restores the sleepy eyes, gives the two direction games clear arrow cues, improves dark-screen readability and clears timed prompts on return. No changes to the 20-byte pet record, pack IDs, UI key bindings or SNES builders.
+
+Local checks cover 4,608 scene and palette combinations, 200 meter and icon states, 62,208 costume and facing pairs, 290 game routes and 32,000 care states in `tools/test_gotchi_games.py`. The December 9 Thumb overlay passed 256 game routes and 42 exact direction poses in `ep7.verify_gameplay`. In mGBA 0.10.5, open Expansions, go left twice, press A, then Up and A for The Handheld. Both versions hatched the egg, opened Pocket Parts, applied an outfit and returned to the pack menu. Local builds used GCC 14.2.1 with the devkitPro GBA startup object, gbafix and a separate four-byte EWRAM definition of the startup library's `fake_heap_end` for Debian newlib. Check the hosted package workflows and physical cartridge timing before release. The December 9 BPS stays separate from the linked cartridge.
+
 ## December 13, 2026 • BORE for Super NES M65
 
 Parent d4c25d5ba5f6528989eab61ef521dbbeedbc7af5 contains M64 and the GBA Pier Mix. [M65](snes/bore1/milestone65/README.md) leaves GBA, the older builders and M61 input hashes untouched. Use the M65 Actions run for the standard and conservative cartridges. The publish job checks the exact player manifest after the gameplay, inherited and audio jobs, adds versioned downloads to the existing latest release and compares the downloaded bytes.

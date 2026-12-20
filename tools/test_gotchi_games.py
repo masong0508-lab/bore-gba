@@ -3,7 +3,7 @@
 
 Checks the eight games and their rewards/cancellation, every pet art form,
 legacy save bytes, removed-pack suspension, and exact LCD pixels versus the
-previous full-grid renderer. Draw counts are work measurements, not GBA FPS.
+scalar full-grid renderer. Draw counts are work measurements, not GBA FPS.
 """
 from pathlib import Path
 import os
@@ -238,23 +238,33 @@ static void old_art(const char *const *art,int h,int x0,int y0,int flip){
 }
 static void old_scene(int fr,int look){
     memset(old_dot,0,sizeof old_dot); int bob=fr&1;
-    int x=12+((fr>>1)%3==0?-2:(fr>>1)%3==1?0:2); if(look) x=12;
+    /* Independent left edge of the reflected 16-dot cell per stage. */
+    static const int left[2][5]={{10,11,10,9,9},{10,5,6,7,7}};
+    int flip=look?look<0:(fr&2)!=0;
+    int x=left[flip][go.stage]+(look?0:(fr>>1)%3==0?-2:(fr>>1)%3==1?0:2);
     if(!(go.fl&GF_ON)) return;
     if((go.fl&GF_SLEEP)&&(go.fl&GF_DARK)){ old_art(gaZ,5,24,2+bob,0); return; }
-    int flip=look?look<0:(fr&2)!=0;
     switch(go.stage){
     case GS_EGG: old_art(gaEgg[bob],12,10,3,0); break;
-    case GS_BABY: old_art(gaBaby,8,x+2,7-bob,flip); break;
-    case GS_CHILD: old_art(gaChild,10,x+1,5-bob,flip); break;
+    case GS_BABY: old_art(gaBaby,8,x,7-bob,flip); break;
+    case GS_CHILD: old_art(gaChild,10,x,5-bob,flip); break;
     case GS_TEEN: old_art(gaTeen[go.form&1],12,x,3-bob,flip); break;
-    default: old_art(gaAdult[go.form<3?go.form:0],14,x,1+(go.form==1?1:-bob)+1,flip); break;
+    default: old_art(gaAdult[go.form<3?go.form:0],14,x,2-bob,flip); break;
+    }
+    if(look){
+        int tip=look<0?0:31,dir=look<0?1:-1;
+        for(int n=0;n<5;n++){
+            old_dot[8][tip+n*dir]=1;
+            old_dot[6+n][tip+(n<2?2-n:n-2)*dir+dir]=1;
+        }
+        return;
     }
     for(int i=0;i<go.poop;i++) old_art(gaPoop,4,28-(i&1)*4,12-(i>>1)*5,0);
     if(go.fl&GF_SICK) old_art(gaSkull,5,1,1,0);
     if(go.fl&GF_SLEEP) old_art(gaZ,5,24,1,0);
 }
 static void reference_lcd(u16 *dst,int dark){
-    u16 bg=dark?RGB(5,8,4):RGB(19,23,14),on=dark?RGB(9,12,7):RGB(4,6,3),off=dark?RGB(6,9,5):RGB(17,21,12);
+    u16 bg=dark?RGB(5,8,4):RGB(19,23,14),on=dark?RGB(17,21,12):RGB(4,6,3),off=dark?RGB(6,9,5):RGB(17,21,12);
     for(int y=GL_Y-4;y<GL_Y+16*GL_P+4;y++) for(int x=GL_X-4;x<GL_X+32*GL_P+4;x++) dst[y*SW+x]=bg;
     for(int y=0;y<16;y++) for(int x=0;x<32;x++) for(int dy=0;dy<GL_P-1;dy++) for(int dx=0;dx<GL_P-1;dx++)
         dst[(GL_Y+y*GL_P+dy)*SW+GL_X+x*GL_P+dx]=(goDot[y]&(1u<<x))?on:off;
@@ -288,6 +298,37 @@ static void pictures(void){
     // A fresh handheld entry cannot inherit a cache from its previous room/UI.
     memset(fb,0x5d,sizeof fb); goBody(); rect_calls=0; exact_lcd(1); assert(rect_calls==513);
     printf("%d exact pet scene/palette cases, 3136 clipped-art cases and LCD/UI invalidation routes passed\n",cases);
+}
+static void case_pixels(void){
+    fixture();
+    goBody(); goScene(0,0); goLcd(0);
+    Gotchi original=go;
+    static u16 glass[72][136];
+    for(int y=0;y<72;y++)memcpy(glass[y],&fb[(46+y)*SW+52],sizeof glass[y]);
+    for(int hun=0;hun<=4;hun++)for(int hap=0;hap<=4;hap++){
+        go.hun=hun; go.hap=hap;
+        for(int sel=0;sel<8;sel++){
+            goIcons(sel);
+            for(int i=0;i<4;i++){
+                int y=(105-9*i)*SW;
+                assert(fb[y+25]==(i<hun?GO_MINT:RGB(8,10,17)));
+                assert(fb[y+209]==(i<hap?GO_CORAL:RGB(8,10,17)));
+            }
+            for(int y=0;y<72;y++)assert(!memcmp(glass[y],&fb[(46+y)*SW+52],sizeof glass[y]));
+        }
+    }
+    go=original; go.stage=GS_EGG;
+    for(int tick=0;tick<=20;tick++){
+        go.age=tick;
+        if(tick==20)go.stage=GS_BABY;
+        goIcons(2);
+        for(int x=0;x<116;x++)assert(fb[41*SW+62+x]==(tick<20&&x<tick*116/20?GO_GOLD:GO_PANEL));
+    }
+    go=original;go.fl|=GF_SLEEP|GF_DARK;driver=DR_PARTS;
+    partAt=0;partCount=2;partKeys[0]=0;partKeys[1]=K_B;
+    assert(goRun()==GS_CHILD&&goLcdDark&&partAt==2);
+    assert(fb[(GL_Y+8)*SW+GL_X+96]==RGB(17,21,12));
+    printf("200 meter/icon states, hatch transition and first sleeping frame passed\n");
 }
 static void rendering_work(void){
     fixture(); go.stage=GS_ADULT; go.form=0; rect_calls=pixel_writes=0;
@@ -453,6 +494,7 @@ static void rewards(void){
         fixture(); driver=DR_WHICH+id; menu_choice=id; cancel_phase=2; cancel_key=K_START;
         Gotchi before=go; u8 saved[sizeof SRAM_BASE]; memcpy(saved,SRAM_BASE,sizeof saved);
         goAct(2); assert(!memcmp(&before,&go,sizeof go)&&!memcmp(saved,SRAM_BASE,sizeof saved)&&!events[GA_PLAY]&&!voices);
+        assert(!goMT&&!goMa&&!goMb);
     }
     fixture(); menu_choice=-1; goAct(2); assert(!events[GA_PLAY]&&go.age==1);
     fixture(); go.stage=GS_EGG; goAct(2); assert(!menu_calls&&!events[GA_PLAY]);
@@ -546,7 +588,10 @@ static void pocketParts(void){
     const u16 apply[]={0,K_RIGHT,0,K_DOWN,0,K_LEFT,0,K_A};
     edit_parts(apply,sizeof apply/sizeof *apply);
     assert(goKit==(GP_ON|gp_step(gp_step(seed,0,1),1,-1)));
-    assert(gp_pose(a,goKit,go.stage,0,1,0));goScene(0,1);assert(!memcmp(a,goDot,sizeof a));
+    assert(gp_pose(a,goKit,go.stage,0,1,0));goScene(0,1);
+    static const u8 arrow[5]={2,4,31,4,2};
+    for(int n=0;n<5;n++)a[6+n]|=(u32)arrow[n]<<27;
+    assert(!memcmp(a,goDot,sizeof a));
     exact_lcd(0);
     u16 worn=goKit;
     const u16 cancel[]={0,K_LEFT,0,K_B};edit_parts(cancel,4);assert(goKit==worn);
@@ -554,7 +599,7 @@ static void pocketParts(void){
     assert(!memcmp(&before,&go,sizeof go)&&!memcmp(saved,SRAM_BASE,sizeof saved)&&!memcmp(beforeLook,look,sizeof look));
     printf("Pocket Parts: %d original costume/stage/facing pairs, actual apply/cancel/remove, LCD and source-save isolation passed\n",cases);
 }
-int main(void){ pictures(); rendering_work(); fireflyMath(); trailMath(); trailDistances(); dashMath(); pocketParts(); games(); rewards(); careChecklist(); saves_and_loss(); return 0; }
+int main(void){ pictures(); case_pixels(); rendering_work(); fireflyMath(); trailMath(); trailDistances(); dashMath(); pocketParts(); games(); rewards(); careChecklist(); saves_and_loss(); return 0; }
 '''
 
 

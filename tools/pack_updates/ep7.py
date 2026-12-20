@@ -778,20 +778,32 @@ def verify_gameplay(rom):
                     checksum=(checksum*5+value)&255
                 assert saved==b'GO'+after+bytes([0,checksum])
     saving=False
-    # Now run the real goScene with all seven post-hatch forms.
+    # Check both directions, including the feet, against each source
+    # pose at the expected center. The two cue lanes must stay clear.
+    layouts={(1,0):(0x1d60,11,7),(2,0):(0x1d38,10,5),
+             (3,0):(0x1e98,9,3),(3,1):(0x1ec8,9,3),
+             (4,0):(0x1df0,9,2),(4,1):(0x1e28,9,2),(4,2):(0x1e60,9,2)}
     looks=0
     for stage,form in ((1,0),(2,0),(3,0),(3,1),(4,0),(4,1),(4,2)):
      for offset in (0x175C,0x190E,0x1B18):
       for look in (-1,1):
         init()
         uc.mem_write(DOT+64,bytes([stage,form])+bytes(7)+bytes([32])+bytes(6))
-        uc.reg_write(R0,1)
+        bob=int(offset==0x175C)
+        uc.reg_write(R0,bob)
         uc.reg_write(R1,look&0xffffffff)
         uc.emu_start(BASE+offset+1,0,count=20000)
         assert done==offset+4 and uc.reg_read(SP)==fp
         arrow=[8,4,31,4,8] if look<0 else [2,4,31,4,2]
+        art,x0,y0=layouts[stage,form]
+        expected=[0]*16
+        for y,line in enumerate(ART[art]):
+            for x,ch in enumerate(line):
+                if ch=='#':
+                    expected[y0-bob+y]|=1<<(x0+x if look>0 else 31-x0-x)
         for y,v in enumerate(arrow):
-          assert ((rows()[6+y]>>(0 if look<0 else 27))&31)==v
+            expected[6+y]|=v<<(0 if look<0 else 27)
+        assert rows()==tuple(expected),(stage,form,bob,look)
         assert sum(r.bit_count() for r in rows())>=29
         looks+=1
     assert looks == 42

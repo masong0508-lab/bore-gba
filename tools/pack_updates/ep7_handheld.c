@@ -28,6 +28,8 @@ typedef unsigned int u32;
 
 enum { A=1, SELECT=4, BACK=2|8, RIGHT=16, LEFT=32, UP=64, DOWN=128, R=256 };
 
+#include "../../source/gotchi_case.h"
+
 /* The case is repainted only after an overlay or a menu. */
 static void bevel(int x,int y,int w,int h,u16 c){
     rect(x+2,y,w-4,h,c);
@@ -74,25 +76,7 @@ static void portrait(void){
     rect(26,33,4,owner[3]%3==2?2:1,owner[17]?PALE:DARK);
 }
 static void meters(void){
-    static const u8 badges[2][8]={{12,4,54,127,127,127,62,20},
-                                  {54,127,127,127,62,28,8,0}};
-    for(int n=0;n<2;n++){
-        int level=pet[4+n],left=n?198:14;
-        u16 color=n?ROSE:AQUA;
-        for(int y=0;y<8;y++)
-            for(int i=0;i<7;i++)if((badges[n][y]>>i)&1)
-                rect(left+7+2*i,52+2*y,2,2,color);
-        for(int i=0;i<4;i++){
-            int y=102-i*9;
-            rect(left+5,y,18,6,i<level?color:RGB(8,10,17));
-            rect(left+5,y,18,1,i<level?PALE:RGB(12,14,20));
-        }
-    }
-    rect(62,41,116,2,FRAME);
-    if(!pet[0]){
-        unsigned age=pet[2];
-        rect(62,41,age<20?age*116/20:116,2,WARM);
-    }
+    goMeters(pet[4],pet[5],!pet[0],pet[2]);
 }
 void care_icons(int selected){
     rect(48,20,144,21,FRAME);
@@ -108,39 +92,11 @@ void shell(void){
     valid=0;
     /* A canceled activity must not leave its round banner over the pet. */
     *(u8 *)0x0203c4d8=0;
-    rect(0,0,240,160,DARK);
-    /* Bevelled enamel, cooling vents, stepped shoulders and rim light. */
-    for(int y=0;y<144;y++){
-        int edge=y<72?y:143-y;
-        int margin=edge<2?25:edge<4?19:edge<7?14:edge<10?10:edge<15?7:edge<21?5:3;
-        u16 col=edge==0?DARK:(y<3?RGB(31,26,22):
-                    y>139?RGB(10,4,13):RGB(30-y/14,14-y/16,18+y/35));
-        rect(margin,11+y,240-margin*2,1,col);
-        rect(margin,11+y,2,1,RGB(31,21,24));
-        rect(238-margin,11+y,2,1,RGB(12,4,15));
-    }
-    for(int side=0;side<2;side++){
-        int x=side?198:14;
-        bevel(x,45,28,74,RGB(31,19,21));
-        bevel(x,43,28,74,DARK);
-        bevel(x+2,45,24,70,FRAME);
-        for(int j=0;j<3;j++){
-            int y=127+4*j;
-            rect(x+6,y+1,16,2,RGB(31,15,20));
-            rect(x+6,y,16,2,RGB(10,3,12));
-        }
-        if(side){
-            bevel(x+9,27,10,10,RGB(14,5,13));
-            bevel(x+10,28,8,8,RGB(24,17,22));
-            rect(x+11,31,6,2,RGB(8,4,10));
-        }else portrait();
-    }
-    bevel(45,16,150,136,RGB(31,19,21));
-    bevel(45,15,150,136,DARK);
-    bevel(47,17,146,132,FRAME);
-    bevel(50,44,140,76,DARK);
-    bevel(51,45,138,74,RGB(12,17,19));
-    rect(52,46,136,72,RGB(17,26,21));
+    goHousing();
+    portrait();
+    bevel(207,27,10,10,RGB(14,5,13));
+    bevel(208,28,8,8,RGB(24,17,22));
+    rect(209,31,6,2,RGB(8,4,10));
     meters();
     /* Only visible between the side meters in a game or on the stat page.
        The action icons cover this area on the regular pet screen. */
@@ -200,18 +156,45 @@ static void dressed(int frame,int facing,u16 kit,int demo){
         for(int k=0;k<12;k++)if(mask[i]>>k&1)
             dots[y+i]|=1u<<(x+(flip?11-k:k));
     }
-    if(demo)return;
+}
+static void status_signs(void){
     static const u8 signs[3][5]={{2,4,7,15,0},{14,21,31,14,10},{7,4,2,1,7}};
     for(int i=0;i<pet[8]&&i<4;i++)
         for(int j=0;j<4;j++)dots[12-5*(i>>1)+j]|=(u32)signs[0][j]<<(28-4*(i&1));
     if(pet[9]&1)for(int j=0;j<5;j++)dots[1+j]|=signs[1][j]<<1;
     if(pet[9]&2)for(int j=0;j<5;j++)dots[1+j]|=signs[2][j]<<24;
 }
+/* Read the verified, patched row pointers in ep7.py's ART directory.
+ * The old scene reflected every pose in a 16-wide cell at the far right.
+ * Center the art before reflecting so turns do not clip or drift into the
+ * cue lanes. The final row of every adult now fits even at rest. */
+static void centered(int frame,int facing){
+    static const u16 offset[7]={0x1d60,0x1d38,0x1e98,0x1ec8,0x1df0,0x1e28,0x1e60};
+    int stage=pet[0],form=pet[1];
+    int index=stage==1?0:stage==2?1:stage==3?2+(form&1):4+(form<3?form:0);
+    int h=stage==1?8:stage==2?10:stage==3?12:14;
+    int y=stage==4?2:15-h;
+    int inset=stage==1?3:stage==2?2:1;
+    int flip=facing?facing<0:(frame&2)!=0;
+    int x=8+(flip?-inset:inset)+(facing?0:2*((frame>>1)%3-1));
+    const char *const *rows=(const char *const *)(0x09a20000ul+offset[index]);
+    for(int i=0;i<16;i++)dots[i]=0;
+    for(int i=0;i<h;i++){
+        const char *row=rows[i];
+        u32 bits=0;
+        for(int j=0;row[j];j++)if(row[j]=='#')bits|=1u<<(x+(flip?15-j:j));
+        dots[y-(frame&1)+i]=bits;
+    }
+}
 void pet_scene(int frame,int facing){
     u16 kit=costume;
-    if(!(kit&0x8000) || pet[0]==0 || !(pet[9]&32) || (pet[9]&6)==6)
+    if(pet[0]==0 || !(pet[9]&32) || (pet[9]&6)==6){
         original(frame,facing);
-    else dressed(frame,facing,kit,0);
+        return;
+    }
+    if(kit&0x8000)dressed(frame,facing,kit,0);
+    else centered(frame,facing);
+    if(!facing)status_signs();
 }
 static void parts(u16 kit,int row){
     static const char *const labels[]={"HEAD","EYES","MOUTH","BODY","FEET"};

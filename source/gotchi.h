@@ -70,42 +70,79 @@ static void goMinute(void){   // sims.h simMinute: it lives on while you play, a
 // One bit per LCD dot; the last displayed rows make an unchanged picture free.
 // Both bitmaps together use 128 bytes instead of the old 512-byte byte grid.
 #include "gotchi_parts.h"
+#include "gotchi_case.h"
 static u16 goKit EWRAM_BSS;
 static u32 goDot[16] EWRAM_BSS, goDrawn[16] EWRAM_BSS;
 static u8 goLcdValid EWRAM_BSS, goLcdDark EWRAM_BSS;
 static void gdClear(void){ for(int y=0;y<16;y++) goDot[y]=0; }
 static void gdArt(const char* const*a,int h,int x0,int y0,int fl){ for(int r=0;r<h;r++){ const char*s=a[r]; for(int q=0;s[q];q++){ if(s[q]!='#') continue; int x=x0+(fl?(int)(15-q):q), y=y0+r; if(x>=0&&x<32&&y>=0&&y<16) goDot[y]|=1u<<x; } } }
-static const char* const gaEgg[2][12]={{"....####....","..##....##..",".#..##....#.","#..####....#","#...##..#..#","#......###.#","#.#.....#..#","#.##.......#",".#....##..#.","..##.####...","....####....","............"},
-                                      {"............","....####....","..##....##..",".#..##....#.","#..####....#","#...##..#..#","#......###.#","#.#.....#..#",".##.......#.","..#...##.#..","...######...","............"}};
-static const char* const gaBaby[8]={"..####..",".#....#.","#.#..#.#","#......#","#..##..#",".#....#.","..####..","........"};
-static const char* const gaChild[10]={"...####...","..#....#..",".#.#..#.#.",".#......#.",".#..##..#.","..#....#..","..######..","..#....#..",".##....##.","..........."};
-static const char* const gaTeen[2][12]={{"....#.#.....","...######...","..#......#..",".#.##..##.#.",".#........#.",".#...##...#.","..#......#..","...######...","..#.#..#.#..","..#.#..#.#..",".##.#..#.##.","............"},
-                                      {"............","...######...","..#......#..",".#.--..--.#.",".#........#.",".#..####..#.","..#......#..","...######...","..#......#..","..#......#..","..##....##..","............"}};
+/* Use the same expressive LCD stamps as the December 9 overlay. Every
+ * visible dot must be '#', including the sleepy eyes on the slouchy
+ * teen and the adult in a pompom hat. */
+static const char* const gaEgg[2][12]={
+    {".....##.....","....#..#....","...#....#...","..#..##..#..",
+    ".#..####..#.",".#...##...#.",".#......#.#.",".#.##.....#.",
+    ".#.##.##..#.","..#......#..","...######...","............"},
+    {"............","....##......","...#..##....","..#.....#...",
+    ".#..##...#..",".#.####..#..",".#..##..#.#.",".#........#.",
+    ".#.##.##..#.","..#......#..","...######...","............"}};
+static const char* const gaBaby[8]={".....##....","....#......","..######...",".#......#..",
+    "#...#..#.#.","#.....#..#.",".#......#..","..######..."};
+static const char* const gaChild[10]={"....#...#...","...######...","..#......#..",".#...#..#.#.",
+    ".#...#..#.#.",".#....##..##","###.......#.","...######...",
+    "...#...#....","..##...##..."};
+static const char* const gaTeen[2][12]={
+    {"....#..##....","...####.#....","..#.....###..",".#.........#.",
+    ".#...##..###.",".#....#...##.",".#......#..#.","..#.......#..",
+    "..#########..",".##.#....#.##","....#....#...","...##....##.."},
+    {".............","....#####....","...#.....##..","..#........#.",
+    ".#..###.##.#.",".#.........#.",".#....###..#.","..#.......#..",
+    "..#########..","..#.#....#.#.","....#....#...","...##....##.."}};
 static const char* const gaAdult[3][14]={
-  {"...#....#....","...########..","..#........#.",".#..##..##..#",".#..........#",".#...####...#","..#........#.","...########..",".##.#....#.##","#...#....#...#","....#....#...",".....#..#....","....##..##...","............."},
-  {"...########..","..#........#.",".#..#....#..#",".#..........#",".#...####...#","#............#","#............#","#............#",".#..........#.","..##########..","...#......#...","..##......##..",".............",""},
-  {"......#......",".....###.....","...#######...","..#.......#..",".#..--.--..#.",".#.........#.",".#...###...#.","..#.......#..","...#######...","..#.#...#.#..","..#.#...#.#..",".##.#...#.##.",".............",""}};
+    {"......#......","..#..###..#..","..#########..","..#.......#..",
+    ".#...#...#.#.",".#...#...#.#.",".#....#.#..#.","..#....#..#..",
+    "..#########..",".##.#.##.#.##","#...#..#.#...","###.######...",
+    "....#....#...","...##....##.."},
+    {"....####.....","..##....##...",".#...###..#..",".#.....##..#.",
+    ".#...##..###.",".#.........#.",".#.....###.#.","#..........#.",
+    "#.##......#.#","#..#.....#..#",".#.........#.","..#########..",
+    "..##.....##..","............."},
+    {".....##......",".....##......","...######....","..#.#.#..#...",
+    ".##########..",".#.........#.",".#..###.##.#.",".#.........#.",
+    ".#....#..#.#.","..#....##.#..","...#######...","..#.#...#.#..",
+    "..#.#...#.#..",".##.#...#.##."}};
 static const char* const gaPoop[4]={".#..","..#.",".##.","####"};
 static const char* const gaSkull[5]={".###.","#.#.#","#####",".###.",".#.#."};
 static const char* const gaZ[5]={"###.","..#.",".#..","###.","...."};
 static void goScene(int fr,int look){   // the blob on the LCD (look: -1 left, 1 right, 0 as it likes)
     gdClear();
-    int bob=fr&1, x=12+((fr>>1)%3==0?-2:(fr>>1)%3==1?0:2); if(look) x=12;
-    if(!(go.fl&GF_ON)){ return; }
+    int bob=fr&1;
+    if(!(go.fl&GF_ON)) return;
     if((go.fl&GF_SLEEP)&&(go.fl&GF_DARK)){ gdArt(gaZ,5,24,2+bob,0); return; }
     int fl=look?look<0:(fr&2)!=0;
+    /* gdArt mirrors in a 16-dot cell. Center each narrower pose in
+     * the cell before reflecting, otherwise babies skip sideways on a turn. */
+    int inset=go.stage==GS_BABY?3:go.stage==GS_CHILD?2:1;
+    int x=8+(fl?-inset:inset)+(look?0:2*((fr>>1)%3-1));
     if(!gp_pose(goDot,goKit,go.stage,(unsigned)fr,look,0))switch(go.stage){
     case GS_EGG: gdArt(gaEgg[bob],12,10,3,0); break;
-    case GS_BABY: gdArt(gaBaby,8,x+2,7-bob,fl); break;
-    case GS_CHILD: gdArt(gaChild,10,x+1,5-bob,fl); break;
+    case GS_BABY: gdArt(gaBaby,8,x,7-bob,fl); break;
+    case GS_CHILD: gdArt(gaChild,10,x,5-bob,fl); break;
     case GS_TEEN: gdArt(gaTeen[go.form&1],12,x,3-bob,fl); break;
-    default: gdArt(gaAdult[go.form<3?go.form:0],14,x,1+(go.form==1?1:-bob)+1,fl); break; }
+    default: gdArt(gaAdult[go.form<3?go.form:0],14,x,2-bob,fl); break; }
+    /* Reserve two outer lanes for explicit Which Way and Copy Cat cues.
+     * Symmetric face parts must be playable too. */
+    if(look){
+        static const u8 cue[2][5]={{8,4,31,4,8},{2,4,31,4,2}};
+        for(int i=0;i<5;i++)goDot[6+i]|=(u32)cue[look>0][i]<<(look>0?27:0);
+        return;
+    }
     for(int i=0;i<go.poop;i++) gdArt(gaPoop,4,28-(i&1)*4,12-(i>>1)*5,0);
     if(go.fl&GF_SICK) gdArt(gaSkull,5,1,1,0);
     if(go.fl&GF_SLEEP) gdArt(gaZ,5,24,1,0);
 }
 static void goLcd(int dark){   // repaint changed dots; palette changes and an overwritten LCD redraw the complete panel
-    u16 bg=dark?RGB(5,8,4):RGB(19,23,14), on=dark?RGB(9,12,7):RGB(4,6,3), off=dark?RGB(6,9,5):RGB(17,21,12);
+    u16 bg=dark?RGB(5,8,4):RGB(19,23,14), on=dark?RGB(17,21,12):RGB(4,6,3), off=dark?RGB(6,9,5):RGB(17,21,12);
     int full=!goLcdValid||goLcdDark!=(dark!=0);
     if(full) rect(GL_X-4,GL_Y-4,32*GL_P+8,16*GL_P+8,bg);
     for(int y=0;y<16;y++){
@@ -127,24 +164,46 @@ static void goIcon(int i,int x,int y,int on,int lit){   // 9 x 7 icons above and
       {"#........","#..#.....","#..#..#..","#.##..#..","#.##.##..","#########","........."},   // a meter
       {".#####...",".#...#...",".#.#.#...",".#####...","...#.....","...###...","........."},   // a finger wagging
       {"...#.....","..###....","..###....",".#####...",".#####...","#######..","...#....."}};  // a bell
-    u16 c=on?RGB(31,31,31):lit?RGB(31,26,6):RGB(22,12,20);
-    rect(x-3,y-3,24,20,RGB(8,2,8));   // (its cell, so the last highlight goes)
-    for(int r=0;r<7;r++) for(int q=0;q<9;q++) if(ic[i][r][q]=='#') rect(x+q*2,y+r*2,2,2,c);
-    if(on){ rect(x-3,y-3,24,20,RGB(31,31,31)); rect(x-2,y-2,22,18,RGB(20,6,16)); for(int r=0;r<7;r++) for(int q=0;q<9;q++) if(ic[i][r][q]=='#') rect(x+q*2,y+r*2,2,2,c); }
+    u16 c=on?GO_INK:lit?GO_GOLD:RGB(22,25,29);
+    goInset(x-3,y-3,24,20,on?GO_PEARL:RGB(10,13,19));
+    goInset(x-2,y-2,22,18,on?(lit?GO_GOLD:GO_MINT):RGB(6,8,15));
+    for(int r=0;r<7;r++) for(int q=0;q<9;q++)
+        if(ic[i][r][q]=='#') rect(x+q*2,y+r*2,2,2,c);
 }
-static void goBody(void){   // the keychain egg (drawn once)
-    goLcdValid=0;   // menus, games and re-entry overwrite the LCD's background
-    for(int y=0;y<SH;y++){ int g=y*12/SH; rect(0,y,SW,1,RGB(2+g/3,1,4+g/2)); }
-    for(int y=8;y<158;y++){ int dy=y-84, half=(int)(isqrtI(98*98-dy*dy*98*98/(76*76))); if(half<=0) continue; u16 c=RGB(26-(y-8)/12,10+(y-8)/20,22-(y-8)/14); rect(120-half,y,half*2,1,c); rect(120-half,y,3,1,RGB(31,20,28)); }
-    disc(64,24,6,RGB(24,24,26)); disc(64,24,3,RGB(4,2,6));   // the keyring
-    s2rr(GL_X-10,GL_Y-30,32*GL_P+20,16*GL_P+68,RGB(8,2,8));
-    text(120-tw("BOREAGOTCHI",1)/2,GL_Y+16*GL_P+38,"BOREAGOTCHI",RGB(31,22,28),1);
-    disc(96,146,5,RGB(31,26,6)); disc(120,150,5,RGB(31,26,6)); disc(144,146,5,RGB(31,26,6));   // the three buttons
-}
-static void goIcons(int sel){ for(int i=0;i<8;i++){ int x=GL_X-4+(i&3)*34, y=i<4?GL_Y-26:GL_Y+16*GL_P+8; goIcon(i,x,y,i==sel,i==7&&(go.fl&GF_CALL)); } }
 static const char*goMa; static const char*goMb; static u8 goMT;   // the message on show (redrawn with the rest) and how long it stays
-static void goMsgDraw(void){ rect(0,0,SW,9,RGB(2,1,4)); if(goMa) text(120-tw(goMa,1)/2,1,goMa,RGB(31,26,6),1);
-    rect(GL_X-6,GL_Y+16*GL_P+26,32*GL_P+12,10,RGB(8,2,8)); if(goMb) text(120-tw(goMb,1)/2,GL_Y+16*GL_P+27,goMb,WHITE,1); }
+static void goBody(void){
+    /* A full redraw also closes any timed game prompt. Its text can
+     * point at temporary round data that is no longer current. */
+    goMa=goMb=0; goMT=0;
+    goLcdValid=0;
+    goHousing();
+    /* Raised keyring and a recessed key hint clear of the LCD & captions. */
+    disc(29,29,10,RGB(16,5,12));
+    disc(29,28,9,RGB(15,17,22));
+    disc(28,27,8,GO_PEARL);
+    disc(29,28,6,GO_INK);
+    disc(214,29,6,RGB(14,5,13));
+    disc(214,29,4,RGB(24,17,22));
+    rect(211,28,6,2,GO_INK);
+    goMeters(go.hun,go.hap,go.stage==GS_EGG,go.age);
+    /* Visible in minigames. The care screen replaces both with actions. */
+    text(120-tw("BOREAGOTCHI",1)/2,28,"BOREAGOTCHI",GO_MINT,1);
+    text(120-tw("B  OR  START  EXIT",1)/2,126,"B  OR  START  EXIT",GO_PEARL,1);
+}
+static void goIcons(int sel){
+    goInset(198,18,32,22,GO_INK);
+    text(214-tw("SELECT",1)/2,22,"SELECT",GO_GOLD,1);
+    text(214-tw("LOOK",1)/2,31,"LOOK",GO_PEARL,1);
+    rect(48,20,144,21,GO_PANEL);
+    rect(48,120,144,20,GO_PANEL);
+    for(int i=0;i<8;i++){
+        int x=59+(i&3)*35, y=i<4?GL_Y-26:GL_Y+16*GL_P+9;
+        goIcon(i,x,y,i==sel,i==7&&(go.fl&GF_CALL));
+    }
+    goMeters(go.hun,go.hap,go.stage==GS_EGG,go.age);
+}
+static void goMsgDraw(void){ rect(0,0,SW,9,GO_INK); if(goMa) text(120-tw(goMa,1)/2,1,goMa,RGB(31,26,6),1);
+    rect(GL_X-6,GL_Y+16*GL_P+26,32*GL_P+12,10,GO_INK); if(goMb) text(120-tw(goMb,1)/2,GL_Y+16*GL_P+27,goMb,WHITE,1); }
 static void goMsg(const char*a,const char*b){ goMa=a; goMb=b; goMT=150; goMsgDraw(); }   // a line at the top, one under the LCD
 static void goStats(void){   // STATS: hearts and numbers on the LCD's place
     goLcdValid=0;
@@ -565,8 +624,8 @@ static void goPartsEdit(void){
 XPF static int goRun(void){
     objHideAll(); REG_DISPCNT=0x0403;goKit=0;
     if(!(go.fl&GF_ON)){ goNew(); goSave(); }
-    goBody(); int sel=0, fr=0; u16 prev=keyNow(); static char nb[28]; goMa=goMb=0; goMT=0;
-    goScene(0,0); goLcd(0); goIcons(sel);
+    goBody(); int sel=0, fr=0; u16 prev=keyNow(); static char nb[28];
+    goScene(0,0); goLcd((go.fl&GF_SLEEP)&&(go.fl&GF_DARK)); goIcons(sel);
     if(go.stage==GS_EGG) goMsg("A NEW EGG","KEEP IT CLOSE"); else goMT=0;
     uiPresent();
     for(int t=0;;t++){
