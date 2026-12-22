@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import struct
 
-REVISION = '4fcefee497a5ebf8a0e085f9dbe46e598aae95db'
+REVISION = '9caad54e7d897fc0c9dc544f029476c9abdabaaf'
 SPAN = (0x1113000, 0x1800000)
 HIGH = 0x1ba0000
 HERE = Path(__file__).resolve().parent
